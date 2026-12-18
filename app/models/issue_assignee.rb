@@ -13,7 +13,9 @@ class IssueAssignee < ApplicationRecord
   scope :for_assignee, ->(user) { where(assignee: user) }
   scope :with_issuables_for_update, -> do
     preload(issue: {
-      project: [:project_namespace, { namespace: :namespace_settings_with_ancestors_inherited_settings }]
+      project: [
+        :project_namespace, :project_feature, { namespace: :namespace_settings_with_ancestors_inherited_settings }
+      ]
     })
   end
 end

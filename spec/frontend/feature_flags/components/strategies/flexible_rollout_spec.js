@@ -47,12 +47,16 @@ describe('feature_flags/components/strategies/flexible_rollout.vue', () => {
       ]);
     });
 
-    it('emits the default group ID when the stickiness changes', () => {
-      findStickinessSelect().vm.$emit('change', 'userId');
+    describe('when the stickiness changes', () => {
+      beforeEach(() => {
+        findStickinessSelect().vm.$emit('change', 'userId');
+      });
 
-      expect(wrapper.emitted('change')).toEqual([
-        [{ parameters: { rollout: '100', stickiness: 'userId', groupId: 'default' } }],
-      ]);
+      it('emits the default group ID', () => {
+        expect(wrapper.emitted('change')).toEqual([
+          [{ parameters: { rollout: '100', stickiness: 'userId', groupId: 'default' } }],
+        ]);
+      });
     });
   });
 
@@ -76,24 +80,36 @@ describe('feature_flags/components/strategies/flexible_rollout.vue', () => {
       );
     });
 
-    it('preserves the group ID when the percentage changes', () => {
-      findPercentageInput().vm.$emit('input', '75');
+    describe('when the percentage changes', () => {
+      beforeEach(() => {
+        findPercentageInput().vm.$emit('input', '75');
+      });
 
-      expect(wrapper.emitted('change')).toEqual([
-        [{ parameters: { ...flexibleRolloutStrategy.parameters, groupId, rollout: '75' } }],
-      ]);
+      it('preserves the group ID', () => {
+        expect(wrapper.emitted('change')).toEqual([
+          [{ parameters: { ...flexibleRolloutStrategy.parameters, groupId, rollout: '75' } }],
+        ]);
+      });
     });
 
-    it('preserves the group ID when the stickiness changes', () => {
-      findStickinessSelect().vm.$emit('change', 'sessionId');
+    describe('when the stickiness changes', () => {
+      beforeEach(() => {
+        findStickinessSelect().vm.$emit('change', 'sessionId');
+      });
 
-      expect(wrapper.emitted('change')).toEqual([
-        [
-          {
-            parameters: { ...flexibleRolloutStrategy.parameters, groupId, stickiness: 'sessionId' },
-          },
-        ],
-      ]);
+      it('preserves the group ID', () => {
+        expect(wrapper.emitted('change')).toEqual([
+          [
+            {
+              parameters: {
+                ...flexibleRolloutStrategy.parameters,
+                groupId,
+                stickiness: 'sessionId',
+              },
+            },
+          ],
+        ]);
+      });
     });
   });
 
@@ -141,58 +157,76 @@ describe('feature_flags/components/strategies/flexible_rollout.vue', () => {
       );
     });
 
-    it('emits a change when the percentage value changes', async () => {
-      findPercentageInput().vm.$emit('input', '75');
+    describe('when the percentage value changes', () => {
+      beforeEach(async () => {
+        findPercentageInput().vm.$emit('input', '75');
 
-      await nextTick();
-      expect(wrapper.emitted('change')).toEqual([
-        [
-          {
-            parameters: {
-              rollout: '75',
-              groupId: 'default',
-              stickiness: flexibleRolloutStrategy.parameters.stickiness,
+        await nextTick();
+      });
+
+      it('emits a change', () => {
+        expect(wrapper.emitted('change')).toEqual([
+          [
+            {
+              parameters: {
+                rollout: '75',
+                groupId: 'default',
+                stickiness: flexibleRolloutStrategy.parameters.stickiness,
+              },
             },
-          },
-        ],
-      ]);
+          ],
+        ]);
+      });
     });
 
-    it('emits a change when the stickiness value changes', async () => {
-      findStickinessSelect().vm.$emit('change', 'userId');
-      await nextTick();
-      expect(wrapper.emitted('change')).toEqual([
-        [
-          {
-            parameters: {
-              rollout: flexibleRolloutStrategy.parameters.rollout,
-              groupId: 'default',
-              stickiness: 'userId',
+    describe('when the stickiness value changes', () => {
+      beforeEach(async () => {
+        findStickinessSelect().vm.$emit('change', 'userId');
+        await nextTick();
+      });
+
+      it('emits a change', () => {
+        expect(wrapper.emitted('change')).toEqual([
+          [
+            {
+              parameters: {
+                rollout: flexibleRolloutStrategy.parameters.rollout,
+                groupId: 'default',
+                stickiness: 'userId',
+              },
             },
-          },
-        ],
-      ]);
+          ],
+        ]);
+      });
     });
 
     it('does not show errors', () => {
       expect(parseBoolean(findPercentageFormGroup().attributes('state'))).toBe(true);
     });
 
-    it('emits a change when the group ID changes', async () => {
-      findGroupIdInput().vm.$emit('input', 'checkout');
+    describe('when the group ID changes', () => {
+      beforeEach(() => {
+        findGroupIdInput().vm.$emit('input', 'checkout');
+      });
 
-      expect(wrapper.emitted('change')).toEqual([
-        [{ parameters: { ...flexibleRolloutStrategy.parameters, groupId: 'checkout' } }],
-      ]);
+      it('emits a change', async () => {
+        expect(wrapper.emitted('change')).toEqual([
+          [{ parameters: { ...flexibleRolloutStrategy.parameters, groupId: 'checkout' } }],
+        ]);
 
-      await wrapper.setProps({ strategy: wrapper.emitted('change')[0][0] });
-      findPercentageInput().vm.$emit('input', '75');
+        await wrapper.setProps({ strategy: wrapper.emitted('change')[0][0] });
+        findPercentageInput().vm.$emit('input', '75');
 
-      expect(wrapper.emitted('change')[1]).toEqual([
-        {
-          parameters: { ...flexibleRolloutStrategy.parameters, groupId: 'checkout', rollout: '75' },
-        },
-      ]);
+        expect(wrapper.emitted('change')[1]).toEqual([
+          {
+            parameters: {
+              ...flexibleRolloutStrategy.parameters,
+              groupId: 'checkout',
+              rollout: '75',
+            },
+          },
+        ]);
+      });
     });
   });
 

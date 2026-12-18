@@ -145,12 +145,18 @@ describe('PipelineStopModal', () => {
       createComponent({ props: { showConfirmationModal: true } });
     });
 
-    it('emits the close-modal event when the visibility changes', async () => {
+    it('does not emit the close-modal event initially', () => {
       expect(wrapper.emitted('close-modal')).toBeUndefined();
+    });
 
-      await findModal().vm.$emit('change', false);
+    describe('when the visibility changes', () => {
+      beforeEach(async () => {
+        await findModal().vm.$emit('change', false);
+      });
 
-      expect(wrapper.emitted('close-modal')).toEqual([[]]);
+      it('emits the close-modal event', () => {
+        expect(wrapper.emitted('close-modal')).toEqual([[]]);
+      });
     });
   });
 });

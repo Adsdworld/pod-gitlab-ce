@@ -10,8 +10,6 @@ module Database # rubocop:disable Gitlab/BoundedContexts -- home of the other da
     idempotent!
 
     def perform
-      return unless Feature.enabled?(:ci_finalize_pending_detach_partitions_daily, :instance)
-
       Gitlab::Database::Partitioning.finalize_pending_detach_partitions
     end
   end

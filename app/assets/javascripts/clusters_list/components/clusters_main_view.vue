@@ -3,6 +3,7 @@ import { GlTabs, GlTab, GlAlert, GlSprintf, GlLink } from '@gitlab/ui';
 import Tracking from '~/tracking';
 import { s__, sprintf } from '~/locale';
 import { helpPagePath } from '~/helpers/help_page_helper';
+import PageHeading from '~/vue_shared/components/page_heading.vue';
 import {
   CLUSTERS_TABS,
   CERTIFICATE_TAB,
@@ -34,6 +35,7 @@ export default {
     Clusters,
     Agents,
     InstallAgentModal,
+    PageHeading,
   },
   mixins: [trackingMixin],
   inject: ['displayClusterAgents', 'certificateBasedClustersEnabled', 'isGroup'],
@@ -111,12 +113,13 @@ export default {
 </script>
 <template>
   <div>
-    <gl-tabs
-      v-model="selectedTabIndex"
-      sync-active-tab-with-query-params
-      nav-class="gl-grow gl-items-center"
-      lazy
-    >
+    <page-heading :heading="__('Kubernetes clusters')">
+      <template #actions>
+        <clusters-actions />
+      </template>
+    </page-heading>
+
+    <gl-tabs v-model="selectedTabIndex" sync-active-tab-with-query-params lazy>
       <gl-tab
         v-for="(tab, idx) in availableTabs"
         :key="idx"
@@ -152,10 +155,6 @@ export default {
           </template>
         </component>
       </gl-tab>
-
-      <template #tabs-end>
-        <clusters-actions />
-      </template>
     </gl-tabs>
     <install-agent-modal
       v-if="!isGroup"

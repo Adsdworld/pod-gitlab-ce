@@ -94,7 +94,7 @@ module QA
         end
 
         def fill_element(name, content)
-          masked_content = name.to_s.match?(/token|key|password/) ? '*****' : content
+          masked_content = name.to_s.match?(/token|key|password|two-fa-code|pin-code/) ? '*****' : content
 
           log(%(filling :#{highlight_element(name)} with "#{masked_content}"), :info)
 

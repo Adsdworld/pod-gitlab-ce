@@ -190,7 +190,7 @@ RSpec.describe API::GenericPackages, feature_category: :package_registry do
       end
     end
 
-    context 'application security' do
+    context 'with application security' do
       using RSpec::Parameterized::TableSyntax
 
       where(:param_name, :param_value) do
@@ -342,7 +342,7 @@ RSpec.describe API::GenericPackages, feature_category: :package_registry do
       end
     end
 
-    context 'authentication' do
+    context 'with authentication' do
       where(:project_visibility, :user_role, :member?, :authenticate_with, :expected_status) do
         'PUBLIC'  | :guest     | true  | :personal_access_token         | :forbidden
         'PUBLIC'  | :guest     | true  | :user_basic_auth               | :forbidden
@@ -466,7 +466,7 @@ RSpec.describe API::GenericPackages, feature_category: :package_registry do
 
         context 'with select' do
           context 'with a valid value' do
-            context 'package_file' do
+            context 'with package_file' do
               let(:params) { super().merge(select: 'package_file') }
 
               it 'returns a package file' do
@@ -496,7 +496,7 @@ RSpec.describe API::GenericPackages, feature_category: :package_registry do
         end
 
         context 'with a status' do
-          context 'valid status' do
+          context 'with valid status' do
             let(:params) { super().merge(status: 'hidden') }
 
             it 'assigns the status to the package' do
@@ -513,7 +513,7 @@ RSpec.describe API::GenericPackages, feature_category: :package_registry do
             end
           end
 
-          context 'invalid status' do
+          context 'with invalid status' do
             let(:params) { super().merge(status: 'processing') }
 
             it 'rejects the package' do
@@ -527,7 +527,7 @@ RSpec.describe API::GenericPackages, feature_category: :package_registry do
             end
           end
 
-          context 'different versions' do
+          context 'with different versions' do
             where(:version, :expected_status) do
               '1.3.350-20201230123456'                   | :created
               '1.2.3'                                    | :created
@@ -655,7 +655,7 @@ RSpec.describe API::GenericPackages, feature_category: :package_registry do
         end
       end
 
-      context 'event tracking' do
+      context 'with event tracking' do
         subject { upload_file(params, workhorse_headers.merge(personal_access_token_header)) }
 
         it_behaves_like 'a package tracking event', described_class.name, 'push_package'
@@ -794,7 +794,7 @@ RSpec.describe API::GenericPackages, feature_category: :package_registry do
           end
         end
 
-        context 'marked as pending_destruction' do
+        context 'when marked as pending_destruction' do
           it 'does create a new package' do
             existing_package.pending_destruction!
             expect { upload_file(params, headers, package_name: package_name, package_version: package_version) }
@@ -848,6 +848,7 @@ RSpec.describe API::GenericPackages, feature_category: :package_registry do
 
       shared_examples 'handling a race condition' do
         let(:headers) { workhorse_headers.merge(personal_access_token_header) }
+
         it 'retries and creates the package and package file successfully' do
           call_count = 0
 
@@ -983,7 +984,7 @@ RSpec.describe API::GenericPackages, feature_category: :package_registry do
       end
     end
 
-    context 'application security' do
+    context 'with application security' do
       where(:param_name, :param_value) do
         :package_name | 'my-package/../'
         :package_name | 'my-package%2f%2e%2e%2f'
@@ -1123,7 +1124,7 @@ RSpec.describe API::GenericPackages, feature_category: :package_registry do
       end
     end
 
-    context 'authentication' do
+    context 'with authentication' do
       where(:project_visibility, :user_role, :member?, :authenticate_with, :expected_status) do
         'PUBLIC'  | :developer | true  | :personal_access_token         | :success
         'PUBLIC'  | :guest     | true  | :personal_access_token         | :success
@@ -1306,7 +1307,7 @@ RSpec.describe API::GenericPackages, feature_category: :package_registry do
       end
     end
 
-    context 'event tracking' do
+    context 'with event tracking' do
       before do
         project.add_developer(user) # -- Does not work in before_all
       end
@@ -1348,7 +1349,7 @@ RSpec.describe API::GenericPackages, feature_category: :package_registry do
       expect(response).to have_gitlab_http_status(:bad_request)
     end
 
-    context 'application security' do
+    context 'with application security' do
       where(:param_name, :param_value) do
         :package_name | 'my-package/../'
         :package_name | 'my-package%2f%2e%2e%2f'
@@ -1468,6 +1469,13 @@ RSpec.describe API::GenericPackages, feature_category: :package_registry do
           expect(response.parsed_body).to include(disposition_param, content_type_param)
           expect(response).to have_gitlab_http_status(:redirect)
         end
+
+        it 'includes X-Checksum-SHA256 header in the redirect response', :aggregate_failures do
+          download
+
+          expect(response).to have_gitlab_http_status(:redirect)
+          expect(response.headers['X-Checksum-SHA256']).to eq(package_file.file_sha256)
+        end
       end
 
       context 'when direct download is disabled' do
@@ -1511,10 +1519,11 @@ RSpec.describe API::GenericPackages, feature_category: :package_registry do
           context 'when download_mode=direct is requested' do
             subject(:download) { download_file(personal_access_token_header, params: { download_mode: 'direct' }) }
 
-            it 'redirects to object storage' do
+            it 'redirects to object storage', :aggregate_failures do
               download
 
               expect(response).to have_gitlab_http_status(:redirect)
+              expect(response.headers['X-Checksum-SHA256']).to eq(package_file.file_sha256)
             end
           end
 

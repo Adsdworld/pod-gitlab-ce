@@ -50,7 +50,6 @@ module RapidDiffs
         gfm: "`#{@diff_file.file_path}`",
         title: _("Copy file path"),
         placement: "top",
-        boundary: "viewport",
         testid: "rd-diff-file-copy-clipboard",
         class: 'rd-copy-path'
       )
@@ -97,13 +96,14 @@ module RapidDiffs
 
     # Gitlab::Diff::File#new_blob/#old_blob can resolve to nil through Blob.lazy
     # when Gitaly does not return a blob.
+    # raw_size counts the LFS object, not its pointer, for files stored in LFS.
     def new_blob_size
-      @diff_file.new_blob&.size
+      @diff_file.new_blob&.raw_size
     end
     strong_memoize_attr :new_blob_size
 
     def old_blob_size
-      @diff_file.old_blob&.size
+      @diff_file.old_blob&.raw_size
     end
     strong_memoize_attr :old_blob_size
 

@@ -57,7 +57,7 @@ RSpec.describe 'Editing file blob', :js, feature_category: :source_code_manageme
       end
 
       it 'returns me to the mr' do
-        expect(page).to have_content(merge_request.title)
+        expect(page).to have_text(merge_request.title)
       end
     end
 
@@ -67,7 +67,7 @@ RSpec.describe 'Editing file blob', :js, feature_category: :source_code_manageme
 
       edit_and_commit
 
-      expect(page).to have_content 'NextFeature'
+      expect(page).to have_text 'NextFeature'
     end
 
     it 'editing a template file in a sub directory does not change path' do
@@ -81,7 +81,7 @@ RSpec.describe 'Editing file blob', :js, feature_category: :source_code_manageme
       project.repository.create_file(user, 'invalid.json', '{ "key": }', message: 'Add invalid JSON file', branch_name: branch)
       visit project_edit_blob_path(project, tree_join(branch, 'invalid.json'))
 
-      expect(page).to have_selector('#editor[data-mode-id="json"]')
+      expect(page).to have_css('#editor[data-mode-id="json"]')
 
       page.within('#editor') do
         # The worker computes diagnostics asynchronously, so retry the
@@ -92,16 +92,16 @@ RSpec.describe 'Editing file blob', :js, feature_category: :source_code_manageme
         end
       end
 
-      expect(page).to have_content('Value expected')
+      expect(page).to have_text('Value expected')
     end
 
     it 'updating file path updates syntax highlighting' do
       visit project_edit_blob_path(project, tree_join(branch, readme_file_path))
-      expect(page).to have_selector('#editor[data-mode-id="markdown"]')
+      expect(page).to have_css('#editor[data-mode-id="markdown"]')
 
-      find('#file_path').send_keys('foo.txt') do
-        expect(page).to have_selector('#editor[data-mode-id="plaintext"]')
-      end
+      find('#file_path').send_keys('foo.txt')
+
+      expect(page).to have_css('#editor[data-mode-id="plaintext"]')
     end
 
     context 'blob edit toolbar' do
@@ -140,8 +140,8 @@ RSpec.describe 'Editing file blob', :js, feature_category: :source_code_manageme
       it 'updates content' do
         edit_and_commit
 
-        expect(page).to have_content 'committed successfully.'
-        expect(page).to have_content 'NextFeature'
+        expect(page).to have_text 'committed successfully.'
+        expect(page).to have_text 'NextFeature'
       end
 
       it 'previews content' do
@@ -161,8 +161,8 @@ RSpec.describe 'Editing file blob', :js, feature_category: :source_code_manageme
         wait_for_requests
 
         # the above generates two separate lists (not embedded) in CommonMark
-        expect(page).to have_content('sublist')
-        expect(page).not_to have_xpath('//ol//li//ul')
+        expect(page).to have_text('sublist')
+        expect(page).to have_no_xpath('//ol//li//ul')
       end
 
       it 'switches to the live markdown preview after renaming to markdown' do
@@ -177,7 +177,7 @@ RSpec.describe 'Editing file blob', :js, feature_category: :source_code_manageme
           page.has_css?('.source-editor-preview .md h1', text: 'Title', wait: 1)
         end
 
-        expect(page).not_to have_css('.diff-file')
+        expect(page).to have_no_css('.diff-file')
       end
 
       it 'switches to the diff after renaming from markdown to a non-markup file' do
@@ -188,8 +188,8 @@ RSpec.describe 'Editing file blob', :js, feature_category: :source_code_manageme
 
         # The original .md name would render markup; the rename must switch to the diff view.
         expect(page).to have_css('.line_holder.new')
-        expect(page).to have_content('some content')
-        expect(page).not_to have_css('.file-content.md')
+        expect(page).to have_text('some content')
+        expect(page).to have_no_css('.file-content.md')
       end
 
       it 'switches to the renamed markup preview after renaming from markdown' do
@@ -202,7 +202,7 @@ RSpec.describe 'Editing file blob', :js, feature_category: :source_code_manageme
         # switch to the preview pane using the new file type.
         expect(page).to have_css('.file-content.md')
         expect(page).to have_css('h1', text: 'Title')
-        expect(page).not_to have_css('.source-editor-preview')
+        expect(page).to have_no_css('.source-editor-preview')
       end
 
       it 'renders the preview using the renamed file type' do
@@ -214,7 +214,7 @@ RSpec.describe 'Editing file blob', :js, feature_category: :source_code_manageme
         # The original name would render a diff; the rename must switch to markup.
         expect(page).to have_css('.file-content.md')
         expect(page).to have_css('h1', text: 'Title')
-        expect(page).not_to have_css('.diff-file')
+        expect(page).to have_no_css('.diff-file')
       end
     end
   end
@@ -280,7 +280,7 @@ RSpec.describe 'Editing file blob', :js, feature_category: :source_code_manageme
 
           click_button('Commit changes')
 
-          expect(page).to have_selector('code', text: branch)
+          expect(page).to have_css('code', text: branch)
         end
       end
 
@@ -315,7 +315,7 @@ RSpec.describe 'Editing file blob', :js, feature_category: :source_code_manageme
 
         click_button('Commit changes')
 
-        expect(page).to have_selector('code', text: branch)
+        expect(page).to have_css('code', text: branch)
       end
     end
   end

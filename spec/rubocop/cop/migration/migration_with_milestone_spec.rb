@@ -43,7 +43,7 @@ RSpec.describe RuboCop::Cop::Migration::MigrationWithMilestone, feature_category
       it 'expects an offense if we don\'t call `milestone`' do
         expect_offense <<~RUBY
           class TestFoo < Gitlab::Database::Migration[2.2]
-          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{described_class::MSG}
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Version 2.2 migrations must specify a milestone.
             def change
               add_column :users, :foo, :integer
             end

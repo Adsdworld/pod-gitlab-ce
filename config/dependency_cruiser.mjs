@@ -1,4 +1,4 @@
-import chalk from 'chalk';
+import { styleText } from 'node:util';
 import noImportsFromEntrypointsTodo from '../.dependency_cruiser_todo/no-imports-from-entrypoints.mjs';
 import noSharedLayerImportsFromFeaturesTodo from '../.dependency_cruiser_todo/no-shared-layer-imports-from-features.mjs';
 import { ASSET_ROOT, ENTRYPOINTS, SHARED_LAYER, group } from './frontend_packages.mjs';
@@ -24,7 +24,7 @@ const todo = (list) =>
 let exclusionsListRegExp = ['^node_modules/.*'];
 /**
  * NOTE: Do not use dependency-cruiser to generate exclusions and combine it with `--ignore-known`
- * flag, it'll fail; dependency-cruiser uses `webpack.config.js` to resolve aliases, and aliases
+ * flag, it'll fail; dependency-cruiser uses `config/rspack/resolve.js` to resolve aliases, and aliases
  * change at **runtime** based on whether we use FOSS (CE) or EE. So, even if the exclusions are
  * ignored in a normal run, they'll fail when the job is started with `as-if-foss`, which removes
  * the `ee/` directory and causes the aliases to resolves to CE imports.
@@ -32,17 +32,18 @@ let exclusionsListRegExp = ['^node_modules/.*'];
 
 if (!process.env.DISABLE_EXCLUSIONS) {
   const msg = [
-    `Known ${chalk.bold('no-circular')} violations are hidden. To see the full list, run the command ${chalk.bold.cyan('DISABLE_EXCLUSIONS=1 yarn deps:check:all')}.`,
+    `Known ${styleText('bold', 'no-circular')} violations are hidden. To see the full list, run the command ${styleText(['bold', 'cyan'], 'DISABLE_EXCLUSIONS=1 yarn deps:check:all')}.`,
     `If you have fixed existing circular dependencies or find false positives, you can add/remove them from the`,
     `exclusions list in the 'config/dependency_cruiser.mjs' file.`,
     '',
-    `The package boundary rules keep their known violations in ${chalk.bold("'.dependency_cruiser_todo/'")} instead.`,
-    `To see the full list for those, run ${chalk.bold.cyan('REVEAL_DEPS_TODO=1 yarn deps:check:all')}.`,
+    `The package boundary rules keep their known violations in ${styleText('bold', "'.dependency_cruiser_todo/'")} instead.`,
+    `To see the full list for those, run ${styleText(['bold', 'cyan'], 'REVEAL_DEPS_TODO=1 yarn deps:check:all')}.`,
     '',
-    chalk.italic(
+    styleText(
+      'italic',
       'If the above command fails because of memory issues, increase the memory by prepending it with the following',
     ),
-    chalk.bold.cyan('NODE_OPTIONS="--max-old-space-size=4096"'),
+    styleText(['bold', 'cyan'], 'NODE_OPTIONS="--max-old-space-size=4096"'),
   ];
   console.log(msg.join('\n'));
 
@@ -138,9 +139,9 @@ export default {
     exclude: {
       path: [],
     },
-    // NOTE: This option is required to resolve aliases from the webpack config
+    // NOTE: This option is required to resolve aliases from the rspack config
     webpackConfig: {
-      fileName: './config/webpack.config.js',
+      fileName: './config/rspack/resolve.js',
     },
     // The cache key covers the files on disk, not the rule set, so a cached report can be replayed
     // for a different rule set. `REVEAL_DEPS_TODO` changes the effective rules without touching a

@@ -1,4 +1,6 @@
 import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
+import { pinia } from '~/pinia/instance';
+import { apolloProvider } from '~/graphql_shared/issuable_client';
 import ImageViewer from '~/rapid_diffs/app/image_viewer/image_diff_viewer_with_discussions.vue';
 import { commitDiffDiscussionsStore } from '~/rapid_diffs/stores/instances/commit_discussions';
 import { MOUNTED } from '../adapter_events';
@@ -13,6 +15,8 @@ export const commitImageViewerAdapter = {
     initVueApp({
       el: this.diffElement.querySelector('[data-image-view]'),
       name: 'ImageViewerRoot',
+      pinia,
+      apolloProvider,
       provide() {
         return {
           store: commitDiffDiscussionsStore,
@@ -20,12 +24,13 @@ export const commitImageViewerAdapter = {
           endpoints: {
             discussions: appData.discussionsEndpoint,
             previewMarkdown: appData.previewMarkdownEndpoint,
-            markdownDocs: appData.markdownDocsEndpoint,
+            markdownDocs: appData.markdownDocsPath,
             register: appData.registerPath,
             signIn: appData.signInPath,
             reportAbuse: appData.reportAbusePath,
           },
           noteableType: appData.noteableType,
+          newCommentTemplatePaths: appData.newCommentTemplatePaths || [],
         };
       },
       component: ImageViewer,

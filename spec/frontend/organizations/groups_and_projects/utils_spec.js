@@ -11,7 +11,7 @@ import {
 } from '~/organizations/groups_and_projects/utils';
 
 describe('userPreferenceSortName', () => {
-  it.each`
+  describe.each`
     userPreferenceSort    | expected
     ${null}               | ${SORT_ITEM_NAME.value}
     ${'unsupported_sort'} | ${SORT_ITEM_NAME.value}
@@ -22,24 +22,28 @@ describe('userPreferenceSortName', () => {
     ${'updated_asc'}      | ${SORT_ITEM_UPDATED_AT.value}
     ${'updated_desc'}     | ${SORT_ITEM_UPDATED_AT.value}
   `(
-    'returns $expected when userPreferenceSort argument is $userPreferenceSort',
+    'when userPreferenceSort argument is $userPreferenceSort',
     ({ userPreferenceSort, expected }) => {
-      expect(userPreferenceSortName(userPreferenceSort)).toBe(expected);
+      it(`returns ${expected}`, () => {
+        expect(userPreferenceSortName(userPreferenceSort)).toBe(expected);
+      });
     },
   );
 });
 
 describe('userPreferenceSortDirection', () => {
-  it.each`
+  describe.each`
     userPreferenceSort    | expected
     ${null}               | ${SORT_DIRECTION_ASC}
     ${'unsupported_sort'} | ${SORT_DIRECTION_ASC}
     ${'name_asc'}         | ${SORT_DIRECTION_ASC}
     ${'name_desc'}        | ${SORT_DIRECTION_DESC}
   `(
-    'returns $expected when userPreferenceSort argument is $userPreferenceSort',
+    'when userPreferenceSort argument is $userPreferenceSort',
     ({ userPreferenceSort, expected }) => {
-      expect(userPreferenceSortDirection(userPreferenceSort)).toBe(expected);
+      it(`returns ${expected}`, () => {
+        expect(userPreferenceSortDirection(userPreferenceSort)).toBe(expected);
+      });
     },
   );
 });

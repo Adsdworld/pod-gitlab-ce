@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils';
 import { Portal, PortalTarget } from '~/lib/utils/vue3compat/portal_vue_vue3';
 import PortaledButtons from './components/portaled_buttons.vue';
 
-(process.env.VUE_VERSION === '3' ? describe : describe.skip)('portal_vue_vue3', () => {
+describe('portal_vue_vue3', () => {
   let wrapper;
   let targetClass;
 
@@ -36,17 +36,21 @@ import PortaledButtons from './components/portaled_buttons.vue';
   const findPortaledText = () =>
     wrapper.findAll('[data-testid="portaled-node"]').wrappers.map((node) => node.text());
 
-  it.each([
+  describe.each([
     [1, ['Node 0']],
     [2, ['Node 0', 'Node 1']],
-  ])('keeps %i root node(s) when the target re-renders', async (rootCount, expected) => {
-    createComponent(rootCount);
-    await nextTick();
+  ])('when the target with %i root node(s) re-renders', (rootCount, expected) => {
+    beforeEach(async () => {
+      createComponent(rootCount);
+      await nextTick();
 
-    targetClass.value = 'updated';
-    await nextTick();
+      targetClass.value = 'updated';
+      await nextTick();
+    });
 
-    expect(findPortaledText()).toEqual(expected);
+    it('keeps the root nodes', () => {
+      expect(findPortaledText()).toEqual(expected);
+    });
   });
 
   describe('when dynamic portal content moves to another component instance', () => {
@@ -79,14 +83,16 @@ import PortaledButtons from './components/portaled_buttons.vue';
     const findPrevButton = () => wrapper.find('[data-testid="prev-button"]');
     const findNextButton = () => wrapper.find('[data-testid="next-button"]');
 
-    it('binds each click handler to the current instance', async () => {
+    beforeEach(async () => {
       createSwappingComponent();
       await nextTick();
 
       await findNextButton().trigger('click');
       await findNextButton().trigger('click');
       await findPrevButton().trigger('click');
+    });
 
+    it('binds each click handler to the current instance', () => {
       expect(onNext.mock.calls).toEqual([[1], [2]]);
       expect(onPrev.mock.calls).toEqual([[3]]);
     });

@@ -11,7 +11,7 @@ export function AutoStopPlugin() {
   return {
     name: 'vite-plugin-auto-stop',
     configureServer(server) {
-      const nodeModulesWatcher = chokidar.watch(['node_modules/.yarn-integrity'], {
+      const nodeModulesWatcher = chokidar.watch(['node_modules/.yarn-state.yml'], {
         ignoreInitial: true,
       });
       const pageEntrypointsWatcher = chokidar.watch(

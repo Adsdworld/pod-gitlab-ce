@@ -217,40 +217,63 @@ describe('PlaceholdersTable', () => {
       expect(firstRow.find('[aria-colindex="3"]').text()).toBe(expectedDateTime);
     });
 
-    it('renders avatar for placeholderUser when item status is KEEP_AS_PLACEHOLDER', async () => {
-      await waitForPromises();
+    describe('when item status is KEEP_AS_PLACEHOLDER', () => {
+      let actionsAvatar;
+      let placeholderUser;
 
-      const reassignedItemRow = findTableRows().at(5);
-      const actionsAvatar = reassignedItemRow.findAllComponents(GlAvatarLabeled).at(1);
-      const { placeholderUser } = mockSourceUsers[5];
+      beforeEach(async () => {
+        await waitForPromises();
+        const reassignedItemRow = findTableRows().at(5);
+        actionsAvatar = reassignedItemRow.findAllComponents(GlAvatarLabeled).at(1);
+        placeholderUser = mockSourceUsers[5].placeholderUser;
+      });
 
-      expect(actionsAvatar.props()).toMatchObject({
-        label: placeholderUser.name,
-        subLabel: `@${placeholderUser.username}`,
+      it('renders avatar for placeholderUser', () => {
+        expect(actionsAvatar.props()).toMatchObject({
+          label: placeholderUser.name,
+          subLabel: `@${placeholderUser.username}`,
+        });
       });
     });
 
-    it('renders actions when item is not reassigned', async () => {
-      await waitForPromises();
+    describe('when item is not reassigned', () => {
+      let actions;
 
-      const firstRow = findTableRows().at(0);
-      const actions = firstRow.findComponent(PlaceholderActions);
+      beforeEach(async () => {
+        await waitForPromises();
+        const firstRow = findTableRows().at(0);
+        actions = firstRow.findComponent(PlaceholderActions);
+      });
 
-      expect(actions.props('sourceUser')).toEqual(mockSourceUsers[0]);
+      it('renders actions', () => {
+        expect(actions.props('sourceUser')).toEqual(mockSourceUsers[0]);
+      });
     });
 
-    it('renders "Placeholder deleted" text when item status is COMPLETED', async () => {
-      await waitForPromises();
+    describe('when item status is COMPLETED', () => {
+      let reassignedItemRow;
 
-      const reassignedItemRow = findTableRows().at(6);
-      expect(reassignedItemRow.text()).toContain('Placeholder deleted');
+      beforeEach(async () => {
+        await waitForPromises();
+        reassignedItemRow = findTableRows().at(6);
+      });
+
+      it('renders "Placeholder deleted" text', () => {
+        expect(reassignedItemRow.text()).toContain('Placeholder deleted');
+      });
     });
 
-    it('renders "Placeholder deleted" text when item status is REVOKED', async () => {
-      await waitForPromises();
+    describe('when item status is REVOKED', () => {
+      let revokedItemRow;
 
-      const revokedItemRow = findTableRows().at(7);
-      expect(revokedItemRow.text()).toContain('Placeholder deleted');
+      beforeEach(async () => {
+        await waitForPromises();
+        revokedItemRow = findTableRows().at(7);
+      });
+
+      it('renders "Placeholder deleted" text', () => {
+        expect(revokedItemRow.text()).toContain('Placeholder deleted');
+      });
     });
 
     it('table actions emit "confirm" event with item', () => {
@@ -442,7 +465,7 @@ describe('PlaceholdersTable', () => {
       await waitForPromises();
     });
 
-    it('refetches data when sort changes', async () => {
+    it('refetches data with the new sort', async () => {
       expect(sourceUsersQueryHandler).toHaveBeenCalledTimes(1);
       expect(sourceUsersQueryHandler).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -473,7 +496,7 @@ describe('PlaceholdersTable', () => {
     });
   });
 
-  describe('correctly filters users with failed status', () => {
+  describe('when the url includes the query param failed', () => {
     const sourceUsersFailureQueryHandler = jest
       .fn()
       .mockResolvedValue(mockSourceUsersQueryResponse({ nodes: [mockSourceUsers[4]] }));
@@ -491,7 +514,7 @@ describe('PlaceholdersTable', () => {
       await waitForPromises();
     });
 
-    it('when the url includes the query param failed', () => {
+    it('correctly filters users with failed status', () => {
       expect(findTable().props('items')).toHaveLength(1);
       expect(findTable().props('items')[0].status).toBe(PLACEHOLDER_STATUS_FAILED);
       expect(sourceUsersFailureQueryHandler).toHaveBeenCalledTimes(1);

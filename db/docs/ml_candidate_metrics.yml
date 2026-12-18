@@ -8,6 +8,6 @@ description: Metrics recorded for a Machine Learning model candidate
 introduced_by_url: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/95168
 milestone: '15.4'
 gitlab_schema: gitlab_main_org
-table_size: small
+table_size: medium
 sharding_key:
   project_id: projects

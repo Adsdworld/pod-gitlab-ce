@@ -41,7 +41,8 @@
 }
 
 // Fix for sticky header when there is no search bar.
-.flash-container + .settings-section {
+.flash-container + .settings-section,
+.settings-side-nav-content > .settings-section:first-child {
   @apply gl-pt-1;
 }
 

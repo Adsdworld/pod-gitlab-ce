@@ -168,3 +168,8 @@ qa/caproni/caproni.local.yaml
 /docker-compose.yml
 /.00-pod/config/
 /.00-pod/runner/
+
+# Yarn 4
+**/.yarn/*
+!**/.yarn/patches
+!**/.yarn/releases

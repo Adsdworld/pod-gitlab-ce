@@ -11,7 +11,7 @@ export default normalizeRender({
   created() {
     window.addEventListener('beforeunload', this.confirmChanges);
   },
-  destroyed() {
+  unmounted() {
     window.removeEventListener('beforeunload', this.confirmChanges);
   },
   methods: {

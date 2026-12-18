@@ -163,12 +163,14 @@ export default {
   apollo: {
     hierarchyWidget: {
       query: getWorkItemTreeQuery,
+      // Merge refetch results into the cache. With Apollo's default `overwrite`, `features`
+      // would drop `features.notes`, which another query stores under the same work item.
+      refetchWritePolicy: 'merge',
       variables() {
         return {
           id: this.workItemId,
           pageSize: getDefaultHierarchyChildrenCount(),
           endCursor: '',
-          useWorkItemFeatures: true,
         };
       },
       skip() {
@@ -315,7 +317,7 @@ export default {
   created() {
     window.addEventListener('popstate', this.checkDrawerParams);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('popstate', this.checkDrawerParams);
   },
   mounted() {
@@ -416,9 +418,6 @@ export default {
           : WORK_ITEM_TREE_COLLAPSE_TRACKING_ACTION_EXPANDED,
       );
     },
-  },
-  i18n: {
-    noChildItemsOpen: s__('WorkItem|No child items are currently open.'),
   },
   WORKITEM_TREE_METADATA_LOCALSTORAGEKEY,
   METADATA_KEYS,
@@ -551,7 +550,7 @@ export default {
         class="gl-text-subtle"
         data-testid="work-item-no-child-items-open"
       >
-        {{ $options.i18n.noChildItemsOpen }}
+        {{ s__('WorkItem|No child items are currently open.') }}
       </div>
 
       <div>

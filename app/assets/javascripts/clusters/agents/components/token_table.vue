@@ -110,14 +110,10 @@ export default {
         </template>
 
         <template #cell(description)="{ item }">
-          <div v-if="item.description" :id="`tooltip-description-container-${item.id}`">
+          <div v-if="item.description">
             <gl-truncate :id="`tooltip-description-${item.id}`" :text="item.description" />
 
-            <gl-tooltip
-              :container="`tooltip-description-container-${item.id}`"
-              :target="`tooltip-description-${item.id}`"
-              placement="top"
-            >
+            <gl-tooltip :target="`tooltip-description-${item.id}`" placement="top">
               {{ item.description }}
             </gl-tooltip>
           </div>

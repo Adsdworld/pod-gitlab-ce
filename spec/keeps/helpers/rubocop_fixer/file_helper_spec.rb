@@ -13,154 +13,73 @@ RSpec.describe Keeps::Helpers::RubocopFixer::FileHelper, feature_category: :tool
     FileUtils.remove_entry(temp_dir)
   end
 
-  describe '#remove_first_exclusions' do
-    context 'when file has multiple exclusions' do
-      let(:file_content) do
-        <<~YAML
-          RuboCop/SomeRule:
-            Description: 'Some rule description'
-            Exclude:
-              - file1.rb
-              - file2.rb
-              - file3.rb
-              - file4.rb
-              - file5.rb
-        YAML
-      end
-
-      before do
-        File.write(test_file, file_content)
-      end
-
-      it 'removes the first N exclusions' do
-        file_helper.remove_first_exclusions(test_file, 3)
-
-        result = File.read(test_file)
-        expect(result).to eq(<<~YAML)
-          RuboCop/SomeRule:
-            Description: 'Some rule description'
-            Exclude:
-              - file4.rb
-              - file5.rb
-        YAML
-      end
-
-      it 'removes all exclusions when remove_count equals total exclusions' do
-        file_helper.remove_first_exclusions(test_file, 5)
-
-        result = File.read(test_file)
-        expect(result).to eq(<<~YAML)
-          RuboCop/SomeRule:
-            Description: 'Some rule description'
-            Exclude:
-        YAML
-      end
-
-      it 'removes all exclusions when remove_count exceeds total exclusions' do
-        file_helper.remove_first_exclusions(test_file, 10)
-
-        result = File.read(test_file)
-        expect(result).to eq(<<~YAML)
-          RuboCop/SomeRule:
-            Description: 'Some rule description'
-            Exclude:
-        YAML
-      end
-    end
-
-    context 'when file has no exclusions' do
-      let(:file_content) do
-        <<~YAML
-          RuboCop/SomeRule:
-            Description: 'Some rule description'
-            Exclude:
-        YAML
-      end
-
-      before do
-        File.write(test_file, file_content)
-      end
-
-      it 'leaves file unchanged' do
-        original_content = File.read(test_file)
-        file_helper.remove_first_exclusions(test_file, 3)
-
-        result = File.read(test_file)
-        expect(result).to eq(original_content)
-      end
-    end
-
-    context 'when remove_count is zero' do
-      let(:file_content) do
-        <<~YAML
-          RuboCop/SomeRule:
-            Description: 'Some rule description'
-            Exclude:
-              - file1.rb
-              - file2.rb
-        YAML
-      end
-
-      before do
-        File.write(test_file, file_content)
-      end
-
-      it 'leaves file unchanged' do
-        original_content = File.read(test_file)
-        file_helper.remove_first_exclusions(test_file, 0)
-
-        result = File.read(test_file)
-        expect(result).to eq(original_content)
-      end
-    end
-
-    context 'when file has different indentation patterns' do
-      let(:file_content) do
-        <<~YAML
-          RuboCop/SomeRule:
-            Exclude:
+  describe '#remove_exclusions' do
+    before do
+      File.write(test_file, <<~YAML)
+        # Cop supports --autocorrect.
+        RuboCop/SomeRule:
+          Exclude:
             - file1.rb
-              - file2.rb
-              - file3.rb
-        YAML
-      end
-
-      before do
-        File.write(test_file, file_content)
-      end
-
-      it 'handles various indentation patterns' do
-        file_helper.remove_first_exclusions(test_file, 2)
-
-        result = File.read(test_file)
-        expect(result).to eq(<<~YAML)
-          RuboCop/SomeRule:
-            Exclude:
-              - file3.rb
-        YAML
-      end
+            - "file2.rb"
+            - 'dir/file3.rb'
+      YAML
     end
 
-    context 'when file does not exist' do
-      it 'raises an error' do
-        non_existent_file = File.join(temp_dir, 'non_existent.yml')
-
-        expect { file_helper.remove_first_exclusions(non_existent_file, 1) }
-          .to raise_error(Errno::ENOENT)
-      end
+    it 'removes only the given paths, however they are quoted, and returns how many are left', :aggregate_failures do
+      expect(file_helper.remove_exclusions(test_file, %w[file2.rb dir/file3.rb])).to eq(1)
+      expect(File.read(test_file)).to eq(<<~YAML)
+        # Cop supports --autocorrect.
+        RuboCop/SomeRule:
+          Exclude:
+            - file1.rb
+      YAML
     end
 
-    context 'when file is empty' do
-      before do
-        File.write(test_file, '')
-      end
+    it 'leaves comment lines that look like list items alone', :aggregate_failures do
+      File.write(test_file, <<~YAML)
+        RuboCop/SomeRule:
+          Exclude:
+            # - file1.rb
+            # Note - keep this comment
+            - file1.rb
+            - dir/file3.rb
+      YAML
 
-      it 'leaves file unchanged' do
-        file_helper.remove_first_exclusions(test_file, 3)
+      expect(file_helper.remove_exclusions(test_file, %w[file1.rb])).to eq(1)
+      expect(File.read(test_file)).to eq(<<~YAML)
+        RuboCop/SomeRule:
+          Exclude:
+            # - file1.rb
+            # Note - keep this comment
+            - dir/file3.rb
+      YAML
+    end
 
-        result = File.read(test_file)
-        expect(result).to eq('')
-      end
+    it 'returns 0 when every exclusion is removed' do
+      expect(file_helper.remove_exclusions(test_file, %w[file1.rb file2.rb dir/file3.rb])).to eq(0)
+    end
+  end
+
+  describe '#skip_cop' do
+    it 'creates the file with a header and the cop' do
+      file_helper.skip_cop(test_file, 'Some/Cop')
+
+      expect(File.read(test_file)).to start_with(described_class::SKIPPED_COPS_HEADER)
+      expect(file_helper.skipped_cops(test_file)).to eq(%w[Some/Cop])
+    end
+
+    it 'keeps the list sorted and without duplicates' do
+      file_helper.skip_cop(test_file, 'Some/Cop')
+      file_helper.skip_cop(test_file, 'Other/Cop')
+      file_helper.skip_cop(test_file, 'Some/Cop')
+
+      expect(file_helper.skipped_cops(test_file)).to eq(%w[Other/Cop Some/Cop])
+    end
+  end
+
+  describe '#skipped_cops' do
+    it 'returns no cops when the file does not exist' do
+      expect(file_helper.skipped_cops(test_file)).to eq([])
     end
   end
 end

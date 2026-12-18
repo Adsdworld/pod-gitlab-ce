@@ -16,7 +16,7 @@ describe('Pagination component', () => {
     spy = jest.fn();
   });
 
-  describe('render', () => {
+  describe('rendering', () => {
     it('should not render anything', () => {
       mountComponent({
         pageInfo: {
@@ -67,20 +67,25 @@ describe('Pagination component', () => {
   });
 
   describe('events', () => {
-    it('calls change method when page changes', () => {
-      mountComponent({
-        pageInfo: {
-          nextPage: NaN,
-          page: 2,
-          perPage: 20,
-          previousPage: 1,
-          total: 15,
-          totalPages: 1,
-        },
-        change: spy,
+    describe('when page changes', () => {
+      beforeEach(() => {
+        mountComponent({
+          pageInfo: {
+            nextPage: NaN,
+            page: 2,
+            perPage: 20,
+            previousPage: 1,
+            total: 15,
+            totalPages: 1,
+          },
+          change: spy,
+        });
+        wrapper.findComponent(GlPagination).vm.$emit('input', 3);
       });
-      wrapper.findComponent(GlPagination).vm.$emit('input', 3);
-      expect(spy).toHaveBeenCalledWith(3);
+
+      it('calls the change function with the new page', () => {
+        expect(spy).toHaveBeenCalledWith(3);
+      });
     });
   });
 });

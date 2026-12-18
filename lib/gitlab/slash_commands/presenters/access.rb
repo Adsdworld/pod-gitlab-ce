@@ -36,6 +36,7 @@ module Gitlab
           message =
             if resource
               ":wave: Hi there! Before I do anything for you, please [connect your GitLab account](#{resource}). " \
+                "This link expires in #{token_expiry_minutes} minutes. " \
                 "You might also be asked to let GitLab Duo read public Slack channels, " \
                 "so it can use conversation context in its answers."
             else
@@ -49,6 +50,7 @@ module Gitlab
           message =
             if resource
               ":wave: Hi there! To get started, please [connect your GitLab account](#{resource}).\n\n" \
+                "This link expires in #{token_expiry_minutes} minutes. " \
                 "This links your Slack identity to your own GitLab account. " \
                 "You might also be asked to let GitLab Duo read public Slack channels, " \
                 "so it can use conversation context in its answers. " \
@@ -71,6 +73,12 @@ module Gitlab
           ].join("\n\n")
 
           ephemeral_response(text: text)
+        end
+
+        private
+
+        def token_expiry_minutes
+          Gitlab::ChatNameToken::EXPIRY_TIME.in_minutes.to_i
         end
       end
     end

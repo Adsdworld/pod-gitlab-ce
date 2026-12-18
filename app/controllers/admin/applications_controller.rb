@@ -36,7 +36,10 @@ class Admin::ApplicationsController < Admin::ApplicationController
   end
 
   def update
+    audit = Authn::OauthApplications::AuditUpdateService.new(@application, current_user: current_user)
+
     if @application.update(application_params)
+      audit.execute
       redirect_to admin_application_path(@application), notice: _('Application was successfully updated.')
     else
       render :edit

@@ -66,13 +66,14 @@ RSpec.describe Banzai::Filter::AssetProxyFilter, feature_category: :markdown do
   context 'when properly configured' do
     using RSpec::Parameterized::TableSyntax
 
+    let(:transformed_context) { described_class.transform_context({}) }
+
     before do
       stub_asset_proxy_enabled(
         url: 'https://assets.example.com',
         secret_key: 'shared-secret',
         allowlist: %W[gitlab.com *.mydomain.com #{Gitlab.config.gitlab.host}]
       )
-      @context = described_class.transform_context({})
     end
 
     where(:data_canonical_src, :src) do
@@ -97,7 +98,7 @@ RSpec.describe Banzai::Filter::AssetProxyFilter, feature_category: :markdown do
     with_them do
       it 'correctly modifies the img tag' do
         original_url = data_canonical_src || src
-        doc = filter(image(original_url), @context)
+        doc = filter(image(original_url), transformed_context)
 
         expect(doc.at_css('img')['src']).to eq src
         expect(doc.at_css('img')['data-canonical-src']).to eq data_canonical_src

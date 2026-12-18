@@ -23,6 +23,21 @@ module Gitlab
 
           private_constant :SET_LINE_PREFIX_COLUMNS, :MEMBER_LINE_PREFIX_COLUMNS
 
+          def self.sorted_unique_strings(raw_value)
+            return [] unless raw_value.is_a?(Array)
+
+            raw_value.reject { |item| unusable_string?(item) }.uniq.sort
+          end
+
+          # A dummy encoding (UTF-16 carrying a BOM, ISO-2022-JP) has to be refused before
+          # anything reads the text, because `String#strip` raises on one.
+          def self.unusable_string?(raw_value)
+            return true unless raw_value.is_a?(String)
+            return true if raw_value.encoding.dummy?
+
+            !raw_value.valid_encoding? || raw_value.strip.empty?
+          end
+
           def initialize(rule_index:, value:, invalid:, reported_value:)
             @rule_index = rule_index
             @value = value
@@ -74,18 +89,11 @@ module Gitlab
           end
 
           def sorted_unique_strings_from(raw_value)
-            return [] unless raw_value.is_a?(Array)
-
-            raw_value.reject { |item| unusable_string?(item) }.uniq.sort
+            self.class.sorted_unique_strings(raw_value)
           end
 
-          # A dummy encoding (UTF-16 carrying a BOM, ISO-2022-JP) has to be refused before
-          # anything reads the text, because `String#strip` raises on one.
           def unusable_string?(raw_value)
-            return true unless raw_value.is_a?(String)
-            return true if raw_value.encoding.dummy?
-
-            !raw_value.valid_encoding? || raw_value.strip.empty?
+            self.class.unusable_string?(raw_value)
           end
 
           def utf8_compatible?(text)

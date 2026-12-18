@@ -124,6 +124,12 @@ RSpec.describe Projects::UpdatePagesService, factory_default: :keep, feature_cat
           .from(false).to(true)
       end
 
+      it 'reads artifacts metadata only twice' do
+        expect(build).to receive(:artifacts_metadata_entry).twice.and_call_original
+
+        expect(service.execute[:status]).to eq(:success)
+      end
+
       it 'creates pages_deployment' do
         expect { expect(service.execute[:status]).to eq(:success) }
           .to change { project.pages_deployments.count }

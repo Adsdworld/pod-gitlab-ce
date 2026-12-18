@@ -26,8 +26,6 @@ module Gitlab
 
     SERVER_VERSION_FILE = 'GITALY_SERVER_VERSION'
     MAXIMUM_GITALY_CALLS = 30
-    CLIENT_NAME = (Gitlab::Runtime.sidekiq? ? 'gitlab-sidekiq' : 'gitlab-web').freeze
-    GITALY_METADATA_FILENAME = '.gitaly-metadata'
     CLIENT_RETRY_DEFAULT_MAX_ATTEMPTS = 4
     CLIENT_RETRY_DEFAULT_MAX_BACKOFF = 1.4
     CLIENT_RETRY_DEFAULT_INITIAL_BACKOFF = 0.4
@@ -277,8 +275,9 @@ module Gitlab
     # Cache gRPC servers by storage and address. All the client stubs in the same process can share the underlying
     # connection to the same host thanks to HTTP2 framing protocol that gRPC is built on top.
     #
-    # The address is part of the key because it is not fixed per storage: the `route_gitaly_through_gitway` feature
-    # flag switches a storage between its `gitaly_address` and `gitway_address` at runtime. Keying by storage alone
+    # The address is part of the key because it is not fixed per storage: the `route_gitaly_through_gitway*` feature
+    # flags switch a storage between its `gitaly_address` and `gitway_address` at runtime, and per call when a user or
+    # project is routed on its own. Keying by storage alone
     # would pin the process to whichever address the first call resolved until `clear_stubs!` or a restart, so a flag
     # flip would reach Workhorse and gitlab-shell but not Rails' own connections. The channel for the address no
     # longer in use stays open until `clear_stubs!`, which bounds the cost at two channels per storage.
@@ -304,12 +303,14 @@ module Gitlab
       Gitlab.config.repositories.storages.keys.sample
     end
 
-    # The address Rails dials for the storage, and hands to Workhorse, gitlab-shell and other clients: its
-    # gitway_address while the `route_gitaly_through_gitway` flag is enabled for it, otherwise its gitaly_address.
-    def self.address(storage)
+    # @note Pass the container when handing the address to another client, so a project routed through gitway is
+    #   routed for it too. Rails' own calls leave it out and use the project of the call in flight.
+    def self.address(storage, container: nil)
       params = storage_params(storage)
 
-      validate_address!(route_through_gitway?(storage, params) ? params['gitway_address'] : params['gitaly_address'])
+      validate_address!(
+        route_through_gitway?(storage, params, container) ? params['gitway_address'] : params['gitaly_address']
+      )
     end
 
     # The storage's Gitaly node itself, never gitway, and without evaluating the feature flag. Use this where the
@@ -335,9 +336,7 @@ module Gitlab
       raise "storage not found: #{storage.inspect}" if params.nil?
 
       # gitaly_address stays required even when a gitway_address is set: it is the fallback whenever the flag is off.
-      unless params['gitaly_address'].present?
-        raise "storage #{storage.inspect} is missing a gitaly_address"
-      end
+      raise "storage #{storage.inspect} is missing a gitaly_address" unless params['gitaly_address'].present?
 
       params
     end
@@ -354,16 +353,18 @@ module Gitlab
 
     # The flag is only evaluated when the storage has a gitway_address, so installs without one pay nothing and see no
     # change. The actor is the storage, so the flag can be enabled one storage at a time. The current request's user
-    # can be enabled too: see `current_user_enabled_for_gitway?`.
+    # and the repository's project can be enabled too: see `current_user_enabled_for_gitway?` and
+    # `project_enabled_for_gitway?`.
     #
     # The table guard is needed because `Feature.enabled?` only tolerates a missing database, not a missing `features`
     # table: without it, `db:schema:load` and `gitlab:db:configure` raise PG::UndefinedTable on any install that
     # configures a gitway_address. Falling back to the gitaly_address is always safe. This mirrors
     # `Feature::Gitaly.enabled_for_any?`.
-    def self.route_through_gitway?(storage, params)
+    def self.route_through_gitway?(storage, params, container)
       return false unless params['gitway_address'].present?
       return false unless Feature::FlipperFeature.table_exists?
       return true if current_user_enabled_for_gitway?
+      return true if project_enabled_for_gitway?(container)
 
       Feature.enabled?(
         :route_gitaly_through_gitway,
@@ -388,6 +389,16 @@ module Gitlab
     end
     private_class_method :current_user_enabled_for_gitway?
 
+    # @note A separate flag so percentages stay on `route_gitaly_through_gitway`. A container passed in wins over the
+    #   call in flight, so a wiki or snippet keeps the storage's routing, as Rails' own calls for it do.
+    def self.project_enabled_for_gitway?(container)
+      project = container ? Feature::Gitaly.project_actor(container) : feature_flag_actors[:project]
+      return false unless project
+
+      Feature.enabled?(:route_gitaly_through_gitway_for_project, project, type: :ops)
+    end
+    private_class_method :project_enabled_for_gitway?
+
     # Used for the `gitaly-servers` header, which tells one Gitaly node how to reach another. That traffic is
     # server-to-server between Gitaly nodes and gains nothing from the gitway hop, so it always gets the storage's
     # gitaly_address and never evaluates the flag. Clients outside Rails get `connection_data` instead, which does.
@@ -397,8 +408,8 @@ module Gitlab
       )
     end
 
-    def self.connection_data(storage)
-      { 'address' => address(storage), 'token' => token(storage) }
+    def self.connection_data(storage, container: nil)
+      { 'address' => address(storage, container: container), 'token' => token(storage) }
     end
 
     # All Gitaly RPC call sites should use GitalyClient.call. This method
@@ -483,10 +494,14 @@ module Gitlab
     end
     private_class_method :authorization_token
 
+    def self.client_name
+      @client_name ||= (Gitlab::Runtime.sidekiq? ? 'gitlab-sidekiq' : 'gitlab-web').freeze
+    end
+
     def self.request_kwargs(storage, timeout:, remote_storage: nil, gitaly_context: {})
       metadata = {
         'authorization' => "Bearer #{authorization_token(storage)}",
-        'client_name' => CLIENT_NAME
+        'client_name' => client_name
       }
 
       relative_path = fetch_relative_path
@@ -501,7 +516,10 @@ module Gitlab
       feature = feature_stack && feature_stack[0]
       metadata['call_site'] = feature.to_s if feature
       metadata['gitaly-servers'] = address_metadata(remote_storage) if remote_storage
-      metadata['x-gitlab-correlation-id'] = Labkit::Correlation::CorrelationId.current_id if Labkit::Correlation::CorrelationId.current_id
+      if Labkit::Correlation::CorrelationId.current_id
+        metadata['x-gitlab-correlation-id'] = Labkit::Correlation::CorrelationId.current_id
+      end
+
       metadata['gitaly-session-id'] = session_id
       # Lets gitway route RPCs that name no repository, like ServerService.
       metadata['gitaly-storage'] = storage.to_s
@@ -827,7 +845,7 @@ module Gitlab
 
       return unless detailed_error.present?
 
-      prefix = %r{type\.googleapis\.com\/gitaly\.(?<error_type>.+)}
+      prefix = %r{type\.googleapis\.com/gitaly\.(?<error_type>.+)}
       error_type = prefix.match(detailed_error.type_url)[:error_type]
 
       Gitaly.const_get(error_type, false).decode(detailed_error.value)

@@ -10,7 +10,10 @@ RSpec.describe MergeRequests::ProcessScheduledMergeWorker, :sidekiq_inline, feat
   let_it_be(:user) { create(:user) }
 
   let!(:scheduled_mr) do
-    create(:merge_request, :unique_branches, author: user, merge_user: user, auto_merge_enabled: true).tap do |mr|
+    create(
+      :merge_request, :skip_diff_creation, :unique_branches,
+      author: user, merge_user: user, auto_merge_enabled: true
+    ).tap do |mr|
       create(:merge_request_merge_schedule, merge_request: mr, merge_after: 1.minute.ago)
     end
   end
@@ -26,19 +29,28 @@ RSpec.describe MergeRequests::ProcessScheduledMergeWorker, :sidekiq_inline, feat
 
   context 'with merge_before filter' do
     let!(:mr_with_elapsed_merge_before) do
-      create(:merge_request, :unique_branches, author: user, merge_user: user, auto_merge_enabled: true).tap do |mr|
+      create(
+        :merge_request, :skip_diff_creation, :unique_branches,
+        author: user, merge_user: user, auto_merge_enabled: true
+      ).tap do |mr|
         create(:merge_request_merge_schedule, merge_request: mr, merge_after: 2.minutes.ago, merge_before: 1.minute.ago)
       end
     end
 
     let!(:mr_with_nil_merge_before) do
-      create(:merge_request, :unique_branches, author: user, merge_user: user, auto_merge_enabled: true).tap do |mr|
+      create(
+        :merge_request, :skip_diff_creation, :unique_branches,
+        author: user, merge_user: user, auto_merge_enabled: true
+      ).tap do |mr|
         create(:merge_request_merge_schedule, merge_request: mr, merge_after: 1.minute.ago, merge_before: nil)
       end
     end
 
     let!(:mr_within_merge_window) do
-      create(:merge_request, :unique_branches, author: user, merge_user: user, auto_merge_enabled: true).tap do |mr|
+      create(
+        :merge_request, :skip_diff_creation, :unique_branches,
+        author: user, merge_user: user, auto_merge_enabled: true
+      ).tap do |mr|
         create(
           :merge_request_merge_schedule,
           merge_request: mr,
@@ -79,7 +91,10 @@ RSpec.describe MergeRequests::ProcessScheduledMergeWorker, :sidekiq_inline, feat
     end
 
     let!(:other_scheduled_mr) do
-      create(:merge_request, :unique_branches, author: user, merge_user: user, auto_merge_enabled: true).tap do |mr|
+      create(
+        :merge_request, :skip_diff_creation, :unique_branches,
+        author: user, merge_user: user, auto_merge_enabled: true
+      ).tap do |mr|
         create(:merge_request_merge_schedule, merge_request: mr, merge_after: 1.minute.ago)
       end
     end

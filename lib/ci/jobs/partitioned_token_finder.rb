@@ -38,11 +38,9 @@ module Ci
       end
 
       def known_non_job_token?
-        known_non_job_token_types.any? { |type| type.prefix?(token) }
-      end
+        token_type = ::Authn::AgnosticTokenIdentifier.token_type(token)
 
-      def known_non_job_token_types
-        ::Authn::AgnosticTokenIdentifier.token_types - [::Authn::Tokens::CiJobToken]
+        token_type.present? && token_type != ::Authn::Tokens::CiJobToken
       end
     end
   end

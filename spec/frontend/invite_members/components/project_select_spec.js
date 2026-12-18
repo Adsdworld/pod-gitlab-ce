@@ -93,21 +93,29 @@ describe('ProjectSelect', () => {
       });
     });
 
-    it('displays the empty message when the API results are empty', async () => {
-      resolveApiRequest({ data: [] });
-      await waitForPromises();
+    describe('when the API results are empty', () => {
+      beforeEach(async () => {
+        resolveApiRequest({ data: [] });
+        await waitForPromises();
+      });
 
-      expect(findGlCollapsibleListbox().text()).toBe('No matching results');
+      it('displays the empty message', () => {
+        expect(findGlCollapsibleListbox().text()).toBe('No matching results');
+      });
     });
 
-    it('displays the error message when the fetch fails', async () => {
-      rejectApiRequest();
-      await waitForPromises();
+    describe('when the fetch fails', () => {
+      beforeEach(async () => {
+        rejectApiRequest();
+        await waitForPromises();
+      });
 
-      // To be displayed in GlCollapsibleListbox once we implement
-      // https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/issues/2591
-      // https://gitlab.com/gitlab-org/gitlab/-/issues/389974
-      expect(findGlCollapsibleListbox().text()).toBe('No matching results');
+      it('displays the error message', () => {
+        // To be displayed in GlCollapsibleListbox once we implement
+        // https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/issues/2591
+        // https://gitlab.com/gitlab-org/gitlab/-/issues/389974
+        expect(findGlCollapsibleListbox().text()).toBe('No matching results');
+      });
     });
   });
 });

@@ -1,6 +1,7 @@
 import VueApollo from 'vue-apollo';
 import Vue, { nextTick } from 'vue';
 import { GlSprintf } from '@gitlab/ui';
+import { visitUrlWithAlerts } from '@gitlab/frontend-utils';
 
 import organizationUpdateResponse from 'test_fixtures/graphql/organizations/organization_update.mutation.graphql.json';
 import organizationUpdateResponseWithErrors from 'test_fixtures/graphql/organizations/organization_update.mutation.graphql_with_errors.json';
@@ -18,15 +19,14 @@ import FormErrorsAlert from '~/organizations/shared/components/errors_alert.vue'
 import HelpPageLink from '~/vue_shared/components/help_page_link/help_page_link.vue';
 import organizationUpdateMutation from '~/organizations/settings/general/graphql/mutations/organization_update.mutation.graphql';
 import { createAlert } from '~/alert';
-import { visitUrlWithAlerts } from '~/lib/utils/url_utility';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import { useMockLocationHelper } from 'helpers/mock_window_location_helper';
 
 Vue.use(VueApollo);
 jest.mock('~/alert');
-jest.mock('~/lib/utils/url_utility', () => ({
-  ...jest.requireActual('~/lib/utils/url_utility'),
+jest.mock('@gitlab/frontend-utils', () => ({
+  ...jest.requireActual('@gitlab/frontend-utils'),
   visitUrlWithAlerts: jest.fn(),
 }));
 

@@ -33,6 +33,26 @@ RSpec.describe OmniAuth::Strategies::CellsAwareOpenidConnect, feature_category: 
       expect(headers['Set-Cookie']).to match(/samesite=lax/i)
       expect(headers['Set-Cookie']).to match(/httponly/i)
     end
+
+    context 'with an iam_ provider' do
+      let(:strategy) { described_class.new(app, name: 'iam_github', issuer: 'https://provider.example.com') }
+
+      it 'refuses the request while iam_federated_login is disabled' do
+        stub_feature_flags(iam_federated_login: false)
+        allow(strategy).to receive(:fail!).and_return(failure_response)
+
+        expect(strategy.request_phase).to eq(failure_response)
+        expect(strategy).to have_received(:fail!).with(described_class::SIGNIN_DISABLED_ERROR)
+      end
+
+      it 'starts the request while iam_federated_login is enabled' do
+        stub_feature_flags(iam_federated_login: true)
+
+        _, headers, _ = strategy.request_phase
+
+        expect(headers['Set-Cookie']).to include("omniauth_oauth_state=#{state_value}")
+      end
+    end
   end
 
   describe '#callback_phase' do
@@ -53,6 +73,26 @@ RSpec.describe OmniAuth::Strategies::CellsAwareOpenidConnect, feature_category: 
         strategy.callback_phase
 
         expect(strategy.instance_variable_get(:@pending_cookie_clear)).to be(true)
+      end
+    end
+
+    context 'with an iam_ provider' do
+      let(:strategy) { described_class.new(app, name: 'iam_github', issuer: 'https://provider.example.com') }
+      let(:env) { build_env(cookie: state_value, state_param: state_value) }
+
+      before do
+        allow(strategy).to receive_messages(env: env, request: Rack::Request.new(env))
+        allow(strategy).to receive(:fail!).and_return(failure_response)
+      end
+
+      it 'refuses the callback while iam_federated_login is disabled' do
+        stub_feature_flags(iam_federated_login: false)
+
+        status, headers, _ = strategy.callback_phase
+
+        expect(status).to eq(302)
+        expect(headers['Set-Cookie']).to match(/omniauth_oauth_state=.*max-age=0/i)
+        expect(strategy).to have_received(:fail!).with(described_class::SIGNIN_DISABLED_ERROR)
       end
     end
 
@@ -174,6 +214,102 @@ RSpec.describe OmniAuth::Strategies::CellsAwareOpenidConnect, feature_category: 
       expect(user_info.sub).to eq('12345')
       expect(user_info.email).to eq('user@example.com')
       expect(user_info.name).to eq('Test User')
+    end
+  end
+
+  describe '#uid' do
+    subject(:strategy_instance) { described_class.new({}, name: 'iam_github', **options) }
+
+    let(:options) { {} }
+    let(:payload) { { sub: '999', provider: 'github', provider_uid: '12345' } }
+
+    before do
+      allow(strategy_instance).to receive(:decode_id_token).and_return(
+        instance_double(OpenIDConnect::ResponseObject::IdToken, raw_attributes: payload)
+      )
+      allow(strategy_instance).to receive_message_chain(:access_token, :id_token).and_return('token')
+    end
+
+    it 'reads the provider user ID from the provider_uid claim' do
+      expect(strategy_instance.uid).to eq('12345')
+    end
+
+    context 'when the provider config sets another uid_field' do
+      let(:options) { { uid_field: 'email' } }
+      let(:payload) { { sub: '999', provider: 'github', provider_uid: '12345', email: 'user@example.com' } }
+
+      it 'still reads the provider_uid claim' do
+        expect(strategy_instance.uid).to eq('12345')
+      end
+    end
+
+    context 'when the ID token is from a GitLab login through IAM' do
+      let(:payload) { { sub: '12345' } }
+
+      it 'fails the sign-in' do
+        expect { strategy_instance.uid }.to raise_error(described_class::CallbackError) do |error|
+          expect(error.error).to eq(described_class::PROVIDER_MISMATCH_ERROR)
+        end
+      end
+    end
+
+    context 'when the ID token is from another provider' do
+      let(:payload) { { sub: '12345', provider: 'google_oauth2', provider_uid: '12345' } }
+
+      it 'fails the sign-in' do
+        expect { strategy_instance.uid }.to raise_error(described_class::CallbackError) do |error|
+          expect(error.error).to eq(described_class::PROVIDER_MISMATCH_ERROR)
+        end
+      end
+    end
+
+    context 'when the provider_uid claim is missing or blank' do
+      where(:payload) do
+        [
+          [{ sub: '12345', provider: 'github' }],
+          [{ sub: '12345', provider: 'github', provider_uid: '' }]
+        ]
+      end
+
+      with_them do
+        it 'does not fall back to the subject' do
+          expect { strategy_instance.uid }.to raise_error(described_class::CallbackError) do |error|
+            expect(error.error).to eq(described_class::MISSING_UID_ERROR)
+          end
+        end
+      end
+    end
+  end
+
+  describe '#callback_phase with the id_token response type' do
+    let(:strategy) do
+      described_class.new(app, name: 'iam_github', issuer: 'https://provider.example.com', response_type: 'id_token',
+        client_options: { identifier: 'client-id', redirect_uri: 'https://gitlab.example.com/callback' })
+    end
+
+    let(:env) do
+      build_env(cookie: state_value, state_param: state_value).tap do |env|
+        env['QUERY_STRING'] += '&id_token=token'
+      end
+    end
+
+    before do
+      stub_feature_flags(iam_federated_login: true)
+      allow(strategy).to receive_messages(
+        env: env,
+        request: Rack::Request.new(env),
+        session: { 'omniauth.state' => state_value },
+        verify_id_token!: nil,
+        discover!: nil,
+        fail!: failure_response
+      )
+    end
+
+    it 'refuses the response type, whose uid the gem takes from the subject' do
+      strategy.callback_phase
+
+      expect(strategy).to have_received(:fail!)
+        .with(described_class::UNSUPPORTED_RESPONSE_TYPE_ERROR, instance_of(described_class::CallbackError))
     end
   end
 end

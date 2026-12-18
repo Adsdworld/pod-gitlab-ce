@@ -20,7 +20,8 @@ module Gitlab
       Subscriptions::OrganizationsSubscriptions,
       Subscriptions::PagesSubscriptions,
       Subscriptions::WorkItemsSubscriptions,
-      Subscriptions::FeatureSubscriptions
+      Subscriptions::FeatureSubscriptions,
+      Subscriptions::AuthzSubscriptions
     ].freeze
 
     class << self

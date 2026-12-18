@@ -36,6 +36,67 @@ RSpec.describe UploadsController, feature_category: :groups_and_projects do
 
   let!(:user) { create(:user, avatar: fixture_file_upload("spec/fixtures/dk.png", "image/png")) }
 
+  describe '#feature_category' do
+    using RSpec::Parameterized::TableSyntax
+
+    where(:model, :category) do
+      'user'                              | 'user_profile'
+      'achievements/achievement'          | 'user_profile'
+      'personal_snippet'                  | 'source_code_management'
+      nil                                 | 'source_code_management'
+      'abuse_report'                      | 'insider_threat'
+      'alert_management_metric_image'     | 'incident_management'
+      'appearance'                        | 'navigation'
+      'organizations/organization_detail' | 'organization'
+      'project'                           | 'groups_and_projects'
+      'group'                             | 'groups_and_projects'
+      'projects/topic'                    | 'groups_and_projects'
+      'note'                              | 'groups_and_projects'
+    end
+
+    with_them do
+      it 'returns the category for the upload model' do
+        allow(controller).to receive(:params).and_return(ActionController::Parameters.new(model: model))
+
+        expect(controller.feature_category).to eq(category)
+      end
+    end
+
+    context 'when requesting an upload' do
+      let_it_be(:project) { create(:project, :public, avatar: fixture_file_upload('spec/fixtures/dk.png', 'image/png')) }
+      let_it_be(:snippet) { create(:personal_snippet, :public) }
+      let_it_be(:snippet_upload) do
+        create(:upload, :personal_snippet_upload, :with_file, model: snippet, filename: 'rails_sample.jpg')
+      end
+
+      subject(:context_category) do
+        get :show, params: params
+
+        ::Gitlab::ApplicationContext.current_context_attribute(:feature_category)
+      end
+
+      context 'with a user avatar' do
+        let(:params) { { model: 'user', mounted_as: 'avatar', id: user.id, filename: 'dk.png' } }
+
+        it { is_expected.to eq('user_profile') }
+      end
+
+      context 'with a personal snippet upload' do
+        let(:params) do
+          { model: 'personal_snippet', id: snippet.id, secret: snippet_upload.secret, filename: 'rails_sample.jpg' }
+        end
+
+        it { is_expected.to eq('source_code_management') }
+      end
+
+      context 'with a project avatar' do
+        let(:params) { { model: 'project', mounted_as: 'avatar', id: project.id, filename: 'dk.png' } }
+
+        it { is_expected.to eq('groups_and_projects') }
+      end
+    end
+  end
+
   describe 'POST #authorize' do
     it_behaves_like 'handle uploads authorize' do
       let(:uploader_class) { PersonalFileUploader }

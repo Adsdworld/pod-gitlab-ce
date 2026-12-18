@@ -4,7 +4,7 @@ require 'fast_spec_helper'
 require 'support/shared_examples/lib/gitlab/memory/watchdog/monitor_result_shared_examples'
 require 'prometheus/client'
 
-RSpec.describe Gitlab::Memory::Watchdog::Monitor::HeapFragmentation do
+RSpec.describe Gitlab::Memory::Watchdog::Monitor::HeapFragmentation, feature_category: :durability_metrics do
   let(:heap_frag_limit_gauge) { instance_double(::Prometheus::Client::Gauge) }
   let(:max_heap_fragmentation) { 0.2 }
   let(:fragmentation) { 0.3 }

@@ -114,7 +114,7 @@ RSpec.describe Projects::Alerting::NotificationsController, feature_category: :i
       context 'with bearer token' do
         context 'when set' do
           before do
-            request.headers.merge(build_token_auth_header('some token'))
+            request.headers.merge!(build_token_auth_header('some token'))
           end
 
           it_behaves_like 'a working token'
@@ -123,7 +123,7 @@ RSpec.describe Projects::Alerting::NotificationsController, feature_category: :i
 
       context 'with basic auth token' do
         before do
-          request.headers.merge basic_auth_header(nil, 'some token')
+          request.headers.merge! basic_auth_header(nil, 'some token')
         end
 
         it_behaves_like 'a working token'

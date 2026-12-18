@@ -1,3 +1,4 @@
+# @feature_category: pipeline_composition
 query getBlobContent($projectPath: ID!, $path: String!, $ref: String) {
   project(fullPath: $projectPath) {
     id

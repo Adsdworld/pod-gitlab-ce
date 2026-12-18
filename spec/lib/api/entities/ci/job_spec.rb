@@ -6,7 +6,7 @@ RSpec.describe API::Entities::Ci::Job, feature_category: :continuous_integration
   let_it_be(:user) { create(:user) }
   let_it_be(:pipeline) { create(:ci_pipeline, user: user) }
   let_it_be(:runner) { create(:ci_runner) }
-  let_it_be(:runner_manager) { create(:ci_runner_machine) }
+  let_it_be(:runner_manager) { create(:ci_runner_manager) }
   let_it_be(:job) { create(:ci_build, pipeline: pipeline, runner_manager: runner_manager) }
 
   let(:entity) { described_class.new(job) }

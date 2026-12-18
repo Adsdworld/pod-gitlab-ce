@@ -9,7 +9,9 @@ module API
       end
 
       def validate_file!
-        render_api_error!({ error: _('You need to upload a GitLab project export archive (ending in .gz).') }, 422) unless file_is_valid?
+        return if file_is_valid?
+
+        render_api_error!({ error: _('You need to upload a GitLab project export archive (ending in .gz).') }, 422)
       end
     end
   end

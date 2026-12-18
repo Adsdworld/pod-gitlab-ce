@@ -1,5 +1,7 @@
-import { shallowMount } from '@vue/test-utils';
+import { GlCollapsibleListbox } from '@gitlab/ui';
+import { mount, shallowMount } from '@vue/test-utils';
 import { nextTick } from 'vue';
+import waitForPromises from 'helpers/wait_for_promises';
 import ListboxInput from '~/vue_shared/components/listbox_input/listbox_input.vue';
 import NotificationEmailListboxInput from '~/notifications/components/notification_email_listbox_input.vue';
 
@@ -78,6 +80,29 @@ describe('NotificationEmailListboxInput', () => {
       await nextTick();
 
       expect(form.submit).toHaveBeenCalled();
+    });
+  });
+
+  describe('when an email is selected', () => {
+    it('submits the form with the selected email', async () => {
+      const form = document.createElement('form');
+      const root = document.createElement('div');
+      form.appendChild(root);
+      wrapper = mount(NotificationEmailListboxInput, {
+        provide: { label, name, emails, emptyValueText, value: '', disabled, placement },
+        attachTo: root,
+      });
+      // Let the mount flush settle, or `$nextTick` hides the stale hidden input.
+      await waitForPromises();
+      let submittedValue;
+      jest.spyOn(form, 'submit').mockImplementation(() => {
+        submittedValue = new FormData(form).get(name);
+      });
+
+      wrapper.findComponent(GlCollapsibleListbox).vm.$emit('select', emails[0]);
+      await waitForPromises();
+
+      expect(submittedValue).toBe('test@gitlab.com');
     });
   });
 });

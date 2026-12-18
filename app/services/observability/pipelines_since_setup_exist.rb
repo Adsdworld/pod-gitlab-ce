@@ -8,13 +8,13 @@ module Observability
     MAX_PROJECTS = 10_000
 
     # namespace - a Group or personal (user) Namespace.
-    def initialize(namespace)
+    def initialize(namespace, setting)
       @namespace = namespace
+      @setting = setting
     end
 
     def execute
-      setting = @namespace.observability_group_o11y_setting
-      return false unless setting
+      return false unless @setting
 
       project_ids = active_project_ids
       return false if project_ids.empty?
@@ -23,8 +23,8 @@ module Observability
         .for_project(project_ids)
         .ci_sources
         .for_status(%i[success failed])
-        .created_after(setting.created_at)
-        .finished_after(setting.created_at)
+        .created_after(@setting.created_at)
+        .finished_after(@setting.created_at)
         .exists?
     end
 

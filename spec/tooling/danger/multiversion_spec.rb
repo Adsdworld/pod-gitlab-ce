@@ -42,6 +42,7 @@ RSpec.describe Tooling::Danger::Multiversion, feature_category: :shared do
         %w[doc/api/graphql/reference/_index.md] | %w[]
         %w[app/assets/javascripts/graphql_shared/possible_types.json] | %w[]
         %w[app/models/users/callout.rb doc/api/graphql/reference/_index.md] | %w[]
+        %w[domains/cd/app/graphql/queries/foo.query.graphql] | %w[]
       end
 
       with_them do
@@ -70,6 +71,8 @@ RSpec.describe Tooling::Danger::Multiversion, feature_category: :shared do
         %w[app/models/users/callout.rb doc/api/graphql/reference/_index.md app/assets/foo.vue] | %w[]
         %w[app/assets/helloworld.vue app/assets/javascripts/graphql_shared/possible_types.json] | %w[]
         %w[app/assets/helloworld.vue] | %w[doc/api/graphql/reference/_index.md]
+        %w[domains/cd/app/assets/helloworld.vue] | %w[domains/cd/app/graphql/type.rb]
+        %w[domains/cd/ee/app/graphql/queries/foo.query.graphql] | %w[domains/cd/ee/app/graphql/types/foo_type.rb]
       end
 
       with_them do

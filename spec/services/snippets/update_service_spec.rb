@@ -248,18 +248,18 @@ RSpec.describe Snippets::UpdateService, feature_category: :source_code_managemen
         let(:option_keys) { options.stringify_keys.keys }
 
         it 'rolls back any snippet modifications' do
-          orig_attrs = snippet.attributes.select { |k, v| k.in?(option_keys) }
+          orig_attrs = snippet.attributes.select { |k, _v| k.in?(option_keys) }
 
           subject
 
-          persisted_attrs = snippet.reload.attributes.select { |k, v| k.in?(option_keys) }
+          persisted_attrs = snippet.reload.attributes.select { |k, _v| k.in?(option_keys) }
           expect(orig_attrs).to eq persisted_attrs
         end
 
         it 'keeps any snippet modifications' do
           subject
 
-          instance_attrs = snippet.attributes.select { |k, v| k.in?(option_keys) }
+          instance_attrs = snippet.attributes.select { |k, _v| k.in?(option_keys) }
           expect(options.stringify_keys).to eq instance_attrs
         end
       end
@@ -268,7 +268,7 @@ RSpec.describe Snippets::UpdateService, feature_category: :source_code_managemen
     shared_examples 'updates repository content' do
       it 'commit the files to the repository' do
         blob = snippet.blobs.first
-        options[:file_name] = blob.path + '_new'
+        options[:file_name] = "#{blob.path}_new"
 
         expect(blob.data).not_to eq(options[:content])
 

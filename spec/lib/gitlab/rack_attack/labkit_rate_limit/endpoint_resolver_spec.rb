@@ -5,8 +5,8 @@ require 'spec_helper'
 RSpec.describe Gitlab::RackAttack::LabkitRateLimit::EndpointResolver, feature_category: :rate_limiting do
   using RSpec::Parameterized::TableSyntax
 
-  describe '#endpoint_id' do
-    subject(:endpoint_id) { described_class.instance.endpoint_id(env) }
+  describe 'endpoint_id from #resolve' do
+    subject(:endpoint_id) { described_class.instance.resolve(env).first }
 
     let(:env) { Rack::MockRequest.env_for(path, method: method) }
 
@@ -35,7 +35,14 @@ RSpec.describe Gitlab::RackAttack::LabkitRateLimit::EndpointResolver, feature_ca
     end
 
     context 'when the route needs a database constraint to resolve' do
-      where(path: %w[/gitlab-org/gitlab /gitlab-org/gitlab/-/issues /groups/gitlab-org/-/issues])
+      # The last one is ambiguous: a container whose route path carries the
+      # organization prefix, or the legacy scoped URL of `gitlab-org/gitlab.git`.
+      where(path: %w[
+        /gitlab-org/gitlab
+        /gitlab-org/gitlab/-/issues
+        /groups/gitlab-org/-/issues
+        /o/my-org/gitlab-org/gitlab.git/info/refs
+      ])
 
       with_them do
         let(:method) { 'GET' }
@@ -104,7 +111,7 @@ RSpec.describe Gitlab::RackAttack::LabkitRateLimit::EndpointResolver, feature_ca
       env = Rack::MockRequest.env_for('/api/v4/projects')
       original = env.dup
 
-      described_class.instance.endpoint_id(env)
+      described_class.instance.resolve(env)
 
       expect(env).to eq(original)
     end
@@ -122,9 +129,36 @@ RSpec.describe Gitlab::RackAttack::LabkitRateLimit::EndpointResolver, feature_ca
           candidate.request_method == route.request_method && candidate.pattern.match?(path)
         end
 
-        expect(described_class.instance.endpoint_id(Rack::MockRequest.env_for(path, method: route.request_method)))
+        expect(described_class.instance.resolve(Rack::MockRequest.env_for(path, method: route.request_method)).first)
           .to eq(API::Base.endpoint_id_for_route(served)), "#{route.request_method} #{path}"
       end
+    end
+  end
+
+  describe '#resolve' do
+    subject { described_class.instance.resolve(Rack::MockRequest.env_for(path, method: method)) }
+
+    where(:method, :path, :endpoint_id, :feature_category) do
+      'GET'  | '/api/v4/projects' | 'GET /api/:version/projects'  | 'groups_and_projects'
+      'HEAD' | '/api/v4/projects' | 'HEAD /api/:version/projects' | 'groups_and_projects'
+      'GET'  | '/users/sign_in'   | 'SessionsController#new'      | 'system_access'
+      'GET'  | '/admin/sidekiq'   | nil                           | nil
+      'GET'  | '/-/liveness'      | 'HealthController#liveness'   | nil
+    end
+
+    with_them do
+      it { is_expected.to eq([endpoint_id, feature_category]) }
+    end
+
+    context 'when the Grape endpoint declares no feature category' do
+      let(:method) { 'GET' }
+      let(:path) { '/api/v4/projects' }
+
+      before do
+        allow(API::Projects).to receive(:feature_category_for_app).and_return(nil)
+      end
+
+      it { is_expected.to eq(['GET /api/:version/projects', nil]) }
     end
   end
 end

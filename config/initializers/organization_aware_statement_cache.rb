@@ -1,10 +1,11 @@
 # frozen_string_literal: true
 
-# rubocop:disable Gitlab/AvoidCurrentOrganization -- we need it for the StatementCache
 module OrganizationAwareStatementCache
   def cached_find_by_statement(connection, key, &block)
-    cache_key = if ::Current.organization_assigned && ::Current.organization
-                  [key, ::Current.organization.id]
+    # The organization filter is baked into the cached statement, so an entry is
+    # only reusable while isolation stays enabled for the same organization.
+    cache_key = if ::Gitlab::Organizations::Isolation.enabled?
+                  [key, ::Gitlab::Organizations::Isolation.isolated_organization.id]
                 else
                   key
                 end
@@ -15,7 +16,6 @@ module OrganizationAwareStatementCache
     # rubocop:enable Gitlab/ModuleWithInstanceVariables
   end
 end
-# rubocop:enable Gitlab/AvoidCurrentOrganization
 
 ActiveSupport.on_load(:active_record) do
   ActiveRecord::Core::ClassMethods.prepend(::OrganizationAwareStatementCache)

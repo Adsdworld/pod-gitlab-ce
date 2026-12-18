@@ -9,7 +9,7 @@ RSpec.describe Packages::Nuget::OdataPackageEntryService, feature_category: :pac
   let_it_be(:params) { { package_name: 'dummy', package_version: '1.0.0' } }
   let(:doc) { Nokogiri::XML(subject.payload) }
 
-  subject { described_class.new(project, params).execute }
+  subject(:entry_result) { described_class.new(project, params).execute }
 
   describe '#execute' do
     shared_examples 'returning a package entry with the correct attributes' do |pkg_version = ''|
@@ -28,7 +28,7 @@ RSpec.describe Packages::Nuget::OdataPackageEntryService, feature_category: :pac
 
     context 'when package_version is present' do
       it 'returns a success ServiceResponse' do
-        expect(subject).to be_success
+        expect(entry_result).to be_success
       end
 
       it_behaves_like 'returning a package entry with the correct attributes', '1.0.0'
@@ -38,7 +38,7 @@ RSpec.describe Packages::Nuget::OdataPackageEntryService, feature_category: :pac
       let(:params) { { package_name: 'dummy', package_version: nil } }
 
       it 'returns a success ServiceResponse' do
-        expect(subject).to be_success
+        expect(entry_result).to be_success
       end
 
       it_behaves_like 'returning a package entry with the correct attributes'

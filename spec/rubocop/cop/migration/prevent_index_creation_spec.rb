@@ -12,7 +12,7 @@ RSpec.describe RuboCop::Cop::Migration::PreventIndexCreation, feature_category: 
 
   context 'when in migration' do
     before do
-      allow(cop).to receive(:in_migration?).and_return(true)
+      allow(cop).to receive_messages(in_migration?: true, time_enforced?: true)
     end
 
     let(:offense) { "Adding new index to certain tables is forbidden. [...]" }
@@ -220,6 +220,20 @@ RSpec.describe RuboCop::Cop::Migration::PreventIndexCreation, feature_category: 
   context 'when outside of migration' do
     it 'does not register an offense' do
       expect_no_offenses('def change; add_index :table, :column; end')
+    end
+  end
+
+  context 'when the migration is older than EnforcedSince' do
+    before do
+      allow(cop).to receive_messages(in_migration?: true, time_enforced?: false)
+    end
+
+    it 'does not register an offense' do
+      expect_no_offenses(<<~RUBY)
+        def change
+          add_index :users, :protected
+        end
+      RUBY
     end
   end
 end

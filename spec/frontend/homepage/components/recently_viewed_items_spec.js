@@ -146,11 +146,11 @@ describe('RecentlyViewedItems', () => {
       await waitForPromises();
     });
 
-    it('shows error message when query fails', () => {
+    it('shows error message', () => {
       expect(findErrorMessage().exists()).toBe(true);
     });
 
-    it('captures error with Sentry when query fails', () => {
+    it('captures error with Sentry', () => {
       expect(Sentry.captureException).toHaveBeenCalledWith(expect.any(Error));
     });
 
@@ -164,22 +164,25 @@ describe('RecentlyViewedItems', () => {
   });
 
   describe('empty state', () => {
-    it('shows empty state when there are no items', async () => {
-      const emptyResponse = {
-        data: {
-          currentUser: {
-            id: 123,
-            recentlyViewedItems: [],
+    describe('when there are no items', () => {
+      beforeEach(async () => {
+        const emptyResponse = {
+          data: {
+            currentUser: {
+              id: 123,
+              recentlyViewedItems: [],
+            },
           },
-        },
-      };
+        };
+        const emptyQueryHandler = jest.fn().mockResolvedValue(emptyResponse);
+        createComponent({ recentlyViewedHandler: emptyQueryHandler });
+        await waitForPromises();
+      });
 
-      const emptyQueryHandler = jest.fn().mockResolvedValue(emptyResponse);
-      createComponent({ recentlyViewedHandler: emptyQueryHandler });
-      await waitForPromises();
-
-      expect(findEmptyState().exists()).toBe(true);
-      expect(findItemsList().exists()).toBe(false);
+      it('shows empty state', () => {
+        expect(findEmptyState().exists()).toBe(true);
+        expect(findItemsList().exists()).toBe(false);
+      });
     });
 
     describe('when the query resolves without a current user', () => {
@@ -206,11 +209,15 @@ describe('RecentlyViewedItems', () => {
       expect(recentlyViewedQuerySuccessHandler).toHaveBeenCalled();
     });
 
-    it('updates component data when query resolves', async () => {
-      createComponent();
-      await waitForPromises();
+    describe('when query resolves', () => {
+      beforeEach(async () => {
+        createComponent();
+        await waitForPromises();
+      });
 
-      expect(findItemLinks()).toHaveLength(5);
+      it('updates component data', () => {
+        expect(findItemLinks()).toHaveLength(5);
+      });
     });
   });
 
@@ -333,17 +340,21 @@ describe('RecentlyViewedItems', () => {
         expect(findItemIcons().at(0).props('name')).toBe('bug');
       });
 
-      it('falls back to the question icon when the type has no icon name', async () => {
-        createComponent({
-          recentlyViewedHandler: createWorkItemHandler({
-            id: 'gid://gitlab/WorkItems::Type/100',
-            name: 'Bug Report',
-            iconName: null,
-          }),
+      describe('when the type has no icon name', () => {
+        beforeEach(async () => {
+          createComponent({
+            recentlyViewedHandler: createWorkItemHandler({
+              id: 'gid://gitlab/WorkItems::Type/100',
+              name: 'Bug Report',
+              iconName: null,
+            }),
+          });
+          await waitForPromises();
         });
-        await waitForPromises();
 
-        expect(findItemIcons().at(0).props('name')).toBe('question');
+        it('falls back to the question icon', () => {
+          expect(findItemIcons().at(0).props('name')).toBe('question');
+        });
       });
     });
 

@@ -10,59 +10,50 @@ RSpec.describe ResourceLabelEventPolicy, feature_category: :team_planning do
   let_it_be(:label) { create(:label, project: project) }
   let_it_be(:private_label) { create(:label, project: private_project) }
 
-  describe '#read_resource_label_event' do
-    context 'with non-member user' do
-      it 'does not allow to read event' do
-        event = build(:resource_label_event, issue: issue, label: label)
+  let(:permissions) { %i[read_label read_resource_label_event read_note] }
+  let(:event) { build(:resource_label_event, issue: issue, label: label) }
 
-        expect(permissions(user, event)).to be_disallowed(:read_resource_label_event)
-      end
-    end
+  subject { described_class.new(user, event) }
 
-    context 'with member user' do
-      before_all do
-        project.add_guest(user)
-      end
+  context 'with non-member user' do
+    it { expect_disallowed(*permissions) }
 
-      it 'allows to read event for accessible label' do
-        event = build(:resource_label_event, issue: issue, label: label)
+    context 'with a deleted label' do
+      let(:event) { build(:resource_label_event, issue: issue, label: nil) }
 
-        expect(permissions(user, event)).to be_allowed(:read_resource_label_event)
-      end
-
-      it 'does not allow to read event for not accessible label' do
-        event = build(:resource_label_event, issue: issue, label: private_label)
-
-        expect(permissions(user, event)).to be_disallowed(:read_resource_label_event)
-      end
+      it { expect_allowed(:read_label) }
+      it { expect_disallowed(:read_resource_label_event, :read_note) }
     end
   end
 
-  describe '#read_label' do
-    it 'allows to read deleted label' do
-      event = build(:resource_label_event, issue: issue, label: nil)
-
-      expect(permissions(user, event)).to be_allowed(:read_label)
+  context 'with member user' do
+    before_all do
+      project.add_guest(user)
     end
 
-    context 'when user is a guest of the project' do
-      before_all { project.add_guest(user) }
+    it { expect_allowed(*permissions) }
 
-      it 'allows to read accessible label' do
-        event = build(:resource_label_event, issue: issue, label: label)
+    context 'with a deleted label' do
+      let(:event) { build(:resource_label_event, issue: issue, label: nil) }
 
-        expect(permissions(user, event)).to be_allowed(:read_label)
-      end
+      it { expect_allowed(*permissions) }
     end
 
-    it 'does not allow to read not accessible label' do
-      event = build(:resource_label_event, issue: issue, label: private_label)
+    context 'with a not accessible label' do
+      let(:event) { build(:resource_label_event, issue: issue, label: private_label) }
 
-      expect(permissions(user, event)).to be_disallowed(:read_label)
+      it { expect_disallowed(*permissions) }
     end
   end
 
-  def permissions(user, issue)
-    described_class.new(user, issue)
+  context 'when the user can read the label but not the issue' do
+    let(:event) { build(:resource_label_event, issue: issue, label: private_label) }
+
+    before_all do
+      private_project.add_guest(user)
+    end
+
+    it { expect_allowed(:read_label) }
+    it { expect_disallowed(:read_resource_label_event, :read_note) }
   end
 end

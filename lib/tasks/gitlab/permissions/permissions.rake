@@ -10,12 +10,16 @@ namespace :gitlab do
       require_relative './assignable/validate_task'
       require_relative './routes/validate_task'
       require_relative './graphql/validate_task'
+      require_relative './routes/permission_match_task'
+      require_relative './graphql/permission_match_task'
       require_relative './graphql/docs_task'
 
       Tasks::Gitlab::Permissions::ValidateTask.new.run
       Tasks::Gitlab::Permissions::Assignable::ValidateTask.new.run
       Tasks::Gitlab::Permissions::Routes::ValidateTask.new.run
       Tasks::Gitlab::Permissions::Graphql::ValidateTask.new.run
+      Tasks::Gitlab::Permissions::Routes::PermissionMatchTask.new.run
+      Tasks::Gitlab::Permissions::Graphql::PermissionMatchTask.new.run
       Tasks::Gitlab::Permissions::Routes::DocsTask.new.check_docs
       Tasks::Gitlab::Permissions::Graphql::DocsTask.new.check_docs
     end

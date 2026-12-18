@@ -5,8 +5,14 @@ module Types
     class Package < BasePermissionType
       graphql_name 'PackagePermissions'
 
-      ability_field :destroy_package,
-        description: 'If `true`, the user can perform `destroy_package` on this resource'
+      # Keeps the public destroyPackage field; the permission behind it is delete_package.
+      permission_field :destroy_package,
+        resolver_method: :can_delete_package?,
+        description: 'If `true`, the user can perform `delete_package` on this resource'
+
+      def can_delete_package?
+        Ability.allowed?(context[:current_user], :delete_package, object)
+      end
     end
   end
 end

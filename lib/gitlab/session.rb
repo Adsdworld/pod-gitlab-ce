@@ -6,7 +6,7 @@ module Gitlab
 
     class << self
       def with_session(session)
-        old = self.current
+        old = current
         self.current = session
         yield
       ensure

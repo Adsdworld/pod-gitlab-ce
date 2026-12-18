@@ -90,10 +90,9 @@ export default {
 <template>
   <gl-link
     v-if="href"
-    v-gl-tooltip.viewport="{ placement: tooltipPlacement }"
+    v-gl-tooltip="{ placement: tooltipPlacement }"
     :href="href"
     :title="tooltipText"
-    :aria-label="tooltipText"
     @click="$emit('click', $event)"
   >
     <time :class="cssClass" :datetime="time"
@@ -105,7 +104,7 @@ export default {
   </gl-link>
   <time
     v-else
-    v-gl-tooltip.viewport="{ placement: tooltipPlacement }"
+    v-gl-tooltip="{ placement: tooltipPlacement }"
     tabindex="0"
     :class="cssClass"
     :title="tooltipText"

@@ -85,24 +85,28 @@ describe('RunnerToggleAssignButton', () => {
         expect(getTooltipValue()).toBe(tooltip);
       });
 
-      it('calls assign mutation when clicked', async () => {
-        findButton().vm.$emit('click');
-        await waitForPromises();
+      describe('when clicked', () => {
+        beforeEach(async () => {
+          findButton().vm.$emit('click');
+          await waitForPromises();
+        });
 
-        if (confirms) {
-          expect(confirmAction).toHaveBeenCalledTimes(1);
-          expect(confirmAction).toHaveBeenCalledWith(
-            expect.stringContaining('Are you sure you want to continue?'),
-            expect.objectContaining({ title: 'Unassign runner #1 (abc123)?' }),
-          );
-        } else {
-          expect(confirmAction).not.toHaveBeenCalled();
-        }
+        it('calls the mutation', () => {
+          if (confirms) {
+            expect(confirmAction).toHaveBeenCalledTimes(1);
+            expect(confirmAction).toHaveBeenCalledWith(
+              expect.stringContaining('Are you sure you want to continue?'),
+              expect.objectContaining({ title: 'Unassign runner #1 (abc123)?' }),
+            );
+          } else {
+            expect(confirmAction).not.toHaveBeenCalled();
+          }
 
-        expect(handler()).toHaveBeenCalledTimes(1);
-        expect(handler()).toHaveBeenCalledWith({
-          runnerId: mockRunner.id,
-          projectPath: projectFullPath,
+          expect(handler()).toHaveBeenCalledTimes(1);
+          expect(handler()).toHaveBeenCalledWith({
+            runnerId: mockRunner.id,
+            projectPath: projectFullPath,
+          });
         });
       });
 
@@ -169,13 +173,17 @@ describe('RunnerToggleAssignButton', () => {
       confirmAction.mockResolvedValue(false);
     });
 
-    it('does not call assign mutation when clicked', async () => {
-      findButton().vm.$emit('click');
+    describe('when clicked', () => {
+      beforeEach(async () => {
+        findButton().vm.$emit('click');
 
-      await waitForPromises();
+        await waitForPromises();
+      });
 
-      expect(unassignMutationHandler).not.toHaveBeenCalled();
-      expect(findButton().props('loading')).toBe(false);
+      it('does not call the unassign mutation', () => {
+        expect(unassignMutationHandler).not.toHaveBeenCalled();
+        expect(findButton().props('loading')).toBe(false);
+      });
     });
   });
 });

@@ -14,8 +14,8 @@ RSpec.describe 'Private Snippets', :js, feature_category: :source_code_managemen
   it 'private Snippet renders for creator' do
     visit snippet_path(private_snippet)
 
-    expect(page).to have_content(content)
-    expect(page).not_to have_css('.js-embed-btn')
-    expect(page).not_to have_css('.js-share-btn')
+    expect(page).to have_text(content)
+    expect(page).to have_no_css('.js-embed-btn')
+    expect(page).to have_no_css('.js-share-btn')
   end
 end

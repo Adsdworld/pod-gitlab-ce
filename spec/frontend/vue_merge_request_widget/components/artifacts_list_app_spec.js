@@ -40,7 +40,7 @@ describe('Merge Requests Artifacts list app', () => {
       propsData: {
         endpoint: FAKE_ENDPOINT,
       },
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

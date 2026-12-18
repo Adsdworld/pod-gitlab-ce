@@ -439,6 +439,7 @@ as they are designed to be standard identifications.
 | Deploy token                      | `gldt-`            |
 | Runner authentication token       | `glrt-` or `glrtr-` if created via registration token |
 | CI/CD Job token                   | `glcbt-`           |
+| Job-scoped runner token           | `gljsrt-`          |
 | Trigger token                     | `glptt-`           |
 | Feed token                        | `glft-`            |
 | Incoming mail token               | `glimt-`           |

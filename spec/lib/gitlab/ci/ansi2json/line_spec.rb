@@ -68,6 +68,32 @@ RSpec.describe Gitlab::Ci::Ansi2json::Line, feature_category: :continuous_integr
     end
   end
 
+  describe '#set_hyperlink_url' do
+    it 'sets the url on the current segment' do
+      expect { line.set_hyperlink_url('https://example.com') }
+        .to change { line.current_segment.url }.from(nil).to('https://example.com')
+    end
+
+    it 'does not affect previously flushed segments' do
+      line << 'text'
+
+      line.set_hyperlink_url('https://example.com')
+      line << ' link'
+
+      expect(line.to_h).to eq({ offset: 0, content: [{ text: 'text' }, { text: ' link', url: 'https://example.com' }] })
+    end
+  end
+
+  describe '#clear_hyperlink_url' do
+    it 'clears the url from the current segment' do
+      line << 'text'
+      line.set_hyperlink_url('https://example.com')
+
+      expect { line.clear_hyperlink_url }.to change { line.current_segment.url }
+        .from('https://example.com').to(nil)
+    end
+  end
+
   describe '#add_timestamp' do
     let(:timestamp) { '2024-05-14T11:19:19.899359Z' }
 

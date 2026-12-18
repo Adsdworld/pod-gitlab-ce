@@ -25,7 +25,7 @@ RSpec.describe 'Developer creates tag', :js, feature_category: :source_code_mana
 
       click_button 'Create tag'
 
-      expect(page).to have_content 'Tag name invalid. Tag names cannot have spaces in them.'
+      expect(page).to have_text 'Tag name invalid. Tag names cannot have spaces in them.'
     end
 
     it "doesn't allow to select invalid ref" do
@@ -37,7 +37,7 @@ RSpec.describe 'Developer creates tag', :js, feature_category: :source_code_mana
       page.within(ref_selector) do
         fill_in _('Search by Git revision'), with: ref_name
         wait_for_requests
-        expect(find('.gl-new-dropdown-inner')).not_to have_content(ref_name)
+        expect(find('.gl-new-dropdown-inner')).to have_no_text(ref_name)
       end
     end
 
@@ -47,7 +47,7 @@ RSpec.describe 'Developer creates tag', :js, feature_category: :source_code_mana
 
       click_button 'Create tag'
 
-      expect(page).to have_content 'Tag v1.1.0 already exists'
+      expect(page).to have_text 'Tag v1.1.0 already exists'
     end
 
     it 'with multiline message displays the message in a <pre> block' do
@@ -59,9 +59,9 @@ RSpec.describe 'Developer creates tag', :js, feature_category: :source_code_mana
 
       expect(page).to have_current_path(
         project_tag_path(project, 'v3.0'), ignore_query: true)
-      expect(page).to have_content 'v3.0'
+      expect(page).to have_text 'v3.0'
       page.within 'pre.wrap' do
-        expect(page).to have_content "Awesome tag message - hello - world"
+        expect(page).to have_text "Awesome tag message - hello - world"
       end
     end
 
@@ -70,9 +70,9 @@ RSpec.describe 'Developer creates tag', :js, feature_category: :source_code_mana
       page.within ref_row do
         ref_input = find('[name="ref"]', visible: false)
         expect(ref_input.value).to eq 'master'
-        expect(find('.gl-button-text')).to have_content 'master'
+        expect(find('.gl-button-text')).to have_text 'master'
         find('.ref-selector').click
-        expect(find('.gl-new-dropdown-inner')).to have_content 'spooky-stuff'
+        expect(find('.gl-new-dropdown-inner')).to have_text 'spooky-stuff'
       end
     end
   end

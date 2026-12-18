@@ -34,9 +34,7 @@ module ImportExport
         match_arrays(left_node, right_node, stats, location_stack, failures)
       else
         stats[:values] += 1
-        if left_node != right_node
-          failures << failure_message("Value mismatch", location_stack, left_node, right_node)
-        end
+        failures << failure_message("Value mismatch", location_stack, left_node, right_node) if left_node != right_node
       end
 
       failures
@@ -51,7 +49,7 @@ module ImportExport
         failures << failure_message("Hash keys mismatch", location_stack, left_keys, right_keys)
       end
 
-      left_node.keys.each do |key|
+      left_node.each_key do |key|
         location_stack << key
         match_recursively(left_node[key], right_node[key], stats, location_stack, failures)
         location_stack.pop

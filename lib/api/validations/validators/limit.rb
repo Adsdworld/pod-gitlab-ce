@@ -7,7 +7,9 @@ module API
         def validate_param!(attr_name, params)
           value = params[attr_name]
 
-          return if value.nil? || value.size <= @options
+          return if value.nil?
+          return unless value.respond_to?(:size)
+          return if value.size <= @options
 
           message = if value.is_a?(Array)
                       "#{@scope.full_name(attr_name)} must contain at most #{@options} items"

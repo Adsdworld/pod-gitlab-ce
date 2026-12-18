@@ -51,7 +51,7 @@ describe('Deployment target select', () => {
   });
 
   it('renders the correct label', () => {
-    expect(findFormGroup().attributes('label')).toBe('Project deployment target (optional)');
+    expect(findFormGroup().props('label')).toBe('Project deployment target (optional)');
   });
 
   it('renders a select with the disabled default option', () => {

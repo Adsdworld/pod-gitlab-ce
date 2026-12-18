@@ -1,5 +1,4 @@
 <script>
-import { s__ } from '~/locale';
 import CrudComponent from '~/vue_shared/components/crud_component.vue';
 import IntegrationsTable from './integrations_table.vue';
 
@@ -32,30 +31,24 @@ export default {
       );
     },
   },
-  i18n: {
-    activeTableEmptyText: s__("Integrations|You haven't activated any integrations yet."),
-    inactiveTableEmptyText: s__("Integrations|You've activated every integration 🎉"),
-    activeIntegrationsHeading: s__('Integrations|Active integrations'),
-    inactiveIntegrationsHeading: s__('Integrations|Add an integration'),
-  },
 };
 </script>
 
 <template>
   <div>
-    <crud-component :title="$options.i18n.activeIntegrationsHeading" class="gl-mb-5">
+    <crud-component :title="s__('Integrations|Active integrations')" class="gl-mb-5">
       <integrations-table
         :integrations="integrationsGrouped.active"
-        :empty-text="$options.i18n.activeTableEmptyText"
+        :empty-text="s__('Integrations|You haven\'t activated any integrations yet.')"
         show-updated-at
         data-testid="active-integrations-table"
       />
     </crud-component>
-    <crud-component :title="$options.i18n.inactiveIntegrationsHeading">
+    <crud-component :title="s__('Integrations|Add an integration')">
       <integrations-table
         inactive
         :integrations="integrationsGrouped.inactive"
-        :empty-text="$options.i18n.inactiveTableEmptyText"
+        :empty-text="s__('Integrations|You\'ve activated every integration 🎉')"
         data-testid="inactive-integrations-table"
       />
     </crud-component>

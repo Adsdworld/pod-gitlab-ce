@@ -41,6 +41,31 @@ RSpec.describe API::ProtectedTags, feature_category: :source_code_management do
         let(:boundary_object) { project }
         let(:request) { get api(route, personal_access_token: pat), params: { per_page: 100 } }
       end
+
+      context 'when read_protected_tag is denied' do
+        before do
+          allow(Ability).to receive(:allowed?).and_call_original
+          allow(Ability).to receive(:allowed?).with(user, :read_protected_tag, project).and_return(false)
+        end
+
+        it_behaves_like '403 response' do
+          let(:request) { get api(route, user) }
+        end
+      end
+
+      context 'when the repository feature is disabled' do
+        before do
+          project.project_feature.update!(
+            merge_requests_access_level: ProjectFeature::DISABLED,
+            builds_access_level: ProjectFeature::DISABLED,
+            repository_access_level: ProjectFeature::DISABLED
+          )
+        end
+
+        it_behaves_like '403 response' do
+          let(:request) { get api(route, user) }
+        end
+      end
     end
 
     context 'when authenticated as a guest' do
@@ -83,6 +108,31 @@ RSpec.describe API::ProtectedTags, feature_category: :source_code_management do
       end
 
       it_behaves_like 'protected tag'
+
+      context 'when read_protected_tag is denied' do
+        before do
+          allow(Ability).to receive(:allowed?).and_call_original
+          allow(Ability).to receive(:allowed?).with(user, :read_protected_tag, project).and_return(false)
+        end
+
+        it_behaves_like '403 response' do
+          let(:request) { get api(route, user) }
+        end
+      end
+
+      context 'when the repository feature is disabled' do
+        before do
+          project.project_feature.update!(
+            merge_requests_access_level: ProjectFeature::DISABLED,
+            builds_access_level: ProjectFeature::DISABLED,
+            repository_access_level: ProjectFeature::DISABLED
+          )
+        end
+
+        it_behaves_like '403 response' do
+          let(:request) { get api(route, user) }
+        end
+      end
 
       context 'when the Protected Tag contains a wildcard' do
         let(:protected_name) { 'feature*' }
@@ -144,6 +194,17 @@ RSpec.describe API::ProtectedTags, feature_category: :source_code_management do
     context 'when authenticated as a maintainer' do
       before do
         project.add_maintainer(user)
+      end
+
+      context 'when create_protected_tag is denied' do
+        before do
+          allow(Ability).to receive(:allowed?).and_call_original
+          allow(Ability).to receive(:allowed?).with(user, :create_protected_tag, project).and_return(false)
+        end
+
+        it_behaves_like '403 response' do
+          let(:request) { post api("/projects/#{project.id}/protected_tags", user), params: { name: tag_name } }
+        end
       end
 
       it 'protects a single tag with maintainers can create tags' do

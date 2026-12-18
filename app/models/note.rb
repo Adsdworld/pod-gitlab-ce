@@ -122,9 +122,7 @@ class Note < ApplicationRecord
   validate :ensure_confidentiality_discussion_compliance
 
   validate unless: [:for_commit?, :importing?, :skip_project_check?] do |note|
-    unless note.noteable.try(:project) == note.project
-      errors.add(:project, 'does not match noteable project')
-    end
+    errors.add(:project, 'does not match noteable project') unless note.noteable.try(:project) == note.project
   end
 
   validate :does_not_exceed_notes_limit?, on: :create, unless: [:system?, :importing?]
@@ -147,6 +145,7 @@ class Note < ApplicationRecord
   scope :authored_by, ->(user) { where(author: user) }
   scope :inc_note_diff_file, -> { includes(:note_diff_file) }
   scope :with_api_entity_associations, -> { preload(:note_diff_file, :author) }
+  scope :with_api_search_entity_associations, -> { preload(:author, :noteable) }
   scope :inc_relations_for_view, ->(noteable = nil) do
     relations = [
       { project: :group }, { author: :status }, :updated_by, :resolved_by,
@@ -249,9 +248,9 @@ class Note < ApplicationRecord
     # So instead we just pass over the string representations of the note and discussion IDs,
     # so that the subscriber can identify the discussion and the note.
     deleted_note_data = {
-      id: self.id,
+      id: id,
       model_name: self.class.name,
-      discussion_id: self.discussion_id,
+      discussion_id: discussion_id,
       last_discussion_note: discussion.notes == [self],
       noteable: noteable
     }
@@ -275,6 +274,12 @@ class Note < ApplicationRecord
 
     def parent_object_field
       :noteable
+    end
+
+    # @param type [String, nil] the note's STI type
+    # @return [Boolean] whether a note of this type can be internal
+    def internal_supported_for_type?(type)
+      NON_DIFF_NOTE_TYPES.include?(type)
     end
 
     def supported_keyset_orderings
@@ -354,6 +359,11 @@ class Note < ApplicationRecord
 
     def with_web_entity_associations
       preload(:project, :author, :noteable)
+    end
+
+    # EE-only Duo associations are preloaded by EE::Note.inc_duo_relations_for_view.
+    def inc_duo_relations_for_view(_noteable = nil)
+      all
     end
   end
 
@@ -458,7 +468,7 @@ class Note < ApplicationRecord
   # or nil if it is a note on some other object.
   def merge_requests
     if for_commit?
-      project.merge_requests.by_commit_sha(project, commit_id)
+      project.merge_requests.by_commit_sha(project.id, commit_id)
     elsif for_merge_request?
       MergeRequest.id_in(noteable_id)
     end
@@ -490,16 +500,16 @@ class Note < ApplicationRecord
   end
 
   def contributor?
-    project&.team&.contributor?(self.author_id)
+    project&.team&.contributor?(author_id)
   end
 
   # overridden in ee
   def human_max_access
-    project&.team&.human_max_access(self.author_id)
+    project&.team&.human_max_access(author_id)
   end
 
   def noteable_author?(noteable)
-    noteable.author == self.author
+    noteable.author == author
   end
 
   def project_name
@@ -557,7 +567,7 @@ class Note < ApplicationRecord
     if for_snippet?
       'snippet'
     elsif for_alert_management_alert?
-      'alert_management_alert'
+      'alert'
     elsif for_vulnerability?
       'security_resource'
     elsif for_wiki_page?
@@ -570,7 +580,7 @@ class Note < ApplicationRecord
   end
 
   def can_be_discussion_note?
-    self.noteable.supports_discussions? && !part_of_discussion? && !system?
+    noteable.supports_discussions? && !part_of_discussion? && !system?
   end
 
   def can_create_todo?
@@ -581,9 +591,7 @@ class Note < ApplicationRecord
   def references
     refs = [noteable]
 
-    if part_of_discussion?
-      refs += discussion.notes.take_while { |n| n.id < id }
-    end
+    refs += discussion.notes.take_while { |n| n.id < id } if part_of_discussion?
 
     refs
   end
@@ -918,11 +926,11 @@ class Note < ApplicationRecord
   end
 
   def nullify_blank_type
-    self.type = nil if self.type.blank?
+    self.type = nil if type.blank?
   end
 
   def nullify_blank_line_code
-    self.line_code = nil if self.line_code.blank?
+    self.line_code = nil if line_code.blank?
   end
 
   def all_referenced_mentionables_allowed?(user)
@@ -993,7 +1001,7 @@ class Note < ApplicationRecord
 
   def ensure_note_type_can_be_confidential
     return unless confidential?
-    return if NON_DIFF_NOTE_TYPES.include?(type)
+    return if self.class.internal_supported_for_type?(type)
 
     errors.add(:confidential, _('can not be set for this type of note'))
   end

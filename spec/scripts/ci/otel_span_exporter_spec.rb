@@ -376,11 +376,30 @@ RSpec.describe OtelSpanExporter, feature_category: :tooling do
       FileUtils.rm_rf(tmp_dir)
     end
 
-    def write_cgroup_counters(cpu:)
+    def write_cgroup_counters(cpu:, io: "8:0 rbytes=100 wbytes=200\n")
       File.write(File.join(cgroup_directory, 'cpu.stat'), "usage_usec #{cpu}\n")
       File.write(File.join(cgroup_directory, 'memory.current'), '200')
       File.write(File.join(cgroup_directory, 'memory.max'), '1000')
       File.write(File.join(cgroup_directory, 'memory.events'), "high 0\nmax 0\noom 0\noom_kill 0\n")
+      File.write(File.join(cgroup_directory, 'io.stat'), io) unless io.nil?
+    end
+
+    context 'when cgroup v2 block I/O counters are available' do
+      let(:argv) { super() + ['--resource-snapshot', previous_snapshot] }
+      let!(:previous_snapshot) { Gitlab::Json.generate(collector.snapshot) }
+
+      before do
+        write_cgroup_counters(cpu: 100, io: "8:0 rbytes=100 wbytes=456\n")
+      end
+
+      it 'exports read and write byte deltas including genuine zeros as integer attributes', :aggregate_failures do
+        expect(run).to eq(0)
+        expect(stderr.string).to be_empty
+        expect(exported_span['attributes']).to include(
+          { 'key' => 'gitlab.cicd.resource_usage.io_read_bytes', 'value' => { 'intValue' => '0' } },
+          { 'key' => 'gitlab.cicd.resource_usage.io_write_bytes', 'value' => { 'intValue' => '256' } }
+        )
+      end
     end
 
     context 'when a counter exceeds the OTLP integer range' do
@@ -476,15 +495,22 @@ RSpec.describe OtelSpanExporter, feature_category: :tooling do
         [['--name', 'verify-tff-mapping', '--start-time-ns', '', '--exit-code', '0']],
         [%w[--unknown]],
         [%w[--name test --start-time-ns 1000 --exit-code 0 --span-id invalid]],
-        [%w[--name test --start-time-ns 1000 --exit-code 0 --span-id 0000000000000000]]
+        [%w[--name test --start-time-ns 1000 --exit-code 0 --span-id 0000000000000000]],
+        [['--name', "verify\ntff-mapping", '--start-time-ns', '1000', '--exit-code', '0']],
+        [['--name', "verify\rtff-mapping", '--start-time-ns', '1000', '--exit-code', '0']],
+        [['--name', "\e[31mverify-tff-mapping", '--start-time-ns', '1000', '--exit-code', '0']],
+        [['--name', 'test', '--command', "rspec\n", '--start-time-ns', '1000', '--exit-code', '0']],
+        [['--name', 'test', '--command', "rspec\r", '--start-time-ns', '1000', '--exit-code', '0']],
+        [['--name', 'test', '--command', "\e[31mrspec", '--start-time-ns', '1000', '--exit-code', '0']]
       ]
     end
 
     with_them do
-      it 'warns and exits successfully without exporting a span' do
+      it 'warns and exits successfully without exporting a span', :aggregate_failures do
         expect(run).to eq(0)
         expect(WebMock).not_to have_requested(:post, traces_url)
         expect(stderr.string).to include('invalid arguments')
+        expect(stderr.string.chomp).not_to match(/[[:cntrl:]]/)
       end
     end
   end

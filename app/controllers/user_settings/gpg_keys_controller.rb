@@ -4,7 +4,7 @@ module UserSettings
   class GpgKeysController < ApplicationController
     before_action :set_gpg_key, only: [:destroy, :revoke]
 
-    feature_category :source_code_management
+    feature_category :repository_services
 
     def index
       @gpg_keys = current_user.gpg_keys.with_subkeys
@@ -14,12 +14,12 @@ module UserSettings
     def create
       @gpg_key = GpgKeys::CreateService.new(current_user, gpg_key_params).execute
 
-      if @gpg_key.persisted?
-        redirect_to user_settings_gpg_keys_path
-      else
-        @gpg_keys = current_user.gpg_keys.with_subkeys
-        render :index
-      end
+      return redirect_to user_settings_gpg_keys_path if @gpg_key.persisted?
+
+      stored_key = @gpg_key.stored_duplicate
+      return update_stored_key(stored_key) if stored_key
+
+      render_index_with_form
     end
 
     def destroy
@@ -44,6 +44,32 @@ module UserSettings
 
     def gpg_key_params
       params.require(:gpg_key).permit(:key)
+    end
+
+    def update_stored_key(stored_key)
+      result = ::Repositories::GpgKeys::UpdateService
+        .new(stored_key, current_user: current_user, params: gpg_key_params)
+        .execute
+
+      if result.success?
+        notice = if result.payload[:updated]
+                   s_('Profiles|GPG key updated.')
+                 else
+                   s_('Profiles|This GPG key is already up to date.')
+                 end
+
+        redirect_to user_settings_gpg_keys_path, notice: notice
+      else
+        @gpg_key = GpgKey.new(key: gpg_key_params[:key])
+        @gpg_key.errors.add(:base, result.message,
+          help_page_url: help_page_url('user/project/repository/signed_commits/gpg.md', anchor: 'update-a-gpg-key'))
+        render_index_with_form
+      end
+    end
+
+    def render_index_with_form
+      @gpg_keys = current_user.gpg_keys.with_subkeys
+      render :index
     end
 
     def set_gpg_key

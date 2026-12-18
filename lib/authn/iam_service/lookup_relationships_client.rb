@@ -28,10 +28,14 @@ module Authn
       # @param page_size [Integer, nil] nil or 0 uses the IAM default.
       # @param page_token [String, nil] nil or empty starts at the first page.
       # @param token [String] AR-scoped JWT presented as a bearer credential.
+      # @param subjects [Array<Hash>] each { id:, organization_uuid: }, a local
+      #   user id and its identity origin; only their relationships are
+      #   returned. Empty applies no subject filter.
       # @return [Lookup::V1::LookupRelationshipsResponse]
-      def lookup(objects:, kinds:, role_ids:, page_size:, page_token:, token:)
+      def lookup(objects:, kinds:, role_ids:, page_size:, page_token:, token:, subjects: [])
         request = ::Gitlab::Iam::Lookup::V1::LookupRelationshipsRequest.new(
           objects: objects.map { |object| object_input(object) },
+          subjects: subjects.map { |subject| subject_input(**subject) },
           filter: lookup_filter(kinds, role_ids),
           page_size: page_size.to_i,
           page_token: page_token.to_s
@@ -95,6 +99,16 @@ module Authn
         ::Gitlab::Iam::Lookup::V1::LookupFilter.new(
           kinds: kinds,
           roles: role_ids.map { |id| ::Gitlab::Iam::Relationships::V1::Role.new(id: id) }
+        )
+      end
+
+      def subject_input(id:, organization_uuid:)
+        ::Gitlab::Iam::Relationships::V1::Subject.new(
+          identity: ::Gitlab::Iam::Relationships::V1::Identity.new(
+            origin: :ORIGIN_ORGANIZATION,
+            origin_id: organization_uuid,
+            local_id: id.to_s
+          )
         )
       end
 

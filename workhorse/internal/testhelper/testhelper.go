@@ -105,7 +105,7 @@ func TestServerWithHandlerWithGeoPolling(t *testing.T, url *regexp.Regexp, handl
 	return ts
 }
 
-var workhorseExecutables = []string{"gitlab-workhorse", "gitlab-zip-cat", "gitlab-zip-metadata", "gitlab-resize-image"}
+var workhorseExecutables = []string{"gitlab-workhorse", "gitlab-zip-cat", "gitlab-zip-metadata", "gitlab-resize-image", "gitlab-exif-strip"}
 
 // BuildExecutables compiles the executables needed for testing.
 func BuildExecutables() error {

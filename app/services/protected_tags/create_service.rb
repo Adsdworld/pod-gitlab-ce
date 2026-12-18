@@ -5,7 +5,7 @@ module ProtectedTags
     attr_reader :protected_tag
 
     def execute
-      raise Gitlab::Access::AccessDeniedError unless can?(current_user, :create_protected_tags, project)
+      raise Gitlab::Access::AccessDeniedError unless Ability.allowed?(current_user, :create_protected_tag, project)
 
       project.protected_tags.create(params)
     rescue ActiveRecord::RecordNotUnique

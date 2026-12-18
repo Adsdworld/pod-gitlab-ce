@@ -7,7 +7,7 @@ module Integrations
     included do
       include Gitlab::EncryptedAttribute
 
-      belongs_to :integration, inverse_of: self.table_name.to_sym, foreign_key: :integration_id, optional: true
+      belongs_to :integration, inverse_of: table_name.to_sym, foreign_key: :integration_id, optional: true
       # rubocop:disable Rails/InverseOf -- the parent models have no matching has_one
       # reflection for the per-data-field table, so any inverse_of: here would point at
       # a non-existent association and raise InverseOfAssociationNotFoundError when

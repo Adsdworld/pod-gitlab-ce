@@ -1,4 +1,4 @@
-import { GlButton } from '@gitlab/ui';
+import { GlButton, GlSprintf } from '@gitlab/ui';
 import { nextTick } from 'vue';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import { stubComponent, RENDER_ALL_SLOTS_TEMPLATE } from 'helpers/stub_component';
@@ -29,6 +29,7 @@ describe('FeatureLibraryExplorePage', () => {
       propsData: { page },
       stubs: {
         ScrollScrim: stubComponent(ScrollScrim, { template: RENDER_ALL_SLOTS_TEMPLATE }),
+        GlSprintf,
       },
       attachTo: document.body,
     });
@@ -49,6 +50,61 @@ describe('FeatureLibraryExplorePage', () => {
       .wrappers.filter((w) => w.attributes('aria-current') === 'location')
       .map((w) => w.text());
   const findScrollArea = () => wrapper.findByTestId('feature-library-explore-scroll-area');
+  const findPanel = () => wrapper.findByTestId('feature-library-explore-panel');
+  const findPanelSectionTitles = () =>
+    findPanel()
+      .findAllByTestId('feature-library-explore-section')
+      .wrappers.map((w) => w.find('h3').text());
+
+  describe('migration alert', () => {
+    const findMigrationAlert = () =>
+      wrapper.findComponentByTestId('feature-library-migration-alert');
+    const findMigrationAlertLink = () =>
+      wrapper.findComponentByTestId('feature-library-migration-alert-link');
+
+    it('is not shown when the page has no notice', () => {
+      createWrapper();
+
+      expect(findMigrationAlert().exists()).toBe(false);
+    });
+
+    describe('when the page has a notice', () => {
+      beforeEach(() =>
+        createWrapper(
+          buildPage({
+            notice: {
+              text: 'To use these features, migrate to Enterprise Edition and upgrade to Premium. %{linkStart}Learn more%{linkEnd}',
+              url: 'https://about.gitlab.com/gitlab-community-edition/',
+              link_label: 'Learn more about GitLab Community Edition',
+            },
+          }),
+        ),
+      );
+
+      it('renders a non-dismissible info alert with the notice text', () => {
+        expect(findMigrationAlert().props()).toMatchObject({ variant: 'info', dismissible: false });
+        expect(findMigrationAlert().text()).toContain(
+          'To use these features, migrate to Enterprise Edition and upgrade to Premium.',
+        );
+      });
+
+      it('renders the alert above the chips', () => {
+        expect(findMigrationAlert().element.compareDocumentPosition(findChipGroup().element)).toBe(
+          Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+      });
+
+      it('links the notice link text to the notice URL in a new tab', () => {
+        expect(findMigrationAlertLink().props('showExternalIcon')).toBe(true);
+        expect(findMigrationAlertLink().attributes()).toMatchObject({
+          href: 'https://about.gitlab.com/gitlab-community-edition/',
+          target: '_blank',
+          'aria-label': 'Learn more about GitLab Community Edition',
+        });
+        expect(findMigrationAlertLink().text()).toBe('Learn more');
+      });
+    });
+  });
 
   describe('with every section', () => {
     beforeEach(() => createWrapper());
@@ -71,11 +127,11 @@ describe('FeatureLibraryExplorePage', () => {
       ]);
     });
 
-    it('renders every item as locked', () => {
+    it('renders every item with the explore variant', () => {
       const items = wrapper.findAllComponents(FeatureLibraryItem).wrappers;
 
       expect(items.length).toBeGreaterThan(0);
-      expect(items.every((w) => w.props('variant') === 'locked')).toBe(true);
+      expect(items.every((w) => w.props('variant') === 'explore')).toBe(true);
     });
 
     it('re-emits learn-more from an item', () => {
@@ -93,6 +149,18 @@ describe('FeatureLibraryExplorePage', () => {
     it('keeps the headings focusable but out of the tab order', () => {
       expect(findHeadings().every((w) => w.attributes('tabindex') === '-1')).toBe(true);
     });
+
+    it('groups the highlights and credits in one panel, leaving the categories outside it', () => {
+      expect(findPanelSectionTitles()).toEqual(['Premium highlights', 'Powered by GitLab Credits']);
+    });
+  });
+
+  describe('without credits, as on self-managed', () => {
+    beforeEach(() => createWrapper(buildPage({ credits: [] })));
+
+    it('renders the highlights alone in the panel', () => {
+      expect(findPanelSectionTitles()).toEqual(['Premium highlights']);
+    });
   });
 
   describe('with empty sections', () => {
@@ -108,6 +176,10 @@ describe('FeatureLibraryExplorePage', () => {
 
     it('renders only the sections that have items', () => {
       expect(findSectionTitles()).toEqual(['Plan']);
+    });
+
+    it('renders no panel', () => {
+      expect(findPanel().exists()).toBe(false);
     });
   });
 
@@ -323,6 +395,88 @@ describe('FeatureLibraryExplorePage', () => {
       );
       expect(removed).toHaveLength(added.length);
       expect(removed).toEqual(expect.arrayContaining(added));
+    });
+  });
+
+  describe('when the page filters by category', () => {
+    const findFilterStatus = () => wrapper.findByTestId('feature-library-explore-filter-status');
+    const findPressedChipTitles = () =>
+      findChips()
+        .wrappers.filter((w) => w.attributes('aria-pressed') === 'true')
+        .map((w) => w.text());
+
+    const clickChip = async (title) => {
+      findChip(title).vm.$emit('click');
+      await nextTick();
+    };
+
+    beforeEach(() => {
+      createWrapper(buildPage({ highlights: [], credits: [], filters_by_category: true }));
+      findScrollArea().element.scrollTo = jest.fn();
+    });
+
+    it('labels the chip group as a filter', () => {
+      expect(findChipGroup().attributes('aria-label')).toBe('Filter features by category');
+    });
+
+    it('marks the selected chip as pressed, not as the current location', () => {
+      expect(findPressedChipTitles()).toEqual(['All']);
+      expect(findChips().wrappers.map((w) => w.attributes('aria-current'))).toEqual([
+        undefined,
+        undefined,
+        undefined,
+      ]);
+    });
+
+    it('gives "All" no separate accessible name', () => {
+      expect(findChip('All').attributes('aria-label')).toBeUndefined();
+    });
+
+    it('shows every category under "All"', () => {
+      expect(findSectionTitles()).toEqual(['Plan', 'Secure']);
+      expect(findFilterStatus().text()).toBe('');
+    });
+
+    describe('when a category chip is pressed', () => {
+      beforeEach(() => clickChip('Plan'));
+
+      it('shows that category alone', () => {
+        expect(findSectionTitles()).toEqual(['Plan']);
+        expect(findSectionItemIds()).toEqual([['roadmap', 'epics']]);
+      });
+
+      it('presses the chip', () => {
+        expect(findPressedChipTitles()).toEqual(['Plan']);
+      });
+
+      it('announces how many features it shows', () => {
+        expect(findFilterStatus().text()).toBe('Showing 2 features in Plan');
+      });
+
+      it('scrolls back to the top', () => {
+        expect(findScrollArea().element.scrollTo).toHaveBeenCalledWith({ top: 0 });
+      });
+
+      it('keeps the category selected while scrolling', async () => {
+        findScrollArea().element.dispatchEvent(new Event('scroll'));
+        await nextTick();
+
+        expect(findPressedChipTitles()).toEqual(['Plan']);
+        expect(findSectionTitles()).toEqual(['Plan']);
+      });
+
+      it('announces one feature in the singular', async () => {
+        await clickChip('Secure');
+
+        expect(findFilterStatus().text()).toBe('Showing 1 feature in Secure');
+      });
+
+      it('returns to "All" when pressed again', async () => {
+        await clickChip('Plan');
+
+        expect(findPressedChipTitles()).toEqual(['All']);
+        expect(findSectionTitles()).toEqual(['Plan', 'Secure']);
+      });
     });
   });
 });

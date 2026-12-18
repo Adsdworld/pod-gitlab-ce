@@ -4,7 +4,7 @@
 %aside.right-sidebar.js-right-sidebar{ data: { "auto-collapse" => true, "offset-top" => affix_offset, "spy" => "affix", "always-show-toggle" => true }, class: "#{sidebar_gutter_collapsed_class(false)} !gl-hidden @sm/panel:!gl-block", 'aria-live' => 'polite', 'aria-label': _('Milestone') }
   .issuable-sidebar.milestone-sidebar
     .block.milestone-progress.issuable-sidebar-header
-      %a.gutter-toggle.gl-float-right.js-sidebar-toggle.has-tooltip{ role: "button", href: "#", "aria-label" => s_('MilestoneSidebar|Toggle sidebar'), title: sidebar_gutter_tooltip_text, data: { container: 'body', placement: 'left', boundary: 'viewport' } }
+      %a.gutter-toggle.gl-float-right.js-sidebar-toggle.has-tooltip{ role: "button", href: "#", "aria-label" => s_('MilestoneSidebar|Toggle sidebar'), title: sidebar_gutter_tooltip_text, data: { placement: 'left' } }
         = sidebar_gutter_toggle_icon
       .title.hide-collapsed
         %strong.gl-font-bold== #{milestone.percent_complete}%
@@ -14,14 +14,14 @@
         = milestone_progress_bar(milestone)
 
     .block.milestone-progress.hide-expanded
-      .sidebar-collapsed-icon.has-tooltip{ title: milestone_progress_tooltip_text(milestone), data: { container: 'body', html: 'true', placement: 'left', boundary: 'viewport' } }
+      .sidebar-collapsed-icon.has-tooltip{ title: milestone_progress_tooltip_text(milestone), data: { html: 'true', placement: 'left' } }
         %span== #{milestone.percent_complete}%
         = milestone_progress_bar(milestone)
 
     .block.start_date.hide-collapsed
       .title
         = s_('MilestoneSidebar|Start date')
-        - if @project && can?(current_user, :admin_milestone, @project)
+        - if @project && can?(current_user, :update_milestone, @project)
           = link_to s_('MilestoneSidebar|Edit'), edit_project_milestone_path(@project, @milestone), class: 'js-sidebar-dropdown-toggle edit-link gl-float-right'
       .value
         %span.value-content{ data: { testid: 'start-date-content' } }
@@ -37,28 +37,28 @@
         %span.collapsed-milestone-date
           - if milestone.start_date && milestone.due_date
             - if milestone.start_date.year == milestone.due_date.year
-              .milestone-date.has-tooltip{ title: milestone_time_for(milestone.start_date, :start), data: { container: 'body', html: 'true', placement: 'left', boundary: 'viewport' } }
+              .milestone-date.has-tooltip{ title: milestone_time_for(milestone.start_date, :start), data: { html: 'true', placement: 'left' } }
                 = milestone.start_date.strftime('%b %-d')
             - else
-              .milestone-date.has-tooltip{ title: milestone_time_for(milestone.start_date, :start), data: { container: 'body', html: 'true', placement: 'left', boundary: 'viewport' } }
+              .milestone-date.has-tooltip{ title: milestone_time_for(milestone.start_date, :start), data: { html: 'true', placement: 'left' } }
                 = milestone.start_date.strftime('%b %-d %Y')
             .date-separator -
-            .due_date.has-tooltip{ title: milestone_time_for(milestone.due_date, :end), data: { container: 'body', html: 'true', placement: 'left', boundary: 'viewport' } }
+            .due_date.has-tooltip{ title: milestone_time_for(milestone.due_date, :end), data: { html: 'true', placement: 'left' } }
               = milestone.due_date.strftime('%b %-d %Y')
           - elsif milestone.start_date
             = s_('MilestoneSidebar|From')
-            .milestone-date.has-tooltip{ title: milestone_time_for(milestone.start_date, :start), data: { container: 'body', html: 'true', placement: 'left', boundary: 'viewport' } }
+            .milestone-date.has-tooltip{ title: milestone_time_for(milestone.start_date, :start), data: { html: 'true', placement: 'left' } }
               = milestone.start_date.strftime('%b %-d %Y')
           - elsif milestone.due_date
             = s_('MilestoneSidebar|Until')
-            .milestone-date.has-tooltip{ title: milestone_time_for(milestone.due_date, :end), data: { container: 'body', html: 'true', placement: 'left', boundary: 'viewport' } }
+            .milestone-date.has-tooltip{ title: milestone_time_for(milestone.due_date, :end), data: { html: 'true', placement: 'left' } }
               = milestone.due_date.strftime('%b %-d %Y')
           - else
-            .has-tooltip{ title: milestone_time_for(milestone.start_date, :start), data: { container: 'body', html: 'true', placement: 'left', boundary: 'viewport' } }
+            .has-tooltip{ title: milestone_time_for(milestone.start_date, :start), data: { html: 'true', placement: 'left' } }
               = s_('MilestoneSidebar|None')
       .title.hide-collapsed
         = s_('MilestoneSidebar|Due date')
-        - if @project && can?(current_user, :admin_milestone, @project)
+        - if @project && can?(current_user, :update_milestone, @project)
           = link_to s_('MilestoneSidebar|Edit'), edit_project_milestone_path(@project, @milestone), class: 'js-sidebar-dropdown-toggle edit-link gl-float-right'
       .value.hide-collapsed
         %span.value-content{ data: { testid: 'due-date-content' } }
@@ -73,7 +73,7 @@
 
     - if !project || can?(current_user, :read_issue, project)
       .block.issues
-        .sidebar-collapsed-icon.has-tooltip{ title: milestone_issues_tooltip_text(milestone), data: { container: 'body', html: 'true', placement: 'left', boundary: 'viewport' } }
+        .sidebar-collapsed-icon.has-tooltip{ title: milestone_issues_tooltip_text(milestone), data: { html: 'true', placement: 'left' } }
           %strong
             = sprite_icon('work-items')
           %span= milestone.issues_visible_to_user(current_user).count
@@ -105,7 +105,7 @@
 
     - if milestone.merge_requests_enabled?
       .block.merge-requests
-        .sidebar-collapsed-icon.has-tooltip{ title: milestone_merge_requests_tooltip_text(milestone), data: { container: 'body', html: 'true', placement: 'left', boundary: 'viewport' } }
+        .sidebar-collapsed-icon.has-tooltip{ title: milestone_merge_requests_tooltip_text(milestone), data: { html: 'true', placement: 'left' } }
           %strong
             = sprite_icon('merge-request')
           %span= milestone.merge_requests.count
@@ -139,7 +139,7 @@
 
     - recent_releases, total_count, more_count = recent_releases_with_counts(milestone, current_user)
     .block.releases{ data: { testid: 'milestone-sidebar-releases' } }
-      .sidebar-collapsed-icon.has-tooltip{ title: milestone_releases_tooltip_text(milestone), data: { container: 'body', placement: 'left', boundary: 'viewport', testid: 'milestone-sidebar-releases-collapsed-icon' } }
+      .sidebar-collapsed-icon.has-tooltip{ title: milestone_releases_tooltip_text(milestone), data: { placement: 'left', testid: 'milestone-sidebar-releases-collapsed-icon' } }
         %strong
           = sprite_icon("rocket")
         %span= total_count
@@ -164,10 +164,10 @@
     - milestone_ref = milestone.try(:to_reference, full: true)
     - if milestone_ref.present?
       .block.reference
-        = clipboard_button(text: milestone_ref, title: s_('MilestoneSidebar|Copy reference'), placement: "left", boundary: 'viewport', class: 'sidebar-collapsed-icon js-dont-change-state')
+        = clipboard_button(text: milestone_ref, title: s_('MilestoneSidebar|Copy reference'), placement: "left", class: 'sidebar-collapsed-icon js-dont-change-state')
         .gl-flex.gl-items-center.gl-justify-between.gl-mb-2.hide-collapsed
           %span.gl-overflow-hidden.gl-text-ellipsis.gl-whitespace-nowrap
             = s_('MilestoneSidebar|Reference:')
             %span{ title: milestone_ref }
               = milestone_ref
-          = clipboard_button(text: milestone_ref, title: s_('MilestoneSidebar|Copy reference'), placement: "left", boundary: 'viewport')
+          = clipboard_button(text: milestone_ref, title: s_('MilestoneSidebar|Copy reference'), placement: "left")

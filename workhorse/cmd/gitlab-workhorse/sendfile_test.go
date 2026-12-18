@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gitlab.com/gitlab-org/labkit/v2/fields"
 
+	"gitlab.com/gitlab-org/gitlab/workhorse/internal/config"
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/testhelper"
 )
 
@@ -33,6 +34,12 @@ func TestAllowedLfsDownload(t *testing.T) {
 }
 
 func allowedXSendfileDownload(t *testing.T, contentFilename string, filePath string) {
+	allowedXSendfileDownloadWithConfig(t, contentFilename, filePath, func(*config.Config) {})
+}
+
+// allowedXSendfileDownloadWithConfig lets callers adjust the Workhorse config
+// before the server starts, and returns the response headers for extra assertions.
+func allowedXSendfileDownloadWithConfig(t *testing.T, contentFilename string, filePath string, configure func(*config.Config)) http.Header {
 	contentPath := path.Join(t.TempDir(), contentFilename)
 	// Prepare test server and backend
 	ts := testhelper.TestServerWithHandler(t, regexp.MustCompile(`.`), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -50,7 +57,9 @@ func allowedXSendfileDownload(t *testing.T, contentFilename string, filePath str
 		w.WriteHeader(200)
 	}))
 
-	ws := startWorkhorseServer(t, ts.URL)
+	cfg := newUpstreamConfig(ts.URL)
+	configure(cfg)
+	ws := startWorkhorseServerWithConfig(t, cfg)
 
 	contentBytes := []byte("content")
 	require.NoError(t, os.WriteFile(contentPath, contentBytes, 0644))
@@ -65,6 +74,8 @@ func allowedXSendfileDownload(t *testing.T, contentFilename string, filePath str
 	require.NoError(t, resp.Body.Close())
 
 	require.Equal(t, actual, contentBytes, "response body")
+
+	return resp.Header
 }
 
 func deniedXSendfileDownload(t *testing.T, contentFilename string, filePath string) {

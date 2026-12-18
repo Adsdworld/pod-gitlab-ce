@@ -35,19 +35,19 @@ export default {
     shortcutsDisabled() {
       return keyboardShortcutsDisabled();
     },
+    isBlameShown() {
+      return this.$route.query.blame === '1';
+    },
     blameItem() {
       return {
-        text: __('Blame'),
+        text: this.isBlameShown ? __('Hide blame') : __('Blame'),
         extraAttrs: {
           'data-testid': 'blame',
         },
       };
     },
     showBlameButton() {
-      // While blame is shown, the header Blame toggle stays visible to turn it off.
-      return (
-        !this.isBinaryFileType && this.$route.query.blame !== '1' && showBlameButton(this.blobInfo)
-      );
+      return !this.isBinaryFileType && showBlameButton(this.blobInfo);
     },
   },
   methods: {
@@ -56,13 +56,20 @@ export default {
       Shortcuts.focusSearchFile();
     },
     handleBlame() {
-      InternalEvents.trackEvent('open_blame_viewer_on_blob_page');
-      // The header shares the blob viewer's router, which shows blame when the query changes.
-      // Line highlighting sets the hash outside the router, so read it from window.location.
-      this.$router.push({
-        query: { ...this.$route.query, blame: '1' },
-        hash: window.location.hash,
-      });
+      const { blame, ...queryWithoutBlame } = this.$route.query;
+      let query;
+
+      if (this.isBlameShown) {
+        // Like the header toggle, turning blame off keeps the source viewer
+        query = { ...queryWithoutBlame, plain: '1' };
+      } else {
+        query = { ...this.$route.query, blame: '1' };
+        InternalEvents.trackEvent('open_blame_viewer_on_blob_page');
+      }
+
+      // The header shares the blob viewer's router, which toggles blame when the query changes.
+      // Line highlighting can still set the hash outside the router, so read it from window.location.
+      this.$router.push({ query, hash: window.location.hash });
     },
   },
 };

@@ -20,7 +20,8 @@ module Gitlab
 
           rpc :GetCells, ::Gitlab::Cells::TopologyService::GetCellsRequest, ::Gitlab::Cells::TopologyService::GetCellsResponse
           # Given a classify type and value, resolves the target cell and returns
-          # the action and proxy address for the caller.
+          # the action and proxy address for the caller. IAM calls it at the
+          # OmniAuth callback to find the cell and organization of a sign-in identity.
           rpc :Classify, ::Gitlab::Cells::TopologyService::ClassifyRequest, ::Gitlab::Cells::TopologyService::ClassifyResponse
           # Given an ordered fallback chain of Pages-related claims, resolves the
           # target cell and returns its pages_address. Intended for the

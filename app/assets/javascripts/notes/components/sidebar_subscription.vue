@@ -2,6 +2,7 @@
 import { mapActions } from 'pinia';
 import { TYPE_EPIC, TYPE_ISSUE } from '~/issues/constants';
 import { fetchPolicies } from '~/lib/graphql';
+import { stripRelativeUrlRootFromPath } from '~/lib/utils/url_utility';
 import { confidentialityQueries } from '~/sidebar/queries/constants';
 import { defaultClient as gqlClient } from '~/graphql_shared/issuable_client';
 import { useNotes } from '~/notes/store/legacy_notes';
@@ -21,7 +22,9 @@ export default normalizeRender({
   computed: {
     fullPath() {
       if (this.noteableData.web_url) {
-        return this.noteableData.web_url.split('/-/')[0].substring(1).replace('groups/', '');
+        const path = stripRelativeUrlRootFromPath(this.noteableData.web_url);
+        // eslint-disable-next-line @gitlab/no-hardcoded-urls -- Parses the namespace path from a server-provided path
+        return path.split('/-/')[0].replace(/^\/(groups\/)?/, '');
       }
       return null;
     },

@@ -105,6 +105,35 @@ RSpec.describe ProtectedRefs::AccessLevelParams, feature_category: :source_code_
       end
     end
 
+    context 'when allowed_to_push contains an entry that deletes an access level by id' do
+      subject(:access_levels) { described_class.new(type, params, with_defaults: false).access_levels }
+
+      let(:params) { { allowed_to_push: [{ id: 3, _destroy: true }] } }
+
+      it 'returns the entry once' do
+        expect(access_levels).to eq([{ id: 3, _destroy: true }])
+      end
+    end
+
+    context 'when allowed_to_push contains deploy key, delete and non-deploy-key entries', unless: Gitlab.ee? do
+      subject(:access_levels) { described_class.new(type, params, with_defaults: false).access_levels }
+
+      let(:params) do
+        {
+          allowed_to_push: [
+            { deploy_key_id: 1 },
+            { id: 3, _destroy: true },
+            { id: 4, _destroy: false },
+            { access_level: Gitlab::Access::DEVELOPER }
+          ]
+        }
+      end
+
+      it 'returns the deploy key and delete entries only' do
+        expect(access_levels).to contain_exactly({ deploy_key_id: 1 }, { id: 3, _destroy: true })
+      end
+    end
+
     # These tests verify FOSS-specific behavior where non-deploy-key entries
     # in allowed_to_* are not processed (they are handled by EE's granular_access_levels)
     context 'when allowed_to_push contains non-deploy-key entries', unless: Gitlab.ee? do

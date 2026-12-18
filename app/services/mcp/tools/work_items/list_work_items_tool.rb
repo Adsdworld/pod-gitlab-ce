@@ -7,7 +7,6 @@ module Mcp
         include Mcp::Tools::Concerns::CursorPagination
 
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'namespace',
           # Lambda defers evaluation until after prepend_mod applies the EE
           # module to WorkItemsQueryBuilder, so EE filters are included in
           # the composed GraphQL query.
@@ -61,13 +60,6 @@ module Mcp
 
           parent = find_work_item_in_parent!(resolve_parent[:record], params[:parent_iid])
           { 'parentIds' => [parent.to_global_id.to_s] }
-        end
-
-        def ensure_single_parent_identifier!
-          given = [:url, :project_id, :group_id].select { |key| params[key].present? }
-          return if given.length <= 1
-
-          raise ArgumentError, "Provide exactly one of url, project_id, or group_id (got #{given.join(', ')})"
         end
 
         def process_result(result)

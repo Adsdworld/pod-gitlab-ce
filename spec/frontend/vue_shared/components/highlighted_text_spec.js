@@ -11,18 +11,28 @@ describe('HighlightedText', () => {
   const findHighlightedSegments = () => wrapper.findAllByTestId('highlighted-segment');
   const findUnhighlightedSegments = () => wrapper.findAllByTestId('unhighlighted-segment');
 
-  it('renders plain text with no highlighted segments when no match is provided', () => {
-    createWrapper({ text: 'gitlab' });
-    expect(wrapper.text()).toBe('gitlab');
-    expect(findHighlightedSegments()).toHaveLength(0);
-    expect(findUnhighlightedSegments()).toHaveLength(1);
+  describe('when no match is provided', () => {
+    beforeEach(() => {
+      createWrapper({ text: 'gitlab' });
+    });
+
+    it('renders plain text with no highlighted segments', () => {
+      expect(wrapper.text()).toBe('gitlab');
+      expect(findHighlightedSegments()).toHaveLength(0);
+      expect(findUnhighlightedSegments()).toHaveLength(1);
+    });
   });
 
-  it('renders empty when text is empty', () => {
-    createWrapper({ text: '' });
-    expect(wrapper.text()).toBe('');
-    expect(findHighlightedSegments()).toHaveLength(0);
-    expect(findUnhighlightedSegments()).toHaveLength(0);
+  describe('when text is empty', () => {
+    beforeEach(() => {
+      createWrapper({ text: '' });
+    });
+
+    it('renders empty', () => {
+      expect(wrapper.text()).toBe('');
+      expect(findHighlightedSegments()).toHaveLength(0);
+      expect(findUnhighlightedSegments()).toHaveLength(0);
+    });
   });
 
   it('renders highlighted and unhighlighted segments for a fuzzy match', () => {
@@ -33,9 +43,14 @@ describe('HighlightedText', () => {
     expect(findHighlightedSegments().at(0).classes()).toContain('gl-font-bold');
   });
 
-  it('highlights all occurrences when global is true', () => {
-    createWrapper({ text: 'lib/utils/lib_helper.js', match: 'lib', global: true });
-    expect(findHighlightedSegments().wrappers.map((s) => s.text())).toEqual(['lib', 'lib']);
+  describe('when global is true', () => {
+    beforeEach(() => {
+      createWrapper({ text: 'lib/utils/lib_helper.js', match: 'lib', global: true });
+    });
+
+    it('highlights all occurrences', () => {
+      expect(findHighlightedSegments().wrappers.map((s) => s.text())).toEqual(['lib', 'lib']);
+    });
   });
 
   describe('with highlightClass', () => {

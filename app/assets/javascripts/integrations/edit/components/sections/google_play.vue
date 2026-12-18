@@ -16,22 +16,6 @@ export default {
       dropzoneAllowList: ['.json'],
     };
   },
-  i18n: {
-    dropzoneDescription: s__(
-      'GooglePlay|Drag your key file here or %{linkStart}click to upload%{linkEnd}.',
-    ),
-    dropzoneErrorMessage: s__(
-      "GooglePlay|Error: The file you're trying to upload is not a service account key.",
-    ),
-    dropzoneConfirmMessage: s__('GooglePlay|Drag your key file to start the upload.'),
-    dropzoneEmptyInputName: s__('GooglePlay|Service account key (.JSON)'),
-    dropzoneNonEmptyInputName: s__(
-      'GooglePlay|Upload a new service account key (replace %{currentFileName})',
-    ),
-    dropzoneNoneEmpyInputHelp: s__(
-      'GooglePlay|Leave empty to use your current service account key.',
-    ),
-  },
   computed: {
     ...mapState(useIntegrationForm, ['propsSource']),
     dynamicFields() {
@@ -46,13 +30,15 @@ export default {
     },
     dropzoneLabel() {
       return this.fileNameField.value
-        ? sprintf(this.$options.i18n.dropzoneNonEmptyInputName, {
+        ? sprintf(s__('GooglePlay|Upload a new service account key (replace %{currentFileName})'), {
             currentFileName: this.fileNameField.value,
           })
-        : this.$options.i18n.dropzoneEmptyInputName;
+        : s__('GooglePlay|Service account key (.JSON)');
     },
     dropzoneHelpText() {
-      return this.fileNameField.value ? this.$options.i18n.dropzoneNoneEmpyInputHelp : '';
+      return this.fileNameField.value
+        ? s__('GooglePlay|Leave empty to use your current service account key.')
+        : '';
     },
   },
 };
@@ -68,9 +54,13 @@ export default {
       :help-text="dropzoneHelpText"
       file-input-name="service[service_account_key_file_name]"
       :allow-list="dropzoneAllowList"
-      :description="$options.i18n.dropzoneDescription"
-      :error-message="$options.i18n.dropzoneErrorMessage"
-      :confirm-message="$options.i18n.dropzoneConfirmMessage"
+      :description="
+        s__('GooglePlay|Drag your key file here or %{linkStart}click to upload%{linkEnd}.')
+      "
+      :error-message="
+        s__('GooglePlay|Error: The file you\'re trying to upload is not a service account key.')
+      "
+      :confirm-message="s__('GooglePlay|Drag your key file to start the upload.')"
     />
   </span>
 </template>

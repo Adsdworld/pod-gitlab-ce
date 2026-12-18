@@ -126,11 +126,6 @@ export default {
       this.confirmationPhrase = '';
     },
   },
-  i18n: {
-    CONFIRM_DANGER_MODAL_BUTTON,
-    CONFIRM_DANGER_MODAL_TITLE,
-    CONFIRM_DANGER_WARNING,
-  },
 };
 </script>
 <template>

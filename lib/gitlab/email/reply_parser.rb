@@ -58,9 +58,7 @@ module Gitlab
         return "" unless decoded
 
         # Certain trigger phrases that means we didn't parse correctly
-        if %r{(Content\-Type\:|multipart/alternative|text/plain)}.match?(decoded)
-          return ""
-        end
+        return "" if %r{(Content-Type:|multipart/alternative|text/plain)}.match?(decoded)
 
         if (part.content_type || '').include? 'text/html'
           HTMLParser.parse_reply(decoded)

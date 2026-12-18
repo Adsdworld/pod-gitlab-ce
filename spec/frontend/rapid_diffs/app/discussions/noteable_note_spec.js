@@ -72,7 +72,7 @@ describe('NoteableNote', () => {
         },
         NoteSessionBar: {
           name: 'NoteSessionBar',
-          props: ['agentName', 'sessionId', 'status', 'isReply'],
+          props: ['sessionId', 'status'],
           template: '<div />',
         },
         DuoCodeReviewFindingRow: {
@@ -155,6 +155,12 @@ describe('NoteableNote', () => {
 
       expect(findNoteActions().props('duoSessionId')).toBe(42);
     });
+  });
+
+  it('passes the posting user id to the note actions', () => {
+    createComponent({ note: createNote({ posting_user_id: 99 }) });
+
+    expect(findNoteActions().props('reportedUserId')).toBe(99);
   });
 
   it('shows note body with correct props', () => {
@@ -481,7 +487,6 @@ describe('NoteableNote', () => {
 
       it('passes correct props', () => {
         expect(findNoteSessionBar().props()).toMatchObject({
-          agentName: AGENT_NAME,
           sessionId: SESSION_ID,
           status: 'running',
         });
@@ -503,8 +508,8 @@ describe('NoteableNote', () => {
         createSessionComponent({ isFirstNote: true });
       });
 
-      it('passes isReply as false', () => {
-        expect(findNoteSessionBar().props('isReply')).toBe(false);
+      it('adds the first-note spacing', () => {
+        expect(findNoteSessionBar().classes()).toEqual(['gl-mb-3', 'gl-ml-3', 'gl-mt-1']);
       });
     });
 
@@ -513,8 +518,8 @@ describe('NoteableNote', () => {
         createSessionComponent({ isFirstNote: false });
       });
 
-      it('passes isReply as true', () => {
-        expect(findNoteSessionBar().props('isReply')).toBe(true);
+      it('adds the reply spacing', () => {
+        expect(findNoteSessionBar().classes()).toEqual(['gl-mx-3', 'gl-mb-1', 'gl-mt-2']);
       });
     });
   });

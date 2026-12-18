@@ -1,6 +1,6 @@
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
-import { GlFormCheckbox } from '@gitlab/ui';
+import { GlFormCheckbox, GlLink } from '@gitlab/ui';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import mockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
@@ -248,6 +248,12 @@ describe('Design discussions component', () => {
 
     it('renders resolved message', () => {
       expect(findResolvedMessage().exists()).toBe(true);
+    });
+
+    it('links the resolver name to their profile path', () => {
+      expect(findResolvedMessage().findComponent(GlLink).attributes('href')).toBe(
+        notes[0].author.webPath,
+      );
     });
 
     it('does not show renders reply placeholder', () => {

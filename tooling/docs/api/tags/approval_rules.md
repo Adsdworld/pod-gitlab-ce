@@ -7,3 +7,6 @@ defined for a project or a group, where the rules of a group apply to the projec
 
 All endpoints require authentication. To manage the approval rules of an individual merge request,
 use the [merge request approvals API](../../../../doc/api/merge_request_approvals.md).
+
+Group approval rules apply to all protected branches of projects in the group. The group approval
+rules endpoints are behind a feature flag named `approval_group_rules`, disabled by default.

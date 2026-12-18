@@ -30,7 +30,7 @@ describe('NewProjectUrlSelect component', () => {
             fullPath: 'flightjs',
             name: 'Flight JS',
             visibility: 'public',
-            webUrl: 'http://127.0.0.1:3000/flightjs',
+            webPath: '/groups/flightjs',
             canPushInitialCommit: false,
           },
           {
@@ -38,7 +38,7 @@ describe('NewProjectUrlSelect component', () => {
             fullPath: 'h5bp',
             name: 'H5BP',
             visibility: 'public',
-            webUrl: 'http://127.0.0.1:3000/h5bp',
+            webPath: '/groups/h5bp',
             canPushInitialCommit: true,
           },
           {
@@ -46,7 +46,7 @@ describe('NewProjectUrlSelect component', () => {
             fullPath: 'h5bp/subgroup',
             name: 'H5BP Subgroup',
             visibility: 'private',
-            webUrl: 'http://127.0.0.1:3000/h5bp/subgroup',
+            webPath: '/groups/h5bp/subgroup',
             canPushInitialCommit: true,
           },
         ],
@@ -56,7 +56,7 @@ describe('NewProjectUrlSelect component', () => {
         fullPath: 'root',
         name: 'Root',
         visibility: 'private',
-        webUrl: 'http://127.0.0.1:3000/root',
+        webPath: '/root',
         canPushInitialCommit: true,
       },
     },
@@ -292,7 +292,7 @@ describe('NewProjectUrlSelect component', () => {
     wrapper = mountComponent({ search: 'no matches', queryResponse, mountFn: mountExtended });
     await waitForPromises();
 
-    expect(wrapper.find('[data-testid="listbox-no-results-text"]').text()).toBe('No matches found');
+    expect(wrapper.findByTestId('listbox-no-results-text').text()).toBe('No matches found');
   });
 
   it('emits `update-visibility` event to update the visibility radio options for a group namespace', async () => {
@@ -310,8 +310,8 @@ describe('NewProjectUrlSelect component', () => {
     expect(spy).toHaveBeenCalledWith('update-visibility', {
       name: namespace.name,
       visibility: namespace.visibility,
-      showPath: namespace.webUrl,
-      editPath: `${namespace.webUrl}/-/edit`,
+      showPath: '/groups/flightjs',
+      editPath: '/groups/flightjs/-/edit',
     });
   });
 
@@ -343,7 +343,7 @@ describe('NewProjectUrlSelect component', () => {
     expect(spy).toHaveBeenCalledWith('update-visibility', {
       name: namespace.name,
       visibility: namespace.visibility,
-      showPath: namespace.webUrl,
+      showPath: '/root',
     });
   });
 

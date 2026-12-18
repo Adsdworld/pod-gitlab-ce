@@ -65,7 +65,9 @@ module Packages
       # package registry, so it requires more than the ability to publish.
       def update_status!(package)
         return if params[:status].blank? || params[:status] == package.status
-        raise ::Packages::PackageStatusChangeNotAllowedError unless can?(current_user, :update_package, project)
+        unless Ability.allowed?(current_user, :update_package, project)
+          raise ::Packages::PackageStatusChangeNotAllowedError
+        end
 
         package.update!(status: params[:status])
       end

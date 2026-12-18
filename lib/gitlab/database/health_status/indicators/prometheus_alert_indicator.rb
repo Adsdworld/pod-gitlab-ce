@@ -81,8 +81,7 @@ module Gitlab
           def prometheus_client
             @prometheus_client ||= Gitlab::PrometheusClient.new(
               prometheus_alert_db_indicators_settings[:prometheus_api_url],
-              allow_local_requests: true,
-              verify: true
+              **client_options
             )
           end
 
@@ -91,37 +90,41 @@ module Gitlab
               mimir_url: prometheus_alert_db_indicators_settings[:mimir_api_url],
               user: ENV['GITLAB_MIMIR_AUTH_USER'],
               password: ENV['GITLAB_MIMIR_AUTH_PASSWORD'],
-              options: {
-                allow_local_requests: true,
-                verify: true
-              }
+              options: client_options
             )
           end
 
+          # @return [Hash]
+          def client_options
+            { allow_local_requests: true, verify: true }
+          end
+
           def sli_query
-            # TODO: temporary until CRs can be rolled out with https://gitlab.com/gitlab-org/gitlab/-/issues/501105
-            return gitlab_sec_sli_query if connection.load_balancer.name.to_sym == :sec
+            return setting_with_main_fallback(sli_query_key) if main_fallback_connection?
 
             prometheus_alert_db_indicators_settings[sli_query_key][connection.load_balancer.name.to_sym]
           end
           strong_memoize_attr :sli_query
 
-          def gitlab_sec_sli_query
-            prometheus_alert_db_indicators_settings[sli_query_key][:sec] ||
-              prometheus_alert_db_indicators_settings[sli_query_key][:main]
-          end
-
           def slo
-            # TODO: temporary until CRs can be rolled out with https://gitlab.com/gitlab-org/gitlab/-/issues/501105
-            return gitlab_sec_slo_query if connection.load_balancer.name.to_sym == :sec
+            return setting_with_main_fallback(slo_key) if main_fallback_connection?
 
             prometheus_alert_db_indicators_settings[slo_key][connection.load_balancer.name.to_sym]
           end
           strong_memoize_attr :slo
 
-          def gitlab_sec_slo_query
-            prometheus_alert_db_indicators_settings[slo_key][:sec] ||
-              prometheus_alert_db_indicators_settings[slo_key][:main]
+          # @note sec and pm use the main queries when prometheus_alert_db_indicators_settings
+          #   has none of their own.
+          # @return [Boolean]
+          def main_fallback_connection?
+            %i[sec pm].include?(connection.load_balancer.name.to_sym)
+          end
+
+          # @param key [Symbol] the SLI query key or the SLO key
+          # @return [String, Float, nil] the database's value, or the main value if it has none
+          def setting_with_main_fallback(key)
+            prometheus_alert_db_indicators_settings[key][connection.load_balancer.name.to_sym] ||
+              prometheus_alert_db_indicators_settings[key][:main]
           end
 
           def fetch_sli(query)

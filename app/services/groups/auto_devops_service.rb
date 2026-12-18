@@ -3,7 +3,7 @@
 module Groups
   class AutoDevopsService < Groups::BaseService
     def execute
-      raise Gitlab::Access::AccessDeniedError unless can?(current_user, :admin_group, group)
+      raise Gitlab::Access::AccessDeniedError unless Ability.allowed?(current_user, :admin_group, group)
 
       group.update(auto_devops_enabled: auto_devops_enabled)
     end

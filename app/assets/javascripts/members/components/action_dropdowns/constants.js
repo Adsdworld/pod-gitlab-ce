@@ -3,7 +3,6 @@ import { __, s__ } from '~/locale';
 export const I18N = {
   actions: __('More actions'),
   disableTwoFactor: s__('Members|Disable two-factor authentication'),
-  editPermissions: s__('Members|Edit permissions'),
   leaveGroup: __('Leave group'),
   leaveProject: __('Leave project'),
   removeMember: __('Remove member'),

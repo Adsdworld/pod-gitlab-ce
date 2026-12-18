@@ -73,7 +73,7 @@ export default {
           <gl-toggle
             id="toggleCluster"
             v-model="toggleEnabled"
-            v-gl-tooltip:tooltipcontainer
+            v-gl-tooltip
             name="cluster[enabled]"
             class="js-project-feature-toggle gl-mb-0"
             aria-describedby="toggleCluster"

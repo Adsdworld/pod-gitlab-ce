@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe BranchRules::UpdateService, feature_category: :source_code_management do
+  include I18nHelper
+
   let_it_be_with_reload(:project) { create(:project) }
   let_it_be(:user) { create(:user, guest_of: project) }
   let_it_be(:deploy_key_id) { create(:deploy_key, user: user, write_access_to: project).id }
@@ -47,6 +49,12 @@ RSpec.describe BranchRules::UpdateService, feature_category: :source_code_manage
         expect(execute.reason).to eq(:access_denied)
         expect(execute.message).to eq('Failed to update branch rule')
         expect(execute.payload[:errors]).to contain_exactly('Not allowed')
+      end
+
+      it 'returns the translated access denied message' do
+        with_stubbed_translations(:fr, { 'Failed to update branch rule' => 'Translated message' }) do
+          expect(execute.message).to eq('Translated message')
+        end
       end
 
       context 'and skip_authorization is true' do

@@ -78,8 +78,12 @@ export function updateIssueCountAndWeight({
         data && {
           boardList: {
             ...data.boardList,
-            issuesCount: data.boardList.issuesCount - 1,
-            totalIssueWeight: data.boardList.totalIssueWeight - issue.weight,
+            // A null count or weight timed out on the server, so leave it unknown.
+            issuesCount: data.boardList.issuesCount == null ? null : data.boardList.issuesCount - 1,
+            totalIssueWeight:
+              data.boardList.totalIssueWeight == null
+                ? null
+                : data.boardList.totalIssueWeight - issue.weight,
           },
         },
     );
@@ -94,8 +98,8 @@ export function updateIssueCountAndWeight({
       data && {
         boardList: {
           ...data.boardList,
-          issuesCount: data.boardList.issuesCount + 1,
-          ...(issue.weight
+          issuesCount: data.boardList.issuesCount == null ? null : data.boardList.issuesCount + 1,
+          ...(issue.weight && data.boardList.totalIssueWeight != null
             ? { totalIssueWeight: toNumber(data.boardList.totalIssueWeight) + issue.weight }
             : {}),
         },

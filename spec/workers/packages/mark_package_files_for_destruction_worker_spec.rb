@@ -10,7 +10,7 @@ RSpec.describe Packages::MarkPackageFilesForDestructionWorker, :aggregate_failur
     let(:worker) { described_class.new }
     let(:job_args) { [package.id] }
 
-    subject { worker.perform(*job_args) }
+    subject(:perform_worker) { worker.perform(*job_args) }
 
     context 'with a valid package id' do
       it_behaves_like 'an idempotent worker'
@@ -21,7 +21,7 @@ RSpec.describe Packages::MarkPackageFilesForDestructionWorker, :aggregate_failur
         expect(package.package_files.pending_destruction.count).to eq(0)
         expect(package.package_files.default.count).to eq(package_files_count)
 
-        subject
+        perform_worker
 
         expect(package.package_files.default.count).to eq(0)
         expect(package.package_files.pending_destruction.count).to eq(package_files_count)
@@ -36,7 +36,7 @@ RSpec.describe Packages::MarkPackageFilesForDestructionWorker, :aggregate_failur
       it 'marks no packag files' do
         expect(::Packages::MarkPackageFilesForDestructionService).not_to receive(:new)
 
-        expect { subject }.not_to change { ::Packages::PackageFile.pending_destruction.count }
+        expect { perform_worker }.not_to change { ::Packages::PackageFile.pending_destruction.count }
       end
     end
 
@@ -48,7 +48,7 @@ RSpec.describe Packages::MarkPackageFilesForDestructionWorker, :aggregate_failur
       it 'marks no packag files' do
         expect(::Packages::MarkPackageFilesForDestructionService).not_to receive(:new)
 
-        expect { subject }.not_to change { ::Packages::PackageFile.pending_destruction.count }
+        expect { perform_worker }.not_to change { ::Packages::PackageFile.pending_destruction.count }
       end
     end
   end

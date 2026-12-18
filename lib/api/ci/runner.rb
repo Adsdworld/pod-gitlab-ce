@@ -256,7 +256,7 @@ module API
           tags ['jobs']
         end
         params do
-          requires :token, type: String, desc: 'Authentication token of the job.'
+          optional :token, type: String, desc: 'Authentication token of the job. Required unless the `Job-Scoped-Runner-Token` header is sent.'
           requires :id, type: Integer, desc: 'ID of the job.'
           optional :state, type: String, desc: 'Status of the job: `running`, `success`, or `failed`.'
           optional :checksum, type: String, desc: 'CRC32 checksum of the job trace.'
@@ -271,9 +271,12 @@ module API
         end
         route_setting :authorization, skip_granular_token_authorization: :job_token_auth
         put '/:id', urgency: :low, feature_category: :continuous_integration do
-          check_rate_limit!(:runner_jobs_api, scope: { job_token_sha: Gitlab::CryptoHelper.sha256(job_token) }, user: nil)
+          # Same error Grape returns for a missing required parameter
+          error!('token is missing', 400) unless params.key?(:token) || job_scoped_runner_token.present?
 
-          job = authenticate_job!(heartbeat_runner: true, fail_on_expired_token: true)
+          check_rate_limit!(:runner_jobs_api, scope: { job_token_sha: Gitlab::CryptoHelper.sha256(job_credential) }, user: nil)
+
+          job = authenticate_job!(heartbeat_runner: true, fail_on_expired_token: true, accept_job_scoped_runner_token: true)
 
           Gitlab::Metrics.add_event(:update_build)
 
@@ -332,9 +335,9 @@ module API
         end
         route_setting :authorization, skip_granular_token_authorization: :job_token_auth
         patch '/:id/trace', urgency: :low, feature_category: :continuous_integration do
-          check_rate_limit!(:runner_jobs_patch_trace_api, scope: { job_token_sha: Gitlab::CryptoHelper.sha256(job_token) }, user: nil)
+          check_rate_limit!(:runner_jobs_patch_trace_api, scope: { job_token_sha: Gitlab::CryptoHelper.sha256(job_credential) }, user: nil)
 
-          job = authenticate_job!(heartbeat_runner: true, fail_on_expired_token: true)
+          job = authenticate_job!(heartbeat_runner: true, fail_on_expired_token: true, accept_job_scoped_runner_token: true)
 
           error!('400 Missing header Content-Range', 400) unless request.headers.key?('Content-Range')
           content_range = request.headers['Content-Range']
@@ -344,9 +347,7 @@ module API
             .new(job, content_range: content_range, debug_trace: debug_trace)
             .execute(request.body.read)
 
-          if result.status == 403
-            break error!('403 Forbidden', 403)
-          end
+          break error!('403 Forbidden', 403) if result.status == 403
 
           if result.status == 416
             break error!('416 Range Not Satisfiable', 416, { 'Range' => "0-#{result.stream_size}" })
@@ -408,6 +409,7 @@ module API
           failure [[400, 'Bad request'],
             [403, 'Forbidden'],
             [405, 'Artifacts support not enabled'],
+            [409, 'Conflict'],
             [413, 'File too large'],
             [429, 'Too Many Requests']]
           tags ['jobs']

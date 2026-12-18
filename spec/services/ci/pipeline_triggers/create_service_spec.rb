@@ -31,6 +31,17 @@ RSpec.describe Ci::PipelineTriggers::CreateService, feature_category: :continuou
       let(:description) { "My snazzy pipeline trigger token" }
       let(:expires_at) { DateTime.now + 2.weeks }
 
+      context 'when only create_trigger is denied' do
+        before do
+          allow(Ability).to receive(:allowed?).and_call_original
+          allow(Ability).to receive(:allowed?).with(user, :create_trigger, project).and_return(false)
+        end
+
+        it 'returns an error' do
+          expect(service.execute).to be_error
+        end
+      end
+
       it 'creates a pipeline trigger token' do
         response = service.execute
 
@@ -40,7 +51,7 @@ RSpec.describe Ci::PipelineTriggers::CreateService, feature_category: :continuou
         expect(trigger).to be_a(Ci::Trigger)
         expect(trigger).to be_persisted
         expect(trigger.description).to eq(description)
-        expect(trigger.expires_at).to eq(expires_at)
+        expect(trigger.expires_at).to be_like_time(expires_at)
         expect(trigger.owner).to eq(user)
         expect(trigger.project).to eq(project)
       end

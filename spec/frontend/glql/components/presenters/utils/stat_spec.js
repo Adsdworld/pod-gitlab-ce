@@ -36,6 +36,11 @@ describe('statPresentationFor', () => {
       ${'DuoWorkflows'}    | ${'openMrCountSum'}          | ${'Total open merge requests created by all flows.'}
       ${'DuoWorkflows'}    | ${'creditsPerMergedMrRatio'} | ${'Credits used per merge request created by a flow and later merged.'}
       ${'DuoWorkflows'}    | ${'joinedUsersCount'}        | ${'Number of unique users who ran a flow in this period but not in the previous one.'}
+      ${'DuoToolCalls'}    | ${'successRate'}             | ${'Ratio of successful to total tool calls.'}
+      ${'DuoToolCalls'}    | ${'usersCount'}              | ${'Number of unique users.'}
+      ${'DuoToolCalls'}    | ${'sessionsCount'}           | ${'Number of unique chat sessions with at least one matching tool call.'}
+      ${'DuoToolCalls'}    | ${'writeSessionsCount'}      | ${'Number of unique chat sessions with at least one matching write tool call.'}
+      ${'DuoToolCalls'}    | ${'readOnlySessionsCount'}   | ${'Number of unique chat sessions that called only read tools.'}
       ${'MergeRequests'}   | ${'acceptanceRate'}          | ${'Share of merge requests that were merged.'}
     `('derives the description of $fieldKey in $source', ({ source, fieldKey, expected }) => {
       expect(statPresentationFor(source, metric(fieldKey)).description).toBe(expected);
@@ -47,10 +52,11 @@ describe('statPresentationFor', () => {
       source               | expected
       ${'CodeSuggestions'} | ${'Total number of suggestions.'}
       ${'AiUsageEvents'}   | ${'Total number of events, optionally filtered by event.'}
-      ${'Pipelines'}       | ${'Total number of pipelines, including in-progress ones.'}
+      ${'Pipelines'}       | ${'Total number of pipelines, including in-progress ones, optionally filtered by source and status.'}
       ${'MergeRequests'}   | ${'Total number of merge requests.'}
       ${'Contributions'}   | ${'Total number of contributions.'}
       ${'DuoWorkflows'}    | ${'Total number of flows, optionally filtered by status.'}
+      ${'DuoToolCalls'}    | ${'Total number of tool calls.'}
     `('describes totalCount as $expected in $source', ({ source, expected }) => {
       expect(statPresentationFor(source, metric('totalCount')).description).toBe(expected);
     });

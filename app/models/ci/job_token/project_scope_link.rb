@@ -23,8 +23,8 @@ module Ci
       validates :job_token_policies, json_schema: { filename: 'ci_job_token_policies' }, allow_blank: true
 
       scope :with_access_direction, ->(direction) { where(direction: direction) }
-      scope :with_source, ->(project)   { where(source_project: project) }
-      scope :with_target, ->(project)   { where(target_project: project) }
+      scope :with_source, ->(project) { where(source_project: project) }
+      scope :with_target, ->(project) { where(target_project: project) }
       scope :autopopulated, -> { where(autopopulated: true) }
       scope :with_target_project_mirror, -> { joins(:target_project_mirror) }
 
@@ -50,9 +50,9 @@ module Ci
 
         existing_links_count = self.class.with_source(source_project).with_access_direction(direction).count
 
-        if existing_links_count >= PROJECT_LINK_DIRECTIONAL_LIMIT
-          errors.add(:source_project, "exceeds the allowable number of project links in this direction")
-        end
+        return if existing_links_count < PROJECT_LINK_DIRECTIONAL_LIMIT
+
+        errors.add(:source_project, "exceeds the allowable number of project links in this direction")
       end
     end
   end

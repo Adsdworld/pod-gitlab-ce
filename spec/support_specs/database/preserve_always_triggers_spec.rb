@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 # Regression coverage for https://gitlab.com/gitlab-org/gitlab/-/work_items/613826.
-# DatabaseCleaner's deletion strategy calls Rails' disable_referential_integrity,
+# DatabaseCleaner's deletion strategy used to call Rails' disable_referential_integrity,
 # whose trailing `ENABLE TRIGGER ALL` resets tgenabled to 'O', silently dropping
 # ALWAYS. A later pg_dump then omits the `ENABLE ALWAYS TRIGGER` line.
 RSpec.describe 'Preserving ENABLE ALWAYS triggers across DatabaseCleaner', :delete, feature_category: :database do

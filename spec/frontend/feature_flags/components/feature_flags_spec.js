@@ -50,7 +50,7 @@ describe('Feature flags', () => {
     store.setInitialState(mockState);
 
     wrapper = fn(FeatureFlagsComponent, {
-      pinia,
+      global: { plugins: [pinia] },
       provide,
       stubs: {
         EmptyState,
@@ -86,7 +86,7 @@ describe('Feature flags', () => {
       return waitForPromises();
     });
 
-    it('does exist', () => {
+    it('renders the table title', () => {
       expect(findTableTitle().exists()).toBe(true);
     });
 
@@ -142,7 +142,7 @@ describe('Feature flags', () => {
       return waitForPromises();
     });
 
-    it('the new feature flag button is disabled', () => {
+    it('disables the new feature flag button', () => {
       expect(newButton().exists()).toBe(true);
       expect(newButton().props('disabled')).toBe(true);
     });
@@ -224,7 +224,7 @@ describe('Feature flags', () => {
         emptyState = findEmptyState();
       });
 
-      it('should render the empty state', () => {
+      it('renders the empty state', () => {
         expect(emptyState.exists()).toBe(true);
       });
 
@@ -265,7 +265,7 @@ describe('Feature flags', () => {
         return waitForPromises();
       });
 
-      it('should render a table with feature flags', () => {
+      it('renders a table with feature flags', () => {
         const table = findFeatureFlagsTable();
         expect(table.exists()).toBe(true);
         expect(table.props('featureFlags')).toEqual(
@@ -278,14 +278,20 @@ describe('Feature flags', () => {
         );
       });
 
-      it('should toggle a flag when receiving the toggle-flag event', () => {
-        jest.spyOn(store, 'toggleFeatureFlag').mockImplementation(() => {});
-        const table = findFeatureFlagsTable();
+      describe('when receiving the toggle-flag event', () => {
+        let flag;
 
-        const [flag] = table.props('featureFlags');
-        table.vm.$emit('toggle-flag', flag);
+        beforeEach(() => {
+          jest.spyOn(store, 'toggleFeatureFlag').mockImplementation(() => {});
+          const table = findFeatureFlagsTable();
 
-        expect(store.toggleFeatureFlag).toHaveBeenCalledWith(flag);
+          [flag] = table.props('featureFlags');
+          table.vm.$emit('toggle-flag', flag);
+        });
+
+        it('toggles the flag', () => {
+          expect(store.toggleFeatureFlag).toHaveBeenCalledWith(flag);
+        });
       });
 
       it('renders configure button', () => {
@@ -302,16 +308,22 @@ describe('Feature flags', () => {
       });
 
       describe('pagination', () => {
-        it('should render pagination', () => {
+        it('renders pagination', () => {
           expect(findTablePagination().exists()).toBe(true);
         });
 
-        it('should make an API request when page is clicked', () => {
-          const axiosGet = jest.spyOn(axios, 'get');
-          findTablePagination().vm.change(4);
+        describe('when page is clicked', () => {
+          let axiosGet;
 
-          expect(axiosGet).toHaveBeenCalledWith('http://test.host/endpoint.json', {
-            params: { page: '4' },
+          beforeEach(() => {
+            axiosGet = jest.spyOn(axios, 'get');
+            findTablePagination().vm.change(4);
+          });
+
+          it('makes an API request for that page', () => {
+            expect(axiosGet).toHaveBeenCalledWith('http://test.host/endpoint.json', {
+              params: { page: '4' },
+            });
           });
         });
       });
@@ -324,7 +336,7 @@ describe('Feature flags', () => {
       return waitForPromises();
     });
 
-    it('should render error state', () => {
+    it('renders the error state', () => {
       const emptyState = findEmptyState();
       expect(emptyState.props('title')).toEqual('There was an error fetching the feature flags.');
       expect(emptyState.props('description')).toEqual(
@@ -347,12 +359,18 @@ describe('Feature flags', () => {
   });
 
   describe('rotate instance id', () => {
-    it('should fire the rotate action when a `token` event is received', () => {
-      factory();
-      const axiosPost = jest.spyOn(axios, 'post');
-      wrapper.findComponent(ConfigureFeatureFlagsModal).vm.$emit('token');
+    describe('when a `token` event is received', () => {
+      let axiosPost;
 
-      expect(axiosPost).toHaveBeenCalled();
+      beforeEach(() => {
+        factory();
+        axiosPost = jest.spyOn(axios, 'post');
+        wrapper.findComponent(ConfigureFeatureFlagsModal).vm.$emit('token');
+      });
+
+      it('sends the rotate request', () => {
+        expect(axiosPost).toHaveBeenCalled();
+      });
     });
   });
 });

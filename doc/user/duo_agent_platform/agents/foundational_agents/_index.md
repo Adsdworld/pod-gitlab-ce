@@ -48,7 +48,7 @@ Tier availability varies by agent. For details, see each agent's page.
 | [Onboarding Agent](onboarding_guide.md) | Adopt the GitLab DevSecOps platform, from first repository import through security and compliance maturity. |
 | [Permissions Assistant](../../../../auth/tokens/permissions_assistant.md) | Select the correct permissions for a fine-grained personal access token. |
 | [Planner](planner.md) | Get assistance with product management and planning workflows. |
-| [Security Analyst](security_analyst_agent.md) | Get assistance with security analysis and vulnerability management. |
+| [Security Analyst](../../../application_security/security_analyst_agent.md) | Get assistance with security analysis and vulnerability management. |
 | [Support Assistant](support_assistant.md) | Diagnose and resolve GitLab product problems. |
 
 ## Duplicate an agent
@@ -77,16 +77,31 @@ To duplicate an agent:
 1. Optional. Edit any fields you want to change.
 1. Select **Create agent**.
 
-A custom agent is created. To use it, you must [enable it](../custom.md#enable-an-agent).
+A custom agent is created. To use it, you must [turn it on](../custom.md#turn-on-an-agent).
 
 ## Turn foundational agents on or off
+
+{{< history >}}
+
+- Foundational agent settings for top-level groups [changed](https://gitlab.com/groups/gitlab-org/-/work_items/23651) to remove the option for individual agents to follow the default, in GitLab 19.6 [with a feature flag](../../../../administration/feature_flags/_index.md) named `duo_group_agent_readiness_settings`. Disabled by default.
+  - [Enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/work_items/630145) in GitLab 19.7.
+- For top-level groups, the default status for newly released foundational agents [changed](https://gitlab.com/groups/gitlab-org/-/work_items/23651) to off in GitLab 19.7 [with a feature flag](../../../../administration/feature_flags/_index.md) named `duo_group_agent_readiness_settings`. Enabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The change to foundational agent settings for top-level groups is controlled by a feature flag.
+> For more information, see the history.
 
 By default, foundational agents are turned on.
 You can turn them on or off for a top-level group (namespace) or for an instance.
 
-If you turn foundational agents off by default:
+If you turn foundational agents off:
 
-- Foundational agents that use the default configuration, including newly released agents, are turned off.
+- For a top-level group, all foundational agents are turned off, including individual agents
+  you previously turned on.
+- For an instance, foundational agents that follow the default setting are turned off. This includes
+  newly released agents. Agents set to {{< ui text="FoundationalAgents|On" >}} stay on.
 - You can still use the default GitLab Duo Agent.
 
 {{< tabs >}}
@@ -100,13 +115,12 @@ Prerequisites:
 1. In the top bar, select **Search or go to** and find your group.
 1. In the left sidebar, select **Settings** > **GitLab Duo**.
 1. Select **Change configuration**.
-1. Under **Foundational agents**, for **Default availability**, select one of the following:
-   - **On**
-   - **Off**
-1. Under **Availability settings**, for each agent, select one of the following:
-   - **On**
-   - **Off**
-   - **Use default (On)** or **Use default (Off)**
+1. Under {{< ui text="DuoAgentPlatform|Agent and flow setup" >}}, turn the {{< ui text="AiPowered|Agents" >}} toggle on or off.
+1. Under {{< ui text="FoundationalAgents|Foundational agents" >}}, select the checkbox for each agent you want to turn on,
+   or select {{< ui text="DuoAgentPlatform|Select all agents" >}}.
+
+   Agents that GitLab releases after you save these settings are not turned on automatically.
+   These agents have a {{< ui text="New" >}} badge until you next save.
 1. Select **Save changes**.
 
 These settings apply to:

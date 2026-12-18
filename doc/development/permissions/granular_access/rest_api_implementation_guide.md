@@ -92,6 +92,28 @@ When implementing granular PAT authorization, name permissions based on what the
 - Endpoint `GET /projects/:id/issues` → returns `issues` → permission name is `read_issue`
 - Endpoint `POST /projects/:id/jobs/:job_id/cancel` → modifies the `job` status → permission name is `cancel_job`
 
+#### Check the same permission for users
+
+Check the token permission for users in the endpoint with `authorize!`:
+
+```ruby
+route_setting :authorization, permissions: :read_issue_board, boundary_type: :project
+get '/' do
+  authorize!(:read_issue_board, user_project)
+
+  present paginate(board_parent.boards.with_associations), with: Entities::Board
+end
+```
+
+The endpoint can also check permissions on other resources the request touches.
+
+`bundle exec rake gitlab:permissions:validate` reads the symbols passed to `authorize!` and `authorize_any!`.
+It reads them in the endpoint block and in any `authorize_*` helper the block calls.
+It skips checks inside conditionals, and an `authorize_any!` call with more than one permission requires none of them.
+The task fails when the remaining checks do not include every permission in `route_setting :authorization`.
+The entries in `config/authz/routes/permission_mismatch_todo.txt` existed before the check was added.
+Do not add entries to it.
+
 #### Common Patterns
 
 - **List and Show operations**: Use a single `read_resource` permission for both
@@ -150,7 +172,7 @@ end
 | `boundaries` | Alternative to `boundary_type` for endpoints supporting multiple boundaries (see below) |
 | `boundary` | Alternative to `boundary_type` for endpoints where the boundary cannot be determined through standard parameter lookup. A callable object (proc, lambda, or method) that returns the boundary object |
 | `skip_granular_token_authorization` | Optional. A symbol naming the reason why granular PATs can access the endpoint without requiring specific permissions, for example `:public_endpoint` (see below) |
-| `todo` | Optional. A non-empty string (an issue link or a short reason) that defers a decision on granular token authorization. While present, granular PATs are denied access to the endpoint (see below) |
+| `todo` | Optional. Set to `true` to defer a decision on granular token authorization. While present, granular PATs are denied access to the endpoint. Requires disabling the `Gitlab/Authz/AvoidGranularTokenTodo` cop (see below) |
 | `assignable_when` | Optional. An array of conditions the endpoint enforces on the current user, for example `[:admin]` for endpoints behind `authenticated_as_admin!`. Applies to every boundary type declared by the endpoint. The validation task requires the endpoint tags and the assignable permission's [`assignable_when` conditions](assignable_permissions.md#conditionally-assignable-permissions) to stay consistent (see below) |
 
 Example with custom `boundary_param`:
@@ -192,8 +214,19 @@ end
 When multiple boundaries are defined:
 
 - Each boundary in the array requires a `boundary_type` key and optionally a `boundary_param` key to specify which request parameter contains the boundary identifier
-- Every boundary that can be resolved from the request parameters is considered (`user` and `instance` boundaries always resolve)
+- Instead of `boundary_param`, a boundary can have a `boundary` callable when its object cannot be determined through standard parameter lookup
+- Every boundary that resolves is considered (`user` and `instance` boundaries always resolve)
 - The resolved boundaries are evaluated in priority order (`project` > `group` > `user` > `instance`) and access is granted when the token's scopes grant all required permissions on any one of them
+
+For example, applying a suggestion checks both the source and target projects of the merge request:
+
+```ruby
+route_setting :authorization, permissions: :apply_suggestion,
+  boundaries: [
+    { boundary: -> { find_suggestion&.noteable&.source_project }, boundary_type: :project },
+    { boundary: -> { find_suggestion&.noteable&.target_project }, boundary_type: :project }
+  ]
+```
 
 #### Skipping Granular Token Authorization
 
@@ -218,16 +251,20 @@ Adding this decorator ensures that all endpoints are explicitly covered by the a
 
 #### Deferring Granular Token Authorization
 
-Use `todo` when you add an endpoint but have not yet decided how granular token authorization should work for it. Unlike `skip_granular_token_authorization`, which lets granular PATs through without a permission check, `todo` denies granular PATs while keeping the endpoint covered by the validation task. Legacy personal access tokens are unaffected.
+Decide how granular token authorization works for an endpoint when you add it. If the decision has to wait, use `todo`. Unlike `skip_granular_token_authorization`, which lets granular PATs through without a permission check, `todo` denies granular PATs while keeping the endpoint covered by the validation task. Legacy personal access tokens are unaffected.
+
+The `Gitlab/Authz/AvoidGranularTokenTodo` RuboCop cop flags every `todo` marker. To add one, set `todo` to `true` and disable the cop on the same line. As the reason, link an open work item that tracks choosing the permission:
 
 ```ruby
-route_setting :authorization, todo: 'https://gitlab.com/gitlab-org/gitlab/-/issues/123456'
+route_setting :authorization, todo: true # rubocop:disable Gitlab/Authz/AvoidGranularTokenTodo -- https://gitlab.com/gitlab-org/gitlab/-/work_items/123456
 post 'assignments' do
   # endpoint implementation
 end
 ```
 
-The value must be a non-empty string, such as an issue link or a short reason. A blank value is treated as missing authorization and the validation task fails.
+Any other `todo` value, such as a string, fails the validation task.
+
+When you disable the cop, Danger asks an Authorization approver to review the merge request. Link a work item that stays open until the endpoint has a permission, not the issue for the endpoint itself, so the follow-up is not lost when that issue closes.
 
 A granular PAT that calls the endpoint receives a `403 Forbidden` response, because the authorization service finds no permissions to check. Replace `todo` with `permissions` and a `boundary_type` (or `skip_granular_token_authorization`) once you decide how the endpoint should behave.
 

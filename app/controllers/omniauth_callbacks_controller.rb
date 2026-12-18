@@ -12,8 +12,7 @@ class OmniauthCallbacksController < Devise::OmniauthCallbacksController
   include InternalRedirect
   include SafeFormatHelper
   include SynchronizeBroadcastMessageDismissals
-
-  ACTIVE_SINCE_KEY = 'active_since'
+  include AcceptsIamLoginChallenge
 
   # Following https://www.rfc-editor.org/rfc/rfc3986.txt
   # to check for the present of reserved characters
@@ -31,6 +30,22 @@ class OmniauthCallbacksController < Devise::OmniauthCallbacksController
   # To be used in ee version for raising error on user signup if user is from restricted country
   SignUpFromRestrictedCountyError = Class.new(StandardError)
 
+  # @param provider [Symbol, String] the provider name, such as :github or :iam_salesforce
+  # @return [void]
+  # @note An iam_ strategy runs its canonical provider's action, so checks such as the
+  #   Salesforce email verification apply to it too. The action is looked up when the
+  #   callback runs, so one defined later or only in EE is still found.
+  def self.alias_provider_action(provider)
+    return if method_defined?(provider, false)
+
+    canonical = provider.to_s.delete_prefix(AuthHelper::IAM_PROVIDER_PREFIX)
+    return alias_method(provider, :handle_omniauth) if canonical == provider.to_s
+
+    define_method(provider) do
+      respond_to?(canonical) ? method(canonical).call : handle_omniauth
+    end
+  end
+
   def handle_omniauth
     if ::AuthHelper.saml_providers.include?(oauth['provider'].to_sym)
       saml
@@ -39,10 +54,6 @@ class OmniauthCallbacksController < Devise::OmniauthCallbacksController
     else
       omniauth_flow(Gitlab::Auth::OAuth)
     end
-  end
-
-  AuthHelper.providers_for_base_controller.each do |provider|
-    alias_method provider, :handle_omniauth
   end
 
   # overridden in EE
@@ -61,6 +72,8 @@ class OmniauthCallbacksController < Devise::OmniauthCallbacksController
   # the number of failed sign in attempts
   def failure
     update_login_counter_metric(failed_strategy.name, 'failed')
+    return handle_disabled_provider(failed_strategy.name) if signin_disabled_failure?
+
     log_saml_response if params.permit(:SAMLResponse)[:SAMLResponse]
 
     username = params.permit(:username)[:username].to_s
@@ -101,7 +114,7 @@ class OmniauthCallbacksController < Devise::OmniauthCallbacksController
   end
 
   def salesforce
-    if oauth.dig('extra', 'email_verified')
+    if email_verified?
       handle_omniauth
     else
       fail_salesforce_login
@@ -109,7 +122,7 @@ class OmniauthCallbacksController < Devise::OmniauthCallbacksController
   end
 
   def chatgpt
-    if oauth.dig('extra', 'raw_info', 'email_verified') == true
+    if email_verified?
       handle_omniauth
     else
       fail_chatgpt_login
@@ -120,7 +133,18 @@ class OmniauthCallbacksController < Devise::OmniauthCallbacksController
     omniauth_flow(Gitlab::Auth::Atlassian)
   end
 
+  AuthHelper.providers_for_base_controller.each { |provider| alias_provider_action(provider) }
+
   private
+
+  # @return [Boolean] true only when the email_verified claim is exactly true
+  # @note Salesforce puts the claim in extra; ChatGPT and the IAM ID token put it in extra.raw_info.
+  def email_verified?
+    extra = oauth['extra'].to_h
+    raw_info = extra['raw_info']
+
+    extra['email_verified'] == true || (raw_info.is_a?(Hash) && raw_info['email_verified'] == true)
+  end
 
   def verify_redirect_fragment(fragment)
     if URI.decode_uri_component(fragment).match(INVALID_FRAGMENT_EXP)
@@ -152,7 +176,14 @@ class OmniauthCallbacksController < Devise::OmniauthCallbacksController
       return new_admin_session_path if current_user_mode.admin_mode_requested?
     end
 
+    challenge_params = pending_login_challenge_params
+    return new_user_session_path(challenge_params) if challenge_params.present?
+
     super
+  end
+
+  def after_sign_in_path_for(resource)
+    iam_login_challenge_redirect_path(resource) || super
   end
 
   def store_redirect_to
@@ -240,6 +271,8 @@ class OmniauthCallbacksController < Devise::OmniauthCallbacksController
     session[:identity_link_provider] = oauth['provider']
     session[:identity_link_extern_uid] = oauth['uid']
     session[:identity_link_user_id] = existing_user_for_email_link.id
+    # A sign-in time held by an earlier, abandoned link flow would stop this flow from holding the challenge.
+    session.delete(:login_challenge_signed_in_at)
 
     store_location_for(:user, new_user_settings_identities_path(state: state))
 
@@ -250,7 +283,7 @@ class OmniauthCallbacksController < Devise::OmniauthCallbacksController
       label: label
     )
 
-    redirect_to new_user_session_path
+    redirect_to new_user_session_path_with_login_challenge
   end
 
   def build_auth_user(auth_user_class)
@@ -261,7 +294,7 @@ class OmniauthCallbacksController < Devise::OmniauthCallbacksController
 
   # Overridden in EE
   def build_auth_user_params
-    { organization_id: Current.organization.id }
+    { organization_id: Current.organization.id, sign_in_provider: sign_in_provider }
   end
 
   # Overridden in EE
@@ -331,11 +364,11 @@ class OmniauthCallbacksController < Devise::OmniauthCallbacksController
 
     flash[:alert] = sanitize(message)
 
-    redirect_to new_user_session_path
+    redirect_to new_user_session_path_with_login_challenge
   end
 
   def handle_signup_error
-    redirect_path = new_user_session_path
+    redirect_path = new_user_session_path_with_login_challenge
     label = Gitlab::Auth::OAuth::Provider.label_for(oauth['provider'])
     simple_url = Settings.gitlab.url.sub(%r{^https?://(www\.)?}i, '')
     message = [
@@ -373,10 +406,17 @@ class OmniauthCallbacksController < Devise::OmniauthCallbacksController
     end
   end
 
+  # The strategy name before normalization, which disabled_oauth_sign_in_sources lists.
+  def sign_in_provider
+    oauth
+    @sign_in_provider.to_s
+  end
+
   def normalize_iam_provider!(auth)
     return unless auth
 
     iam_provider = auth['provider'].to_s
+    @sign_in_provider = iam_provider
     canonical = normalize_provider(iam_provider)
     return if canonical == iam_provider
 
@@ -396,6 +436,7 @@ class OmniauthCallbacksController < Devise::OmniauthCallbacksController
 
     @provider = Gitlab::Auth::OAuth::Provider.label_for(action_name)
     @error = user.errors.full_messages.to_sentence
+    @sign_in_path = new_user_session_path_with_login_challenge
 
     render 'errors/omniauth_error', layout: "oauth_error", status: :unprocessable_entity
   end
@@ -420,7 +461,7 @@ class OmniauthCallbacksController < Devise::OmniauthCallbacksController
   def fail_login_with_message(message)
     flash[:alert] = message
 
-    redirect_to new_user_session_path
+    redirect_to new_user_session_path_with_login_challenge
   end
 
   def redirect_unverified_saml_initiation
@@ -437,14 +478,25 @@ class OmniauthCallbacksController < Devise::OmniauthCallbacksController
       label: label
     )
 
-    redirect_to new_user_session_path
+    redirect_to new_user_session_path_with_login_challenge
   end
 
-  def handle_disabled_provider
-    label = Gitlab::Auth::OAuth::Provider.label_for(oauth['provider'])
+  def signin_disabled_failure?
+    request.env['omniauth.error.type'] == OmniAuth::Strategies::CellsAwareOpenidConnect::SIGNIN_DISABLED_ERROR
+  end
+
+  def handle_disabled_provider(provider = oauth['provider'])
+    label = Gitlab::Auth::OAuth::Provider.label_for(provider)
     flash[:alert] = safe_format(_("Signing in using %{label} has been disabled"), label: label)
 
-    redirect_to new_user_session_path
+    redirect_to disabled_provider_redirect_path
+  end
+
+  def disabled_provider_redirect_path
+    return new_user_session_path_with_login_challenge unless current_user
+    return new_admin_session_path if admin_mode_request?
+
+    profile_two_factor_auth_path
   end
 
   def handle_username_too_long_error
@@ -454,7 +506,7 @@ class OmniauthCallbacksController < Devise::OmniauthCallbacksController
       max_length: ::User::MAX_USERNAME_LENGTH
     )
 
-    redirect_to new_user_session_path
+    redirect_to new_user_session_path_with_login_challenge
   end
 
   def log_audit_event(user, options = {}, name = 'authenticated_with_oauth')

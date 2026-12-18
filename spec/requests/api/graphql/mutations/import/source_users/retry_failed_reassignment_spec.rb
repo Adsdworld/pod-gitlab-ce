@@ -5,9 +5,9 @@ require 'spec_helper'
 RSpec.describe 'Retry failed reassignment of an import source user', feature_category: :importers do
   include GraphqlHelpers
 
-  let_it_be(:owner) { create(:user) }
-  let_it_be(:maintainer) { create(:user) }
   let_it_be(:group) { create(:group) }
+  let_it_be(:owner) { create(:user, owner_of: group) }
+  let_it_be(:maintainer) { create(:user, maintainer_of: group) }
   let(:current_user) { owner }
   let(:import_source_user) { create(:import_source_user, :failed, namespace: group) }
 
@@ -33,11 +33,6 @@ RSpec.describe 'Retry failed reassignment of an import source user', feature_cat
   end
 
   let(:mutation_response) { graphql_mutation_response(:import_source_user_retry_failed_reassignment) }
-
-  before_all do
-    group.add_owner(owner)
-    group.add_maintainer(maintainer)
-  end
 
   context 'when user is authorized' do
     it 'retries the failed reassignment', :aggregate_failures do

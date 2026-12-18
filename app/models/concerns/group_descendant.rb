@@ -31,9 +31,7 @@ module GroupDescendant
     descendants = Array.wrap(descendants).uniq
     return [] if descendants.empty?
 
-    unless descendants.all?(GroupDescendant)
-      raise ArgumentError, _('element is not a hierarchy')
-    end
+    raise ArgumentError, _('element is not a hierarchy') unless descendants.all?(GroupDescendant)
 
     all_hierarchies = descendants.map do |descendant|
       descendant.hierarchy(hierarchy_top, descendants, opts)

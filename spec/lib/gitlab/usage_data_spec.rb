@@ -431,7 +431,7 @@ RSpec.describe Gitlab::UsageData, :aggregate_failures, feature_category: :servic
     end
   end
 
-  describe '.data' do
+  describe '.data with a built usage data record' do
     let!(:ud) { build(:usage_data) }
 
     subject { described_class.data }

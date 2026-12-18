@@ -215,3 +215,18 @@ RSpec.describe Groups::MarkForDeletionService, feature_category: :groups_and_pro
     end
   end
 end
+
+# Needs real concurrent connections, so it uses the :delete strategy and no let_it_be.
+RSpec.describe Groups::MarkForDeletionService, 'state propagation lock', :delete, feature_category: :groups_and_projects do
+  let!(:user) { create(:user) }
+  let!(:group) { create(:group, owners: [user]) }
+
+  it_behaves_like 'takes the state propagation lock just before commit' do
+    let(:hierarchy_namespace) { group }
+    let(:locked_namespace) { group }
+    let(:transition) do
+      service = described_class.new(group, user)
+      -> { service.execute.success? }
+    end
+  end
+end

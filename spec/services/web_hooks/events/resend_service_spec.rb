@@ -116,6 +116,18 @@ RSpec.describe WebHooks::Events::ResendService, feature_category: :webhooks do
         end
       end
 
+      context 'when a maintainer cannot update the integration' do
+        before do
+          integration.project.add_maintainer(user)
+          allow(Ability).to receive(:allowed?).and_call_original
+          allow(Ability).to receive(:allowed?).with(user, :update_integration, integration).and_return(false)
+        end
+
+        it 'returns error' do
+          expect(service.execute.message).to eq("The current user is not authorized to resend a hook event.")
+        end
+      end
+
       context 'when the user cannot administer the integration' do
         before do
           integration.project.add_developer(user)

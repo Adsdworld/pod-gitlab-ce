@@ -46,7 +46,7 @@ query getIncidents(
             name
             username
             avatarUrl
-            webUrl
+            webPath
           }
         }
         ...IncidentFields

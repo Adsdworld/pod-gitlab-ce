@@ -7,10 +7,11 @@ describe('DeleteWikiModal', () => {
   let wrapper;
   let glModalDirective;
 
-  const createComponent = () => {
+  const createComponent = (props = {}) => {
     glModalDirective = jest.fn();
 
     wrapper = shallowMount(DeleteWikiModal, {
+      propsData: props,
       directives: {
         glModal: {
           bind(_, { value }) {
@@ -28,6 +29,32 @@ describe('DeleteWikiModal', () => {
   };
 
   const findDeleteModal = () => wrapper.findComponent(GlModal);
+  const findBackUrlInput = () => wrapper.find('input[name="back_url"]');
+  const submitModal = () => {
+    jest.spyOn(wrapper.find('form').element, 'submit').mockImplementation(() => {});
+    findDeleteModal().vm.$emit('ok');
+  };
+
+  it('does not send a back URL by default', () => {
+    createComponent();
+    submitModal();
+
+    expect(findBackUrlInput().exists()).toBe(false);
+    expect(wrapper.find('form').element.submit).toHaveBeenCalled();
+  });
+
+  it('sends the current URL as the back URL when returning to the current page', () => {
+    mockLocation('http://gitlab.com/gitlab-org/gitlab/-/wikis/pages?direction=desc');
+    createComponent({ returnToCurrentPage: true });
+    submitModal();
+
+    expect(findBackUrlInput().element.value).toBe(
+      'http://gitlab.com/gitlab-org/gitlab/-/wikis/pages?direction=desc',
+    );
+    expect(wrapper.find('form').element.submit).toHaveBeenCalled();
+
+    restoreLocation();
+  });
 
   it('renders a delete modal', () => {
     const modalId = 'delete-wiki-modal';
@@ -58,5 +85,15 @@ describe('DeleteWikiModal', () => {
     expect(findDeleteModal().text()).toContain('Are you sure you want to delete this page?');
 
     restoreLocation();
+  });
+
+  it('emits delete before submitting the delete form', () => {
+    createComponent();
+    const submit = jest.spyOn(wrapper.find('form').element, 'submit').mockImplementation(() => {});
+
+    findDeleteModal().vm.$emit('ok');
+
+    expect(wrapper.emitted('delete')).toHaveLength(1);
+    expect(submit).toHaveBeenCalled();
   });
 });

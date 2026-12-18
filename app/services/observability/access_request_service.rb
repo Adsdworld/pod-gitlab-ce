@@ -6,6 +6,8 @@ module Observability
 
     DEPLOYER_PROJECT_ID = 71877027
 
+    TemporarySettingError = Class.new(StandardError)
+
     # namespace - the Group or personal (user) Namespace the setting belongs to.
     # project - required for personal namespaces: the initiating project, used
     #   for the authorization check and as the container for the CI export
@@ -23,6 +25,14 @@ module Observability
       unless authorized?
         return error(s_('Observability|You are not authorized to request observability access'),
           :forbidden)
+      end
+
+      covering_group = ancestor_covering_group
+      if covering_group
+        return error(
+          format(s_('Observability|Observability is already enabled through the %{group_name} group.'),
+            group_name: covering_group.full_name),
+          :conflict)
       end
 
       issue_project = project_for_observability_access_requests
@@ -72,6 +82,13 @@ module Observability
       else
         ::Feature.enabled?(:observability_saas_features_user_namespace, namespace)
       end
+    end
+
+    def ancestor_covering_group
+      setting = ::Observability::GroupO11ySetting.observability_setting_for(namespace)
+      return unless setting && setting.group_id != namespace.id
+
+      setting.group
     end
 
     def group_namespace?
@@ -146,7 +163,14 @@ module Observability
       return if namespace.observability_group_o11y_setting.present?
 
       setting = namespace.build_observability_group_o11y_setting
-      ::Observability::GroupO11ySettingsUpdateService.new.execute(setting, settings_params)
+      result = ::Observability::GroupO11ySettingsUpdateService.new.execute(setting, settings_params)
+      return if result.success?
+
+      Gitlab::ErrorTracking.track_exception(
+        TemporarySettingError.new(result.message),
+        namespace_id: namespace.id,
+        user_id: current_user.id
+      )
     end
 
     def settings_params

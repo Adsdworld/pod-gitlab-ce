@@ -1,17 +1,16 @@
 <script>
-import { GlButton, GlDropdownItem, GlSearchBoxByType, GlSprintf } from '@gitlab/ui';
+import { GlButton, GlCollapsibleListbox, GlSprintf } from '@gitlab/ui';
 // eslint-disable-next-line no-restricted-imports
-import { mapState, mapActions } from 'vuex';
+import { mapState, mapActions, mapGetters } from 'vuex';
 import { debounce } from 'lodash-es';
 import { REF_TYPE_TAGS, SEARCH_DEBOUNCE_MS } from '~/vue_shared/components/ref/constants';
-import { s__ } from '~/locale';
+import { __, s__ } from '~/locale';
 
 export default {
   name: 'TagSearch',
   components: {
     GlButton,
-    GlDropdownItem,
-    GlSearchBoxByType,
+    GlCollapsibleListbox,
     GlSprintf,
   },
   model: {
@@ -24,23 +23,56 @@ export default {
       required: false,
       default: '',
     },
+    toggleId: {
+      type: String,
+      required: true,
+    },
+    toggleText: {
+      type: String,
+      required: true,
+    },
+    headerText: {
+      type: String,
+      required: true,
+    },
   },
-  emits: ['change', 'create', 'select'],
+  emits: ['change', 'create', 'select', 'hidden'],
   data() {
     return {
       localQuery: this.query,
+      // Remounting the listbox is the only supported way to bring back its search input
+      // empty after the create form replaced it.
+      listboxKey: 0,
+      isOpen: false,
     };
   },
   computed: {
     ...mapState('ref', ['matches']),
     ...mapState('editNew', ['projectId', 'release']),
+    ...mapGetters('editNew', ['isCreating']),
     tags() {
       return this.matches?.tags?.list || [];
+    },
+    items() {
+      if (this.isCreating) {
+        return [];
+      }
+
+      const items = this.tags.map(({ name }) => ({ value: name, text: name }));
+
+      if (this.selectedNotShown) {
+        items.unshift({ value: this.release.tagName, text: this.release.tagName });
+      }
+
+      return items;
     },
     createText() {
       return this.localQuery
         ? s__('Release|Create tag %{tag}')
         : s__('Release|Or type a new tag name');
+    },
+    noResultsText() {
+      return this.isCreating ? '' : __('No results found');
     },
     selectedNotShown() {
       return this.release.tagName && !this.tags.some((tag) => tag.name === this.release.tagName);
@@ -49,6 +81,12 @@ export default {
   watch: {
     query(newVal) {
       this.localQuery = newVal;
+    },
+    isCreating(isCreating) {
+      if (!isCreating) {
+        this.onSearch('');
+        this.remountListbox();
+      }
     },
   },
   created() {
@@ -61,60 +99,82 @@ export default {
   },
   methods: {
     ...mapActions('ref', ['setEnabledRefTypes', 'setProjectId', 'search']),
-    onSearchBoxInput(searchQuery = '') {
+    onSearch(searchQuery = '') {
       this.localQuery = searchQuery.trim();
       this.$emit('change', this.localQuery);
       this.debouncedSearch(this.localQuery);
     },
-    selected(tagName) {
-      return (this.release?.tagName ?? '') === tagName;
+    onShown() {
+      this.isOpen = true;
+    },
+    onHidden() {
+      this.isOpen = false;
+      this.clearSearchText();
+      this.$emit('hidden');
+    },
+    // GlCollapsibleListbox keeps its search text internally, so clear it the way typing would.
+    // Keeping the same listbox mounted leaves the focus on the toggle after it closes.
+    clearSearchText() {
+      this.$refs.listbox.$refs.searchBox?.$emit('input', '');
+    },
+    remountListbox() {
+      const reopen = this.isOpen;
+      this.listboxKey += 1;
+
+      if (!reopen) {
+        return;
+      }
+
+      this.$nextTick(() => {
+        // The listbox was open on the create form, so reopen it and refocus the search.
+        this.$refs.listbox.open();
+        this.$refs.listbox.focusSearchInput();
+      });
+    },
+    // eslint-disable-next-line vue/no-unused-properties -- close() is part of the component's public API.
+    close() {
+      this.$refs.listbox.closeAndFocus();
     },
   },
 };
 </script>
 <template>
-  <div data-testid="tag-name-search">
-    <gl-search-box-by-type
-      :value="localQuery"
-      class="gl-border-b-1 gl-border-dropdown gl-border-b-solid"
-      borderless
-      autofocus
-      @input="onSearchBoxInput"
-    />
-    <div class="release-tag-list gl-overflow-y-auto">
-      <div v-if="tags.length || release.tagName">
-        <gl-dropdown-item v-if="selectedNotShown" is-checked is-check-item class="gl-list-none">
-          {{ release.tagName }}
-        </gl-dropdown-item>
-        <gl-dropdown-item
-          v-for="tag in tags"
-          :key="tag.name"
-          :is-checked="selected(tag.name)"
-          is-check-item
-          class="gl-list-none"
-          @click="$emit('select', tag.name)"
+  <gl-collapsible-listbox
+    :key="listboxKey"
+    ref="listbox"
+    data-testid="tag-name-search"
+    :toggle-id="toggleId"
+    :toggle-text="toggleText"
+    :header-text="headerText"
+    :items="items"
+    :selected="release.tagName"
+    :searchable="!isCreating"
+    :no-results-text="noResultsText"
+    class="gl-w-30"
+    block
+    @search="onSearch"
+    @select="$emit('select', $event)"
+    @shown="onShown"
+    @hidden="onHidden"
+  >
+    <template #footer>
+      <slot v-if="isCreating" name="create" />
+      <div v-else class="gl-border-t-1 gl-border-t-dropdown-divider gl-p-2 gl-border-t-solid">
+        <gl-button
+          category="tertiary"
+          class="!gl-justify-start"
+          block
+          data-testid="create-tag-button"
+          :disabled="!localQuery"
+          @click="$emit('create', localQuery)"
         >
-          {{ tag.name }}
-        </gl-dropdown-item>
+          <gl-sprintf :message="createText">
+            <template #tag>
+              <span class="gl-font-bold">{{ localQuery }}</span>
+            </template>
+          </gl-sprintf>
+        </gl-button>
       </div>
-      <div v-else class="gl-my-5 gl-flex gl-justify-center gl-text-base gl-text-subtle">
-        {{ __('No results found') }}
-      </div>
-    </div>
-    <div class="gl-border-t-1 gl-border-dropdown gl-py-3 gl-border-t-solid">
-      <gl-button
-        category="tertiary"
-        class="!gl-justify-start !gl-rounded-none"
-        block
-        :disabled="!localQuery"
-        @click="$emit('create', localQuery)"
-      >
-        <gl-sprintf :message="createText">
-          <template #tag>
-            <span class="gl-font-bold">{{ localQuery }}</span>
-          </template>
-        </gl-sprintf>
-      </gl-button>
-    </div>
-  </div>
+    </template>
+  </gl-collapsible-listbox>
 </template>

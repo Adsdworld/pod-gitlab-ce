@@ -7,7 +7,7 @@ RSpec.describe 'Rack Attack Headers', :use_clean_rails_memory_store_caching, :fr
   include RackAttackSpecHelpers
   include WorkhorseHelpers
 
-  let(:settings) { Gitlab::CurrentSettings.current_application_settings }
+  let(:settings) { Gitlab::CurrentSettings.writable_application_settings }
 
   # Set high rate limits to avoid actually throttling requests
   let(:settings_to_set) do
@@ -97,6 +97,17 @@ RSpec.describe 'Rack Attack Headers', :use_clean_rails_memory_store_caching, :fr
           expect(response.headers['RateLimit-Name']).to eq('throttle_authenticated_api')
           expect(response.headers).to include('RateLimit-Limit')
           expect(response.headers).to include('RateLimit-Remaining')
+        end
+      end
+
+      context 'when response Cache-Control includes public' do
+        it 'does not include rate limit headers' do
+          get '/oauth/discovery/keys'
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(response.headers['Cache-Control']).to include('public')
+          expect(response.headers).not_to have_key('RateLimit-Name')
+          expect(response.headers).not_to have_key('RateLimit-Limit')
         end
       end
 

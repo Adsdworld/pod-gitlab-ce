@@ -390,10 +390,11 @@ RSpec.describe Gitlab::Auth, :use_clean_rails_memory_store_caching, feature_cate
           expect(subject).to have_attributes(actor: nil, project: build.project, type: :ci, authentication_abilities: described_class.build_authentication_abilities)
         end
 
-        it 'recognises user token' do
+        it 'recognises user token', :aggregate_failures do
           build.update!(user: create(:user))
 
           expect(subject).to have_attributes(actor: build.user, project: build.project, type: :build, authentication_abilities: described_class.build_authentication_abilities)
+          expect(subject.ci_job).to eq(build)
         end
 
         it 'recognises project level bot access token' do
@@ -751,6 +752,13 @@ RSpec.describe Gitlab::Auth, :use_clean_rails_memory_store_caching, feature_cate
 
               expect(authenticate(username: user.username, password: iam_jwt_token))
                 .to be_iam_revocation_check_failed.and(be_failed)
+            end
+
+            it 'returns the outage result when password authentication for Git is off' do
+              stub_application_setting(password_authentication_enabled_for_git: false)
+
+              expect(authenticate(username: user.username, password: iam_jwt_token))
+                .to be_iam_revocation_check_failed
             end
 
             it 'does not try the token as a password' do
@@ -1580,6 +1588,24 @@ RSpec.describe Gitlab::Auth, :use_clean_rails_memory_store_caching, feature_cate
           expect(result.type).to eq(:build)
         end
       end
+
+      context 'with a JWT created under an instance prefix that is no longer configured' do
+        subject(:result) do
+          gl_auth.find_for_git_client('gitlab-ci-token', token, project: build.project, request: request)
+        end
+
+        let(:token) do
+          stub_application_setting(instance_token_prefix: 'acme')
+          ::Ci::JobToken::Jwt.encode(build).tap do
+            stub_application_setting(instance_token_prefix: 'beta')
+          end
+        end
+
+        it 'authenticates the build' do
+          expect(token).to start_with("acme-#{::Ci::Build::TOKEN_PREFIX}")
+          expect(result).to have_attributes(actor: user, project: build.project, type: :build)
+        end
+      end
     end
   end
 
@@ -1985,6 +2011,16 @@ RSpec.describe Gitlab::Auth, :use_clean_rails_memory_store_caching, feature_cate
         expect(gl_auth).to receive(:find_with_user_password).with(user.username, user.password, activity: :git).and_return(user)
 
         result = gl_auth.send(:user_with_password_for_git, user.username, user.password)
+        expect(result).to have_attributes(actor: user, type: :gitlab_or_ldap)
+      end
+
+      it 'calls find_with_user_password for a password that matches a job token prefix with another instance prefix' do
+        stub_application_setting(instance_token_prefix: 'acme')
+        password = "other-#{::Ci::Build::TOKEN_PREFIX}password"
+
+        expect(gl_auth).to receive(:find_with_user_password).with(user.username, password, activity: :git).and_return(user)
+
+        result = gl_auth.send(:user_with_password_for_git, user.username, password)
         expect(result).to have_attributes(actor: user, type: :gitlab_or_ldap)
       end
     end

@@ -23,6 +23,48 @@ specs_for_all_models = %w[
   spec/lib/gitlab/import_export/model_configuration_spec.rb
 ].freeze
 
+specs_for_api_routes = %w[
+  ee/spec/lib/ai/tool_rules/governable_tools_container_spec.rb
+  ee/spec/lib/ai/tool_rules/governed_tool_identity_spec.rb
+  ee/spec/lib/ai/tool_rules/registry_spec.rb
+  ee/spec/lib/api/every_ee_api_endpoint_tier_spec.rb
+  ee/spec/lib/api/work_items/parity_spec.rb
+  ee/spec/lib/ee/api/mcp/handlers/call_tool_spec.rb
+  ee/spec/models/ai/catalog/mcp_tool_spec.rb
+  ee/spec/requests/api/mcp/handlers/list_tools_spec.rb
+  ee/spec/requests/api/mcp/handlers/orbit_tools_spec.rb
+  ee/spec/services/ai/duo_workflows/mcp_config_service_spec.rb
+  ee/spec/services/ee/mcp/tools/manager_spec.rb
+  ee/spec/services/mcp/tools/base/api_tool_spec.rb
+  ee/spec/services/mcp/tools/duo_workflows/availability_spec.rb
+  ee/spec/services/mcp/tools/duo_workflows/get_duo_session_service_spec.rb
+  ee/spec/services/mcp/tools/duo_workflows/get_duo_session_tool_spec.rb
+  ee/spec/services/mcp/tools/security/availability_spec.rb
+  spec/lib/api/every_api_endpoint_documented_spec.rb
+  spec/lib/api/every_api_endpoint_spec.rb
+  spec/lib/api/work_items/parity_spec.rb
+  spec/lib/api/work_items/token_boundary_spec.rb
+  spec/lib/gitlab/mcp/legacy_project_argument_spec.rb
+  spec/lib/gitlab/mcp/work_item_id_argument_spec.rb
+  spec/lib/gitlab/rack_attack/labkit_rate_limit/endpoint_resolver_spec.rb
+  spec/lib/gitlab/request_endpoints_spec.rb
+  spec/requests/api/mcp/handlers/list_tools_spec.rb
+  spec/services/mcp/tools/annotation_coverage_spec.rb
+  spec/services/mcp/tools/base/aggregated_service_descendants_spec.rb
+  spec/services/mcp/tools/base/api_tool_spec.rb
+  spec/services/mcp/tools/commits/list_commits_service_spec.rb
+  spec/services/mcp/tools/concerns/cursor_pagination_spec.rb
+  spec/services/mcp/tools/granular_boundary_governance_spec.rb
+  spec/services/mcp/tools/human_description_coverage_spec.rb
+  spec/services/mcp/tools/manager_spec.rb
+  spec/services/mcp/tools/merge_requests/list_merge_requests_service_spec.rb
+  spec/services/mcp/tools/repositories/add_commit_service_spec.rb
+  spec/services/mcp/tools/schema_defaults_spec.rb
+  spec/services/mcp/tools/toolset_coverage_spec.rb
+  spec/services/mcp/tools/work_items/save_work_item_service_spec.rb
+  spec/tasks/grape_rake_spec.rb
+].freeze
+
 migration_examples = MigrationExampleFinder.new(root_path)
 
 plain_spec_migration, plain_spec = migration_examples.newest_with_spec(timestamped: false)
@@ -32,7 +74,10 @@ tests = [
   {
     explanation: 'EE code should map to respective spec',
     changed_file: 'ee/app/controllers/admin/licenses_controller.rb',
-    expected: ['ee/spec/controllers/admin/licenses_controller_spec.rb']
+    expected: %w[
+      ee/spec/requests/admin/licenses_controller_spec.rb
+      spec/controllers/every_controller_spec.rb
+    ]
   },
 
   {
@@ -83,6 +128,24 @@ tests = [
     expected: %w[
       spec/lib/gitlab/ci/yaml_processor_spec.rb
       ee/spec/lib/gitlab/ci/yaml_processor_spec.rb
+    ]
+  },
+
+  {
+    explanation: 'The glab install command should also run the seeder spec that reads it',
+    changed_file: 'ee/lib/gitlab/duo_workflow/glab_setup.rb',
+    expected: %w[
+      ee/spec/lib/gitlab/duo_workflow/glab_setup_spec.rb
+      ee/spec/lib/gitlab/ai/catalog/third_party_flows/seeder_spec.rb
+    ]
+  },
+
+  {
+    explanation: 'The external flow examples doc should run the seeder spec that reads it',
+    changed_file: 'doc/user/duo_agent_platform/agents/external_examples.md',
+    expected: %w[
+      ee/spec/lib/gitlab/ai/catalog/third_party_flows/seeder_spec.rb
+      spec/models/onboarding/feature_library/catalog_spec.rb
     ]
   },
 
@@ -145,7 +208,19 @@ tests = [
       spec/lib/gitlab/database/schema_checker_spec.rb
       spec/lib/gitlab/usage/metrics/instrumentations/index_inconsistencies_metric_spec.rb
       spec/lib/gitlab/usage/metrics/instrumentations/schema_inconsistencies_metric_spec.rb
+      spec/lib/gitlab/usage/metrics/instrumentations/schema_validator_metric_spec.rb
       spec/lib/gitlab/schema/validation/sources/database_spec.rb
+      spec/db/schema_validation_spec.rb
+    ]
+  },
+
+  {
+    explanation: 'CI config gem code maps to the monolith specs that run the lexer through the parser',
+    changed_file: 'gems/gitlab-ci-config/lib/gitlab/ci/pipeline/expression/lexer.rb',
+    expected: %w[
+      spec/lib/gitlab/ci/pipeline/expression/statement_spec.rb
+      spec/lib/gitlab/ci/pipeline/expression/parser_spec.rb
+      spec/lib/gitlab/ci/inputs/rules_converter_spec.rb
     ]
   },
 
@@ -256,7 +331,19 @@ tests = [
   {
     explanation: 'EE API routes map to the route tier guardrail',
     changed_file: 'ee/lib/ee/api/geo.rb',
-    expected: ['ee/spec/lib/api/every_ee_api_endpoint_tier_spec.rb']
+    expected: specs_for_api_routes + %w[ee/spec/lib/api/every_ee_api_endpoint_tier_spec.rb]
+  },
+
+  {
+    explanation: 'API files map to the specs that read route data built at boot',
+    changed_file: 'lib/api/issues.rb',
+    expected: specs_for_api_routes
+  },
+
+  {
+    explanation: 'Subscription API files mount into the main API, so they map to the same specs',
+    changed_file: 'ee/lib/gitlab_subscriptions/api/internal/users.rb',
+    expected: specs_for_api_routes
   },
 
   {
@@ -305,6 +392,14 @@ tests = [
       ee/spec/config/metrics/every_metric_definition_spec.rb
       spec/lib/gitlab/usage/metric_definition_validate_all_spec.rb
       spec/support_specs/matchers/internal_events_matchers_spec.rb
+    ]
+  },
+  {
+    explanation: 'Every-metric-definition shared examples should run the specs that include them',
+    changed_file: 'spec/support/shared_examples/config/metrics/every_metric_definition_shared_examples.rb',
+    expected: %w[
+      spec/config/metrics/every_metric_definition_spec.rb
+      ee/spec/config/metrics/every_metric_definition_spec.rb
     ]
   },
 
@@ -383,7 +478,10 @@ tests = [
   {
     explanation: 'Map controllers to request specs',
     changed_file: 'app/controllers/admin/abuse_reports_controller.rb',
-    expected: ['spec/requests/admin/abuse_reports_controller_spec.rb']
+    expected: %w[
+      spec/requests/admin/abuse_reports_controller_spec.rb
+      spec/controllers/every_controller_spec.rb
+    ]
   },
 
   {
@@ -392,6 +490,18 @@ tests = [
     expected: %w[
       ee/spec/controllers/gitlab_subscriptions/subscriptions_controller_spec.rb
       ee/spec/requests/gitlab_subscriptions/subscriptions_controller_spec.rb
+      spec/controllers/every_controller_spec.rb
+    ]
+  },
+
+  {
+    explanation: 'Map work item GraphQL types to the API parity specs',
+    changed_file: 'ee/app/graphql/ee/types/work_item_type.rb',
+    expected: %w[
+      ee/spec/graphql/ee/types/work_item_type_spec.rb
+      spec/graphql/types/work_item_type_spec.rb
+      ee/spec/lib/api/work_items/parity_spec.rb
+      spec/lib/api/work_items/parity_spec.rb
     ]
   },
   {
@@ -670,6 +780,7 @@ tests = [
       ee/spec/requests/gitlab_subscriptions/trials_controller_spec.rb
       ee/spec/features/gitlab_subscriptions/trials/access_denied_spec.rb
       ee/spec/features/trials/lead_creation_form_validation_spec.rb
+      spec/controllers/every_controller_spec.rb
     ]
   },
 
@@ -688,7 +799,7 @@ tests = [
     expected: %w[
       spec/features/**/{navbar,sidebar}_spec.rb
       spec/lib/sidebars/projects/menus/issues_menu_spec.rb
-      ee/spec/lib/onboarding/feature_library/catalog_drift_spec.rb
+      ee/spec/models/onboarding/feature_library/catalog_drift_spec.rb
     ]
   },
 
@@ -698,27 +809,30 @@ tests = [
     expected: %w[
       ee/spec/features/**/{navbar,sidebar}_spec.rb
       ee/spec/lib/sidebars/groups/menus/epics_menu_spec.rb
-      ee/spec/lib/onboarding/feature_library/catalog_drift_spec.rb
+      ee/spec/models/onboarding/feature_library/catalog_drift_spec.rb
     ]
   },
 
   {
     explanation: 'The Feature catalog drift spec compares the CE catalog with the sidebars, ' \
       'and the Explore pages endpoint serializes it',
-    changed_file: 'lib/onboarding/feature_library/catalog.rb',
+    changed_file: 'app/models/onboarding/feature_library/catalog.rb',
     expected: %w[
-      spec/lib/onboarding/feature_library/catalog_spec.rb
-      ee/spec/lib/onboarding/feature_library/catalog_drift_spec.rb
+      spec/models/onboarding/feature_library/catalog_spec.rb
+      ee/spec/models/onboarding/feature_library/catalog_drift_spec.rb
       spec/requests/onboarding/feature_library_controller_spec.rb
       ee/spec/requests/onboarding/feature_library_controller_spec.rb
+      spec/lib/gitlab/import_export/model_configuration_spec.rb
+      spec/models/every_model_spec.rb
     ]
   },
 
   {
-    explanation: 'The Explore pages endpoint serializes the plan context and upgrade CTA from EE',
-    changed_file: 'ee/lib/ee/onboarding/feature_library/upgrade_cta.rb',
+    explanation: 'The Explore pages endpoint serializes the plan context and page header CTA from EE',
+    changed_file: 'ee/app/presenters/ee/onboarding/feature_library/explore_page_header_cta.rb',
     expected: %w[
-      ee/spec/lib/ee/onboarding/feature_library/upgrade_cta_spec.rb
+      ee/spec/presenters/ee/onboarding/feature_library/explore_page_header_cta_spec.rb
+      spec/presenters/onboarding/feature_library/explore_page_header_cta_spec.rb
       spec/requests/onboarding/feature_library_controller_spec.rb
       ee/spec/requests/onboarding/feature_library_controller_spec.rb
     ]
@@ -729,7 +843,7 @@ tests = [
     changed_file: 'ee/lib/ee/sidebars/projects/menus/security_compliance_menu.rb',
     expected: %w[
       ee/spec/lib/ee/sidebars/projects/menus/security_compliance_menu_spec.rb
-      ee/spec/lib/onboarding/feature_library/catalog_drift_spec.rb
+      ee/spec/models/onboarding/feature_library/catalog_drift_spec.rb
     ]
   },
 
@@ -738,7 +852,7 @@ tests = [
     changed_file: 'ee/app/models/gitlab_subscriptions/features.rb',
     expected: %w[
       ee/spec/models/gitlab_subscriptions/features_spec.rb
-      ee/spec/lib/onboarding/feature_library/catalog_drift_spec.rb
+      ee/spec/models/onboarding/feature_library/catalog_drift_spec.rb
       spec/lib/gitlab/import_export/model_configuration_spec.rb
       spec/models/every_model_spec.rb
     ]
@@ -749,7 +863,7 @@ tests = [
     changed_file: 'ee/lib/ee/sidebars/menu.rb',
     expected: %w[
       ee/spec/lib/ee/sidebars/menu_spec.rb
-      ee/spec/lib/onboarding/feature_library/catalog_drift_spec.rb
+      ee/spec/models/onboarding/feature_library/catalog_drift_spec.rb
     ]
   },
 
@@ -759,7 +873,7 @@ tests = [
     expected: %w[
       spec/requests/api/**/*hook*_spec.rb
       ee/spec/requests/api/**/*hook*_spec.rb
-    ]
+    ] + specs_for_api_routes
   },
 
   {
@@ -769,7 +883,7 @@ tests = [
       spec/requests/api/**/*hook*_spec.rb
       ee/spec/requests/api/**/*hook*_spec.rb
       ee/spec/lib/api/every_ee_api_endpoint_tier_spec.rb
-    ]
+    ] + specs_for_api_routes
   },
 
   {
@@ -805,6 +919,29 @@ tests = [
     explanation: 'Verify the GLQL API doc against the schema it describes',
     changed_file: 'doc/api/glql.md',
     expected: ['spec/lib/analytics/glql/documentation_spec.rb']
+  },
+  {
+    explanation: 'User docs changes should run the spec checking feature library docs links',
+    changed_file: 'doc/ci/yaml/_index.md',
+    expected: ['spec/models/onboarding/feature_library/catalog_spec.rb']
+  },
+  {
+    explanation: 'GLQL shared examples should run the feature spec that includes them',
+    changed_file: 'spec/support/shared_examples/features/glql/glql_shared_examples.rb',
+    expected: ['spec/features/work_items/new/user_creates_issue/embedded_views_spec.rb']
+  },
+  {
+    explanation: 'EE GLQL shared examples should run the feature spec that includes them',
+    changed_file: 'ee/spec/support/shared_examples/features/glql/glql_shared_examples.rb',
+    expected: ['ee/spec/features/work_items/issues/new/user_creates_issue_spec.rb']
+  },
+  {
+    explanation: 'GLQL frontend changes should run the feature specs that render embedded views',
+    changed_file: 'app/assets/javascripts/glql/index.js',
+    expected: %w[
+      spec/features/work_items/new/user_creates_issue/embedded_views_spec.rb
+      ee/spec/features/work_items/issues/new/user_creates_issue_spec.rb
+    ]
   },
   {
     explanation: 'Map a system analytics dashboard definition to its content spec and the loader spec',
@@ -919,6 +1056,45 @@ if bad_sources.any?
   bad_sources.each do |bad|
     puts "  #{bad} => Did you mean: #{bad.sub(/(\.\w+)\z/, '\\\\\1')}"
   end
+
+  exit 1
+end
+
+# Specs reading boot-time API routes or MCP tools are invisible to the coverage map.
+# Any-route picks (routes.find, routes.first) are skipped; no one route change breaks them.
+route_reader = Regexp.union(
+  /Mcp::Tools::Manager\.new\.(?:tools|list_tools)\b(?!\[|\.fetch)/,
+  /Mcp::Tools::Manager\.new\b(?!\.)/, # kept in a let, then read in full
+  /API::API\.routes(?!\.(?:find|first)\b)/,
+  /API::Base\.descendants/,
+  /\ball_api_endpoints\b/
+)
+# Outside request specs, any real manager counts, even for one named tool.
+tool_reader = /Mcp::Tools::Manager\.new\b|RSpec\.describe (?:::)?Mcp::Tools::Manager\b/
+# Request specs also call the endpoint, so the map links them to the tool's file.
+request_spec = %r{\A(?:ee/)?spec/requests/api/}
+# Reads the list only to check that more than one API version exists.
+route_reader_exceptions = %w[spec/models/project_spec.rb].freeze
+spec_paths = Dir['{,ee/}spec/**/*.rb']
+spec_sources = spec_paths.zip(spec_paths.map { |path| File.read(path) }).to_h
+readers = spec_sources.select do |path, source|
+  source.match?(route_reader) || (!path.match?(request_spec) && source.match?(tool_reader))
+end.keys
+loop do
+  names = readers.grep_v(/_spec\.rb\z/).flat_map do |path|
+    spec_sources[path].scan(/shared_(?:examples|context)(?:_for)? ['"]([^'"]+)/).flatten
+  end
+  users = spec_sources.select { |_, source| names.any? { |name| source.include?("'#{name}'") } }.keys
+  break if (users - readers).empty?
+
+  readers |= users
+end
+
+route_specs = TestFileFinder::FileFinder.new(paths: ['lib/api/issues.rb']).tap { |tff| tff.use strategy }.test_files
+unmapped = readers.grep(/_spec\.rb\z/) - route_specs - route_reader_exceptions
+if unmapped.any?
+  puts "These specs read boot-time API routes. Add them to the `lib/api` rule in tests.yml:"
+  unmapped.sort.each { |spec| puts "  #{spec}" }
 
   exit 1
 end

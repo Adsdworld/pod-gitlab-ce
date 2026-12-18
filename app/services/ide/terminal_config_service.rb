@@ -5,7 +5,7 @@ module Ide
     private
 
     def success(pass_back = {})
-      result = super(pass_back)
+      result = super
       result[:terminal] = config.terminal_value
       result
     end

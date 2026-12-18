@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe GitlabSchema.types['PackageComposerJsonType'] do
+RSpec.describe GitlabSchema.types['PackageComposerJsonType'], feature_category: :package_registry do
   it { expect(described_class.graphql_name).to eq('PackageComposerJsonType') }
 
   it 'includes composer json files' do

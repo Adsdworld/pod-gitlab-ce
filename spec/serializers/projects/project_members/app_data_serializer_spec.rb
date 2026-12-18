@@ -61,6 +61,19 @@ RSpec.describe Projects::ProjectMembers::AppDataSerializer, feature_category: :g
       )
     end
 
+    context 'when the user is a developer' do
+      # rubocop:disable RSpec/FactoryBot/AvoidCreate -- needs a persisted project membership
+      let_it_be(:developer) { create(:user, developer_of: project) }
+      # rubocop:enable RSpec/FactoryBot/AvoidCreate
+
+      let(:current_user) { developer }
+
+      it 'cannot manage members or access requests', :aggregate_failures do
+        expect(app_data[:can_manage_members]).to be(false)
+        expect(app_data[:can_manage_access_requests]).to be(false)
+      end
+    end
+
     it 'sets `members` property that matches json schema' do
       expect(app_data[:user][:members].to_json).to match_schema('members')
     end

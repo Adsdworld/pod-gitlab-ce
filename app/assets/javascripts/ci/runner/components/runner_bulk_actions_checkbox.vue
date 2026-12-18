@@ -36,10 +36,13 @@ export default {
       return !this.deletableRunners.length;
     },
     checked() {
-      return Boolean(this.deletableRunners.length) && this.deletableRunners.every(this.isChecked);
+      return (
+        Boolean(this.deletableRunners.length) &&
+        this.deletableRunners.every((runner) => this.isChecked(runner))
+      );
     },
     indeterminate() {
-      return !this.checked && this.deletableRunners.some(this.isChecked);
+      return !this.checked && this.deletableRunners.some((runner) => this.isChecked(runner));
     },
     label() {
       return this.checked ? s__('Runners|Unselect all') : s__('Runners|Select all');

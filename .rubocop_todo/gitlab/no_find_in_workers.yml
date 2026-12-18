@@ -2,7 +2,6 @@
 Gitlab/NoFindInWorkers:
   Exclude:
     - 'app/workers/concerns/project_import_options.rb'
-    - 'app/workers/delete_diff_files_worker.rb'
     - 'app/workers/delete_merged_branches_worker.rb'
     - 'app/workers/design_management/copy_design_collection_worker.rb'
     - 'app/workers/design_management/new_version_worker.rb'
@@ -22,9 +21,7 @@ Gitlab/NoFindInWorkers:
     - 'app/workers/members_destroyer/unassign_issuables_worker.rb'
     - 'app/workers/merge_worker.rb'
     - 'app/workers/namespaces/root_statistics_worker.rb'
-    - 'app/workers/namespaces/schedule_aggregation_worker.rb'
     - 'app/workers/packages/go/sync_packages_worker.rb'
-    - 'app/workers/packages/npm/deprecate_package_worker.rb'
     - 'app/workers/project_destroy_worker.rb'
     - 'app/workers/project_export_worker.rb'
     - 'app/workers/projects/after_import_worker.rb'

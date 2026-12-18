@@ -14,7 +14,7 @@ module Gitlab
           instrumentation_class.increment_cross_slot_request_count
         end
 
-        RedisVersionValidator.validate!(commands)
+        ::Gitlab::Instrumentation::RedisVersionValidator.validate!(commands)
 
         yield
       rescue ::Redis::BaseError, ::RedisClient::Error => ex

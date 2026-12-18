@@ -113,14 +113,14 @@ RSpec.describe Ci::RunnersFinder, '#execute', feature_category: :fleet_visibilit
         end
 
         context 'by upgrade status' do
-          let(:upgrade_status) {}
+          let(:upgrade_status) { nil }
           let(:params) { { upgrade_status: upgrade_status } }
 
           let_it_be(:runner1) { create(:ci_runner) }
           let_it_be(:runner2) { create(:ci_runner) }
-          let_it_be(:runner_manager_1) { create(:ci_runner_machine, runner: runner1, version: 'a') }
-          let_it_be(:runner_manager_2) { create(:ci_runner_machine, runner: runner2, version: 'b') }
-          let_it_be(:runner_manager_3) { create(:ci_runner_machine, runner: runner2, version: 'c') }
+          let_it_be(:runner_manager_1) { create(:ci_runner_manager, runner: runner1, version: 'a') }
+          let_it_be(:runner_manager_2) { create(:ci_runner_manager, runner: runner2, version: 'b') }
+          let_it_be(:runner_manager_3) { create(:ci_runner_manager, runner: runner2, version: 'c') }
           let_it_be(:runner_version_recommended) do
             create(:ci_runner_version, version: 'a', status: :recommended)
           end
@@ -460,9 +460,9 @@ RSpec.describe Ci::RunnersFinder, '#execute', feature_category: :fleet_visibilit
     let_it_be(:runner_project_5) { create(:ci_runner, :project, contacted_at: 3.minutes.ago, tag_list: %w[runner_tag], projects: [project_4]) }
     let_it_be(:runner_project_6) { create(:ci_runner, :project, contacted_at: 2.minutes.ago, projects: [project_5]) }
     let_it_be(:runner_project_7) { create(:ci_runner, :project, contacted_at: 1.minute.ago, projects: [project_6]) }
-    let_it_be(:runner_manager_1) { create(:ci_runner_machine, runner: runner_sub_group_1, version: '15.11.0') }
-    let_it_be(:runner_manager_2) { create(:ci_runner_machine, runner: runner_sub_group_2, version: '15.11.1') }
-    let_it_be(:runner_manager_3) { create(:ci_runner_machine, runner: runner_sub_group_3, version: '15.10.1') }
+    let_it_be(:runner_manager_1) { create(:ci_runner_manager, runner: runner_sub_group_1, version: '15.11.0') }
+    let_it_be(:runner_manager_2) { create(:ci_runner_manager, runner: runner_sub_group_2, version: '15.11.1') }
+    let_it_be(:runner_manager_3) { create(:ci_runner_manager, runner: runner_sub_group_3, version: '15.10.1') }
 
     let(:current_user) { user }
     let(:target_group) { nil }
@@ -521,13 +521,24 @@ RSpec.describe Ci::RunnersFinder, '#execute', feature_category: :fleet_visibilit
                 runner_project_1, runner_sub_group_4, runner_sub_group_3,
                 runner_sub_group_2, runner_sub_group_1, runner_group, runner_instance)
             end
+
+            # No role or custom role grants read_runners without read_group_all_available_runners.
+            context 'when the user cannot read all available runners' do
+              before do
+                stub_ability(current_user, group, read_group_all_available_runners: false)
+              end
+
+              it 'raises an error' do
+                expect { execute }.to raise_error(Gitlab::Access::AccessDeniedError)
+              end
+            end
           end
 
           context 'with unknown membership' do
             let(:membership) { :unsupported }
 
             it 'raises an error' do
-              expect { subject }.to raise_error(ArgumentError, 'Invalid membership filter')
+              expect { execute }.to raise_error(ArgumentError, 'Invalid membership filter')
             end
           end
 
@@ -544,7 +555,7 @@ RSpec.describe Ci::RunnersFinder, '#execute', feature_category: :fleet_visibilit
             let(:extra_params) { { sort: 'contacted_asc' } }
 
             it 'sorts by specified attribute' do
-              expect(subject).to eq([runner_group, runner_sub_group_1, runner_sub_group_2,
+              expect(execute).to eq([runner_group, runner_sub_group_1, runner_sub_group_2,
                 runner_sub_group_3, runner_sub_group_4, runner_project_1,
                 runner_project_2, runner_project_3, runner_project_4,
                 runner_project_5, runner_project_6, runner_project_7])
@@ -556,7 +567,7 @@ RSpec.describe Ci::RunnersFinder, '#execute', feature_category: :fleet_visibilit
               let(:extra_params) { { id_in: [runner_group.id, runner_sub_group_1.id] } }
 
               it 'returns correct runners' do
-                expect(subject).to contain_exactly(runner_group, runner_sub_group_1)
+                expect(execute).to contain_exactly(runner_group, runner_sub_group_1)
               end
             end
 
@@ -564,7 +575,7 @@ RSpec.describe Ci::RunnersFinder, '#execute', feature_category: :fleet_visibilit
               let(:extra_params) { { search: 'runner_project_search' } }
 
               it 'returns correct runner' do
-                expect(subject).to contain_exactly(runner_project_3)
+                expect(execute).to contain_exactly(runner_project_3)
               end
             end
 
@@ -572,7 +583,7 @@ RSpec.describe Ci::RunnersFinder, '#execute', feature_category: :fleet_visibilit
               let(:extra_params) { { active: false } }
 
               it 'returns correct runner' do
-                expect(subject).to contain_exactly(runner_sub_group_1)
+                expect(execute).to contain_exactly(runner_sub_group_1)
               end
             end
 
@@ -580,7 +591,7 @@ RSpec.describe Ci::RunnersFinder, '#execute', feature_category: :fleet_visibilit
               let(:extra_params) { { status_status: 'paused' } }
 
               it 'returns correct runner' do
-                expect(subject).to contain_exactly(runner_sub_group_1)
+                expect(execute).to contain_exactly(runner_sub_group_1)
               end
             end
 
@@ -588,14 +599,14 @@ RSpec.describe Ci::RunnersFinder, '#execute', feature_category: :fleet_visibilit
               let(:extra_params) { { tag_name: %w[runner_tag] } }
 
               it 'returns correct runner' do
-                expect(subject).to contain_exactly(runner_project_5)
+                expect(execute).to contain_exactly(runner_project_5)
               end
 
               context 'when searching using part of the tag name' do
                 let(:extra_params) { { tag_name: %w[unner] } }
 
                 it 'returns correct runner' do
-                  expect(subject).to contain_exactly(runner_project_5)
+                  expect(execute).to contain_exactly(runner_project_5)
                 end
               end
             end
@@ -604,7 +615,7 @@ RSpec.describe Ci::RunnersFinder, '#execute', feature_category: :fleet_visibilit
               let(:extra_params) { { type_type: 'project_type' } }
 
               it 'returns correct runners' do
-                expect(subject).to eq([runner_project_7, runner_project_6,
+                expect(execute).to eq([runner_project_7, runner_project_6,
                   runner_project_5, runner_project_4,
                   runner_project_3, runner_project_2, runner_project_1])
               end
@@ -757,7 +768,7 @@ RSpec.describe Ci::RunnersFinder, '#execute', feature_category: :fleet_visibilit
         let_it_be(:runner_instance) { create(:ci_runner, :instance, :online) }
 
         it 'returns runners available to project' do
-          expect(subject).to contain_exactly(runner_instance)
+          expect(execute).to contain_exactly(runner_instance)
         end
       end
 
@@ -767,7 +778,7 @@ RSpec.describe Ci::RunnersFinder, '#execute', feature_category: :fleet_visibilit
         let_it_be(:runner_instance) { create(:ci_runner, :instance) }
 
         it 'returns runners available to project' do
-          expect(subject).to contain_exactly(runner_project, runner_group, runner_instance)
+          expect(execute).to contain_exactly(runner_project, runner_group, runner_instance)
         end
       end
 
@@ -777,13 +788,13 @@ RSpec.describe Ci::RunnersFinder, '#execute', feature_category: :fleet_visibilit
         let_it_be(:runner_project_active) { create(:ci_runner, :project, :offline, projects: [project]) }
         let_it_be(:runner_project_paused) { create(:ci_runner, :project, :paused, :online, projects: [project]) }
         let_it_be(:runner_other_project_paused) { create(:ci_runner, :project, :paused, :online, projects: [other_project]) }
-        let_it_be(:runner_manager) { create(:ci_runner_machine, runner: runner_instance_paused, version: '15.10.0') }
+        let_it_be(:runner_manager) { create(:ci_runner_manager, runner: runner_instance_paused, version: '15.10.0') }
 
         context 'by ids' do
           let(:extra_params) { { id_in: [runner_project_active.id, runner_project_paused.id] } }
 
           it 'returns correct runners' do
-            expect(subject).to contain_exactly(runner_project_active, runner_project_paused)
+            expect(execute).to contain_exactly(runner_project_active, runner_project_paused)
           end
         end
 
@@ -795,7 +806,7 @@ RSpec.describe Ci::RunnersFinder, '#execute', feature_category: :fleet_visibilit
           let(:extra_params) { { search: 'runner_project_search' } }
 
           it 'returns the correct runner' do
-            expect(subject).to contain_exactly(runner_project_1)
+            expect(execute).to contain_exactly(runner_project_1)
           end
         end
 
@@ -803,7 +814,7 @@ RSpec.describe Ci::RunnersFinder, '#execute', feature_category: :fleet_visibilit
           let(:extra_params) { { active: false } }
 
           it 'returns the correct runners' do
-            expect(subject).to contain_exactly(runner_instance_paused, runner_project_paused)
+            expect(execute).to contain_exactly(runner_instance_paused, runner_project_paused)
           end
         end
 
@@ -811,7 +822,7 @@ RSpec.describe Ci::RunnersFinder, '#execute', feature_category: :fleet_visibilit
           let(:extra_params) { { status_status: 'paused' } }
 
           it 'returns correct runner' do
-            expect(subject).to contain_exactly(runner_instance_paused, runner_project_paused)
+            expect(execute).to contain_exactly(runner_instance_paused, runner_project_paused)
           end
         end
 
@@ -823,7 +834,7 @@ RSpec.describe Ci::RunnersFinder, '#execute', feature_category: :fleet_visibilit
           let(:extra_params) { { tag_name: %w[runner_tag] } }
 
           it 'returns correct runner' do
-            expect(subject).to contain_exactly(runner_project_1)
+            expect(execute).to contain_exactly(runner_project_1)
           end
         end
 
@@ -831,7 +842,7 @@ RSpec.describe Ci::RunnersFinder, '#execute', feature_category: :fleet_visibilit
           let(:extra_params) { { type_type: 'project_type' } }
 
           it 'returns correct runners' do
-            expect(subject).to contain_exactly(runner_project_active, runner_project_paused)
+            expect(execute).to contain_exactly(runner_project_active, runner_project_paused)
           end
         end
 

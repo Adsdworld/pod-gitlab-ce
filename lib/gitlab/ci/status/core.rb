@@ -7,7 +7,6 @@ module Gitlab
       #
       class Core
         include Gitlab::Routing
-        include Gitlab::Allowable
 
         attr_reader :subject, :user
 

@@ -1,4 +1,4 @@
-import Vue from 'vue';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import { destroySuperSidebarBreadcrumbs } from '~/super_sidebar/super_sidebar_breadcrumbs';
 import { staticBreadcrumbs } from './breadcrumbs_state';
 
@@ -15,20 +15,16 @@ function injectIntoTopbar(router, BreadcrumbsComponent, apolloProvider, provide)
   const mountEl = document.createElement('div');
   slotEl.appendChild(mountEl);
 
-  const injectedBreadcrumbsApp = new Vue({
+  const injectedBreadcrumbsApp = initVueApp({
     el: mountEl,
     name: 'InjectedBreadcrumbsRoot',
     router,
     apolloProvider,
     provide,
-    render(createElement) {
-      return createElement(BreadcrumbsComponent, {
-        class: slotEl.className,
-        props: {
-          allStaticBreadcrumbs: items.slice(),
-          staticBreadcrumbs: items.slice(0, -1),
-        },
-      });
+    component: BreadcrumbsComponent,
+    props: {
+      allStaticBreadcrumbs: items.slice(),
+      staticBreadcrumbs: items.slice(0, -1),
     },
   });
 
@@ -57,21 +53,17 @@ export const injectVueAppBreadcrumbs = (
 
   const { items } = staticBreadcrumbs;
 
-  return new Vue({
+  return initVueApp({
     el: injectBreadcrumbEl,
     name: 'CustomBreadcrumbsRoot',
     router,
     apolloProvider,
     provide,
-    render(createElement) {
-      return createElement(BreadcrumbsComponent, {
-        class: injectBreadcrumbEl.className,
-        props: {
-          allStaticBreadcrumbs: items.slice(),
-          // Use if your app is replacing the last breadcrumb item as root
-          staticBreadcrumbs: items.slice(0, -1),
-        },
-      });
+    component: BreadcrumbsComponent,
+    props: {
+      allStaticBreadcrumbs: items.slice(),
+      // Use if your app is replacing the last breadcrumb item as root
+      staticBreadcrumbs: items.slice(0, -1),
     },
   });
 };

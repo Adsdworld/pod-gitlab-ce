@@ -45,7 +45,7 @@ RSpec.describe "moving designs", feature_category: :design_management do
     issue.reset
   end
 
-  it_behaves_like 'authorizing granular token permissions for GraphQL', :update_design do
+  it_behaves_like 'authorizing granular token permissions for GraphQL', [:update_design, :read_design] do
     let(:user) { developer }
     let(:boundary_object) { issue.project }
     let(:request) do
@@ -56,7 +56,7 @@ RSpec.describe "moving designs", feature_category: :design_management do
       }.compact
 
       post_graphql_mutation(
-        graphql_mutation(:design_management_move, input, 'errors'),
+        graphql_mutation(:design_management_move, input, 'designCollection { designs { nodes { id } } } errors'),
         token: { personal_access_token: pat }
       )
     end

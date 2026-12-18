@@ -34,7 +34,7 @@ module Packages
 
       def id_url
         expose_url "#{api_v4_projects_packages_nuget_v2_path(id: project.id)}" \
-                   "/Packages(Id='#{params[:package_name]}',Version='#{params[:package_version]}')"
+          "/Packages(Id='#{params[:package_name]}',Version='#{params[:package_version]}')"
       end
 
       def download_url

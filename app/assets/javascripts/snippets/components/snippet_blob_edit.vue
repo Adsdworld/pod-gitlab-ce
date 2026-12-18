@@ -19,7 +19,6 @@ export default {
     GlLoadingIcon,
     SourceEditor,
   },
-  inheritAttrs: false,
   props: {
     blob: {
       type: Object,
@@ -156,7 +155,7 @@ export default {
       v-if="!blob.isLoaded"
       :label="__('Loading snippet')"
       size="lg"
-      class="loading-animation gl-mb-6 gl-mt-5"
+      class="gl-mb-6 gl-mt-5"
     />
     <source-editor
       v-else

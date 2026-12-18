@@ -29,6 +29,11 @@ export function StylePlugin({ shouldWatch = false } = {}) {
 
   const entrypoints = {
     'styles/tailwind.css': path.join(ROOT_PATH, 'app/assets/builds/tailwind.css'),
+    // Plain CSS, so the SCSS glob below misses it.
+    'styles/lazy_bundles/cropper.css': path.join(
+      ROOT_PATH,
+      'app/assets/stylesheets/lazy_bundles/cropper.css',
+    ),
     ...Object.fromEntries(
       Object.entries(resolveCompilationTargetsForVite()).map(([key, value]) => {
         // we must add `styles/` because ViteRuby prepends assets folder to the request if `/` is missing

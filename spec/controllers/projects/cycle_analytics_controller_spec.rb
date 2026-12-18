@@ -13,6 +13,7 @@ RSpec.describe Projects::CycleAnalyticsController do
   context "counting page views for 'show'" do
     it_behaves_like 'internal event tracking' do
       let(:event) { 'view_cycle_analytics' }
+
       subject(:request) { get :show, params: { namespace_id: project.namespace, project_id: project } }
     end
   end

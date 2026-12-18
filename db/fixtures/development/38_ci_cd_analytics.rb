@@ -66,8 +66,8 @@ class Gitlab::Seeder::CiAnalytics # rubocop:disable Style/ClassAndModuleChildren
   def create_pipelines!
     pipeline_statuses = [:success, :failed]
 
-    # Non-ASCII branch names first rather than sampled: the coverage check reads those names as
-    # the `glyphs` class, and a sample of 15 left them out of most runs.
+    # Non-ASCII branch names first rather than sampled: a sample of 15 left them out of most
+    # runs, and a migration over refs should still meet them in the dump.
     multibyte, ascii = project.repository.branches.sort_by(&:name).partition do |branch|
       branch.name.bytesize != branch.name.length
     end

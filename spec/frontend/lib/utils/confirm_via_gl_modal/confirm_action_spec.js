@@ -1,4 +1,4 @@
-import Vue, { nextTick } from 'vue';
+import { nextTick } from 'vue';
 import { shallowMount } from '@vue/test-utils';
 import waitForPromises from 'helpers/wait_for_promises';
 import { useMockInternalEventsTracking } from 'helpers/tracking_internal_events_helper';
@@ -6,8 +6,6 @@ import { createConfirmAction } from '~/lib/utils/confirm_via_gl_modal/confirm_ac
 import ConfirmModal from '~/lib/utils/confirm_via_gl_modal/confirm_modal.vue';
 
 const { bindInternalEventDocument } = useMockInternalEventsTracking();
-
-const isVue3 = Vue.version.startsWith('3');
 
 describe('confirmAction', () => {
   let wrapper;
@@ -26,15 +24,9 @@ describe('confirmAction', () => {
   });
 
   const findConfirmModal = () => wrapper.findComponent(ConfirmModal);
-  const getConfirmModalProps = () => {
-    if (isVue3) {
-      // It's not clear why Wrapper#props() isn't working for ConfirmModal
-      // under VTU@2. We need to inspect its $attrs instead.
-      return modal.vm.$attrs;
-    }
-
-    return modal.props();
-  };
+  // It's not clear why Wrapper#props() isn't working for ConfirmModal
+  // under VTU@2. We need to inspect its $attrs instead.
+  const getConfirmModalProps = () => modal.vm.$attrs;
 
   const renderRootComponent = async (message, opts) => {
     confirActionPromise = confirmAction(message, opts);
@@ -81,35 +73,49 @@ describe('confirmAction', () => {
     );
   });
 
-  it('resolves promise when modal emit `closed`', async () => {
-    await renderRootComponent('');
+  describe('when the modal emits `closed`', () => {
+    beforeEach(async () => {
+      await renderRootComponent('');
 
-    modal.vm.$emit('closed');
+      modal.vm.$emit('closed');
+    });
 
-    await expect(confirActionPromise).resolves.toBe(false);
+    it('resolves the promise with false', async () => {
+      await expect(confirActionPromise).resolves.toBe(false);
+    });
   });
 
-  it('confirms when modal emit `confirmed` before `closed`', async () => {
-    await renderRootComponent('');
+  describe('when the modal emits `confirmed` before `closed`', () => {
+    beforeEach(async () => {
+      await renderRootComponent('');
 
-    modal.vm.$emit('confirmed');
-    modal.vm.$emit('closed');
+      modal.vm.$emit('confirmed');
+      modal.vm.$emit('closed');
+    });
 
-    await expect(confirActionPromise).resolves.toBe(true);
+    it('resolves the promise with true', async () => {
+      await expect(confirActionPromise).resolves.toBe(true);
+    });
   });
 
-  it('emits a tracking event when modal emit `confirmed` and event name is provided', async () => {
-    const trackingEvent = {
-      name: 'unprotect_branch',
-      label: 'repository_settings',
-    };
-    await renderRootComponent('', { trackingEvent });
-    const { trackEventSpy } = bindInternalEventDocument(wrapper.element);
+  describe('when the modal emits `confirmed` and an event name is provided', () => {
+    let trackEventSpy;
 
-    modal.vm.$emit('confirmed');
+    beforeEach(async () => {
+      const trackingEvent = {
+        name: 'unprotect_branch',
+        label: 'repository_settings',
+      };
+      await renderRootComponent('', { trackingEvent });
+      ({ trackEventSpy } = bindInternalEventDocument(wrapper.element));
 
-    expect(trackEventSpy).toHaveBeenCalledWith('unprotect_branch', {
-      label: 'repository_settings',
+      modal.vm.$emit('confirmed');
+    });
+
+    it('emits a tracking event', () => {
+      expect(trackEventSpy).toHaveBeenCalledWith('unprotect_branch', {
+        label: 'repository_settings',
+      });
     });
   });
 });

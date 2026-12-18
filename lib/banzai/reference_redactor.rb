@@ -23,10 +23,12 @@ module Banzai
     #
     # Returns the documents passed as the first argument.
     def redact(documents)
-      redact_cross_project_references(documents) unless can_read_cross_project?
+      context.reference_resolver.resolving do
+        redact_cross_project_references(documents) unless can_read_cross_project?
 
-      all_document_nodes = document_nodes(documents)
-      redact_document_nodes(all_document_nodes)
+        all_document_nodes = document_nodes(documents)
+        redact_document_nodes(all_document_nodes)
+      end
     end
 
     # Redacts the given node documents

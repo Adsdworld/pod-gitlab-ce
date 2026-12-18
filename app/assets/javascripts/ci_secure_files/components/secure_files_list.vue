@@ -14,7 +14,7 @@ import CrudComponent from '~/vue_shared/components/crud_component.vue';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import Api, { DEFAULT_PER_PAGE } from '~/api';
 import { HTTP_STATUS_PAYLOAD_TOO_LARGE } from '~/lib/utils/http_status';
-import { __, s__, sprintf } from '~/locale';
+import { __, sprintf } from '~/locale';
 import Tracking from '~/tracking';
 import TimeagoTooltip from '~/vue_shared/components/time_ago_tooltip.vue';
 import MetadataButton from './metadata/button.vue';
@@ -43,20 +43,11 @@ export default {
   inject: ['projectId', 'admin', 'fileSizeLimit'],
   DEFAULT_PER_PAGE,
   i18n: {
-    title: __('Files'),
     deleteLabel: __('Delete File'),
-    uploadLabel: __('Upload File'),
-    uploadingLabel: __('Uploading…'),
-    noFilesMessage: __('There are no secure files yet.'),
     uploadErrorMessages: {
       duplicate: __('A file with this name already exists.'),
       tooLarge: __('File too large. Secure files must be less than %{limit} MB.'),
     },
-    deleteModalTitle: s__('SecureFiles|Delete %{name}?'),
-    deleteModalMessage: s__(
-      'SecureFiles|Secure file %{name} will be permanently deleted. Are you sure?',
-    ),
-    deleteModalButton: s__('SecureFiles|Delete secure file'),
   },
   deleteModalId: 'deleteModalId',
   metadataModalId: 'metadataModalId',
@@ -187,15 +178,15 @@ export default {
       {{ errorMessage }}
     </gl-alert>
 
-    <crud-component :title="$options.i18n.title" :count="projectSecureFiles.length" icon="document">
+    <crud-component :title="__('Files')" :count="projectSecureFiles.length" icon="document">
       <template #actions>
         <gl-button v-if="admin" size="small" @click="loadFileSelector">
           <span v-if="uploading">
             <gl-loading-icon class="gl-my-5" inline />
-            {{ $options.i18n.uploadingLabel }}
+            {{ __('Uploading…') }}
           </span>
           <span v-else>
-            {{ $options.i18n.uploadLabel }}
+            {{ __('Upload File') }}
           </span>
         </gl-button>
         <input
@@ -216,7 +207,7 @@ export default {
         stacked="md"
         table-class="gl-text-subtle"
         show-empty
-        :empty-text="$options.i18n.noFilesMessage"
+        :empty-text="__('There are no secure files yet.')"
       >
         <template #table-busy>
           <gl-loading-icon size="lg" class="gl-my-5" />
@@ -268,17 +259,19 @@ export default {
       :modal-id="$options.deleteModalId"
       title-tag="h4"
       category="primary"
-      :ok-title="$options.i18n.deleteModalButton"
+      :ok-title="s__('SecureFiles|Delete secure file')"
       ok-variant="danger"
       @ok="deleteSecureFile(deleteModalFileId)"
     >
       <template #modal-title>
-        <gl-sprintf :message="$options.i18n.deleteModalTitle">
+        <gl-sprintf :message="s__('SecureFiles|Delete %{name}?')">
           <template #name>{{ deleteModalFileName }}</template>
         </gl-sprintf>
       </template>
 
-      <gl-sprintf :message="$options.i18n.deleteModalMessage">
+      <gl-sprintf
+        :message="s__('SecureFiles|Secure file %{name} will be permanently deleted. Are you sure?')"
+      >
         <template #name>{{ deleteModalFileName }}</template>
       </gl-sprintf>
     </gl-modal>

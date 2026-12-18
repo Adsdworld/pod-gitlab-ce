@@ -4,3 +4,6 @@
 unicorn/no-array-callback-reference
 local-rules/vue-no-single-use-i18n-keys
 local-rules/storybook-title-matches-path
+local-rules/mfe-no-host-globals
+local-rules/no-when-in-test-title
+local-rules/mfe-prefer-frontend-utils

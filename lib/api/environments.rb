@@ -81,9 +81,9 @@ module API
         optional :tier, type: String, values: Environment.tiers.keys, desc: 'Tier of the environment.'
         optional :cluster_agent_id, type: Integer, desc: 'ID of the cluster agent to associate with the environment. When updating an environment, set to `null` to remove it.'
         optional :kubernetes_namespace, type: String, desc: 'Kubernetes namespace to associate with the environment. When updating an environment, set to `null` to remove it.'
-        optional :flux_resource_path, type: String, desc: 'Flux resource path to associate with the environment, for example `helm.toolkit.fluxcd.io/v2/namespaces/gitlab-agent/helmreleases/gitlab-agent`. When updating an environment, set to `null` to remove it.'
+        optional :flux_resource_path, type: String, desc: 'Flux resource path to associate with the environment. Must be the full resource path, for example `helm.toolkit.fluxcd.io/v2/namespaces/gitlab-agent/helmreleases/gitlab-agent`. When updating an environment, set to `null` to remove it.'
         optional :description, type: String, desc: 'Description of the environment.'
-        optional :auto_stop_setting, type: String, values: Environment.auto_stop_settings.keys, desc: 'Auto stop setting for the environment.'
+        optional :auto_stop_setting, type: String, values: Environment.auto_stop_settings.keys, desc: 'Auto stop setting for the environment. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/428625) in GitLab 17.8.'
       end
       route_setting :authentication, job_token_allowed: true
       route_setting :authorization, permissions: :create_environment, boundary_type: :project,
@@ -127,9 +127,9 @@ module API
         optional :tier, type: String, values: Environment.tiers.keys, desc: 'Tier of the environment.'
         optional :cluster_agent_id, type: Integer, desc: 'ID of the cluster agent to associate with the environment. When updating an environment, set to `null` to remove it.'
         optional :kubernetes_namespace, type: String, desc: 'Kubernetes namespace to associate with the environment. When updating an environment, set to `null` to remove it.'
-        optional :flux_resource_path, type: String, desc: 'Flux resource path to associate with the environment, for example `helm.toolkit.fluxcd.io/v2/namespaces/gitlab-agent/helmreleases/gitlab-agent`. When updating an environment, set to `null` to remove it.'
+        optional :flux_resource_path, type: String, desc: 'Flux resource path to associate with the environment. Must be the full resource path, for example `helm.toolkit.fluxcd.io/v2/namespaces/gitlab-agent/helmreleases/gitlab-agent`. When updating an environment, set to `null` to remove it.'
         optional :description, type: String, desc: 'Description of the environment.'
-        optional :auto_stop_setting, type: String, values: Environment.auto_stop_settings.keys, desc: 'Auto stop setting for the environment.'
+        optional :auto_stop_setting, type: String, values: Environment.auto_stop_settings.keys, desc: 'Auto stop setting for the environment. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/428625) in GitLab 17.8.'
       end
       route_setting :authentication, job_token_allowed: true
       route_setting :authorization, permissions: :update_environment, boundary_type: :project,
@@ -167,7 +167,8 @@ module API
       end
 
       desc 'Schedule multiple stopped review apps for deletion' do
-        detail 'Schedules multiple stopped review apps for deletion. The deletion is performed after 1 week. By ' \
+        detail 'Schedules multiple stopped review apps for deletion. Only stopped environments in the review app ' \
+          'folder are scheduled. The deletion is performed after 1 week. By ' \
           'default, only environments 30 days or older are deleted.'
         success Entities::EnvironmentBasic
         failure [
@@ -179,7 +180,7 @@ module API
         tags environments_tags
       end
       params do
-        optional :before, type: Time, desc: 'Date before which environments can be deleted. Defaults to 30 days ago.', default: -> { 30.days.ago }
+        optional :before, type: Time, desc: 'Date before which environments can be deleted. Defaults to 30 days ago.', default: -> { 30.days.ago }, documentation: { example: '2015-12-24T15:51:21.880Z' }
         optional :limit, type: Integer, desc: 'Maximum number of environments to delete.', default: 100, values: 1..1000
         optional :dry_run, type: Boolean, desc: 'If `true`, performs a dry run where no deletion is actually performed. If `false`, deletes the environment.', default: true
       end
@@ -210,11 +211,12 @@ module API
           'over several requests: each request returns `409` until the environment is gone, and the rows ' \
           'deleted count toward a per-user rate limit (`environment_delete_rows_limit_per_user` application ' \
           'setting). Until the `rate_limit_environment_delete_rows` feature flag is enabled, requests over ' \
-          'this limit are logged but not blocked.'
-        success Entities::Environment
+          'this limit are logged but not blocked. The `environment_delete_in_batches` feature flag is disabled by ' \
+          'default.'
+        success code: 204, message: 'No Content'
         failure [
           { code: 401, message: 'Unauthorized' },
-          { code: 403, message: 'Forbidden' },
+          { code: 403, message: 'Forbidden. The user cannot delete the environment, or the environment is not stopped' },
           { code: 404, message: 'Not found' },
           { code: 409, message: 'Conflict' },
           { code: 422, message: 'Unprocessable entity' },
@@ -232,7 +234,7 @@ module API
         authorize! :read_environment, user_project
         environment = user_project.environments.find(params[:environment_id])
 
-        authorize! :destroy_environment, environment
+        authorize! :delete_environment, environment
 
         next destroy_conditionally!(environment) unless Feature.enabled?(:environment_delete_in_batches, user_project)
 
@@ -286,6 +288,7 @@ module API
           { code: 400, message: 'Bad request' },
           { code: 401, message: 'Unauthorized' }
         ]
+        success code: 200
         tags %w[environments]
       end
       params do

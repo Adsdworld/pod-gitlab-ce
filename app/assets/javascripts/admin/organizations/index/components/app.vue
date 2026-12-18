@@ -1,6 +1,6 @@
 <script>
 import { GlButton } from '@gitlab/ui';
-import { __, s__ } from '~/locale';
+import { s__ } from '~/locale';
 import OrganizationsView from '~/organizations/shared/components/organizations_view.vue';
 import { DEFAULT_PER_PAGE } from '~/api';
 import { createAlert } from '~/alert';
@@ -8,13 +8,6 @@ import organizationsQuery from '~/organizations/shared/graphql/queries/organizat
 
 export default {
   name: 'AdminOrganizationsIndexApp',
-  i18n: {
-    pageTitle: __('Organizations'),
-    newOrganization: s__('Organization|New organization'),
-    errorMessage: s__(
-      'Organization|An error occurred loading organizations. Please refresh the page to try again.',
-    ),
-  },
   components: { GlButton, OrganizationsView },
   inject: ['newOrganizationUrl', 'canCreateOrganization'],
   data() {
@@ -38,7 +31,13 @@ export default {
         return data.organizations;
       },
       error(error) {
-        createAlert({ message: this.$options.i18n.errorMessage, error, captureError: true });
+        createAlert({
+          message: s__(
+            'Organization|An error occurred loading organizations. Please refresh the page to try again.',
+          ),
+          error,
+          captureError: true,
+        });
       },
     },
   },
@@ -74,9 +73,9 @@ export default {
 <template>
   <div class="gl-py-6">
     <div v-if="showHeader" class="gl-mb-5 gl-flex gl-items-center gl-justify-between">
-      <h1 class="gl-m-0 gl-text-size-h-display">{{ $options.i18n.pageTitle }}</h1>
+      <h1 class="gl-m-0 gl-text-size-h-display">{{ __('Organizations') }}</h1>
       <gl-button v-if="canCreateOrganization" :href="newOrganizationUrl" variant="confirm">{{
-        $options.i18n.newOrganization
+        s__('Organization|New organization')
       }}</gl-button>
     </div>
     <organizations-view

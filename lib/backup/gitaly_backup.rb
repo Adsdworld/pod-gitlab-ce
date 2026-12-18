@@ -22,9 +22,7 @@ module Backup
     def start(type, backup_repos_path, backup_id: nil, remove_all_repositories: nil)
       raise Error, 'already started' if started?
 
-      if type == :create && !incremental?
-        FileUtils.rm_rf(backup_repos_path)
-      end
+      FileUtils.rm_rf(backup_repos_path) if type == :create && !incremental?
 
       @input_stream, stdout, @thread = Open3.popen2(
         build_env,
@@ -139,7 +137,9 @@ module Backup
     end
 
     def bin_path
-      raise Error, 'gitaly-backup binary not found and gitaly_backup_path is not configured' unless Gitlab.config.backup.gitaly_backup_path.present?
+      unless Gitlab.config.backup.gitaly_backup_path.present?
+        raise Error, 'gitaly-backup binary not found and gitaly_backup_path is not configured'
+      end
 
       File.absolute_path(Gitlab.config.backup.gitaly_backup_path)
     end

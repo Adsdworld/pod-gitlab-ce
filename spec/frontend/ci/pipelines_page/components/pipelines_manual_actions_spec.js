@@ -110,9 +110,11 @@ describe('Pipeline manual actions', () => {
       expect(findAllDropdownItems()).toHaveLength(3);
     });
 
-    it("displays a disabled action when it's not playable", () => {
-      expect(findAllDropdownItems().at(0).props('item')).toMatchObject({
-        extraAttrs: { disabled: true },
+    describe("when it's not playable", () => {
+      it('displays a disabled action', () => {
+        expect(findAllDropdownItems().at(0).props('item')).toMatchObject({
+          extraAttrs: { disabled: true },
+        });
       });
     });
 

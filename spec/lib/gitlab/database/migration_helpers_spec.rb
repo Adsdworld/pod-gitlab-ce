@@ -65,22 +65,6 @@ RSpec.describe Gitlab::Database::MigrationHelpers, feature_category: :database d
     end
   end
 
-  describe '#remove_timestamps' do
-    it 'can remove the default timestamps' do
-      Gitlab::Database::MigrationHelpers::DEFAULT_TIMESTAMP_COLUMNS.each do |column_name|
-        expect(model).to receive(:remove_column).with(:foo, column_name)
-      end
-
-      model.remove_timestamps(:foo)
-    end
-
-    it 'can remove custom timestamps' do
-      expect(model).to receive(:remove_column).with(:foo, :bar)
-
-      model.remove_timestamps(:foo, columns: [:bar])
-    end
-  end
-
   describe '#add_timestamps_with_timezone' do
     it 'adds "created_at" and "updated_at" fields with the "datetime_with_timezone" data type' do
       Gitlab::Database::MigrationHelpers::DEFAULT_TIMESTAMP_COLUMNS.each do |column_name|
@@ -120,18 +104,6 @@ RSpec.describe Gitlab::Database::MigrationHelpers, feature_category: :database d
       expect do
         model.add_timestamps_with_timezone(:foo, columns: [:bar])
       end.to raise_error %r{Illegal timestamp column name}
-    end
-  end
-
-  describe '#true_value' do
-    it 'returns the appropriate value' do
-      expect(model.true_value).to eq("'t'")
-    end
-  end
-
-  describe '#false_value' do
-    it 'returns the appropriate value' do
-      expect(model.false_value).to eq("'f'")
     end
   end
 
@@ -1019,26 +991,6 @@ RSpec.describe Gitlab::Database::MigrationHelpers, feature_category: :database d
     end
   end
 
-  describe '#replace_sql' do
-    it 'builds the sql with correct functions' do
-      expect(model.replace_sql(Arel::Table.new(:users)[:first_name], "Alice", "Eve").to_s)
-        .to include('regexp_replace')
-    end
-
-    describe 'results' do
-      let!(:user) { create(:user, name: 'Kathy Alice Aliceson') }
-
-      it 'replaces the correct part of the string' do
-        allow(model).to receive(:transaction_open?).and_return(false)
-        query = model.replace_sql(Arel::Table.new(:users)[:name], 'Alice', 'Eve')
-
-        model.update_column_in_batches(:users, :name, query)
-
-        expect(user.reload.name).to eq('Kathy Eve Aliceson')
-      end
-    end
-  end
-
   describe '#convert_to_bigint_column' do
     it 'returns the name of the temporary column used to convert to bigint' do
       expect(model.convert_to_bigint_column(:id)).to eq('id_convert_to_bigint')
@@ -1183,148 +1135,6 @@ RSpec.describe Gitlab::Database::MigrationHelpers, feature_category: :database d
           expect(plan_limit.reload.project_hooks).to eq(999)
           expect(plan_limit.reload.plan_name_uid).to eq(5)
         end
-      end
-    end
-  end
-
-  describe '#backfill_iids' do
-    include MigrationsHelpers
-
-    let_it_be(:issue_base_type_enum) { 0 }
-    let_it_be(:issue_type_id) { 1 }
-
-    let(:issue_class) do
-      type_id = build(:work_item_system_defined_type, :issue).id
-
-      Class.new(ActiveRecord::Base) do
-        include AtomicInternalId
-
-        self.table_name = 'issues'
-        self.inheritance_column = :_type_disabled
-
-        belongs_to :project, class_name: "::Project", inverse_of: nil
-
-        has_internal_id :iid,
-          scope: :project,
-          init: ->(s, _scope) { s&.project&.issues&.maximum(:iid) },
-          presence: false
-
-        before_validation -> { self.work_item_type_id = type_id }
-
-        def self.name
-          'Issue'
-        end
-      end
-    end
-
-    let_it_be(:organizations)  { table(:organizations) }
-    let_it_be(:namespaces)     { table(:namespaces) }
-    let_it_be(:projects)       { table(:projects) }
-    let_it_be(:issues)         { table(:issues) }
-
-    let_it_be(:organization) { organizations.create!(name: 'organization', path: 'organization') }
-
-    def setup
-      namespace = namespaces.create!(
-        name: 'foo',
-        path: 'foo',
-        type: Namespaces::UserNamespace.sti_name,
-        organization_id: organization.id
-      )
-
-      project_namespace = namespaces.create!(
-        name: 'project-foo',
-        path: 'project-foo',
-        type: 'Project',
-        organization_id: organization.id,
-        parent_id: namespace.id,
-        visibility_level: 20
-      )
-
-      projects.create!(
-        namespace_id: namespace.id,
-        project_namespace_id: project_namespace.id,
-        organization_id: organization.id
-      )
-    end
-
-    it 'generates iids properly for models created after the migration' do
-      project = setup
-
-      model.backfill_iids('issues')
-
-      issue = issue_class.create!(project_id: project.id, namespace_id: project.project_namespace_id)
-
-      expect(issue.iid).to eq(1)
-    end
-
-    it 'generates iids properly for models created after the migration when iids are backfilled' do
-      project = setup
-      issue_a = issues.create!(project_id: project.id, namespace_id: project.project_namespace_id, work_item_type_id: issue_type_id)
-
-      model.backfill_iids('issues')
-
-      issue_b = issue_class.create!(project_id: project.id, namespace_id: project.project_namespace_id)
-
-      expect(issue_a.reload.iid).to eq(1)
-      expect(issue_b.iid).to eq(2)
-    end
-
-    it 'generates iids properly for models created after the migration across multiple projects' do
-      project_a = setup
-      project_b = setup
-      issues.create!(project_id: project_a.id, namespace_id: project_a.project_namespace_id, work_item_type_id: issue_type_id)
-      issues.create!(project_id: project_b.id, namespace_id: project_b.project_namespace_id, work_item_type_id: issue_type_id)
-      issues.create!(project_id: project_b.id, namespace_id: project_b.project_namespace_id, work_item_type_id: issue_type_id)
-
-      model.backfill_iids('issues')
-
-      issue_a = issue_class.create!(project_id: project_a.id, namespace_id: project_a.project_namespace_id, work_item_type_id: issue_type_id)
-      issue_b = issue_class.create!(project_id: project_b.id, namespace_id: project_b.project_namespace_id, work_item_type_id: issue_type_id)
-
-      expect(issue_a.iid).to eq(2)
-      expect(issue_b.iid).to eq(3)
-    end
-
-    context 'when the first model is created for a project after the migration' do
-      it 'generates an iid' do
-        project_a = setup
-        project_b = setup
-        issue_a = issues.create!(project_id: project_a.id, namespace_id: project_a.project_namespace_id, work_item_type_id: issue_type_id)
-
-        model.backfill_iids('issues')
-
-        issue_b = issue_class.create!(project_id: project_b.id, namespace_id: project_b.project_namespace_id)
-
-        expect(issue_a.reload.iid).to eq(1)
-        expect(issue_b.reload.iid).to eq(1)
-      end
-    end
-
-    context 'when a row already has an iid set in the database' do
-      it 'backfills iids' do
-        project = setup
-        issue_a = issues.create!(project_id: project.id, namespace_id: project.project_namespace_id, work_item_type_id: issue_type_id, iid: 1)
-        issue_b = issues.create!(project_id: project.id, namespace_id: project.project_namespace_id, work_item_type_id: issue_type_id, iid: 2)
-
-        model.backfill_iids('issues')
-
-        expect(issue_a.reload.iid).to eq(1)
-        expect(issue_b.reload.iid).to eq(2)
-      end
-
-      it 'backfills for multiple projects' do
-        project_a = setup
-        project_b = setup
-        issue_a = issues.create!(project_id: project_a.id, namespace_id: project_a.project_namespace_id, work_item_type_id: issue_type_id, iid: 1)
-        issue_b = issues.create!(project_id: project_b.id, namespace_id: project_b.project_namespace_id, work_item_type_id: issue_type_id, iid: 1)
-        issue_c = issues.create!(project_id: project_a.id, namespace_id: project_a.project_namespace_id, work_item_type_id: issue_type_id, iid: 2)
-
-        model.backfill_iids('issues')
-
-        expect(issue_a.reload.iid).to eq(1)
-        expect(issue_b.reload.iid).to eq(1)
-        expect(issue_c.reload.iid).to eq(2)
       end
     end
   end

@@ -24,7 +24,7 @@ describe('DynamicField', () => {
 
     wrapper = mount(DynamicField, {
       propsData: { ...mockField, ...props },
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

@@ -1,8 +1,7 @@
 import { mountWikiSidebar } from './mount_sidebar';
-import { mountWikiApp, mountSidebarResizer } from './mount_content';
+import { mountWikiApp } from './mount_content';
 
 export const mountApplications = () => {
   mountWikiApp();
-  mountSidebarResizer();
   mountWikiSidebar();
 };

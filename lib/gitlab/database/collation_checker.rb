@@ -8,6 +8,9 @@ module Gitlab
       # Maximum table size in bytes for running duplicate checks
       MAX_TABLE_SIZE_FOR_DUPLICATE_CHECK = 1.gigabyte
 
+      # The default collation's pg_collation row never stores a version, so its
+      # version is compared through pg_database instead. Other collations count only
+      # when an index uses them, because ALTER DATABASE ... REFRESH leaves their rows stale.
       COLLATION_VERSION_MISMATCH_QUERY = <<~SQL
           SELECT
             collname AS collation_name,
@@ -18,10 +21,23 @@ module Gitlab
           FROM
             pg_collation
           WHERE
-            collprovider IN ('c', 'd')
+            collprovider = 'c'
+          AND oid IN (SELECT unnest(indcollation::oid[]) FROM pg_index)
           AND (collversion IS DISTINCT FROM pg_collation_actual_version(oid))
           AND (collencoding = -1
-            OR collencoding = pg_char_to_encoding(current_setting('server_encoding')));
+            OR collencoding = pg_char_to_encoding(current_setting('server_encoding')))
+          UNION ALL
+          SELECT
+            'default' AS collation_name,
+            'd' AS provider,
+            datcollversion AS stored_version,
+            pg_database_collation_actual_version(oid) AS actual_version,
+            datcollversion <> pg_database_collation_actual_version(oid) AS has_mismatch
+          FROM
+            pg_database
+          WHERE
+            datname = current_database()
+          AND (datcollversion IS DISTINCT FROM pg_database_collation_actual_version(oid));
       SQL
 
       # Few Tables/indexes prone to corruption issues for spot check

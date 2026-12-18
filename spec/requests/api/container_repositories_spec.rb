@@ -6,8 +6,8 @@ RSpec.describe API::ContainerRepositories, :with_current_organization, feature_c
   include_context 'container registry client stubs'
 
   let_it_be(:project) { create(:project, :private) }
-  let_it_be(:reporter) { create(:user) }
-  let_it_be(:guest) { create(:user) }
+  let_it_be(:reporter) { create(:user, reporter_of: project) }
+  let_it_be(:guest) { create(:user, guest_of: project) }
   let_it_be(:repository) { create(:container_repository, project: project) }
 
   let(:users) do
@@ -21,16 +21,13 @@ RSpec.describe API::ContainerRepositories, :with_current_organization, feature_c
   let(:api_user) { reporter }
 
   before do
-    project.add_reporter(reporter)
-    project.add_guest(guest)
-
     stub_container_registry_config(enabled: true)
   end
 
   describe 'GET /registry/repositories/:id' do
     let(:url) { "/registry/repositories/#{repository.id}" }
 
-    subject { get api(url, api_user) }
+    subject(:get_repository) { get api(url, api_user) }
 
     it_behaves_like 'rejected container repository access', :guest, :forbidden
     it_behaves_like 'rejected container repository access', :anonymous, :unauthorized
@@ -45,14 +42,14 @@ RSpec.describe API::ContainerRepositories, :with_current_organization, feature_c
 
     context 'for allowed user' do
       it 'returns a repository' do
-        subject
+        get_repository
 
         expect(json_response['id']).to eq(repository.id)
         expect(response.body).not_to include('tags')
       end
 
       it 'returns a matching schema' do
-        subject
+        get_repository
 
         expect(response).to have_gitlab_http_status(:ok)
         expect(response).to match_response_schema('registry/repository')
@@ -64,7 +61,7 @@ RSpec.describe API::ContainerRepositories, :with_current_organization, feature_c
         end
 
         it 'returns a matching schema' do
-          subject
+          get_repository
 
           expect(response).to have_gitlab_http_status(:ok)
           expect(response).to match_response_schema('registry/repository')
@@ -80,7 +77,7 @@ RSpec.describe API::ContainerRepositories, :with_current_organization, feature_c
 
         shared_examples 'returning a repository and its tags' do
           it 'returns a repository and its tags' do
-            subject
+            get_repository
 
             expect(json_response['id']).to eq(repository.id)
             expect(response.body).to include('tags')
@@ -111,7 +108,7 @@ RSpec.describe API::ContainerRepositories, :with_current_organization, feature_c
                 expect(repository).to receive(:each_tags_page).and_call_original
               end
 
-              subject
+              get_repository
 
               expect(json_response['id']).to eq(repository.id)
               expect(response.body).to include('tags')
@@ -130,7 +127,7 @@ RSpec.describe API::ContainerRepositories, :with_current_organization, feature_c
             let(:response_body) { { pagination: {}, response_body: {} } }
 
             it 'returns an instantiated tag from the response' do
-              subject
+              get_repository
 
               expect(json_response['id']).to eq(repository.id)
               expect(response.body).to include('tags')
@@ -154,7 +151,7 @@ RSpec.describe API::ContainerRepositories, :with_current_organization, feature_c
           end
 
           it 'returns a connection error message' do
-            subject
+            get_repository
 
             expect(response).to have_gitlab_http_status(:service_unavailable)
             expect(json_response['message']).to include('We are having trouble connecting to the container registry')
@@ -170,7 +167,7 @@ RSpec.describe API::ContainerRepositories, :with_current_organization, feature_c
         end
 
         it 'returns a repository and its tags_count' do
-          subject
+          get_repository
 
           expect(response.body).to include('tags_count')
           expect(json_response['tags_count']).to eq(2)
@@ -190,7 +187,7 @@ RSpec.describe API::ContainerRepositories, :with_current_organization, feature_c
             )
           end
 
-          subject
+          get_repository
 
           expect(json_response['size']).to eq(12345)
         end
@@ -199,7 +196,7 @@ RSpec.describe API::ContainerRepositories, :with_current_organization, feature_c
           it 'returns an error message' do
             stub_container_registry_gitlab_api_network_error
 
-            subject
+            get_repository
 
             expect(response).to have_gitlab_http_status(:service_unavailable)
             expect(json_response['message']).to include('We are having trouble connecting to the container registry')
@@ -210,7 +207,7 @@ RSpec.describe API::ContainerRepositories, :with_current_organization, feature_c
           it 'returns nil' do
             stub_container_registry_gitlab_api_support(supported: false)
 
-            subject
+            get_repository
 
             expect(json_response['size']).to be_nil
           end
@@ -237,10 +234,11 @@ RSpec.describe API::ContainerRepositories, :with_current_organization, feature_c
 
       before do
         current_organization.mark_as_isolated!
+        stub_current_data_context(organization: current_organization)
       end
 
       it 'does not allow access to the repository' do
-        subject
+        get_repository
 
         expect(response).not_to have_gitlab_http_status(:ok)
       end

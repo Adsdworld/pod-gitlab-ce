@@ -65,7 +65,7 @@ class LfsObject < ApplicationRecord
   end
 
   def self.calculate_oid(path)
-    self.sha256_hexdigest(path)
+    sha256_hexdigest(path)
   end
 end
 

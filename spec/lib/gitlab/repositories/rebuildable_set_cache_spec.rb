@@ -102,22 +102,34 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
   end
 
   describe '#trusted?' do
-    context 'when trust flag is set' do
+    subject(:trusted) { cache.trusted?(:branch_names) }
+
+    where(:trust_value, :members, :expected) do
+      '1'     | %w[main] | true
+      '1'     | []       | false
+      'empty' | []       | true
+      nil     | %w[main] | false
+    end
+
+    with_them do
       before do
         Gitlab::Redis::RepositoryCache.with do |redis|
-          redis.set(cache.trust_key(:branch_names), "1")
+          redis.set(cache.trust_key(:branch_names), trust_value) if trust_value
+          redis.sadd(cache.cache_key(:branch_names), members) if members.any?
         end
       end
 
-      it 'returns true' do
-        expect(cache.trusted?(:branch_names)).to be true
+      it 'checks the trust value and set existence' do
+        expect(trusted).to be(expected)
       end
     end
 
-    context 'when trust flag is not set' do
-      it 'returns false' do
-        expect(cache.trusted?(:branch_names)).to be false
+    it 'does not read the set members' do
+      expect_next_instance_of(::Redis::MultiConnection) do |multi|
+        expect(multi).not_to receive(:smembers)
       end
+
+      trusted
     end
 
     context 'when Redis error occurs' do
@@ -127,7 +139,7 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
       end
 
       it 'returns false' do
-        expect(cache.trusted?(:branch_names)).to be false
+        expect(trusted).to be false
       end
     end
   end
@@ -199,9 +211,9 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
         expect(cache.exist?(:branch_names)).to be false
       end
 
-      it 'marks cache as untrusted when adding a ref and SET key is missing' do
+      it 'marks cache as untrusted when adding a ref and SET key is missing', :aggregate_failures do
         Gitlab::Redis::RepositoryCache.with do |redis|
-          redis.set(cache.trust_key(:branch_names), '1')
+          redis.set(cache.trust_key(:branch_names), described_class::EMPTY_FLAG_VALUE)
         end
 
         expect(cache.trusted?(:branch_names)).to be true
@@ -213,7 +225,7 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
 
       it 'does not mark cache as untrusted when deleting a ref and SET key is missing' do
         Gitlab::Redis::RepositoryCache.with do |redis|
-          redis.set(cache.trust_key(:branch_names), '1')
+          redis.set(cache.trust_key(:branch_names), described_class::EMPTY_FLAG_VALUE)
         end
 
         cache.handle_ref_change(:branch_names, branch_ref, true)
@@ -246,7 +258,11 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
         expect(pending_events).to contain_exactly('+feature')
       end
 
-      it 'queues deletion event even when cache does not exist' do
+      it 'queues deletion event even when cache does not exist', :aggregate_failures do
+        Gitlab::Redis::RepositoryCache.with do |redis|
+          redis.set(cache.trust_key(:branch_names), described_class::EMPTY_FLAG_VALUE)
+        end
+
         cache.handle_ref_change(:branch_names, 'refs/heads/old-branch', true)
 
         pending_events = Gitlab::Redis::RepositoryCache.with do |redis|
@@ -254,6 +270,7 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
         end
 
         expect(pending_events).to contain_exactly('-old-branch')
+        expect(cache.trusted?(:branch_names)).to be(true)
       end
 
       # Regression: dual_write previously did not mark_untrusted when
@@ -263,7 +280,7 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
         before do
           # Empty rebuild left the cache trusted but with no SET key.
           Gitlab::Redis::RepositoryCache.with do |redis|
-            redis.set(cache.trust_key(:branch_names), '1')
+            redis.set(cache.trust_key(:branch_names), described_class::EMPTY_FLAG_VALUE)
             redis.del(cache.cache_key(:branch_names))
           end
         end
@@ -346,6 +363,61 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
       end
     end
 
+    context 'when an opposite change of the same ref runs as soon as the first event is queued' do
+      before do
+        cache.write(:branch_names, %w[main])
+        Gitlab::Redis::RepositoryCache.with do |redis|
+          redis.set(cache.rebuild_flag_key(:branch_names), '1')
+          redis.del(cache.trust_key(:branch_names))
+        end
+      end
+
+      where(:first_deleted, :expected_members) do
+        false | %w[main]
+        true  | %w[main transient]
+      end
+
+      with_them do
+        it 'applies both changes to the set in queue order before trust is granted', :aggregate_failures do
+          first_event = first_deleted ? '-transient' : '+transient'
+          interleaved = false
+
+          allow(Gitlab::Redis::RepositoryCache).to receive(:with).and_wrap_original do |original, &block|
+            original.call do |redis|
+              # pipelined is hooked so a dual write split into two round trips is still interleaved.
+              %i[eval pipelined].each do |command|
+                allow(redis).to receive(command).and_wrap_original do |call, *args, **kwargs, &command_block|
+                  result = call.call(*args, **kwargs, &command_block)
+
+                  if !interleaved && redis.lrange(cache.pending_key(:branch_names), 0, -1) == [first_event]
+                    interleaved = true
+                    cache.handle_ref_change(:branch_names, 'refs/heads/transient', !first_deleted)
+                    redis.del(cache.rebuild_flag_key(:branch_names))
+                    cache.write(:branch_names, %w[main])
+                  end
+
+                  result
+                end
+              end
+
+              block.call(redis)
+            end
+          end
+
+          cache.handle_ref_change(:branch_names, 'refs/heads/transient', first_deleted)
+
+          pending_events = Gitlab::Redis::RepositoryCache.with do |redis|
+            redis.lrange(cache.pending_key(:branch_names), 0, -1)
+          end
+
+          expect(interleaved).to be(true)
+          expect(pending_events).to be_empty
+          expect(cache.trusted?(:branch_names)).to be(true)
+          expect(cache.read(:branch_names)).to match_array(expected_members)
+        end
+      end
+    end
+
     context 'when Redis error occurs during simple_update' do
       before do
         cache.write(:branch_names, %w[main])
@@ -397,7 +469,7 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
       it 'marks cache as untrusted and logs error' do
         allow(Gitlab::Redis::RepositoryCache).to receive(:with).and_wrap_original do |original, &block|
           original.call do |redis|
-            allow(redis).to receive(:pipelined).and_raise(::Redis::ConnectionError, 'Connection refused')
+            allow(redis).to receive(:eval).and_raise(::Redis::ConnectionError, 'Connection refused')
             block.call(redis)
           end
         end
@@ -550,6 +622,8 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
       write_cache
 
       expect(cache.trusted?(:branch_names)).to be true
+      expect(Gitlab::Redis::RepositoryCache.with { |redis| redis.get(cache.trust_key(:branch_names)) })
+        .to eq(described_class::FLAG_VALUE)
     end
 
     it 'acquires and releases rebuild lock' do
@@ -659,19 +733,28 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
       end
     end
 
-    context 'when the trust flag is set but the set was evicted' do
-      before do
-        Gitlab::Redis::RepositoryCache.with do |redis|
-          redis.set(cache.trust_key(:branch_names), '1')
-        end
+    context 'when the trust flag is set but the set is absent', :prometheus do
+      where(:trust_value, :expected_members, :expected_grants) do
+        '1'     | %w[new-1 new-2] | 1
+        'empty' | [] | 0
       end
 
-      it 'rebuilds rather than returning the missing set', :aggregate_failures do
-        result = cache.write(:branch_names, %w[new-1 new-2])
+      with_them do
+        before do
+          Gitlab::Redis::RepositoryCache.with do |redis|
+            redis.set(cache.trust_key(:branch_names), trust_value)
+          end
+        end
 
-        expect(result).to contain_exactly('new-1', 'new-2')
-        expect(cache.read(:branch_names)).to contain_exactly('new-1', 'new-2')
-        expect(cache.trusted?(:branch_names)).to be true
+        it 'only skips rebuilding for an explicit empty trust value', :aggregate_failures do
+          result = nil
+          expect { result = cache.write(:branch_names, %w[new-1 new-2]) }
+            .to change { trust_metric_value('granted') }.by(expected_grants)
+
+          expect(result).to match_array(expected_members)
+          expect(cache.read(:branch_names)).to match_array(expected_members)
+          expect(cache.trusted?(:branch_names)).to be true
+        end
       end
     end
 
@@ -817,10 +900,21 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
         end.to change { operation_metric_value('rebuild', 'error') }.by(1)
       end
 
-      it 'records grant_skipped when the rebuilt set is evicted before trust' do
-        allow(cache).to receive(:grant_trust_if_present).and_return(false)
+      it 'logs a Redis failure without revoking trust when lock acquisition raises', :aggregate_failures do
+        error = Redis::ConnectionError.new('failure')
+        allow(cache).to receive(:mark_rebuild_in_progress).and_raise(error)
+        expect(cache).to receive(:log_event).with(
+          :rebuild_failed,
+          :branch_names,
+          level: :error,
+          error_class: error.class.name,
+          error_message: error.message
+        )
+        expect(cache).not_to receive(:mark_untrusted)
 
-        expect { write_cache }.to change { trust_metric_value('grant_skipped') }.by(1)
+        expect do
+          expect { write_cache }.to raise_error(error)
+        end.to change { operation_metric_value('rebuild', 'error') }.by(1)
       end
     end
 
@@ -889,14 +983,28 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
     end
 
     context 'with pending events from concurrent updates' do
-      it 'drains pre-existing events and includes them in cache' do
-        # Simulate events that arrived before rebuild started
+      it 'replays events queued before the lock is acquired', :aggregate_failures do
         Gitlab::Redis::RepositoryCache.with do |redis|
           redis.lpush(cache.pending_key(:branch_names), '+concurrent-branch')
           redis.lpush(cache.pending_key(:branch_names), '-main')
         end
 
         result = cache.write(:branch_names, %w[main feature])
+
+        expect(result).to contain_exactly('feature', 'concurrent-branch')
+        expect(cache.read(:branch_names)).to contain_exactly('feature', 'concurrent-branch')
+        expect(cache.trusted?(:branch_names)).to be(true)
+      end
+
+      it 'drains events arriving during the source read', :aggregate_failures do
+        # Simulate events that arrived during the source read
+        result = cache.fetch(:branch_names) do
+          Gitlab::Redis::RepositoryCache.with do |redis|
+            redis.lpush(cache.pending_key(:branch_names), '+concurrent-branch')
+            redis.lpush(cache.pending_key(:branch_names), '-main')
+          end
+          %w[main feature]
+        end
 
         # main was in canonical but deleted by event
         # concurrent-branch was added by event
@@ -929,34 +1037,36 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
       end
 
       it 'correctly handles add then delete of same branch' do
-        Gitlab::Redis::RepositoryCache.with do |redis|
-          # dual_write uses LPUSH (adds to head), drain uses RPOP (removes from tail)
-          # This is FIFO: first event pushed is first event popped
-          # To simulate chronological order (add first, delete second):
-          # LPUSH '+temp-branch' - list: [+temp-branch]
-          # LPUSH '-temp-branch' - list: [-temp-branch, +temp-branch]
-          # RPOP gets +temp-branch first (add), then -temp-branch (delete)
-          redis.lpush(cache.pending_key(:branch_names), '+temp-branch')
-          redis.lpush(cache.pending_key(:branch_names), '-temp-branch')
+        result = cache.fetch(:branch_names) do
+          Gitlab::Redis::RepositoryCache.with do |redis|
+            # dual_write uses LPUSH (adds to head), drain uses RPOP (removes from tail)
+            # This is FIFO: first event pushed is first event popped
+            # To simulate chronological order (add first, delete second):
+            # LPUSH '+temp-branch' - list: [+temp-branch]
+            # LPUSH '-temp-branch' - list: [-temp-branch, +temp-branch]
+            # RPOP gets +temp-branch first (add), then -temp-branch (delete)
+            redis.lpush(cache.pending_key(:branch_names), '+temp-branch')
+            redis.lpush(cache.pending_key(:branch_names), '-temp-branch')
+          end
+          %w[main]
         end
-
-        result = cache.write(:branch_names, %w[main])
 
         # temp-branch was added then deleted, so should not be in final result
         expect(result).to contain_exactly('main')
       end
 
       it 'correctly handles delete then add of same branch' do
-        Gitlab::Redis::RepositoryCache.with do |redis|
-          # To simulate chronological order (delete first, add second):
-          # LPUSH '-existing' - list: [-existing]
-          # LPUSH '+existing' - list: [+existing, -existing]
-          # RPOP gets -existing first (delete), then +existing (add)
-          redis.lpush(cache.pending_key(:branch_names), '-existing')
-          redis.lpush(cache.pending_key(:branch_names), '+existing')
+        result = cache.fetch(:branch_names) do
+          Gitlab::Redis::RepositoryCache.with do |redis|
+            # To simulate chronological order (delete first, add second):
+            # LPUSH '-existing' - list: [-existing]
+            # LPUSH '+existing' - list: [+existing, -existing]
+            # RPOP gets -existing first (delete), then +existing (add)
+            redis.lpush(cache.pending_key(:branch_names), '-existing')
+            redis.lpush(cache.pending_key(:branch_names), '+existing')
+          end
+          %w[main existing]
         end
-
-        result = cache.write(:branch_names, %w[main existing])
 
         # existing was deleted then re-added, so should be in final result
         expect(result).to contain_exactly('main', 'existing')
@@ -967,11 +1077,12 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
       it 'handles batch draining correctly' do
         events = Array.new(1500) { |i| "+branch-#{i}" }
 
-        Gitlab::Redis::RepositoryCache.with do |redis|
-          redis.lpush(cache.pending_key(:branch_names), events)
+        result = cache.fetch(:branch_names) do
+          Gitlab::Redis::RepositoryCache.with do |redis|
+            redis.lpush(cache.pending_key(:branch_names), events)
+          end
+          %w[main develop]
         end
-
-        result = cache.write(:branch_names, %w[main develop])
 
         expect(result.size).to eq(1502)
         expect(result).to include('main', 'develop', 'branch-0', 'branch-1499')
@@ -980,11 +1091,12 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
 
     context 'with empty value' do
       it 'writes empty set and processes pending events' do
-        Gitlab::Redis::RepositoryCache.with do |redis|
-          redis.lpush(cache.pending_key(:branch_names), ['+orphan-branch'])
+        result = cache.fetch(:branch_names) do
+          Gitlab::Redis::RepositoryCache.with do |redis|
+            redis.lpush(cache.pending_key(:branch_names), ['+orphan-branch'])
+          end
+          []
         end
-
-        result = cache.write(:branch_names, [])
 
         expect(result).to contain_exactly('orphan-branch')
       end
@@ -1027,16 +1139,15 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
 
         expect { write_cache }.to raise_error(::Redis::ConnectionError)
 
-        expect(cache.trusted?(:branch_names)).to be false
+        trust_value = Gitlab::Redis::RepositoryCache.with { |redis| redis.get(cache.trust_key(:branch_names)) }
+        expect(trust_value).to be_nil
       end
     end
 
     context 'when a concurrent expire evicts the set before trust is granted' do
-      # grant_trust_if_present re-checks set existence inside an atomic Lua eval,
-      # so injecting the racing UNLINK here reproduces the production incident:
-      # the freshly-populated set is gone the instant before trust is decided.
+      # UNLINK just before the grant so SCARD (0) differs from the expected size.
       before do
-        allow(cache).to receive(:grant_trust_if_present).and_wrap_original do |original, *args|
+        allow(cache).to receive(:grant_trust).and_wrap_original do |original, *args|
           Gitlab::Redis::RepositoryCache.with do |redis|
             redis.unlink(cache.cache_key(:branch_names))
           end
@@ -1045,20 +1156,21 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
         end
       end
 
-      it 'refuses trust and logs that the set was evicted', :aggregate_failures do
+      it 'refuses trust and logs the set mismatch', :prometheus, :aggregate_failures do
         expect(Gitlab::AppLogger).to receive(:info).with(
           hash_including(
             message: 'rebuild_trust_skipped',
             rebuildable_cache: hash_including(
               event: :rebuild_trust_skipped,
               cache_key: :branch_names,
-              reason: 'set evicted before trust'
+              reason: 'set mismatch before trust'
             )
           )
         )
         allow(Gitlab::AppLogger).to receive(:info)
 
-        cache.write(:branch_names, %w[main develop])
+        expect { cache.write(:branch_names, %w[main develop]) }
+          .to change { trust_metric_value('grant_skipped') }.by(1)
 
         expect(cache.trusted?(:branch_names)).to be false
       end
@@ -1077,50 +1189,324 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
       end
     end
 
-    it 'forwards the jittered TTL to the non-empty cache Lua writer', :aggregate_failures do
-      full_key = cache.cache_key(:branch_names)
-      trust_key = cache.trust_key(:branch_names)
-
-      eval_keys = nil
-      eval_argv = nil
-      allow(Gitlab::Redis::RepositoryCache).to receive(:with).and_wrap_original do |original, &block|
-        original.call do |redis|
-          allow(redis).to receive(:eval).and_wrap_original do |eval_method, script, keys:, argv:|
-            if script == described_class::TRUST_IF_EXISTS_SCRIPT
-              eval_keys = keys
-              eval_argv = argv
-            end
-
-            eval_method.call(script, keys: keys, argv: argv)
-          end
-
-          block.call(redis)
-        end
-      end
-
+    it 'sets the jittered TTL on the non-empty cache trust flag', :aggregate_failures do
       cache.write(:branch_names, %w[main develop])
 
-      expect(eval_keys).to eq([full_key, trust_key])
-      expect(eval_argv).to eq([
-        described_class::TRUST_TTL.to_i + trust_ttl_offset,
-        described_class::FLAG_VALUE
-      ])
-    end
-
-    it 'sets the jittered TTL on the empty cache trust flag' do
-      cache.write(:branch_names, [])
-
-      ttl = Gitlab::Redis::RepositoryCache.with do |redis|
-        redis.ttl(cache.trust_key(:branch_names))
+      ttl, trust_value = Gitlab::Redis::RepositoryCache.with do |redis|
+        [redis.ttl(cache.trust_key(:branch_names)), redis.get(cache.trust_key(:branch_names))]
       end
       expected_ttl = described_class::TRUST_TTL.to_i + trust_ttl_offset
 
       expect(ttl).to be_between(expected_ttl - 2, expected_ttl)
+      expect(trust_value).to eq(described_class::FLAG_VALUE)
+    end
+
+    it 'sets the jittered TTL on the empty cache trust flag', :aggregate_failures do
+      cache.write(:branch_names, [])
+
+      ttl, trust_value = Gitlab::Redis::RepositoryCache.with do |redis|
+        [redis.ttl(cache.trust_key(:branch_names)), redis.get(cache.trust_key(:branch_names))]
+      end
+      expected_ttl = described_class::TRUST_TTL.to_i + trust_ttl_offset
+
+      expect(ttl).to be_between(expected_ttl - 2, expected_ttl)
+      expect(trust_value).to eq(described_class::EMPTY_FLAG_VALUE)
     end
   end
 
   describe '#fetch' do
     let(:block_value) { %w[main develop] }
+
+    context 'when the non-empty trust flag survives an evicted set', :prometheus do
+      before do
+        Gitlab::Redis::RepositoryCache.with { |redis| redis.set(cache.trust_key(:branch_names), '1') }
+      end
+
+      it 'reads the source and rebuilds on an absent miss', :aggregate_failures do
+        source = proc { block_value }
+        expect(source).to receive(:call).once.and_return(block_value)
+        allow(Gitlab::AppLogger).to receive(:info)
+        expect(Gitlab::AppLogger).to receive(:info)
+          .with(hash_including(message: 'cache_marked_untrusted')).once
+
+        expect do
+          expect(cache.fetch(:branch_names) { source.call }).to match_array(block_value)
+        end.to change { operation_metric_value('fetch', 'miss_absent') }.by(1)
+          .and not_change { operation_metric_value('fetch', 'hit') }
+          .and change { trust_metric_value('granted') }.by(1)
+
+        expect(cache.read(:branch_names)).to match_array(block_value)
+        expect(cache.trusted?(:branch_names)).to be(true)
+      end
+    end
+
+    context 'when an event arrives after the final drain', :prometheus do
+      it 'refuses empty-cache trust, logs pending events and rebuilds on the next fetch', :aggregate_failures do
+        first_grant = true
+        allow(cache).to receive(:grant_trust).and_wrap_original do |original, *args|
+          if first_grant
+            first_grant = false
+            cache.handle_ref_change(:branch_names, 'refs/heads/late', false)
+          end
+
+          original.call(*args)
+        end
+        allow(Gitlab::AppLogger).to receive(:info)
+        expect(Gitlab::AppLogger).to receive(:info).with(
+          hash_including(
+            message: 'rebuild_trust_skipped',
+            rebuildable_cache: hash_including(
+              event: :rebuild_trust_skipped,
+              cache_key: :branch_names,
+              reason: 'events pending'
+            )
+          )
+        )
+
+        expect { cache.fetch(:branch_names) { [] } }
+          .to change { trust_metric_value('grant_skipped') }.by(1)
+          .and not_change { trust_metric_value('granted') }
+        expect(cache.trusted?(:branch_names)).to be(false)
+
+        source = proc { %w[late] }
+        expect(source).to receive(:call).once.and_return(%w[late])
+        expect(cache.fetch(:branch_names) { source.call }).to eq(%w[late])
+        expect(cache.trusted?(:branch_names)).to be(true)
+      end
+    end
+
+    context 'when an expire races the overwrite and a ref is queued before the post-drain', :prometheus do
+      subject(:fetch_cache) { cache.fetch(:branch_names) { %w[main develop] } }
+
+      before do
+        drain_calls = 0
+        allow(Gitlab::Redis::RepositoryCache).to receive(:with).and_wrap_original do |original, &block|
+          original.call do |redis|
+            allow(redis).to receive(:rpop).and_wrap_original do |pop, *args|
+              drain_calls += 1
+              if drain_calls == 2
+                cache.expire(:branch_names)
+                cache.handle_ref_change(:branch_names, 'refs/heads/x', false)
+              end
+
+              pop.call(*args)
+            end
+
+            block.call(redis)
+          end
+        end
+      end
+
+      it 'refuses trust for the partial set and rebuilds on the next fetch', :aggregate_failures do
+        expect { expect(fetch_cache).to contain_exactly('main', 'develop', 'x') }
+          .to change { trust_metric_value('grant_skipped') }.by(1)
+          .and not_change { trust_metric_value('granted') }
+        expect(cache.read(:branch_names)).to eq(%w[x])
+        expect(cache.trusted?(:branch_names)).to be(false)
+
+        source = proc { %w[main develop x] }
+        expect(source).to receive(:call).once.and_call_original
+        expect(cache.fetch(:branch_names) { source.call }).to contain_exactly('main', 'develop', 'x')
+        expect(cache.trusted?(:branch_names)).to be(true)
+      end
+    end
+
+    context 'when a ref is created then deleted around the post-drain of an evicted set', :prometheus do
+      before do
+        cache.write(:branch_names, %w[main])
+        Gitlab::Redis::RepositoryCache.with { |redis| redis.unlink(cache.cache_key(:branch_names)) }
+
+        drain_call_count = 0
+        allow(cache).to receive(:drain_pending_events).and_wrap_original do |original, *args|
+          drain_call_count += 1
+          cache.handle_ref_change(:branch_names, 'refs/heads/x', false) if drain_call_count == 2
+
+          original.call(*args)
+        end
+        allow(cache).to receive(:apply_pending_events).and_wrap_original do |original, *args|
+          cache.handle_ref_change(:branch_names, 'refs/heads/x', true)
+          original.call(*args)
+        end
+      end
+
+      where(:rebuild_method, :rebuild_args) do
+        :fetch | [:branch_names]
+        :write | [:branch_names, %w[main]]
+      end
+
+      with_them do
+        subject(:rebuild_cache) { cache.public_send(rebuild_method, *rebuild_args) { %w[main] } }
+
+        it 'refuses trust and drops the deleted ref on the next fetch', :aggregate_failures do
+          expect { rebuild_cache }
+            .to change { trust_metric_value('grant_skipped') }.by(1)
+            .and not_change { trust_metric_value('granted') }
+            .and change { trust_metric_value('revoked') }.by(1)
+
+          expect(cache.trusted?(:branch_names)).to be(false)
+          expect(Gitlab::Redis::RepositoryCache.with { |redis| redis.get(cache.trust_key(:branch_names)) })
+            .to be_nil
+
+          source = proc { %w[main] }
+          expect(source).to receive(:call).once.and_return(%w[main])
+          expect(cache.fetch(:branch_names) { source.call }).to eq(%w[main])
+          expect(cache.read(:branch_names)).to eq(%w[main])
+          expect(cache.trusted?(:branch_names)).to be(true)
+        end
+      end
+    end
+
+    context 'when a ref changes during the source read' do
+      before do
+        cache.write(:branch_names, %w[main doomed])
+        Gitlab::Redis::RepositoryCache.with { |redis| redis.del(cache.trust_key(:branch_names)) }
+      end
+
+      it 'keeps a branch pushed during the source read', :aggregate_failures do
+        cache.fetch(:branch_names) do
+          snapshot = %w[main doomed]
+          cache.handle_ref_change(:branch_names, 'refs/heads/pushed-during-read', false)
+          snapshot
+        end
+
+        expect(cache.trusted?(:branch_names)).to be(true)
+        expect(cache.fetch(:branch_names) { raise 'must be a trusted hit' }).to include('pushed-during-read')
+      end
+
+      it 'does not resurrect a branch deleted during the source read', :aggregate_failures do
+        cache.fetch(:branch_names) do
+          snapshot = %w[main doomed]
+          cache.handle_ref_change(:branch_names, 'refs/heads/doomed', true)
+          snapshot
+        end
+
+        expect(cache.trusted?(:branch_names)).to be(true)
+        expect(cache.fetch(:branch_names) { raise 'must be a trusted hit' }).not_to include('doomed')
+      end
+
+      it 'holds the rebuild lock while reading the source' do
+        lock_held = nil
+        cache.fetch(:branch_names) do
+          lock_held = cache.rebuilding?(:branch_names)
+          block_value
+        end
+
+        expect(lock_held).to be(true)
+      end
+    end
+
+    context 'when the cache becomes trusted before acquiring the lock', :prometheus do
+      it 'does not call the source and records skipped_trusted', :aggregate_failures do
+        allow(cache).to receive(:mark_rebuild_in_progress).and_wrap_original do |original, key|
+          described_class.new(repository).write(key, %w[winner])
+          original.call(key)
+        end
+
+        source = proc { %w[loser] }
+        expect(source).not_to receive(:call)
+
+        expect do
+          expect(cache.fetch(:branch_names) { source.call }).to eq(%w[winner])
+        end.to change { operation_metric_value('rebuild', 'skipped_trusted') }.by(1)
+      end
+
+      it 'skips the source when the trusted cache is empty and the set key is absent', :aggregate_failures do
+        allow(cache).to receive(:mark_rebuild_in_progress).and_wrap_original do |original, key|
+          described_class.new(repository).write(key, [])
+          original.call(key)
+        end
+
+        source = proc { %w[loser] }
+        expect(source).not_to receive(:call)
+
+        expect do
+          expect(cache.fetch(:branch_names) { source.call }).to eq([])
+        end.to change { operation_metric_value('rebuild', 'skipped_trusted') }.by(1)
+        expect(cache.exist?(:branch_names)).to be(false)
+      end
+    end
+
+    context 'when another rebuild holds the lock', :prometheus do
+      before do
+        Gitlab::Redis::RepositoryCache.with do |redis|
+          redis.set(cache.rebuild_flag_key(:branch_names), '1', ex: 60)
+        end
+      end
+
+      it 'calls the source once and returns its value', :aggregate_failures do
+        source = proc { block_value }
+        expect(source).to receive(:call).once.and_return(block_value)
+
+        expect(cache.fetch(:branch_names) { source.call }).to eq(block_value)
+      end
+
+      it 'records a fetch error but no rebuild metric if the source raises', :aggregate_failures do
+        expect do
+          expect { cache.fetch(:branch_names) { raise 'source failed' } }.to raise_error('source failed')
+        end.to change { operation_metric_value('fetch', 'error') }.by(1)
+          .and not_change { operation_metric_value('rebuild', 'error') }
+          .and not_change { operation_metric_value('rebuild', 'skipped_locked') }
+      end
+
+      it 'keeps trust and logs no rebuild failure if the source raises a Redis error', :aggregate_failures do
+        allow(cache).to receive(:log_event).and_call_original
+        expect(cache).not_to receive(:log_event).with(:rebuild_failed, any_args)
+        expect(cache).not_to receive(:mark_untrusted)
+
+        expect do
+          expect do
+            cache.fetch(:branch_names) do
+              Gitlab::Redis::RepositoryCache.with { |redis| redis.set(cache.trust_key(:branch_names), '1') }
+              raise Redis::BaseError, 'source failed'
+            end
+          end.to raise_error(Redis::BaseError, 'source failed')
+        end.to change { operation_metric_value('fetch', 'error') }.by(1)
+          .and not_change { operation_metric_value('rebuild', 'error') }
+
+        expect(Gitlab::Redis::RepositoryCache.with { |redis| redis.get(cache.trust_key(:branch_names)) })
+          .to eq(described_class::FLAG_VALUE)
+      end
+    end
+
+    context 'when the source raises under the rebuild lock', :prometheus do
+      let(:rebuild_errors_before_read) { operation_metric_value('rebuild', 'error') }
+
+      before do
+        rebuild_errors_before_read
+        cache.fetch(:branch_names) do
+          cache.handle_ref_change(:branch_names, 'refs/heads/queued', false)
+          raise 'source failed'
+        end
+      rescue RuntimeError => error
+        raise unless error.message == 'source failed'
+      end
+
+      it 'releases the lock and preserves pending ref changes', :aggregate_failures do
+        expect(operation_metric_value('rebuild', 'error')).to eq(rebuild_errors_before_read + 1)
+        expect(cache.rebuilding?(:branch_names)).to be(false)
+        pending = Gitlab::Redis::RepositoryCache.with do |redis|
+          redis.lrange(cache.pending_key(:branch_names), 0, -1)
+        end
+        expect(pending).to contain_exactly('+queued')
+      end
+
+      it 'replays pending ref changes on a subsequent write', :aggregate_failures do
+        expect(cache.write(:branch_names, %w[main])).to contain_exactly('main', 'queued')
+        expect(cache.trusted?(:branch_names)).to be(true)
+      end
+
+      it 'drops events queued before fetch takes the lock', :aggregate_failures do
+        result = cache.fetch(:branch_names) { %w[main] }
+
+        expect(result).to contain_exactly('main')
+        expect(cache.read(:branch_names)).to contain_exactly('main')
+        expect(cache.trusted?(:branch_names)).to be(true)
+        pending = Gitlab::Redis::RepositoryCache.with do |redis|
+          redis.lrange(cache.pending_key(:branch_names), 0, -1)
+        end
+        expect(pending).to be_empty
+      end
+    end
 
     context 'when cache exists and is trusted' do
       before do
@@ -1199,6 +1585,13 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
     end
 
     context 'when cache does not exist' do
+      it 'does not log a trust revocation' do
+        allow(Gitlab::AppLogger).to receive(:info)
+        expect(Gitlab::AppLogger).not_to receive(:info).with(hash_including(message: 'cache_marked_untrusted'))
+
+        cache.fetch(:branch_names) { block_value }
+      end
+
       it 'calls the block and caches the result' do
         result = cache.fetch(:branch_names) { block_value }
 
@@ -1238,9 +1631,15 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
         cache.write(:branch_names, [])
       end
 
-      it 'returns empty array without calling the block', :aggregate_failures do
-        expect { |b| cache.fetch(:branch_names, &b) }.not_to yield_control
-        expect(cache.fetch(:branch_names) { %w[should_not_be_called] }).to eq([])
+      it 'returns empty array without calling the block and records a hit', :prometheus, :aggregate_failures do
+        source = proc { %w[should_not_be_called] }
+        expect(source).not_to receive(:call)
+
+        expect do
+          expect(cache.fetch(:branch_names) { source.call }).to eq([])
+        end.to change { operation_metric_value('fetch', 'hit') }.by(1)
+          .and not_change { operation_metric_value('fetch', 'miss_absent') }
+          .and not_change { operation_metric_value('fetch', 'miss_untrusted') }
       end
 
       it 'logs cache hit with count 0' do
@@ -1256,10 +1655,6 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
         )
 
         cache.fetch(:branch_names) { [] }
-      end
-
-      it 'is marked trusted' do
-        expect(cache.trusted?(:branch_names)).to be true
       end
 
       it 'self-heals when a branch is added to a previously empty project' do
@@ -1315,11 +1710,11 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
         end
       end
 
-      it 'drains and applies pending events during rebuild' do
+      it 'does not replay stale pending events during rebuild' do
         result = cache.fetch(:branch_names) { %w[main develop] }
 
-        expect(result).to contain_exactly('develop', 'orphan-feature')
-        expect(cache.read(:branch_names)).to contain_exactly('develop', 'orphan-feature')
+        expect(result).to contain_exactly('main', 'develop')
+        expect(cache.read(:branch_names)).to contain_exactly('main', 'develop')
       end
 
       it 'clears the pending queue' do
@@ -1381,6 +1776,22 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
   end
 
   describe '#search' do
+    context 'when the non-empty trust flag survives an evicted set' do
+      before do
+        Gitlab::Redis::RepositoryCache.with { |redis| redis.set(cache.trust_key(:branch_names), '1') }
+      end
+
+      it 'matches the source in memory without populating the cache', :aggregate_failures do
+        source = proc { %w[feature/new main] }
+        expect(source).to receive(:call).once.and_return(%w[feature/new main])
+
+        result = cache.search(:branch_names, 'feature/*') { source.call }
+
+        expect(result.to_a).to contain_exactly('feature/new')
+        expect(cache.exist?(:branch_names)).to be(false)
+      end
+    end
+
     context 'when cache exists and is trusted' do
       before do
         cache.write(:branch_names, %w[main feature/foo feature/bar develop])
@@ -1442,19 +1853,12 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
         end
       end
 
-      it 'rebuilds cache from block before searching' do
+      it 'matches source values without rebuilding or granting trust', :aggregate_failures do
         results = cache.search(:branch_names, 'feature/*') { %w[feature/new main] }.to_a
 
         expect(results).to contain_exactly('feature/new')
-        expect(cache.read(:branch_names)).to contain_exactly('feature/new', 'main')
-      end
-
-      it 'marks cache as trusted after rebuild' do
+        expect(cache.read(:branch_names)).to contain_exactly('stale/branch')
         expect(cache.trusted?(:branch_names)).to be false
-
-        cache.search(:branch_names, 'feature/*') { %w[feature/new] }.to_a
-
-        expect(cache.trusted?(:branch_names)).to be true
       end
 
       it 'does not return stale data' do
@@ -1465,10 +1869,11 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
     end
 
     context 'when cache does not exist' do
-      it 'populates cache from block before searching' do
+      it 'matches the source without populating the cache', :aggregate_failures do
         results = cache.search(:branch_names, 'feat*') { %w[feat-1 feat-2 other] }.to_a
 
         expect(results).to contain_exactly('feat-1', 'feat-2')
+        expect(cache.exist?(:branch_names)).to be(false)
       end
 
       it 'returns an Enumerator' do
@@ -1489,13 +1894,13 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
         drain_call_count = 0
         allow(cache).to receive(:drain_pending_events).and_wrap_original do |method, *args|
           drain_call_count += 1
-          # The second drain follows the write, simulating a ref change racing the rebuild.
+          # The second drain is perform_rebuild's post-drain, simulating a ref change racing the overwrite.
           cache.handle_ref_change(:branch_names, 'refs/heads/feat-late', false) if drain_call_count == 2
 
           method.call(*args)
         end
 
-        results = cache.search(:branch_names, 'feat*') { %w[feat-1 other] }.to_a
+        results = cache.search(:branch_names, 'feat*') { cache.fetch(:branch_names) { %w[feat-1 other] } }.to_a
 
         expect(results).to contain_exactly('feat-1', 'feat-late')
       end
@@ -1598,7 +2003,7 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
         expect(result).to be_an(Enumerator)
       end
 
-      it 'records an untrusted miss after rebuilding and constructing the enumerator' do
+      it 'records an untrusted miss without rebuilding the cache' do
         cache.write(:branch_names, %w[stale_branch])
         Gitlab::Redis::RepositoryCache.with do |redis|
           redis.del(cache.trust_key(:branch_names))
@@ -1607,21 +2012,19 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
         expect { cache.search(:branch_names, '*') { %w[main] } }
           .to change { operation_metric_value('search', 'miss_untrusted') }.by(1)
           .and not_change { operation_metric_value('search', 'miss_absent') }
-          .and change { operation_metric_value('rebuild', 'success') }.by(1)
+          .and not_change { operation_metric_value('rebuild', 'success') }
       end
 
-      it 'records an absent miss after rebuilding and constructing the enumerator' do
+      it 'records an absent miss without rebuilding the cache' do
         expect { cache.search(:branch_names, '*') { %w[main] } }
           .to change { operation_metric_value('search', 'miss_absent') }.by(1)
           .and not_change { operation_metric_value('search', 'miss_untrusted') }
-          .and change { operation_metric_value('rebuild', 'success') }.by(1)
       end
 
-      it 'records an untrusted miss when an absent set rebuilds to an empty result' do
+      it 'records an untrusted miss when the source is empty' do
         expect { cache.search(:branch_names, '*') { [] } }
           .to change { operation_metric_value('search', 'miss_untrusted') }.by(1)
           .and not_change { operation_metric_value('search', 'miss_absent') }
-          .and change { operation_metric_value('rebuild', 'success') }.by(1)
       end
 
       it 'records only error when fallback raises' do
@@ -1636,19 +2039,27 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
   end
 
   describe '#try_include?' do
-    where(:description, :cache_state, :value, :expected) do
-      'trusted cache, existing member'       | :trusted   | 'main'        | [true, true]
-      'trusted cache, non-existing member'   | :trusted   | 'nonexistent' | [false, true]
-      'untrusted cache, existing member'     | :untrusted | 'main'        | [false, false]
-      'untrusted cache, non-existing member' | :untrusted | 'nonexistent' | [false, false]
-      'no cache, any member'                 | :no_cache  | 'main'        | [false, false]
+    where(:description, :cache_state, :value, :expected, :status) do
+      'trusted cache, existing member'       | :trusted       | 'main'        | [true, true]   | 'hit'
+      'trusted cache, non-existing member'   | :trusted       | 'nonexistent' | [false, true]  | 'hit'
+      'trusted empty cache, any member'      | :trusted_empty | 'main'        | [false, false] | 'hit'
+      'evicted set, surviving trust flag'    | :evicted       | 'main'        | [false, false] | 'miss_absent'
+      'untrusted cache, existing member'     | :untrusted     | 'main'        | [false, false] | 'miss_untrusted'
+      'untrusted cache, non-existing member' | :untrusted     | 'nonexistent' | [false, false] | 'miss_untrusted'
+      'no cache, any member'                 | :no_cache      | 'main'        | [false, false] | 'miss_absent'
     end
 
     with_them do
+      let(:other_statuses) { %w[hit miss_untrusted miss_absent] - [status] }
+
       before do
         next if cache_state == :no_cache
 
-        cache.write(:branch_names, %w[main develop])
+        cache.write(:branch_names, cache_state == :trusted_empty ? [] : %w[main develop])
+
+        if cache_state == :evicted
+          Gitlab::Redis::RepositoryCache.with { |redis| redis.unlink(cache.cache_key(:branch_names)) }
+        end
 
         if cache_state == :untrusted
           Gitlab::Redis::RepositoryCache.with do |redis|
@@ -1657,7 +2068,12 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
         end
       end
 
-      it { expect(cache.try_include?(:branch_names, value)).to eq(expected) }
+      it 'returns membership and records the cache status', :prometheus, :aggregate_failures do
+        expect do
+          expect(cache.try_include?(:branch_names, value)).to eq(expected)
+        end.to change { operation_metric_value('include', status) }.by(1)
+          .and not_change { other_statuses.map { |other_status| operation_metric_value('include', other_status) } }
+      end
     end
 
     context 'when cache is updated incrementally' do
@@ -1693,40 +2109,6 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
     end
 
     context 'with Prometheus metrics', :prometheus, :aggregate_failures do
-      it 'records hit for positive and negative trusted membership results' do
-        cache.write(:branch_names, %w[main])
-
-        expect do
-          expect(cache.try_include?(:branch_names, 'main')).to eq([true, true])
-        end.to change { operation_metric_value('include', 'hit') }.by(1)
-          .and not_change { operation_metric_value('include', 'miss_untrusted') }
-          .and not_change { operation_metric_value('include', 'miss_absent') }
-        expect do
-          expect(cache.try_include?(:branch_names, 'missing')).to eq([false, true])
-        end.to change { operation_metric_value('include', 'hit') }.by(1)
-          .and not_change { operation_metric_value('include', 'miss_untrusted') }
-          .and not_change { operation_metric_value('include', 'miss_absent') }
-      end
-
-      it 'records an untrusted miss by set existence and preserves the untrusted return contract' do
-        cache.write(:branch_names, %w[main])
-        Gitlab::Redis::RepositoryCache.with do |redis|
-          redis.del(cache.trust_key(:branch_names))
-        end
-
-        expect do
-          expect(cache.try_include?(:branch_names, 'main')).to eq([false, false])
-        end.to change { operation_metric_value('include', 'miss_untrusted') }.by(1)
-          .and not_change { operation_metric_value('include', 'miss_absent') }
-      end
-
-      it 'records an absent miss by set existence and preserves the untrusted return contract' do
-        expect do
-          expect(cache.try_include?(:branch_names, 'main')).to eq([false, false])
-        end.to change { operation_metric_value('include', 'miss_absent') }.by(1)
-          .and not_change { operation_metric_value('include', 'miss_untrusted') }
-      end
-
       it 'records error when the Redis transaction raises' do
         allow(Gitlab::Redis::RepositoryCache).to receive(:with).and_raise(StandardError, 'failure')
 
@@ -1766,6 +2148,17 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
 
     it 'sums the deleted count across multiple keys' do
       expect(cache.expire(:branch_names, :tag_names)).to eq(2)
+    end
+
+    it 'only logs a trust revocation for the first repeated expiration', :aggregate_failures do
+      allow(Gitlab::AppLogger).to receive(:info)
+      expect(Gitlab::AppLogger).to receive(:info)
+        .with(hash_including(message: 'cache_marked_untrusted')).once
+      expect(Gitlab::AppLogger).to receive(:info)
+        .with(hash_including(message: 'cache_expired')).twice
+
+      cache.expire(:branch_names)
+      cache.expire(:branch_names)
     end
 
     context 'when expiring a key that is not backed by this set cache' do
@@ -1936,35 +2329,38 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
       end
     end
 
-    # Regression for the production incident: a concurrent #expire racing the
-    # rebuild's trust grant left a trusted-but-empty cache_hit. Drives the real
-    # #expire and grants trust in the gap between its trust-key DEL and the set
-    # UNLINK. A non-atomic #expire strands a trusted-but-empty cache; the atomic
-    # EXPIRE_KEY_SCRIPT has no such gap, so the hook on the standalone DEL never
-    # fires and the cache ends untrusted-and-empty (safe).
+    # A non-atomic expire lets a rebuild re-grant trust between DEL and UNLINK.
+    # Inject that grant after standalone DEL; atomic Lua has no such gap.
+    # Check the raw flag because readers now reject trust on a missing set.
     context 'when a concurrent rebuild grants trust during the expire (residual race regression)' do
+      let(:expire_in_progress) { { active: false } }
+
+      def expire_with_concurrent_trust_grant
+        expire_in_progress[:active] = true
+        cache.expire(:branch_names)
+      ensure
+        expire_in_progress[:active] = false
+      end
+
       before do
-        granting = false
-
-        grant_during_expire = -> do
-          next if granting
-
-          granting = true
-          Gitlab::Redis::RepositoryCache.with do |redis|
-            redis.eval(
-              described_class::TRUST_IF_EXISTS_SCRIPT,
-              keys: [cache.cache_key(:branch_names), cache.trust_key(:branch_names)],
-              argv: [described_class::TRUST_TTL.to_i, described_class::FLAG_VALUE]
-            )
-          end
-          granting = false
-        end
-
         allow(Gitlab::Redis::RepositoryCache).to receive(:with).and_wrap_original do |original, &block|
           original.call do |redis|
             allow(redis).to receive(:del).and_wrap_original do |del_method, *keys|
               result = del_method.call(*keys)
-              grant_during_expire.call if keys.include?(cache.trust_key(:branch_names))
+
+              if expire_in_progress[:active] && keys.include?(cache.trust_key(:branch_names))
+                redis.eval(
+                  described_class::GRANT_TRUST_SCRIPT,
+                  keys: [
+                    cache.cache_key(:branch_names), cache.trust_key(:branch_names), cache.pending_key(:branch_names)
+                  ],
+                  argv: [
+                    described_class::TRUST_TTL.to_i, described_class::FLAG_VALUE,
+                    redis.scard(cache.cache_key(:branch_names))
+                  ]
+                )
+              end
+
               result
             end
 
@@ -1973,19 +2369,19 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
         end
       end
 
-      it 'does not leave the cache trusted-but-empty after the rebuild', :aggregate_failures do
+      it 'does not leave a trust flag for the expired set', :aggregate_failures do
         cache.write(:branch_names, %w[main develop feature])
-        cache.expire(:branch_names)
+        expire_with_concurrent_trust_grant
 
-        trusted = cache.trusted?(:branch_names)
-        members = cache.read(:branch_names)
+        trust_value = Gitlab::Redis::RepositoryCache.with { |redis| redis.get(cache.trust_key(:branch_names)) }
 
-        expect(trusted && members.empty?).to be(false)
+        expect(trust_value).to be_nil
+        expect(cache.read(:branch_names)).to be_empty
       end
 
       it 'causes a subsequent fetch to rebuild instead of serving an empty set', :aggregate_failures do
         cache.write(:branch_names, %w[main develop feature])
-        cache.expire(:branch_names)
+        expire_with_concurrent_trust_grant
 
         block_called = false
         result = cache.fetch(:branch_names) do
@@ -2013,7 +2409,7 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
       expect(cache.namespace).to eq("#{repository.full_path}:{#{project.id}}")
     end
 
-    it 'co-locates the set and trust keys on the same Redis Cluster slot' do
+    it 'co-locates the set, trust and pending keys on the same Redis Cluster slot', :aggregate_failures do
       hash_tag = ->(key) { key[/\{(.*?)\}/, 1] || key }
       slot = ->(key) { ::RedisClient::Cluster::KeySlotConverter.convert(hash_tag.call(key)) }
 
@@ -2021,6 +2417,7 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
       trust_key = cache.trust_key(:branch_names)
 
       expect(slot.call(set_key)).to eq(slot.call(trust_key))
+      expect(slot.call(set_key)).to eq(slot.call(cache.pending_key(:branch_names)))
     end
   end
 
@@ -2043,7 +2440,7 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
   end
 
   describe 'pending event TTL' do
-    it 'equals REBUILD_FLAG_TTL to ensure orphaned events expire before next rebuild' do
+    it 'equals REBUILD_FLAG_TTL so queued events last as long as a rebuild' do
       expect(described_class::PENDING_EVENT_TTL).to eq(described_class::REBUILD_FLAG_TTL)
     end
 
@@ -2151,15 +2548,16 @@ RSpec.describe Gitlab::Repositories::RebuildableSetCache, :clean_gitlab_redis_re
 
     context 'when pending queue contains blank events' do
       it 'skips blank events and processes valid ones' do
-        Gitlab::Redis::RepositoryCache.with do |redis|
-          # Add mix of valid and blank events (LPUSH adds to head, RPOP removes from tail)
-          # Order of processing: +valid-branch, '', +another-branch
-          redis.lpush(cache.pending_key(key), '+valid-branch')
-          redis.lpush(cache.pending_key(key), '')
-          redis.lpush(cache.pending_key(key), '+another-branch')
+        result = cache.fetch(key) do
+          Gitlab::Redis::RepositoryCache.with do |redis|
+            # Add mix of valid and blank events (LPUSH adds to head, RPOP removes from tail)
+            # Order of processing: +valid-branch, '', +another-branch
+            redis.lpush(cache.pending_key(key), '+valid-branch')
+            redis.lpush(cache.pending_key(key), '')
+            redis.lpush(cache.pending_key(key), '+another-branch')
+          end
+          %w[main]
         end
-
-        result = cache.write(key, %w[main])
 
         # Blank event should be skipped, valid events should be processed
         expect(result).to contain_exactly('main', 'valid-branch', 'another-branch')

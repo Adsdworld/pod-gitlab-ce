@@ -3,10 +3,10 @@
 module API
   module Entities
     class PackageVersion < Grape::Entity
-      expose :id
+      expose :id, documentation: { type: 'Integer', format: 'int64' }
       expose :version
       expose :created_at
-      expose :tags
+      expose :tags, documentation: { type: 'Hash', is_array: true }
 
       expose :pipeline, if: ->(package, opts) {
         can_read_pipeline?(package, opts) && last_build_info(package, opts)

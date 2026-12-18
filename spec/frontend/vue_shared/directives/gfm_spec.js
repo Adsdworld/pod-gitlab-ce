@@ -15,7 +15,7 @@ describe('gfm directive', () => {
       directives: {
         gfm,
       },
-      props: ['markdown'],
+      props: ['markdown', 'extra'],
       template,
     };
 
@@ -49,21 +49,29 @@ describe('gfm directive', () => {
   });
 
   describe('value updates', () => {
-    it('should not re-render when value has not changed', () => {
-      createComponent();
+    describe('when value has not changed', () => {
+      beforeEach(async () => {
+        createComponent({ template: '<div v-gfm="markdown" :data-extra="extra"></div>' });
 
-      wrapper.setProps({ markdown: defaultMarkdown });
+        await wrapper.setProps({ extra: 'changed' });
+      });
 
-      expect(renderGFM).toHaveBeenCalledTimes(1);
+      it('should not re-render', () => {
+        expect(renderGFM).toHaveBeenCalledTimes(1);
+      });
     });
 
-    it('should re-render when value changes', async () => {
-      createComponent({ markdown: 'Initial' });
+    describe('when value changes', () => {
+      beforeEach(async () => {
+        createComponent({ markdown: 'Initial' });
 
-      await wrapper.setProps({ markdown: 'Updated' });
+        await wrapper.setProps({ markdown: 'Updated' });
+      });
 
-      expect(renderGFM).toHaveBeenCalledTimes(2);
-      expect(wrapper.text()).toBe('Updated');
+      it('should re-render', () => {
+        expect(renderGFM).toHaveBeenCalledTimes(2);
+        expect(wrapper.text()).toBe('Updated');
+      });
     });
   });
 });

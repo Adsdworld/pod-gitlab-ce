@@ -1,4 +1,5 @@
 import { n__, s__ } from '~/locale';
+import { METADATA_KEYS } from '~/work_items/constants';
 
 // Shared sortablejs group so cards can be dragged between every column.
 export const BOARD_DND_GROUP = 'work-item-board';
@@ -65,3 +66,8 @@ export const I18N_GROUP_MOVED_RIGHT = s__('WorkItemBoard|Moved %{groupName} righ
 // How long the drag lock must be held before we show a busy indicator for it,
 // so brief moves don't cause a flash of greyed-out columns.
 export const MOVE_IN_PROGRESS_INDICATOR_DELAY = 1000;
+
+// Card field that repeats the column title, per grouping property. Cards hide it.
+export const CARD_METADATA_KEY_BY_GROUP_PROPERTY = {
+  status: METADATA_KEYS.STATUS,
+};

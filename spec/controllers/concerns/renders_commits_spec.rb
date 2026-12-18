@@ -40,7 +40,7 @@ RSpec.describe RendersCommits, feature_category: :code_review_workflow do
     expect(assigns[:commits].size).to eq(10)
   end
 
-  context 'rendering commits' do
+  context 'when rendering commits' do
     render_views
 
     it 'avoids N + 1', :request_store do

@@ -32,6 +32,9 @@
     },
     "offline_transfer_imports_enabled": {
       "type": "boolean"
+    },
+    "max_import_record_size": {
+      "type": "integer"
     }
   },
   "additionalProperties": false

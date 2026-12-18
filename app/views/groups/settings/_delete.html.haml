@@ -14,8 +14,7 @@
         %p= delete_immediately_namespace_scheduled_for_deletion_message(@group)
         = hidden_field_tag(:permanently_remove, true)
         = render 'groups/settings/delete_button', remove_form_id: remove_form_id, button_text: s_('GroupSettings|Delete permanently')
-    - elsif @group.scheduled_for_deletion_in_hierarchy_chain?
-      -# Immediate deletion not available: either because of ancestor, or instance setting
+    - elsif @group.deletion_in_progress_or_scheduled_in_hierarchy_chain?
       %p.gl-m-0
         = self_or_ancestors_deletion_in_progress_or_scheduled_message(@group)
     - else

@@ -28,18 +28,24 @@ describe('initializeFilters', () => {
     ]);
   });
 
-  it('when `isCredentialsInventory` is false and no filters or search term are provided, it returns a default filter', () => {
-    expect(initializeFilters({})).toEqual(DEFAULT_FILTER);
+  describe('when `isCredentialsInventory` is false and no filters or search term are provided', () => {
+    it('returns a default filter', () => {
+      expect(initializeFilters({})).toEqual(DEFAULT_FILTER);
+    });
   });
 
-  it('when `isCredentialsInventory` is true and no filters or search term are provided, it returns an empty array', () => {
-    expect(initializeFilters({}, '', true)).toEqual([]);
+  describe('when `isCredentialsInventory` is true and no filters or search term are provided', () => {
+    it('returns an empty array', () => {
+      expect(initializeFilters({}, '', true)).toEqual([]);
+    });
   });
 });
 
 describe('initializeSort', () => {
-  it('returns default sort when no sort is provided', () => {
-    expect(initializeSort()).toEqual(DEFAULT_SORT);
+  describe('when no sort is provided', () => {
+    it('returns default sort', () => {
+      expect(initializeSort()).toEqual(DEFAULT_SORT);
+    });
   });
 
   it('returns correct value of sort', () => {
@@ -48,21 +54,27 @@ describe('initializeSort', () => {
 });
 
 describe('initializeValuesFromQuery', () => {
-  it('returns correct object when `isCredentialsInventory` is false', () => {
-    expect(initializeValuesFromQuery(false, '?page=1&revoked=true&sort=expires_asc')).toMatchObject(
-      {
+  describe('when `isCredentialsInventory` is false', () => {
+    it('returns correct object', () => {
+      expect(
+        initializeValuesFromQuery(false, '?page=1&revoked=true&sort=expires_asc'),
+      ).toMatchObject({
         filters: [{ type: 'revoked', value: { data: 'true', operator: '=' } }],
         page: 1,
         sorting: { value: 'expires', isAsc: true },
-      },
-    );
+      });
+    });
   });
 
-  it('returns correct object when `isCredentialsInventory` is true', () => {
-    expect(initializeValuesFromQuery(true, '?page=1&revoked=true&sort=expires_asc')).toMatchObject({
-      tokens: [{ type: 'revoked', value: { data: 'true', operator: '=' } }],
-      page: 1,
-      sorting: { value: 'expires', isAsc: true },
+  describe('when `isCredentialsInventory` is true', () => {
+    it('returns correct object', () => {
+      expect(
+        initializeValuesFromQuery(true, '?page=1&revoked=true&sort=expires_asc'),
+      ).toMatchObject({
+        tokens: [{ type: 'revoked', value: { data: 'true', operator: '=' } }],
+        page: 1,
+        sorting: { value: 'expires', isAsc: true },
+      });
     });
   });
 });

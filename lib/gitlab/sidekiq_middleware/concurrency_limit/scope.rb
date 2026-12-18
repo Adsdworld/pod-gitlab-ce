@@ -9,6 +9,7 @@ module Gitlab
         # Read from the application context of the code that enqueued the job, so no lookup is needed.
         CONTEXT_KEYS = {
           root_namespace: Labkit::Context.log_key(:root_namespace),
+          project: Labkit::Context.log_key(:project),
           user: Labkit::Context.log_key(Labkit::Fields::GL_USER_ID)
         }.freeze
         TYPES = CONTEXT_KEYS.keys.freeze

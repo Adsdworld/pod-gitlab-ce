@@ -54,7 +54,7 @@ RSpec.describe Releases::DestroyService, feature_category: :release_orchestratio
     end
 
     context 'when release is not found' do
-      let!(:release) {}
+      let!(:release) { nil }
 
       it 'returns an error' do
         is_expected.to include(status: :error, message: 'Release does not exist', http_status: 404)

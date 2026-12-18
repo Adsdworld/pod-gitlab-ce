@@ -49,7 +49,7 @@ describe('parseErrorMessage', () => {
 
 describe('convertPayloadErrors', () => {
   describe('when the payload has errors', () => {
-    it('returns the error as the message when there is only one', () => {
+    it('returns the error as the message for a single error', () => {
       const { message } = convertPayloadErrors([errorMessage], {
         defaultMessage: defaultErrorMessage,
       });
@@ -90,7 +90,7 @@ describe('convertPayloadErrors', () => {
       expect(error.message).toBe(defaultErrorMessage);
     });
 
-    it('returns an empty message when no default message is given', () => {
+    it('returns an empty message without a default message', () => {
       expect(convertPayloadErrors(errors).message).toBe('');
     });
   });

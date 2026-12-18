@@ -21,27 +21,8 @@ RSpec.describe Gitlab::Organizations::Isolation, feature_category: :organization
         stub_feature_flags(data_isolation: true)
       end
 
-      context 'when Current.organization is not assigned' do
+      context 'when Current.data_context is not set' do
         it { is_expected.to be false }
-      end
-
-      context 'when Current.organization is assigned' do
-        context 'when Current.organization is nil' do
-          before do
-            stub_current_organization(nil)
-          end
-
-          it { is_expected.to be false }
-        end
-
-        context 'when Current.organization is not isolated' do
-          before do
-            stub_current_organization(organization)
-            allow(organization).to receive(:isolated?).and_return(false)
-          end
-
-          it { is_expected.to be false }
-        end
 
         context 'when Current.organization is isolated' do
           before do
@@ -49,14 +30,107 @@ RSpec.describe Gitlab::Organizations::Isolation, feature_category: :organization
             allow(organization).to receive(:isolated?).and_return(true)
           end
 
-          it { is_expected.to be true }
+          it { is_expected.to be false }
+        end
+      end
+
+      context 'when Current.data_context has no organization' do
+        before do
+          stub_current_data_context
+        end
+
+        it { is_expected.to be false }
+      end
+
+      context 'when the home organization of the user is not isolated' do
+        let_it_be(:user) { create(:user, organization: organization) }
+
+        before do
+          stub_current_data_context(user: user)
+        end
+
+        it 'is not enabled and does not return the user', :aggregate_failures do
+          expect(enabled?).to be false
+          expect(described_class.isolated_organization).to be_nil
+        end
+      end
+
+      context 'when the organization of Current.data_context is not isolated' do
+        before do
+          stub_current_data_context(organization: organization)
+          allow(organization).to receive(:isolated?).and_return(false)
+        end
+
+        it { is_expected.to be false }
+      end
+
+      context 'when the organization of Current.data_context is isolated' do
+        before do
+          stub_current_data_context(organization: organization)
+          allow(organization).to receive(:isolated?).and_return(true)
+        end
+
+        it { is_expected.to be true }
+      end
+
+      context 'when the isolation state of the organization is not already loaded' do
+        before do
+          stub_current_data_context(
+            organization: Organizations::Organization.find(create(:organization, :isolated).id)
+          )
+        end
+
+        it 'does not deadlock on recursive calls', :aggregate_failures do
+          expect { Project.find_by(id: non_existing_record_id) }.not_to raise_error
+          expect(enabled?).to be true
+        end
+      end
+
+      context 'when the home organization of the user is isolated' do
+        let_it_be(:isolated_organization) { create(:organization, :isolated) }
+        let_it_be(:user) { create(:user, organization: isolated_organization) }
+
+        before do
+          stub_current_data_context(organization: organization, user: user)
         end
 
         it 'does not deadlock on recursive calls' do
-          org = create(:organization)
-          Current.organization = org
+          expect { Project.find_by(id: non_existing_record_id) }.not_to raise_error
+        end
 
-          expect { Project.find_by(id: 1) }.not_to raise_error
+        it 'is enabled for the home organization', :aggregate_failures do
+          expect(enabled?).to be true
+          expect(described_class.isolated_organization).to eq(isolated_organization)
+        end
+      end
+    end
+
+    context 'when data isolation is disabled for the block' do
+      before do
+        stub_feature_flags(data_isolation: true)
+        stub_current_data_context(organization: organization)
+        allow(organization).to receive(:isolated?).and_return(true)
+      end
+
+      it 'is false inside the block and true again outside it' do
+        Gitlab::Database::DataIsolation::ScopeHelper.without_data_isolation do
+          expect(described_class.enabled?).to be false
+        end
+
+        expect(described_class.enabled?).to be true
+      end
+
+      it 'does not affect .enabled_ignoring_context?, which the Arel strategy calls there' do
+        Gitlab::Database::DataIsolation::ScopeHelper.without_data_isolation do
+          expect(described_class.enabled_ignoring_context?).to be true
+        end
+      end
+
+      it 'wins over allow_query_scoping', :request_store do
+        described_class.allow_query_scoping do
+          Gitlab::Database::DataIsolation::ScopeHelper.without_data_isolation do
+            expect(described_class.enabled?).to be false
+          end
         end
       end
     end
@@ -70,12 +144,66 @@ RSpec.describe Gitlab::Organizations::Isolation, feature_category: :organization
     end
   end
 
+  describe '.scoped_organization_id' do
+    let_it_be(:organization) { create(:organization, :isolated) }
+
+    before do
+      stub_feature_flags(data_isolation: false)
+      stub_current_data_context(organization: organization)
+    end
+
+    it 'is nil when queries are not being scoped' do
+      expect(described_class.scoped_organization_id).to be_nil
+    end
+
+    it 'is the id of the data context organization when queries are being scoped' do
+      described_class.allow_query_scoping do
+        expect(described_class.scoped_organization_id).to eq(organization.id)
+      end
+    end
+
+    it 'is nil inside without_data_isolation' do
+      described_class.allow_query_scoping do
+        Gitlab::Database::DataIsolation::ScopeHelper.without_data_isolation do
+          expect(described_class.scoped_organization_id).to be_nil
+        end
+      end
+    end
+
+    context 'when the data context organization is not isolated' do
+      before do
+        stub_current_data_context(organization: create(:organization))
+      end
+
+      it 'is nil while queries are being scoped' do
+        described_class.allow_query_scoping do
+          expect(described_class.scoped_organization_id).to be_nil
+        end
+      end
+    end
+
+    context 'when the home organization of the user is isolated and differs from the anchor organization' do
+      let_it_be(:home_organization) { create(:organization, :isolated) }
+      let_it_be(:user) { create(:user, organization: home_organization) }
+
+      before do
+        stub_current_data_context(organization: organization, user: user)
+      end
+
+      it 'is the id of the home organization while queries are being scoped' do
+        described_class.allow_query_scoping do
+          expect(described_class.scoped_organization_id).to eq(home_organization.id)
+        end
+      end
+    end
+  end
+
   describe '.allow_query_scoping', :request_store do
     let_it_be(:organization) { create(:organization) }
 
     before do
       stub_feature_flags(data_isolation: false)
-      stub_current_organization(organization)
+      stub_current_data_context(organization: organization)
       allow(organization).to receive(:isolated?).and_return(true)
     end
 
@@ -127,102 +255,19 @@ RSpec.describe Gitlab::Organizations::Isolation, feature_category: :organization
         RequestStore.clear!
       end
 
-      it 'opens one for the block' do
-        expect(RequestStore).not_to be_active
-
+      it 'does not open one for the block', :aggregate_failures do
         described_class.allow_query_scoping do
           expect(described_class.enabled?).to be true
+          expect(RequestStore).not_to be_active
         end
-
-        expect(RequestStore).not_to be_active
-      end
-    end
-  end
-
-  describe '.organization_isolated?' do
-    let_it_be(:isolated_organization) { create(:organization, :isolated) }
-    let_it_be(:organization) { create(:organization) }
-
-    it 'is true for an isolated organization' do
-      expect(described_class.organization_isolated?(isolated_organization.id)).to be true
-    end
-
-    it 'is false for an organization that is not isolated' do
-      expect(described_class.organization_isolated?(organization.id)).to be false
-    end
-
-    it 'is false without a query when there is no organization' do
-      expect { expect(described_class.organization_isolated?(nil)).to be false }.not_to exceed_query_limit(0)
-    end
-
-    it 'is false when there is no organization and the current organization is assigned as nil' do
-      stub_current_organization(nil)
-
-      expect(described_class.organization_isolated?(nil)).to be false
-    end
-
-    it 'looks the isolation up once per request for an organization', :request_store do
-      expect do
-        2.times { described_class.organization_isolated?(isolated_organization.id) }
-      end.not_to exceed_query_limit(1)
-    end
-
-    context 'when the organization is the current organization' do
-      before do
-        stub_current_organization(
-          Organizations::Organization.find_by_id_with_isolation_record(isolated_organization.id)
-        )
       end
 
-      it 'reads the isolation from it without a query' do
-        expect { expect(described_class.organization_isolated?(isolated_organization.id)).to be true }
-          .not_to exceed_query_limit(0)
-      end
-    end
+      it 'leaves what is already in the request store' do
+        RequestStore.store[:kept] = true
 
-    context 'when the current organization is another one' do
-      before do
-        stub_current_organization(Organizations::Organization.find_by_id_with_isolation_record(organization.id))
-      end
+        described_class.allow_query_scoping { nil }
 
-      it 'looks the isolation up' do
-        expect { expect(described_class.organization_isolated?(isolated_organization.id)).to be true }
-          .not_to exceed_query_limit(1)
-      end
-    end
-
-    context 'when the current organization is another isolated one, with data isolation enabled' do
-      let_it_be(:current_organization) { create(:organization, :isolated) }
-
-      before do
-        stub_feature_flags(data_isolation: true)
-        stub_current_organization(Organizations::Organization.find_by_id_with_isolation_record(current_organization.id))
-      end
-
-      it 'answers for the organization asked about' do
-        expect(described_class.organization_isolated?(isolated_organization.id)).to be true
-      end
-    end
-
-    context 'when the current organization was assigned without its isolation record' do
-      after do
-        Current.reset
-      end
-
-      it 'does not deadlock with data isolation enabled' do
-        stub_feature_flags(data_isolation: true)
-        Current.organization = Organizations::Organization.find(isolated_organization.id)
-
-        expect(described_class.organization_isolated?(isolated_organization.id)).to be true
-      end
-
-      it 'does not count as using the fallback organization', :request_store do
-        Current.organization = Organizations::Organization.find(isolated_organization.id)
-        Gitlab::Organizations::FallbackOrganizationTracker.enable
-
-        described_class.organization_isolated?(isolated_organization.id)
-
-        expect(Gitlab::Organizations::FallbackOrganizationTracker).to be_enabled
+        expect(RequestStore.store[:kept]).to be true
       end
     end
   end

@@ -63,6 +63,11 @@ import {
   TOKEN_TYPE_MERGED_BEFORE,
   TOKEN_TITLE_MERGED_AFTER,
   TOKEN_TYPE_MERGED_AFTER,
+  OPERATORS_AFTER_BEFORE,
+  TOKEN_TITLE_CREATED,
+  TOKEN_TYPE_CREATED,
+  TOKEN_TITLE_UPDATED,
+  TOKEN_TYPE_UPDATED,
 } from '~/vue_shared/components/filtered_search_bar/constants';
 import {
   convertToApiParams,
@@ -96,18 +101,26 @@ import EmptyState from './empty_state.vue';
 import MergeRequestByEmail from './merge_request_by_email.vue';
 import DiscussionsBadge from './discussions_badge.vue';
 
-const UserToken = () => import('~/vue_shared/components/filtered_search_bar/tokens/user_token.vue');
-const BranchToken = () =>
-  import('~/vue_shared/components/filtered_search_bar/tokens/branch_token.vue');
-const MilestoneToken = () =>
-  import('~/vue_shared/components/filtered_search_bar/tokens/milestone_token.vue');
-const LabelToken = () =>
-  import('~/vue_shared/components/filtered_search_bar/tokens/label_token.vue');
-const ReleaseToken = () => import('./tokens/release_client_search_token.vue');
-const EnvironmentToken = () => import('./tokens/environment_token.vue');
-const EmojiToken = () =>
-  import('~/vue_shared/components/filtered_search_bar/tokens/emoji_token.vue');
-const DateToken = () => import('~/vue_shared/components/filtered_search_bar/tokens/date_token.vue');
+const UserToken = defineAsyncComponent(
+  () => import('~/vue_shared/components/filtered_search_bar/tokens/user_token.vue'),
+);
+const BranchToken = defineAsyncComponent(
+  () => import('~/vue_shared/components/filtered_search_bar/tokens/branch_token.vue'),
+);
+const MilestoneToken = defineAsyncComponent(
+  () => import('~/vue_shared/components/filtered_search_bar/tokens/milestone_token.vue'),
+);
+const LabelToken = defineAsyncComponent(
+  () => import('~/vue_shared/components/filtered_search_bar/tokens/label_token.vue'),
+);
+const ReleaseToken = defineAsyncComponent(() => import('./tokens/release_client_search_token.vue'));
+const EnvironmentToken = defineAsyncComponent(() => import('./tokens/environment_token.vue'));
+const EmojiToken = defineAsyncComponent(
+  () => import('~/vue_shared/components/filtered_search_bar/tokens/emoji_token.vue'),
+);
+const DateToken = defineAsyncComponent(
+  () => import('~/vue_shared/components/filtered_search_bar/tokens/date_token.vue'),
+);
 
 function cacheIsExpired(cacheAge, compareTo = Date.now()) {
   return cacheAge + BRANCH_LIST_REFRESH_INTERVAL <= compareTo;
@@ -466,6 +479,22 @@ export default {
           unique: true,
           environmentsEndpoint: this.environmentNamesPath,
         },
+        {
+          type: TOKEN_TYPE_CREATED,
+          title: TOKEN_TITLE_CREATED,
+          icon: 'history',
+          token: DateToken,
+          operators: OPERATORS_AFTER_BEFORE,
+          unique: true,
+        },
+        {
+          type: TOKEN_TYPE_UPDATED,
+          title: TOKEN_TITLE_UPDATED,
+          icon: 'history',
+          token: DateToken,
+          operators: OPERATORS_AFTER_BEFORE,
+          unique: true,
+        },
         this.state === STATUS_MERGED && {
           type: TOKEN_TYPE_MERGED_BEFORE,
           title: TOKEN_TITLE_MERGED_BEFORE,
@@ -623,7 +652,7 @@ export default {
     issuableEventHub.$on('toggle-bulk-edit', this.toggleBulkEditSidebar);
     window.addEventListener('pageshow', this.onPageShow);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     issuableEventHub.$off('toggle-bulk-edit', this.toggleBulkEditSidebar);
     window.removeEventListener('pageshow', this.onPageShow);
   },
@@ -1019,7 +1048,7 @@ export default {
       <template #pipeline-status="{ issuable = {} }">
         <li
           v-if="issuable.headPipeline && issuable.headPipeline.detailedStatus"
-          class="issuable-pipeline-status !gl-mr-0 gl-hidden @sm/panel:gl-flex"
+          class="!gl-mr-0 gl-hidden @sm/panel:gl-flex"
         >
           <ci-icon :status="issuable.headPipeline.detailedStatus" use-link show-tooltip />
         </li>

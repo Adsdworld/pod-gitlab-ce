@@ -17,18 +17,23 @@
  *   />
  */
 import { GlButton, GlSkeletonLoader, GlTooltipDirective, GlIcon } from '@gitlab/ui';
-import $ from 'jquery';
+import { defineAsyncComponent } from 'vue';
 import { mapActions, mapState } from 'pinia';
 import SafeHtml from '~/vue_shared/directives/safe_html';
 import descriptionVersionHistoryMixin from 'ee_else_ce/notes/mixins/description_version_history';
 import axios from '~/lib/utils/axios_utils';
 import { __ } from '~/locale';
 import NoteHeader from '~/notes/components/note_header.vue';
+import { noteAgentSession } from '~/ai/agents_utils';
+import glFeatureFlagsMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import { renderGFM } from '~/behaviors/markdown/render_gfm';
 import { useNotes } from '~/notes/store/legacy_notes';
 import TimelineEntryItem from './timeline_entry_item.vue';
 
 const MAX_VISIBLE_COMMIT_LIST_COUNT = 3;
+
+// Parsed into a separate document so the markup stays inert: scripts do not run and images do not load.
+const parseNoteHtml = (html) => new DOMParser().parseFromString(html, 'text/html').body;
 const ICON_COLORS = {
   check: 'system-note-icon-success',
   'merge-request-close': 'system-note-icon-danger',
@@ -46,6 +51,9 @@ export default {
   },
   name: 'SystemNote',
   components: {
+    AgentActorLine: defineAsyncComponent(
+      () => import('ee_component/ai/shared/widgets/agent_actor_line.vue'),
+    ),
     GlIcon,
     NoteHeader,
     TimelineEntryItem,
@@ -56,7 +64,7 @@ export default {
     GlTooltip: GlTooltipDirective,
     SafeHtml,
   },
-  mixins: [descriptionVersionHistoryMixin],
+  mixins: [descriptionVersionHistoryMixin, glFeatureFlagsMixin()],
   props: {
     note: {
       type: Object,
@@ -72,6 +80,13 @@ export default {
     };
   },
   computed: {
+    agentSession() {
+      return noteAgentSession(this.glFeatures, {
+        presence: this.note.agent_presence,
+        action: this.note.agent_session_action,
+        failureReason: this.note.agent_session_failure_reason,
+      });
+    },
     ...mapState(useNotes, ['targetNoteHash', 'descriptionVersions', 'isLoadingDescriptionVersion']),
     noteAnchorId() {
       return `note_${this.note.id}`;
@@ -85,12 +100,20 @@ export default {
     toggleIcon() {
       return this.expanded ? 'chevron-up' : 'chevron-down';
     },
-    // following 2 methods taken from code in `collapseLongCommitList` of notes.js:
+    parsedNoteHtml() {
+      return parseNoteHtml(this.note.note_html);
+    },
     actionTextHtml() {
-      return $(this.note.note_html).unwrap().html();
+      if (this.agentSession?.sessionAction) return '';
+
+      return this.parsedNoteHtml.firstElementChild?.innerHTML;
     },
     hasMoreCommits() {
-      return $(this.note.note_html).filter('ul').children().length > MAX_VISIBLE_COMMIT_LIST_COUNT;
+      const commitCount = Array.from(this.parsedNoteHtml.children)
+        .filter((element) => element.matches('ul'))
+        .reduce((count, list) => count + list.children.length, 0);
+
+      return commitCount > MAX_VISIBLE_COMMIT_LIST_COUNT;
     },
     descriptionVersion() {
       return this.descriptionVersions[this.note.description_version_id];
@@ -172,11 +195,19 @@ export default {
       <div class="gl-flex gl-items-start gl-justify-between">
         <note-header
           :author="note.author"
+          :hide-author="Boolean(agentSession)"
           :created-at="note.created_at"
           :note-id="note.id"
           is-system-note
           :is-imported="note.imported"
         >
+          <agent-actor-line
+            v-if="agentSession"
+            v-bind="agentSession.actorLineProps"
+            with-agent-name
+            bold-agent-name
+            class="gl-mr-1"
+          />
           <span ref="gfm-content" v-safe-html="actionTextHtml"></span>
           <template
             v-if="canSeeDescriptionVersion || note.outdated_line_change_path"
@@ -215,15 +246,19 @@ export default {
             'system-note-commit-list': hasMoreCommits && !expanded,
           }"
           class="note-text md"
+          data-testid="commit-list"
         ></div>
         <div v-if="hasMoreCommits" class="flex-list">
-          <div
-            class="gl-relative gl-z-2 gl-cursor-pointer !gl-flex-row gl-pl-4 gl-pt-3 gl-text-link hover:gl-underline"
+          <gl-button
+            variant="link"
+            :icon="toggleIcon"
+            class="gl-relative gl-z-2 gl-ml-4 gl-mt-3"
+            :aria-expanded="String(expanded)"
+            data-testid="toggle-commit-list"
             @click="expanded = !expanded"
           >
-            <gl-icon :name="toggleIcon" :size="12" class="gl-mr-2" />
-            <span>{{ __('Toggle commit list') }}</span>
-          </div>
+            {{ __('Toggle commit list') }}
+          </gl-button>
         </div>
         <div
           v-if="shouldShowDescriptionVersion"

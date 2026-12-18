@@ -7,6 +7,8 @@ module Types
       class LinkType < BaseObject
         graphql_name 'ValueStreamMetricLinkType'
 
+        authorize_granular_token parent_authorizes: :read_cycle_analytics
+
         field :name,
           GraphQL::Types::String,
           null: false,

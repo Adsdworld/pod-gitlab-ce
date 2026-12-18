@@ -5,11 +5,13 @@ module Sidebars
   module Groups
     module Menus
       class ObservabilityMenu < ::Sidebars::Menu
+        include Gitlab::Utils::StrongMemoize
+
         override :configure_menu_items
         def configure_menu_items
-          return false unless feature_enabled? && observability_access?
+          return false unless observability_access? && feature_enabled?
 
-          if context.group.observability_group_o11y_setting&.persisted?
+          if observability_setting&.persisted? && observability_data_access?
             add_item(logs_explorer_menu_item)
             add_item(traces_explorer_menu_item)
             add_item(metrics_explorer_menu_item)
@@ -68,9 +70,25 @@ module Sidebars
           Ability.allowed?(context.current_user, :read_observability_portal, context.group)
         end
 
-        def feature_enabled?
-          ::Feature.enabled?(:observability_sass_features, context.group)
+        def observability_data_access?
+          Ability.allowed?(context.current_user, :read_observability_portal, setting_group)
         end
+
+        def feature_enabled?
+          ::Feature.enabled?(:observability_sass_features, setting_group)
+        end
+
+        def setting_group
+          return context.group if observability_setting.nil? || observability_setting.group_id == context.group.id
+
+          observability_setting.group
+        end
+        strong_memoize_attr :setting_group
+
+        def observability_setting
+          ::Observability::GroupO11ySetting.observability_setting_for(context.group)
+        end
+        strong_memoize_attr :observability_setting
 
         def services_menu_item
           link = group_observability_path(context.group, 'services')
@@ -257,7 +275,7 @@ module Sidebars
         def setup_menu_item
           link = group_observability_setup_path(context.group)
           ::Sidebars::MenuItem.new(
-            title: s_('Observability|Observability configuration'),
+            title: setup_menu_item_title,
             link: link,
             super_sidebar_parent: ::Sidebars::Groups::SuperSidebarMenus::ObservabilityMenu,
             item_id: :setup,
@@ -266,6 +284,14 @@ module Sidebars
             container_html_options: { class: 'shortcuts-request-access' },
             active_routes: { page: link }
           )
+        end
+
+        def setup_menu_item_title
+          if observability_setting&.persisted?
+            s_('Observability|Observability configuration')
+          else
+            s_('Observability|Enable Observability')
+          end
         end
       end
     end

@@ -21,16 +21,22 @@ describe('Jobs utility functions', () => {
       expect(updatedJobs[0].detailedStatus.text).toBe('Passed');
     });
 
-    it('returns processedJobDone as false when the processed job is new', () => {
-      const updatedJob = cloneDeep(mockJobsResponsePaginated.data.project.jobs.nodes[0]);
-      updatedJob.id = 'gid://gitlab/Ci::Build/new-build';
+    describe('when the processed job is new', () => {
+      let processedJobDone;
 
-      const { processedJobDone } = updateJobsNodes(
-        mockJobsResponsePaginated.data.project.jobs.nodes,
-        updatedJob,
-      );
+      beforeEach(() => {
+        const updatedJob = cloneDeep(mockJobsResponsePaginated.data.project.jobs.nodes[0]);
+        updatedJob.id = 'gid://gitlab/Ci::Build/new-build';
 
-      expect(processedJobDone).toBe(false);
+        ({ processedJobDone } = updateJobsNodes(
+          mockJobsResponsePaginated.data.project.jobs.nodes,
+          updatedJob,
+        ));
+      });
+
+      it('returns processedJobDone as false', () => {
+        expect(processedJobDone).toBe(false);
+      });
     });
   });
 });

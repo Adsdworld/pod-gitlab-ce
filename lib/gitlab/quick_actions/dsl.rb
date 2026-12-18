@@ -213,10 +213,10 @@ module Gitlab
             conditional_aliases_block: @conditional_aliases_block
           )
 
-          self.command_definitions << definition
+          command_definitions << definition
 
           definition.all_names.each do |name|
-            self.command_definitions_by_name[name] = definition
+            command_definitions_by_name[name] = definition
           end
 
           @description = nil

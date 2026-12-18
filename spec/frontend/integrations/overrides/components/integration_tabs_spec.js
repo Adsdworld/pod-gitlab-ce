@@ -4,6 +4,7 @@ import { GlBadge, GlTab } from '@gitlab/ui';
 import { visitUrl } from '~/lib/utils/url_utility';
 import IntegrationTabs from '~/integrations/overrides/components/integration_tabs.vue';
 import { settingsTabTitle, overridesTabTitle } from '~/integrations/constants';
+import { stubComponent } from 'helpers/stub_component';
 
 jest.mock('~/lib/utils/url_utility', () => ({
   ...jest.requireActual('~/lib/utils/url_utility'),
@@ -22,7 +23,7 @@ describe('IntegrationTabs', () => {
         editPath,
       },
       stubs: {
-        GlTab,
+        GlTab: stubComponent(GlTab, { template: '<div><slot name="title" /><slot /></div>' }),
       },
     });
   };
@@ -37,17 +38,19 @@ describe('IntegrationTabs', () => {
       const tab = findAllTabs().at(0);
 
       expect(tab.exists()).toBe(true);
-      expect(tab.attributes('title')).toBe(settingsTabTitle);
+      expect(tab.props('title')).toBe(settingsTabTitle);
     });
 
-    it('redirects to editPath when the settings tab is clicked', async () => {
-      createComponent();
+    describe('when the settings tab is clicked', () => {
+      it('redirects to editPath', async () => {
+        createComponent();
 
-      const tab = findAllTabs().at(0);
+        const tab = findAllTabs().at(0);
 
-      await tab.vm.$emit('click');
+        await tab.vm.$emit('click');
 
-      expect(visitUrl).toHaveBeenCalledWith(editPath);
+        expect(visitUrl).toHaveBeenCalledWith(editPath);
+      });
     });
 
     it('renders "Projects using custom settings" tab as active', () => {

@@ -83,7 +83,7 @@ module Gitlab
       def validate!
         return if all.empty?
 
-        candidate = ::Gitlab::CurrentSettings.current_application_settings.dup
+        candidate = ::Gitlab::CurrentSettings.writable_application_settings.dup
         candidate.assign_attributes(all)
         candidate.valid?
 
@@ -115,7 +115,7 @@ module Gitlab
 
         validate!
 
-        settings = ::Gitlab::CurrentSettings.current_application_settings
+        settings = ::Gitlab::CurrentSettings.writable_application_settings
         changes = all.select { |attr, value| settings.read_attribute(attr) != value }
         return if changes.empty?
 

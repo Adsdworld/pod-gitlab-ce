@@ -90,6 +90,16 @@ RSpec.describe Terraform::States::TriggerDestroyService, feature_category: :infr
         include_examples 'unable to delete state'
       end
 
+      context 'when delete_terraform_state is denied' do
+        let(:message) { 'You have insufficient permissions to delete this state' }
+
+        before do
+          stub_ability(user, project, delete_terraform_state: false)
+        end
+
+        include_examples 'unable to delete state'
+      end
+
       context 'state is locked' do
         let(:state) { create(:terraform_state, :locked, project: project) }
         let(:message) { 'Cannot remove a locked state' }
@@ -126,6 +136,9 @@ RSpec.describe Terraform::States::TriggerDestroyService, feature_category: :infr
         end
 
         it 'does not track an event when the surrounding transaction rolls back' do
+          # Load the state like a request does, rather than reusing the record the test transaction created
+          service = described_class.new(Terraform::State.find(state.id), current_user: user)
+
           expect do
             ApplicationRecord.transaction(requires_new: true) do
               service.execute
@@ -170,6 +183,16 @@ RSpec.describe Terraform::States::TriggerDestroyService, feature_category: :infr
       context 'user does not have permission' do
         let(:user) { create(:user, developer_of: project) }
         let(:message) { 'You have insufficient permissions to delete this state' }
+
+        include_examples 'unable to delete state'
+      end
+
+      context 'when delete_terraform_state is denied' do
+        let(:message) { 'You have insufficient permissions to delete this state' }
+
+        before do
+          stub_ability(user, project, delete_terraform_state: false)
+        end
 
         include_examples 'unable to delete state'
       end

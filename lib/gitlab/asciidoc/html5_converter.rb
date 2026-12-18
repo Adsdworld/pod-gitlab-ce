@@ -24,7 +24,7 @@ module Gitlab
           node.id = "#{Banzai::Renderer::USER_CONTENT_ID_PREFIX}#{node.id}"
         end
 
-        super(node)
+        super
       end
 
       private

@@ -90,7 +90,7 @@ module UpdateRepositoryStorageMethods
 
   def mirror_repository(type:)
     unless wait_for_pushes(type)
-      raise Error, s_('UpdateRepositoryStorage|Timeout waiting for %{type} repository pushes') % { type: type.name }
+      raise Error, format(s_('UpdateRepositoryStorage|Timeout waiting for %{type} repository pushes'), type: type.name)
     end
 
     # `Projects::UpdateRepositoryStorageService`` expects the repository it is

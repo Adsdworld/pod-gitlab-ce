@@ -1,6 +1,7 @@
 import { LEGACY_FALLBACKS, ROUGE_TO_HLJS_LANGUAGE_MAP } from '~/highlight_js/constants';
 import languageLoader from '~/content_editor/services/highlight_js_language_loader';
 import { highlight } from '~/highlight_js/workers/highlight_utils';
+import { __ } from '~/locale';
 import {
   HIGHLIGHT_MARK,
   HIGHLIGHT_MARK_REGEX,
@@ -387,7 +388,12 @@ export const initLineHighlight = async (linesData) => {
   // in whole blob mode we have a fallback to backend highlighting
   // we don't have that option here. So we fallback to plaintext if language is unsupported.
   const normalizeLanguage = isUnsupportedLanguage(language) ? 'plaintext' : language;
-  const resultData = await highlight(null, cleanedLine, normalizeLanguage);
+  const resultData = await highlight(
+    null,
+    cleanedLine,
+    normalizeLanguage,
+    __('Potentially unwanted character detected: Unicode BiDi Control'),
+  );
   const withHighlightedSearchTerm = highlightSearchTerm(resultData[0].highlightedContent);
   return truncateHtml(withHighlightedSearchTerm, originalText, highlights);
 };

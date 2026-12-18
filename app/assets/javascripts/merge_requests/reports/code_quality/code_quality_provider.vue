@@ -72,7 +72,7 @@ export default normalizeRender({
   mounted() {
     this.fetchData();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.stopAllPolls();
   },
   methods: {

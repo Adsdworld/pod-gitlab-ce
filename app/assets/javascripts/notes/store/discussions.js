@@ -47,6 +47,9 @@ export const useDiscussions = defineStore('discussions', {
     addDiscussion(discussion) {
       this.discussions.push(addReactiveDiscussionProps(discussion));
     },
+    prependDiscussions(discussions) {
+      this.discussions.unshift(...discussions.map(addReactiveDiscussionProps));
+    },
     deleteDiscussion(discussion) {
       this.discussions.splice(this.discussions.indexOf(discussion), 1);
     },

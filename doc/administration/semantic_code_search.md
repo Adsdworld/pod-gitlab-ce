@@ -32,7 +32,7 @@ can find relevant code snippets in your repository.
 ## Prerequisites
 
 - Access to the [GitLab AI Gateway](gitlab_duo/gateway.md) or [GitLab Duo Self-Hosted](gitlab_duo_self_hosted/_index.md).
-- Beta and experimental features turned on [for the instance](../user/duo_agent_platform/turn_on_off.md#on-gitlab-self-managed-2).
+- Beta and experimental features turned on [for the instance](../user/duo_agent_platform/turn_on_off.md#turn-on-beta-and-experimental-features).
 - [A vector store configured](#vector-storage):
   - Elasticsearch 8.0 and later.
   - OpenSearch 2.0 and later.
@@ -307,16 +307,18 @@ curl --request DELETE \
 ### Replay the dead queue
 
 To move dead queue items back into a processing queue for another attempt,
-use the `queue` parameter to specify the target.
-Valid values are `retry_queue`, `second_retry_queue`, `third_retry_queue`,
-`fourth_retry_queue`, `code`, and `code_backfill`.
+set `source_queue` to `dead_queue` and use `target_queue` to specify the target queue.
+Valid target queues are `retry_queue`, `second_retry_queue`, `third_retry_queue`,
+`fourth_retry_queue`, `code_retry`, `code`, and `code_backfill`.
+The `retry_queue` is the generic retry queue. Code failures go to `code_retry`.
 
-To run items through the full retry chain again, use `retry_queue`:
+To run items through the full retry chain again, use `code_retry`:
 
 ```shell
 curl --request POST \
   --header "PRIVATE-TOKEN: <your_token>" \
-  --data "queue=retry_queue" \
+  --data "source_queue=dead_queue" \
+  --data "target_queue=code_retry" \
   "https://gitlab.example.com/api/v4/admin/active_context/dead_queue/replay"
 ```
 
@@ -325,6 +327,7 @@ To add items to the main code queue, use `code`:
 ```shell
 curl --request POST \
   --header "PRIVATE-TOKEN: <your_token>" \
-  --data "queue=code" \
+  --data "source_queue=dead_queue" \
+  --data "target_queue=code" \
   "https://gitlab.example.com/api/v4/admin/active_context/dead_queue/replay"
 ```

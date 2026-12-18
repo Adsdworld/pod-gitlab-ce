@@ -121,7 +121,11 @@ module MergeRequests
       end
     rescue ::PG::Error => e
       # Log error but don't break the main flow
-      Gitlab::AppLogger.error("Failed to store generated ref commits for MR #{merge_request.id}: #{e.message}")
+      Gitlab::AppLogger.error(
+        message: "Failed to store generated ref commits for MR",
+        merge_request_id: merge_request.id,
+        error_message: e.message
+      )
     end
 
     def commits_between_refs(final_commit_sha, limit: nil)

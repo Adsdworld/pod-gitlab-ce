@@ -25,7 +25,9 @@ RSpec.describe Packages::Nuget::DependencyLinkMetadatum, feature_category: :pack
         nuget_metadatum = build('nuget_dependency_link_metadatum', dependency_link: nil)
 
         expect(nuget_metadatum).not_to be_valid
-        expect(nuget_metadatum.errors.to_a).to contain_exactly("Dependency link can't be blank", 'Package type must be NuGet')
+        expect(nuget_metadatum.errors.to_a).to contain_exactly(
+          "Dependency link can't be blank", 'Package type must be NuGet'
+        )
       end
     end
   end

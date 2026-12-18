@@ -18,8 +18,8 @@ RSpec.describe 'Admin uses repository checks', :request_store, feature_category:
       project = create(:project)
       visit_admin_project_page(project)
 
-      expect(page).not_to have_css('.repository-check')
-      expect(page).to have_content('Enter admin mode')
+      expect(page).to have_no_css('.repository-check')
+      expect(page).to have_text('Enter admin mode')
     end
   end
 
@@ -36,7 +36,7 @@ RSpec.describe 'Admin uses repository checks', :request_store, feature_category:
         click_button 'Trigger repository check'
       end
 
-      expect(page).to have_content('Repository check was triggered')
+      expect(page).to have_text('Repository check was triggered')
     end
 
     it 'to see a single failed repository check', :js do
@@ -61,7 +61,7 @@ RSpec.describe 'Admin uses repository checks', :request_store, feature_category:
         find(:link, 'Clear all repository checks').send_keys(:return)
       end
 
-      expect(page).to have_content('Started asynchronous removal of all repository check states.')
+      expect(page).to have_text('Started asynchronous removal of all repository check states.')
     end
   end
 

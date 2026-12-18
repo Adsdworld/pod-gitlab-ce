@@ -31,7 +31,7 @@ module Users
       unless can_be_deactivated?(user)
         message = _(
           'The user you are trying to deactivate has been active in the past %{minimum_inactive_days} days ' \
-          'and cannot be deactivated')
+            'and cannot be deactivated')
 
         deactivation_error_message = format(message,
           minimum_inactive_days: Gitlab::CurrentSettings.deactivate_dormant_users_period)
@@ -62,7 +62,7 @@ module Users
     def allowed?
       return true if @skip_authorization
 
-      can?(current_user, :admin_all_resources)
+      Ability.allowed?(current_user, :admin_all_resources)
     end
 
     def log_event(user)

@@ -50,7 +50,9 @@ module Gitlab
           end
 
           def update_job_wal_location!(job)
-            job['dedup_wal_locations'] = duplicate_job.latest_wal_locations if duplicate_job.latest_wal_locations.present?
+            return unless duplicate_job.latest_wal_locations.present?
+
+            job['dedup_wal_locations'] = duplicate_job.latest_wal_locations
           end
 
           def deduplicatable_job?

@@ -9,7 +9,7 @@ module Ci
       @current_user = current_user
     end
 
-    def execute(new_job_variables: [], new_job_inputs: {})
+    def execute(new_job_variables: [], new_job_inputs: nil)
       new_attributes = build_base_attributes
 
       add_job_variables_attributes!(new_attributes, new_job_variables)
@@ -56,7 +56,8 @@ module Ci
 
     def add_job_inputs_attributes!(attributes, new_job_inputs)
       return unless clone_accessors.include?(:inputs_attributes)
-      return if new_job_inputs.empty?
+      # nil inherits the previous overrides; an empty hash restores all defaults.
+      return if new_job_inputs.nil?
 
       attributes[:inputs_attributes] = new_job_inputs.map do |name, value|
         { name: name, value: value, project: project }
@@ -78,8 +79,7 @@ module Ci
     def add_job_definition_attributes!(attributes)
       attributes[:job_definition_instance_attributes] = {
         project_id: project_id,
-        job_definition_id: job_definition_instance.job_definition_id,
-        partition_id: job_definition_instance.partition_id
+        job_definition_id: job_definition_instance.job_definition_id
       }
     end
 

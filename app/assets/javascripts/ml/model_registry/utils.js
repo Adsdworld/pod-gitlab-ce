@@ -13,7 +13,7 @@ export function convertCandidateFromGraphql(graphqlCandidate) {
     if (user) {
       userInfo = {
         avatar: user.avatarUrl,
-        path: user.webUrl,
+        path: user.webPath,
         username: user.username,
         name: user.name,
       };
@@ -22,7 +22,7 @@ export function convertCandidateFromGraphql(graphqlCandidate) {
     if (mr) {
       mergeRequestInfo = {
         title: mr.title,
-        path: mr.webUrl,
+        path: mr.webPath,
         iid: mr.iid,
       };
     }

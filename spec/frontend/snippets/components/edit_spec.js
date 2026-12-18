@@ -420,7 +420,7 @@ describe('Snippet Edit app', () => {
   });
 
   describe('on before unload', () => {
-    it.each([
+    describe.each([
       ['there are no actions', false, () => triggerBlobActions([])],
       ['there is an empty action', false, () => triggerBlobActions([testEntries.empty.diff])],
       ['there are actions', true, () => triggerBlobActions([testEntries.updated.diff])],
@@ -449,9 +449,10 @@ describe('Snippet Edit app', () => {
           clickSubmitBtn();
         },
       ],
-    ])(
-      'handles before unload prevent when %s (expectPrevented=%s)',
-      async (_, expectPrevented, action) => {
+    ])('when %s', (_, expectPrevented, action) => {
+      let returnValueSetter;
+
+      beforeEach(async () => {
         await createComponentAndLoad({
           props: {
             snippetGid: '',
@@ -461,10 +462,12 @@ describe('Snippet Edit app', () => {
         action();
 
         const event = new Event('beforeunload');
-        const returnValueSetter = jest.spyOn(event, 'returnValue', 'set');
+        returnValueSetter = jest.spyOn(event, 'returnValue', 'set');
 
         window.dispatchEvent(event);
+      });
 
+      it(`${expectPrevented ? 'prevents' : 'does not prevent'} leaving the page`, () => {
         if (expectPrevented) {
           expect(returnValueSetter).toHaveBeenCalledWith(
             'Are you sure you want to lose unsaved changes?',
@@ -472,7 +475,7 @@ describe('Snippet Edit app', () => {
         } else {
           expect(returnValueSetter).not.toHaveBeenCalled();
         }
-      },
-    );
+      });
+    });
   });
 });

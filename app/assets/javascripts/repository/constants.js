@@ -6,6 +6,7 @@ export const TREE_PAGE_SIZE = 100; // the amount of items to be fetched per (bat
 
 export const FTB_MAX_DEPTH = 20; // Max directory depth to expand recursively (e.g., dir_1/dir_2/.../dir_20)
 export const FTB_MAX_PAGES = 5; // Max number of paginated pages to fetch while expanding a directory
+export const FTB_MAX_EXPAND_PATH_REQUESTS = 30; // Max directory requests, pages included, per walk to the URL path
 export const FTB_FETCH_CONCURRENCY = 4; // Max directory fetches in flight when expanding all siblings
 
 export const COMMIT_BATCH_SIZE = 25; // we request commit data in batches of 25

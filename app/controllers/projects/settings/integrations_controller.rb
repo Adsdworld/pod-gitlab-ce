@@ -6,19 +6,16 @@ module Projects
       include ::Integrations::Params
       include ::InternalRedirect
 
-      before_action :authorize_admin_integrations!
-      before_action :ensure_integration_enabled, only: [:edit, :update, :test]
-      before_action :integration, only: [:edit, :update, :test]
+      before_action :authorize_read_integration!, only: :index
+      before_action :authorize_update_integration!, only: [:edit, :update, :test, :delivery_logging]
+      before_action :ensure_integration_enabled, only: [:edit, :update, :test, :delivery_logging]
+      before_action :integration, only: [:edit, :update, :test, :delivery_logging]
       before_action :default_integration, only: [:edit, :update]
       before_action :web_hook_logs, only: [:edit, :update]
       before_action -> { check_test_rate_limit! }, only: :test
 
       before_action :render_404, only: [:edit, :update, :test], if: -> do
         integration.is_a?(::Integrations::Prometheus) && Feature.enabled?(:remove_monitor_metrics)
-      end
-
-      before_action only: [:edit] do
-        push_frontend_feature_flag(:finer_filters_for_integrations, project)
       end
 
       respond_to :html
@@ -75,7 +72,25 @@ module Projects
         end
       end
 
+      def delivery_logging
+        hook = integration.try(:service_hook)
+        return render_404 unless hook
+
+        result = ::WebHooks::UpdateService.new(current_user).execute(hook, delivery_logging_params)
+        edit_path = edit_project_settings_integration_path(project, integration)
+
+        if result.success?
+          redirect_to edit_path, notice: s_('Integrations|Delivery logging settings saved.')
+        else
+          redirect_to edit_path, alert: result.message
+        end
+      end
+
       private
+
+      def delivery_logging_params
+        params.require(:hook).permit(:log_successful_deliveries, :log_failed_deliveries)
+      end
 
       def permitted_params
         params.permit(:id, :event, :redirect_to, :page)
@@ -170,3 +185,5 @@ module Projects
     end
   end
 end
+
+Projects::Settings::IntegrationsController.prepend_mod

@@ -17,9 +17,13 @@ RSpec.describe Explore::GroupsController, "routing", feature_category: :groups_a
 end
 
 RSpec.describe "Explore analytics dashboards routing", feature_category: :custom_dashboards_foundation do
-  it "falls through to the catch-all in FOSS" do
-    skip "the route is intentionally available in EE" if Gitlab.ee?
-
+  it "falls through to the catch-all in FOSS", unless: Gitlab.ee? do
     expect(get("/explore/analytics_dashboards")).to route_to_route_not_found
+  end
+end
+
+RSpec.describe "Explore GitLab Intelligence routing", feature_category: :custom_dashboards_foundation do
+  it "falls through to the catch-all in FOSS", unless: Gitlab.ee? do
+    expect(get("/explore/gitlab-intelligence")).to route_to_route_not_found
   end
 end

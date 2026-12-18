@@ -68,7 +68,7 @@ RSpec.describe 'Group Boards', feature_category: :planning_views do
     end
 
     it 'allows user to move issue of project where they are a Reporter' do
-      expect(all('[data-testid="board-list"]')[0]).to have_content(issue2.title)
+      expect(first('[data-testid="board-list"]')).to have_content(issue2.title)
 
       drag(list_from_index: 0, from_index: 0, list_to_index: 1)
 

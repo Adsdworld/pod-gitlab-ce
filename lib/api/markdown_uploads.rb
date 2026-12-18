@@ -66,9 +66,11 @@ module API
       desc 'Create an upload' do
         detail 'Uploads a file to the specified project to be used in an issue or merge request description, or a ' \
           'comment. In the response, `full_path` is the absolute path to the file, and `url` can be used in ' \
-          'Markdown contexts. The link is expanded when the format in `markdown` is used.'
+          'Markdown contexts. The link is expanded when the format in `markdown` is used. You cannot upload files ' \
+          'to an archived project or a project pending deletion.'
         success code: 201, model: Entities::ProjectUpload
         failure [
+          { code: 400, message: 'Bad request' },
           { code: 403, message: 'Forbidden' },
           { code: 404, message: 'Not found' },
           { code: 429, message: 'Too many requests' }
@@ -77,7 +79,7 @@ module API
       end
       params do
         requires :file, types: [Rack::Multipart::UploadedFile, ::API::Validations::Types::WorkhorseFile],
-          desc: 'The attachment file to be uploaded', documentation: { type: 'file' }
+          allow_blank: false, desc: 'The attachment file to be uploaded', documentation: { type: 'file' }
       end
       route_setting :authorization, permissions: :create_markdown_upload, boundary_type: :project
       post ':id/uploads' do
@@ -184,7 +186,7 @@ module API
       end
       route_setting :authorization, permissions: :delete_markdown_upload, boundary_type: :project
       delete ':id/uploads/:upload_id' do
-        authorize! :destroy_upload, user_project
+        authorize! :delete_upload, user_project
 
         upload = find_upload(user_project, upload_id: params[:upload_id])
         result = Uploads::DestroyService.new(user_project, current_user).execute(upload)
@@ -213,7 +215,7 @@ module API
       end
       route_setting :authorization, permissions: :delete_markdown_upload, boundary_type: :project
       delete ':id/uploads/:secret/:filename', requirements: FILENAME_QUERY_PARAM_REQUIREMENTS do
-        authorize! :destroy_upload, user_project
+        authorize! :delete_upload, user_project
 
         upload = find_upload(user_project, secret: params[:secret], filename: params[:filename])
         result = Uploads::DestroyService.new(user_project, current_user).execute(upload)
@@ -269,7 +271,7 @@ module API
       end
       params do
         requires :file, types: [Rack::Multipart::UploadedFile, ::API::Validations::Types::WorkhorseFile],
-          desc: 'The file to upload', documentation: { type: 'file' }
+          allow_blank: false, desc: 'The file to upload', documentation: { type: 'file' }
       end
       route_setting :authorization, permissions: :create_markdown_upload, boundary_type: :group
       post ':id/uploads' do
@@ -380,7 +382,7 @@ module API
       end
       route_setting :authorization, permissions: :delete_markdown_upload, boundary_type: :group
       delete ':id/uploads/:upload_id' do
-        authorize! :destroy_upload, user_group
+        authorize! :delete_upload, user_group
 
         upload = find_upload(user_group, upload_id: params[:upload_id])
         result = Uploads::DestroyService.new(user_group, current_user).execute(upload)
@@ -409,7 +411,7 @@ module API
       end
       route_setting :authorization, permissions: :delete_markdown_upload, boundary_type: :group
       delete ':id/uploads/:secret/:filename', requirements: FILENAME_QUERY_PARAM_REQUIREMENTS do
-        authorize! :destroy_upload, user_group
+        authorize! :delete_upload, user_group
 
         upload = find_upload(user_group, secret: params[:secret], filename: params[:filename])
         result = Uploads::DestroyService.new(user_group, current_user).execute(upload)

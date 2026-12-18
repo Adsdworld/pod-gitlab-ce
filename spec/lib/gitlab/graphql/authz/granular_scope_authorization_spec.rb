@@ -419,4 +419,67 @@ RSpec.describe Gitlab::Graphql::Authz::GranularScopeAuthorization, feature_categ
       end
     end
   end
+
+  context 'with per-target directives' do
+    let_it_be(:other_project) { create(:project, developers: user) }
+
+    let(:directives) { [create_directive(permissions: ['read_wiki'], boundary_type: 'project', per_target: true)] }
+    let(:access_token) do
+      create(:granular_pat, user: user, boundary: Authz::Boundary.for(project), permissions: [:read_wiki])
+    end
+
+    it { is_expected.to be_per_target }
+
+    it 'leaves the check to the targets before the mutation resolves' do
+      expect { authorization.authorize!(nil, context, arguments: {}) }.not_to raise_error
+    end
+
+    describe '#target_ok?' do
+      it 'allows a target in a boundary the token covers' do
+        expect(authorization.target_ok?(project, context)).to be(true)
+      end
+
+      it 'denies a target in another boundary' do
+        expect(authorization.target_ok?(other_project, context)).to be(false)
+      end
+
+      it 'denies a target of a boundary type the directives do not declare' do
+        expect(authorization.target_ok?(group, context)).to be(false)
+      end
+
+      it 'raises from #authorize_target! with the missing permissions' do
+        expect { authorization.authorize_target!(other_project, context) }
+          .to raise_error(Gitlab::Graphql::Errors::ArgumentError, /project permissions: \[Wiki: Read\]/)
+      end
+
+      context 'without a token' do
+        let(:access_token) { nil }
+
+        it 'allows the target' do
+          expect(authorization.target_ok?(other_project, context)).to be(true)
+        end
+      end
+
+      context 'with a legacy token' do
+        let(:access_token) { create(:personal_access_token, user: user) }
+
+        it 'allows the target' do
+          expect(authorization.target_ok?(project, context)).to be(true)
+        end
+
+        context 'when the root namespace of the target enforces fine-grained tokens' do
+          before do
+            ::NamespaceSetting.find_by!(namespace_id: group.id).update!(
+              enforce_granular_tokens: true,
+              granular_tokens_enforced_after: Date.current
+            )
+          end
+
+          it 'denies the target' do
+            expect(authorization.target_ok?(project, context)).to be(false)
+          end
+        end
+      end
+    end
+  end
 end

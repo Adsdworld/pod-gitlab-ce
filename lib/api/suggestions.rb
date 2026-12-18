@@ -2,23 +2,49 @@
 
 module API
   class Suggestions < ::API::Base
+    include ::API::Concerns::McpAccess
+    include APIGuard
+
+    allow_mcp_access_update
+
     before { authenticate! }
 
     feature_category :code_review_workflow
+
+    helpers ::API::Helpers::SuggestionsHelpers
 
     resource :suggestions do
       desc 'Apply a suggestion to a merge request' do
         detail 'Applies a suggested patch in a merge request. You must have the Developer, ' \
           'Maintainer, or Owner role.'
         success Entities::Suggestion
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags %w[suggestions]
       end
       params do
         requires :id, type: Integer, desc: 'ID of the suggestion.'
-        optional :commit_message, type: String, desc: "Custom commit message to use instead of the default generated message or the project's default message."
+        optional :commit_message, type: String, desc: "Custom commit message to use instead of the generated message or the project's commit message for applied suggestions."
       end
+      route_setting :mcp, tool_name: :apply_suggestion, toolset: :merge_requests,
+        params: [:id, :commit_message],
+        annotations: { title: 'Apply suggestion', readOnlyHint: false, destructiveHint: true,
+                       idempotentHint: false, openWorldHint: true },
+        # `:id` is a suggestion id here, so the default `project: :id` would look up a project with that id.
+        container_arguments: {
+          project: :project_id,
+          record: { id: ->(id) { ::Suggestion.find_by_id(id)&.then { |s| [s.target_project, s.source_project].uniq } } }
+        }
+      # The commit lands in the source project and the suggestion lives in the target project.
       route_setting :authorization, permissions: :apply_suggestion,
-        boundary: -> { find_suggestion&.note&.project }, boundary_type: :project
+        boundaries: [
+          { boundary: -> { find_suggestion&.noteable&.source_project }, boundary_type: :project },
+          { boundary: -> { find_suggestion&.noteable&.target_project }, boundary_type: :project }
+        ]
       put ':id/apply', urgency: :low do
         suggestion = find_suggestion
 
@@ -33,6 +59,13 @@ module API
         detail 'Applies multiple suggested patches in a merge request. You must have the ' \
           'Developer, Maintainer, or Owner role.'
         success Entities::Suggestion
+        is_array true
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
         tags %w[suggestions]
       end
       params do
@@ -40,7 +73,10 @@ module API
         optional :commit_message, type: String, desc: "Custom commit message to use instead of the default generated message or the project's default message."
       end
       route_setting :authorization, permissions: :apply_suggestion,
-        boundary: -> { find_suggestions.first&.note&.project }, boundary_type: :project
+        boundaries: [
+          { boundary: -> { find_suggestions.first&.noteable&.source_project }, boundary_type: :project },
+          { boundary: -> { find_suggestions.first&.noteable&.target_project }, boundary_type: :project }
+        ]
       put 'batch_apply', urgency: :low do
         ids = params[:ids]
 
@@ -74,6 +110,7 @@ module API
 
       def apply_suggestions(suggestions, current_user, message)
         authorize_suggestions(*suggestions)
+        Array.wrap(suggestions).each { |suggestion| check_suggestion_ai_context_exclusion!(suggestion) }
 
         result = ::Suggestions::ApplyService.new(current_user, *suggestions, message: message).execute
 

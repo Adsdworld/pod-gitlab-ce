@@ -5,7 +5,6 @@ Gitlab/FeatureFlagKeyDynamic:
     - 'app/graphql/resolvers/app_config/gitlab_instance_feature_flags_resolver.rb'
     - 'app/graphql/resolvers/feature_flag_resolver.rb'
     - 'app/models/concerns/ci/partitionable/switch.rb'
-    - 'app/models/concerns/limitable.rb'
     - 'app/models/group.rb'
     - 'app/workers/concerns/worker_attributes.rb'
     - 'app/workers/loose_foreign_keys/cleanup_worker.rb'

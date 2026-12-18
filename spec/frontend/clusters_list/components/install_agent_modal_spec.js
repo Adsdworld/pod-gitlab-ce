@@ -209,7 +209,7 @@ describe('InstallAgentModal', () => {
         await nextTick();
 
         expect(findAgentInput().attributes('state')).toBeUndefined();
-        expect(findFormGroup().attributes('invalid-feedback')).toBe('This field is required.');
+        expect(findFormGroup().props('invalidFeedback')).toBe('This field is required.');
       });
 
       it('renders agent input as valid if the agent name is present', async () => {

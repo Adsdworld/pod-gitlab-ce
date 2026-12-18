@@ -102,18 +102,22 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_co
         expect(badge.props().connectionStatus).toBe(status);
       });
 
-      it('when reconnect event is emitted, it calls the reconnectToCluster mutation', async () => {
-        const badge = findStatusBadge();
-        badge.vm.$emit('reconnect');
-        await waitForPromises();
-        expect(reconnectToClusterMutationMock).toHaveBeenCalledWith(
-          {},
-          {
-            ...defaultProps,
-          },
-          expect.anything(),
-          expect.anything(),
-        );
+      describe('when reconnect event is emitted', () => {
+        beforeEach(async () => {
+          findStatusBadge().vm.$emit('reconnect');
+          await waitForPromises();
+        });
+
+        it('calls the reconnectToCluster mutation', () => {
+          expect(reconnectToClusterMutationMock).toHaveBeenCalledWith(
+            {},
+            {
+              ...defaultProps,
+            },
+            expect.anything(),
+            expect.anything(),
+          );
+        });
       });
     });
   });

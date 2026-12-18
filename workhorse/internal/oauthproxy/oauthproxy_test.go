@@ -117,13 +117,13 @@ func TestBuildAuthorizeRoute_Routing(t *testing.T) {
 			decision: "rails", wantIAM: false,
 		},
 		{
-			name: "POST authorize_device, FF enabled for client_id", method: http.MethodPost,
-			path: "/oauth/authorize_device", body: "client_id=app-uid-3&scope=read",
+			name: "POST authorize, FF enabled for client_id", method: http.MethodPost,
+			path: "/oauth/authorize", body: "client_id=app-uid-3&scope=read",
 			decision: "iam", wantIAM: true,
 		},
 		{
-			name: "POST authorize_device, FF disabled for client_id", method: http.MethodPost,
-			path: "/oauth/authorize_device", body: "client_id=app-uid-4&scope=read",
+			name: "POST authorize, FF disabled for client_id", method: http.MethodPost,
+			path: "/oauth/authorize", body: "client_id=app-uid-4&scope=read",
 			decision: "rails", wantIAM: false,
 		},
 		{
@@ -185,7 +185,7 @@ func TestBuildAuthorizeRoute_RejectsOversizedPOSTBody(t *testing.T) {
 	})
 
 	body := strings.Repeat("x", maxOAuthBodySize+1)
-	req := formPost("/oauth/authorize_device", body)
+	req := formPost("/oauth/authorize", body)
 	rec := httptest.NewRecorder()
 
 	h.BuildAuthorizeRoute().ServeHTTP(rec, req)
@@ -233,7 +233,7 @@ func TestBuildAuthorizeRoute_OversizedClientIDRoutesToRailsWithoutPreAuthorize(t
 		body   string
 	}{
 		{"GET", http.MethodGet, "/oauth/authorize", "client_id=" + oversized, ""},
-		{"POST", http.MethodPost, "/oauth/authorize_device", "", "client_id=" + oversized},
+		{"POST", http.MethodPost, "/oauth/authorize", "", "client_id=" + oversized},
 	}
 
 	for _, tt := range tests {
@@ -259,7 +259,7 @@ func TestBuildAuthorizeRoute_RoutesToRailsWhenPOSTBodyReadFails(t *testing.T) {
 		return http.StatusOK, decisionRailsBody
 	})
 
-	req := httptest.NewRequest(http.MethodPost, "/oauth/authorize_device", &erroringReader{})
+	req := httptest.NewRequest(http.MethodPost, "/oauth/authorize", &erroringReader{})
 	h.BuildAuthorizeRoute().ServeHTTP(httptest.NewRecorder(), req)
 
 	require.Equal(t, 1, rails.called, "body-read errors fall back to Rails (safe default)")
@@ -523,3 +523,59 @@ type erroringReader struct{}
 
 func (*erroringReader) Read(_ []byte) (int, error) { return 0, io.ErrUnexpectedEOF }
 func (*erroringReader) Close() error               { return nil }
+
+// === BuildProviderCallbackRoute ===
+
+func TestBuildProviderCallbackRoute_ReturnsRailsProxyUnchangedWhenIAMURLIsNil(t *testing.T) {
+	rails := &recordingHandler{}
+	built := (&Handler{RailsProxy: rails, IAMProxy: &recordingHandler{}}).BuildProviderCallbackRoute()
+
+	require.Same(t, rails, built)
+}
+
+func TestBuildProviderCallbackRoute_Routing(t *testing.T) {
+	const provider = "github"
+
+	tests := []struct {
+		name       string
+		provider   string
+		state      string
+		cookie     *string
+		wantIAM    bool
+		wantReason string
+	}{
+		{"cookie equals state", provider, "s1", ptr("s1"), true, reasonIAMStateCookieMatch},
+		{"no cookie", provider, "s1", nil, false, reasonNoIAMStateCookie},
+		{"cookie differs from state", provider, "s1", ptr("stale"), false, reasonIAMStateCookieMismatch},
+		{"empty state", provider, "", ptr("s1"), false, reasonIAMStateCookieMismatch},
+		{"empty cookie and state", provider, "", ptr(""), false, reasonNoIAMStateCookie},
+		{"iam_ provider with matching cookie", "iam_github", "s1", ptr("s1"), false, reasonIAMProviderCallback},
+		{"IAM_ provider with matching cookie", "IAM_github", "s1", ptr("s1"), false, reasonIAMProviderCallback},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hook := logrustest.NewLocal(logrus.StandardLogger())
+			t.Cleanup(hook.Reset)
+
+			h, rails, iam := newTestHandler()
+			target := "/users/auth/" + tt.provider + "/callback?" + url.Values{"code": {"c"}, "state": {tt.state}}.Encode()
+			req := httptest.NewRequest(http.MethodGet, target, nil)
+			if tt.cookie != nil {
+				req.AddCookie(&http.Cookie{Name: iamStateCookieName, Value: *tt.cookie})
+			}
+
+			h.BuildProviderCallbackRoute().ServeHTTP(httptest.NewRecorder(), req)
+
+			wantDest, got, other := destinationRails, rails, iam
+			if tt.wantIAM {
+				wantDest, got, other = destinationIAM, iam, rails
+			}
+			require.Equal(t, 1, got.called)
+			require.Equal(t, 0, other.called)
+			requireRoutingDecisionLogged(t, hook, wantDest, tt.wantReason)
+		})
+	}
+}
+
+func ptr(s string) *string { return &s }

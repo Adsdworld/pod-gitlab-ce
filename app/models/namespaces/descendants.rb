@@ -8,6 +8,10 @@ module Namespaces
 
     validates :namespace_id, uniqueness: true
 
+    scope :for_namespace, ->(namespace) { where(namespace_id: namespace) }
+    # Rows the cron worker created but hasn't built yet have empty ids, so they can't be read as outdated data.
+    scope :calculated, -> { where.not(calculated_at: nil) }
+
     def self.expire_for(namespace_ids)
       # Union:
       # - Look up all parent ids including the given ids via traversal_ids

@@ -76,6 +76,14 @@ class PersonalAccessToken < ApplicationRecord
   scope :revoked, -> { where(revoked: true) }
   scope :revoked_after, ->(date) { revoked.where(arel_table[:updated_at].gteq(date)) }
   scope :not_revoked, -> { where(revoked: [false, nil]) }
+  # Authentication has two expiry rules. API requests read the expiry date as midnight UTC; Git and registry
+  # requests use `not_expired`, which binds the date in the instance time zone. A token that passes either
+  # rule still authenticates, so the bound is the earlier of the two dates.
+  scope :accepted_by_authentication, -> do
+    today = [Time.current.utc.to_date, Date.current].min
+
+    not_revoked.where(arel_table[:expires_at].gt(today).or(arel_table[:expires_at].eq(nil)))
+  end
   scope :for_user, ->(user) { where(user: user) }
   scope :for_users, ->(users) { where(user: users) }
   scope :for_user_types, ->(user_types) { where(user_type: user_types) }
@@ -84,9 +92,11 @@ class PersonalAccessToken < ApplicationRecord
   scope :preload_users, -> { preload(:user) }
   scope :preload_granular_scopes, -> { preload(granular_scopes: [:namespace]) }
   scope :preload_last_used_ips, -> { preload(:last_used_ips) }
-  scope :preload_bot_user_associations_for_group, -> { preload(user: [:members, { user_detail: :bot_namespace }]) }
+  scope :preload_bot_user_associations_for_group, -> {
+    preload(user: [bot_member_preloads, { user_detail: :bot_namespace }])
+  }
   scope :preload_bot_user_associations_for_project, -> {
-    preload(user: [:members, { user_detail: { bot_namespace: :project } }])
+    preload(user: [bot_member_preloads, { user_detail: { bot_namespace: :project } }])
   }
   scope :order_name_asc_id_asc, -> { reorder(name: :asc, id: :asc) }
   scope :order_name_desc_id_desc, -> { reorder(name: :desc, id: :desc) }
@@ -172,6 +182,10 @@ class PersonalAccessToken < ApplicationRecord
     fuzzy_search(query, [:name])
   end
 
+  def self.bot_member_preloads
+    :members
+  end
+
   def self.notification_interval(interval)
     NOTIFICATION_INTERVALS.fetch(interval).max
   end
@@ -193,6 +207,27 @@ class PersonalAccessToken < ApplicationRecord
     # this scope must use a string condition rather than activerecord syntax,
     # otherwise Postgres will not use the correct indices
     where(sql_string, min_expiry_date, max_expiry_date).without_impersonation
+  end
+
+  # @note Reads across organizations on purpose: a user can hold a token in another organization than the
+  #   one of the request or job, and data isolation would leave it out.
+  # @note Impersonation tokens are left out: an administrator holds them, not the user.
+  def self.revocable_ids_for_user(user, limit:)
+    ::Gitlab::Database::DataIsolation::ScopeHelper.without_data_isolation do
+      accepted_by_authentication.without_impersonation.for_user(user).limit(limit).pluck_primary_key
+    end
+  end
+
+  # @note Counts across organizations, as `revocable_ids_for_user` reads.
+  def self.revocable_count_for_user(user)
+    ::Gitlab::Database::DataIsolation::ScopeHelper.without_data_isolation do
+      accepted_by_authentication.without_impersonation.for_user(user).count
+    end
+  end
+
+  # @note Skips tokens that were revoked since they were read, so the count is what this call revoked.
+  def self.revoke_unrevoked_for_user(user, ids)
+    not_revoked.for_user(user).id_in(ids).update_all(revoked: true, updated_at: Time.current)
   end
 
   def self.max_expiration_lifetime_in_days
@@ -237,7 +272,7 @@ class PersonalAccessToken < ApplicationRecord
     # the `scopes` attribute is not present, so we can't initialize it.
     return unless has_attribute?(:scopes)
 
-    self.scopes = Gitlab::Auth::DEFAULT_SCOPES if self.scopes.empty?
+    self.scopes = Gitlab::Auth::DEFAULT_SCOPES if scopes.empty?
   end
 
   def prefix_from_application_current_settings

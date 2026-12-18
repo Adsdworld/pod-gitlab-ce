@@ -53,6 +53,7 @@ RSpec.describe 'Service sign-in', feature_category: :system_access do
 
     context "with federated identities" do
       before do
+        stub_feature_flags(iam_federated_login: true)
         stub_omniauth_setting(enabled: true, providers: [
           Gitlab::Configs.build_options(name: 'iam_github')
         ])
@@ -74,7 +75,27 @@ RSpec.describe 'Service sign-in', feature_category: :system_access do
 
         get profile_two_factor_auth_path
         expect(response.body).to include('Disconnect GitHub')
-        expect(response.body).to include('/-/profile/account/unlink?provider=github')
+        expect(response.body).to include('/-/profile/account/unlink?provider=iam_github')
+      end
+
+      context 'when github is configured and disabled for sign-in' do
+        before do
+          stub_omniauth_setting(enabled: true, providers: [
+            Gitlab::Configs.build_options(name: 'github'),
+            Gitlab::Configs.build_options(name: 'iam_github')
+          ])
+          stub_feature_flags(federated_oidc_rollout_github: false)
+          stub_application_setting(disabled_oauth_sign_in_sources: ['github'])
+          create(:identity, user: user, provider: :github)
+        end
+
+        it 'shows one GitHub entry that keeps the Disconnect link', :aggregate_failures do
+          get profile_two_factor_auth_path
+
+          expect(response.body.scan('/-/profile/account/unlink?provider=').size).to eq(1)
+          expect(response.body).to include('Disconnect GitHub')
+          expect(response.body).not_to include('Connect GitHub')
+        end
       end
     end
   end

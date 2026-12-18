@@ -143,7 +143,6 @@ export default {
                   },
                 },
               },
-              useWorkItemFeatures: true,
             },
           })
           .then(({ data }) => {

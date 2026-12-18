@@ -167,6 +167,55 @@ RSpec.describe Projects::Ml::CandidateFinder, feature_category: :mlops do
     end
   end
 
+  context 'when read_ml_candidate_latest_metrics is enabled' do
+    let_it_be(:candidate_without_metric) { create(:ml_candidates, experiment: experiment, user: nil) }
+    let_it_be(:stored_metrics) do
+      candidates.each { |candidate| create(:ml_candidate_latest_metrics, metric: candidate.metrics.last) }
+    end
+
+    include_context 'with the latest ML run metrics read from their table'
+
+    it 'preloads the stored latest metrics', :aggregate_failures do
+      expect(subject.map { |candidate| candidate.association(:stored_latest_metrics).loaded? }).to all(be(true))
+      expect(subject.map { |candidate| candidate.association(:history_latest_metrics).loaded? }).to all(be(false))
+    end
+
+    describe 'sorting by metric' do
+      using RSpec::Parameterized::TableSyntax
+
+      let(:params) { { order_by: 'auc', order_by_type: 'metric', sort: direction } }
+      let(:expected_order) do
+        { 'desc' => [2, 0, 1, 3], 'asc' => [3, 1, 0, 2] }[direction].map { |i| candidates[i] } +
+          [candidate_without_metric]
+      end
+
+      where(:direction, :per_page) do
+        'desc' | 1
+        'desc' | 3
+        'asc'  | 1
+        'asc'  | 3
+      end
+
+      with_them do
+        it 'sorts the runs without the metric last on every page, forward and back', :aggregate_failures do
+          forward, backward = walk_pages(per_page: per_page)
+
+          expect(forward.flatten).to eq(expected_order)
+          expect(backward).to eq(forward)
+        end
+      end
+
+      context 'when the backfill is not finished' do
+        let(:direction) { 'desc' }
+        let(:latest_metrics_backfill_status) { :active }
+
+        it 'orders by the metric history' do
+          expect(subject.to_sql).to include('INNER JOIN LATERAL')
+        end
+      end
+    end
+  end
+
   private
 
   def walk_pages(per_page:)

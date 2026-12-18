@@ -264,8 +264,8 @@ RSpec.describe API::Applications, :aggregate_failures, :api, :with_current_organ
             [{ access: 'selected_memberships', permissions: ['read_job'], group_ids: [non_existing_record_id] }]
           end
 
-          it_behaves_like 'rejects the declaration', :bad_request,
-            'Selected memberships access requires at least one group or project.'
+          it_behaves_like 'rejects the declaration', :not_found,
+            'A selected group or project cannot be a boundary for this application.'
         end
 
         context 'with a group from another organization' do

@@ -4,10 +4,8 @@ require 'fast_spec_helper'
 require 'rspec-parameterized'
 require 'gitlab/dangerfiles/spec_helper'
 
-require_relative '../../../tooling/danger/database'
+require_relative '../../../danger/plugins/database'
 require_relative '../../../tooling/danger/project_helper'
-require_relative '../../../tooling/danger/prevent_index_creation_suggestion'
-require_relative '../../../tooling/danger/prevent_column_addition_suggestion'
 
 RSpec.describe Tooling::Danger::Database, feature_category: :tooling do
   include_context "with dangerfile"
@@ -120,6 +118,14 @@ RSpec.describe Tooling::Danger::Database, feature_category: :tooling do
             database: []
           },
           impacted_files: %w[app/models/concerns/test.rb]
+        },
+        'with database changes in a domain model' => {
+          modified_files: %w[domains/cd/app/models/test.rb domains/cd/ee/app/models/ee/test.rb],
+          changed_lines: ['+scope :blah, ->() { where(hidden: false) }'],
+          changes_by_category: {
+            database: []
+          },
+          impacted_files: %w[domains/cd/app/models/test.rb domains/cd/ee/app/models/ee/test.rb]
         }
       }
     end
@@ -343,6 +349,52 @@ RSpec.describe Tooling::Danger::Database, feature_category: :tooling do
                                                                      .and_return(suggestion)
 
         check_prevent_column_addition_disabled
+      end
+    end
+  end
+
+  describe '#check_not_null_column_disabled' do
+    let(:fake_project_helper) { instance_double(Tooling::Danger::ProjectHelper, file_lines: []) }
+    let(:file_names) { [] }
+
+    subject(:check_not_null_column_disabled) do
+      database.check_not_null_column_disabled(file_names)
+    end
+
+    before do
+      allow(database).to receive(:project_helper).and_return(fake_project_helper)
+    end
+
+    context 'when no migrations are in file list' do
+      let(:file_names) { ['app/models/user.rb'] }
+
+      it 'does not create a suggestion' do
+        expect(Tooling::Danger::NotNullColumnSuggestion).not_to receive(:new)
+        check_not_null_column_disabled
+      end
+    end
+
+    context 'when migration is in file list' do
+      let(:file_names) { ['db/migrate/20260000000000_add_priority_to_projects.rb'] }
+
+      it 'creates a suggestion' do
+        suggestion = instance_double(Tooling::Danger::NotNullColumnSuggestion, suggest: nil)
+        expect(Tooling::Danger::NotNullColumnSuggestion).to receive(:new)
+          .with(file_names.first, context: database).and_return(suggestion)
+
+        check_not_null_column_disabled
+      end
+    end
+
+    context 'when geo migration is in file list' do
+      let(:file_names) { ['ee/db/geo/migrate/20260000000000_add_priority_to_projects.rb'] }
+
+      it 'creates a suggestion' do
+        suggestion = instance_double(Tooling::Danger::NotNullColumnSuggestion, suggest: nil)
+        expect(Tooling::Danger::NotNullColumnSuggestion).to receive(:new)
+          .with(file_names.first, context: database).and_return(suggestion)
+
+        check_not_null_column_disabled
       end
     end
   end

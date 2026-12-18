@@ -526,7 +526,7 @@ module Trigger
         raise "Failed to fetch container versions! #{out}" unless status.success?
 
         component_versions = out.split("\n")
-        unless component_versions.all? { |line| line.match?(/^[A-Za-z0-9_\-]+=[^=]+$/) }
+        unless component_versions.all? { |line| line.match?(/^[A-Za-z0-9_-]+=[^=]+$/) }
           raise "Invalid container versions output format! Expected key=value pairs got:\n#{out}"
         end
 

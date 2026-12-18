@@ -7,7 +7,7 @@ RSpec.describe Mutations::AwardEmojis::Add, feature_category: :code_review_workf
 
   let(:project) { create(:project, :public) }
   let(:current_user) { create(:user) }
-  let(:merge_request) { create(:merge_request, source_project: project, target_project: project) }
+  let(:merge_request) { create(:merge_request, :skip_diff_creation, source_project: project, target_project: project) }
   let(:emoji_name) { 'eyes' }
   let(:args) do
     {

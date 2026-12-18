@@ -79,7 +79,7 @@ The following fields are critical for billing calculations and must be present i
 1. **Event Identification**: Always generate a unique RFC9562 UUID for `event_id`
 1. **Timestamps**: Use ISO 8601 format (e.g., `2025-11-04T10:30:00Z`)
 1. **Unit of Measure**: Choose appropriate units (`byte`, `second`, `token`, `request`, etc.)
-1. **Quantity**: Must be a non-negative, non-zero number representing actual usage
+1. **Quantity**: Must be a non-negative number representing usage (zero is allowed)
 1. **Metadata**: Use for additional context that aids in analytics but is not required for billing
 
 ### Metadata fields for GitLab Duo Agent Platform

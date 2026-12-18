@@ -1,18 +1,25 @@
-import { shallowMount } from '@vue/test-utils';
+import Vue from 'vue';
+import VueRouter from 'vue-router';
 import { GlBreadcrumb } from '@gitlab/ui';
+import { mountExtended, shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import SpaBreadcrumbs from '~/vue_shared/spa/components/spa_breadcrumbs.vue';
+import SpaRouterView from '~/vue_shared/spa/components/router_view.vue';
+
+Vue.use(VueRouter);
 
 describe('SpaBreadcrumbs', () => {
   let wrapper;
+
+  const defaultStaticBreadcrumbs = [
+    { text: 'Home', href: '/' },
+    { text: 'Projects', href: '/projects' },
+  ];
 
   const findGlBreadcrumb = () => wrapper.findComponent(GlBreadcrumb);
 
   const createWrapper = (props = {}, routeData = {}) => {
     const defaultProps = {
-      allStaticBreadcrumbs: [
-        { text: 'Home', href: '/' },
-        { text: 'Projects', href: '/projects' },
-      ],
+      allStaticBreadcrumbs: defaultStaticBreadcrumbs,
     };
 
     const defaultRoute = {
@@ -20,7 +27,7 @@ describe('SpaBreadcrumbs', () => {
       matched: [],
     };
 
-    wrapper = shallowMount(SpaBreadcrumbs, {
+    wrapper = shallowMountExtended(SpaBreadcrumbs, {
       propsData: { ...defaultProps, ...props },
       mocks: {
         $route: { ...defaultRoute, ...routeData },
@@ -41,12 +48,7 @@ describe('SpaBreadcrumbs', () => {
     });
 
     it('passes static breadcrumbs to GlBreadcrumb', () => {
-      const expectedCrumbs = [
-        { text: 'Home', href: '/' },
-        { text: 'Projects', href: '/projects' },
-      ];
-
-      expect(findGlBreadcrumb().props('items')).toMatchObject(expectedCrumbs);
+      expect(findGlBreadcrumb().props('items')).toMatchObject(defaultStaticBreadcrumbs);
     });
 
     it('sets auto-resize to false', () => {
@@ -69,7 +71,6 @@ describe('SpaBreadcrumbs', () => {
               name: 'project-detail',
               path: '/projects/:id',
               meta: { text: 'Project Details' },
-              parent: true,
             },
           ],
         },
@@ -78,116 +79,80 @@ describe('SpaBreadcrumbs', () => {
 
     it('includes route breadcrumbs with meta text', () => {
       const expectedCrumbs = [
-        { text: 'Home', href: '/' },
-        { text: 'Projects', href: '/projects' },
-        { text: 'All Projects', to: { path: '/projects' } },
+        ...defaultStaticBreadcrumbs,
+        { text: 'All Projects', to: { name: 'projects' } },
         { text: 'Project Details', to: { name: 'project-detail' } },
       ];
 
-      expect(findGlBreadcrumb().props('items')).toMatchObject(expectedCrumbs);
+      expect(findGlBreadcrumb().props('items')).toEqual(expectedCrumbs);
     });
   });
 
-  describe('when route has matched routes without meta', () => {
-    beforeEach(() => {
-      createWrapper(
-        {},
-        {
-          params: { id: '123' },
-          matched: [
-            {
-              name: 'project-detail',
-              path: '/projects/:id',
-              parent: true,
-            },
-          ],
-        },
-      );
+  describe('with matched routes without meta text', () => {
+    describe('when meta useId is true and the route has an id param', () => {
+      beforeEach(() => {
+        createWrapper(
+          {},
+          {
+            params: { id: '123' },
+            matched: [
+              {
+                path: '/projects/:id',
+                meta: {
+                  useId: true,
+                  defaultRoute: 'project-detail',
+                },
+              },
+            ],
+          },
+        );
+      });
+
+      it('uses route param id as breadcrumb text', () => {
+        const expectedCrumbs = [
+          ...defaultStaticBreadcrumbs,
+          { text: '123', to: { name: 'project-detail' } },
+        ];
+
+        expect(findGlBreadcrumb().props('items')).toEqual(expectedCrumbs);
+      });
     });
 
-    it('uses route param id as breadcrumb text when meta useId is true', () => {
-      createWrapper(
-        {},
-        {
-          params: { id: '123' },
-          matched: [
-            {
-              path: '/projects/:id',
-              parent: true,
-              meta: {
-                useId: true,
-                defaultRoute: 'project-detail',
+    describe('when meta useId is true and the route has a reference param', () => {
+      beforeEach(() => {
+        createWrapper(
+          {},
+          {
+            params: { reference: 'my-reference' },
+            matched: [
+              {
+                path: '/projects/:reference',
+                meta: {
+                  useId: true,
+                  defaultRoute: 'project-detail',
+                },
               },
-            },
-          ],
-        },
-      );
+            ],
+          },
+        );
+      });
 
-      const expectedCrumbs = [
-        { text: 'Home', href: '/' },
-        { text: 'Projects', href: '/projects' },
-        { text: '123', to: { name: 'project-detail' } },
-      ];
+      it('uses route param reference as breadcrumb text', () => {
+        const expectedCrumbs = [
+          ...defaultStaticBreadcrumbs,
+          {
+            text: 'my-reference',
+            to: { name: 'project-detail' },
+          },
+        ];
 
-      expect(findGlBreadcrumb().props('items')).toMatchObject(expectedCrumbs);
-    });
-
-    it('uses route param reference as breadcrumb text when meta useId is true', () => {
-      createWrapper(
-        {},
-        {
-          params: { reference: 'my-reference' },
-          matched: [
-            {
-              path: '/projects/:reference',
-              parent: true,
-              meta: {
-                useId: true,
-                defaultRoute: 'project-detail',
-              },
-            },
-          ],
-        },
-      );
-
-      const expectedCrumbs = [
-        { text: 'Home', href: '/' },
-        { text: 'Projects', href: '/projects' },
-        { text: 'my-reference', to: { name: 'project-detail' } },
-      ];
-
-      expect(findGlBreadcrumb().props('items')).toMatchObject(expectedCrumbs);
+        expect(findGlBreadcrumb().props('items')).toEqual(expectedCrumbs);
+      });
     });
   });
 
   describe('when route has mixed matched routes', () => {
     beforeEach(() => {
-      createWrapper(
-        {},
-        {
-          params: { id: '456' },
-          matched: [
-            {
-              name: 'projects',
-              path: '/projects',
-              meta: { text: 'All Projects' },
-            },
-            {
-              name: 'project-detail',
-              path: '/projects/:id',
-            },
-            {
-              name: 'project-issues',
-              path: '/projects/:id/issues',
-              meta: { text: 'Issues' },
-              parent: true,
-            },
-          ],
-        },
-      );
-    });
-
-    it('combines static and route breadcrumbs correctly', () => {
       createWrapper(
         {},
         {
@@ -201,7 +166,6 @@ describe('SpaBreadcrumbs', () => {
             },
             {
               path: '/projects/:id',
-              parent: true,
               meta: {
                 useId: true,
                 defaultRoute: 'project-detail',
@@ -210,42 +174,32 @@ describe('SpaBreadcrumbs', () => {
             {
               path: '/projects/:id/project-issues',
               name: 'project-issues',
-              parent: true,
               meta: { text: 'Issues' },
             },
           ],
         },
       );
+    });
 
+    it('combines static, unnamed path, defaultRoute, and named breadcrumbs correctly', () => {
       const expectedCrumbs = [
-        { text: 'Home', href: '/' },
-        { text: 'Projects', href: '/projects' },
+        ...defaultStaticBreadcrumbs,
         { text: 'All Projects', to: { path: '/projects' } },
         { text: '456', to: { name: 'project-detail' } },
         { text: 'Issues', to: { name: 'project-issues' } },
       ];
 
-      expect(findGlBreadcrumb().props('items')).toMatchObject(expectedCrumbs);
+      expect(findGlBreadcrumb().props('items')).toEqual(expectedCrumbs);
     });
   });
 
   describe('when route has empty matched array', () => {
     beforeEach(() => {
-      createWrapper(
-        {},
-        {
-          matched: [],
-        },
-      );
+      createWrapper({}, { matched: [] });
     });
 
     it('only shows static breadcrumbs', () => {
-      const expectedCrumbs = [
-        { text: 'Home', href: '/' },
-        { text: 'Projects', href: '/projects' },
-      ];
-
-      expect(findGlBreadcrumb().props('items')).toMatchObject(expectedCrumbs);
+      expect(findGlBreadcrumb().props('items')).toEqual(defaultStaticBreadcrumbs);
     });
   });
 
@@ -267,12 +221,78 @@ describe('SpaBreadcrumbs', () => {
     });
 
     it('filters out routes with empty meta and no id param', () => {
-      const expectedCrumbs = [
-        { text: 'Home', href: '/' },
-        { text: 'Projects', href: '/projects' },
-      ];
+      expect(findGlBreadcrumb().props('items')).toEqual(defaultStaticBreadcrumbs);
+    });
+  });
 
-      expect(findGlBreadcrumb().props('items')).toMatchObject(expectedCrumbs);
+  describe('when mounted with a real VueRouter', () => {
+    beforeEach(async () => {
+      const EmptyComponent = { render: (h) => h('div') };
+      const router = new VueRouter({
+        mode: 'history',
+        routes: [
+          {
+            path: '/items',
+            component: SpaRouterView,
+            meta: {
+              text: 'Items',
+              defaultRoute: 'items-list',
+            },
+            children: [
+              {
+                name: 'items-list',
+                path: '',
+                component: EmptyComponent,
+              },
+              {
+                path: ':id(\\d+)',
+                component: SpaRouterView,
+                meta: {
+                  useId: true,
+                  defaultRoute: 'item-detail',
+                },
+                children: [
+                  {
+                    name: 'item-detail',
+                    path: '',
+                    component: EmptyComponent,
+                  },
+                  {
+                    name: 'item-edit',
+                    path: 'edit',
+                    component: EmptyComponent,
+                    meta: {
+                      text: 'Edit',
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      });
+
+      await router.push('/items/42/edit');
+
+      wrapper = mountExtended(SpaBreadcrumbs, {
+        router,
+        propsData: {
+          allStaticBreadcrumbs: defaultStaticBreadcrumbs,
+        },
+      });
+    });
+
+    it('resolves every nested crumb href to a real URL instead of a path pattern', () => {
+      const links = wrapper.findAllByRole('link').wrappers;
+
+      expect(links.map((link) => link.text())).toEqual(['Home', 'Projects', 'Items', '42', 'Edit']);
+      expect(links.map((link) => link.attributes('href'))).toEqual([
+        '/',
+        '/projects',
+        '/items',
+        '/items/42',
+        '/items/42/edit',
+      ]);
     });
   });
 });

@@ -76,6 +76,46 @@ RSpec.describe Projects::GroupLinksController, feature_category: :system_access 
       expect(response).to have_gitlab_http_status(:not_found)
       expect(json_response['message']).to eq('404 Not Found')
     end
+
+    context 'when rate limited' do
+      it_behaves_like 'rate limited endpoint', rate_limit_key: :group_link_mutation, use_second_scope: false do
+        let(:current_user) { user }
+
+        def request
+          put :update, params: {
+            namespace_id: project.namespace.to_param,
+            project_id: project.to_param,
+            id: link.id,
+            group_link: { group_access: Gitlab::Access::GUEST }
+          }, format: :json
+        end
+      end
+
+      context 'when the group_link_rate_limit feature flag is disabled' do
+        before do
+          stub_feature_flags(group_link_rate_limit: false)
+        end
+
+        it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting, :request_store do
+          rate_limit_state = []
+          allow(Gitlab::Instrumentation::RateLimitState)
+            .to receive(:track).and_wrap_original do |original, *args|
+            original.call(*args)
+            rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+          end
+
+          put :update, params: {
+            namespace_id: project.namespace.to_param,
+            project_id: project.to_param,
+            id: link.id,
+            group_link: { group_access: Gitlab::Access::GUEST }
+          }, format: :json
+
+          expect(rate_limit_state)
+            .to include('applimiter_group_link_mutation:limit_group_link_changes_by_user_log:allow')
+        end
+      end
+    end
   end
 
   describe '#destroy' do
@@ -207,6 +247,61 @@ RSpec.describe Projects::GroupLinksController, feature_category: :system_access 
             expect(json_response).to eq({ "message" => "Forbidden" })
             expect(response).to have_gitlab_http_status(:forbidden)
           end
+        end
+      end
+    end
+
+    context 'when rate limited' do
+      it_behaves_like 'rate limited endpoint', rate_limit_key: :group_link_mutation, use_second_scope: false do
+        let(:current_user) { user }
+
+        def request
+          post :destroy, params: { namespace_id: project.namespace.to_param, project_id: project.to_param, id: link.id }
+        end
+      end
+
+      context 'when the group_link_rate_limit feature flag is disabled' do
+        before do
+          stub_feature_flags(group_link_rate_limit: false)
+        end
+
+        it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting, :request_store do
+          rate_limit_state = []
+          allow(Gitlab::Instrumentation::RateLimitState)
+            .to receive(:track).and_wrap_original do |original, *args|
+            original.call(*args)
+            rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+          end
+
+          post :destroy, params: {
+            namespace_id: project.namespace.to_param,
+            project_id: project.to_param,
+            id: link.id
+          }
+
+          expect(rate_limit_state)
+            .to include('applimiter_group_link_mutation:limit_group_link_changes_by_user_log:allow')
+        end
+      end
+
+      context 'when the user is not signed in' do
+        let_it_be(:public_project) { create(:project, :public, group: create(:group, :public)) }
+        let_it_be(:public_link) { create(:project_group_link, project: public_project, group: group) }
+
+        before do
+          sign_out(user)
+        end
+
+        it 'does not check the rate limit' do
+          expect(Gitlab::ApplicationRateLimiter).not_to receive(:throttled_request?)
+
+          expect do
+            post :destroy, params: {
+              namespace_id: public_project.namespace.to_param,
+              project_id: public_project.to_param,
+              id: public_link.id
+            }
+          end.not_to change { ProjectGroupLink.exists?(public_link.id) }
         end
       end
     end

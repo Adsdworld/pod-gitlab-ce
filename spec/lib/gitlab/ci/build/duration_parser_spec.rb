@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::Ci::Build::DurationParser do
+RSpec.describe Gitlab::Ci::Build::DurationParser, feature_category: :pipeline_composition do
   describe '.validate_duration', :request_store do
     subject { described_class.validate_duration(value) }
 

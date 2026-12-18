@@ -23,6 +23,13 @@ RSpec.describe ::Ci::JobArtifacts::BulkDeleteByProjectService, "#execute", featu
       project.add_maintainer(current_user)
     end
 
+    it 'passes the current user to DestroyBatchService so the deletion is audited' do
+      expect(::Ci::JobArtifacts::DestroyBatchService)
+        .to receive(:new).with(anything, current_user: current_user).and_call_original
+
+      execute
+    end
+
     context 'when number of artifacts exceeds limits to delete' do
       let_it_be_with_reload(:second_build) do
         create(:ci_build, :artifacts, :trace_artifact, user: current_user, project: project)

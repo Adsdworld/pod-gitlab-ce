@@ -66,7 +66,7 @@ module Gitlab
       def self.from_file(importable, path)
         return unless File.exist?(path)
 
-        content = File.read(path, Gitlab::ImportExport::Json::NdjsonReader::MAX_JSON_DOCUMENT_SIZE)
+        content = File.read(path, Gitlab::ImportExport::Json::NdjsonReader.max_json_document_size)
         parsed = Gitlab::Json.safe_parse(content)
 
         unless parsed.is_a?(Hash)

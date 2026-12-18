@@ -24,7 +24,7 @@ export default {
   created() {
     eventHub.$on(SCROLL_EDITOR_TO_BOTTOM, this.scrollEditorToBottom);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     eventHub.$off(SCROLL_EDITOR_TO_BOTTOM, this.scrollEditorToBottom);
   },
   methods: {

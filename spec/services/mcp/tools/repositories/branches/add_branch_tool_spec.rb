@@ -10,13 +10,11 @@ RSpec.describe Mcp::Tools::Repositories::Branches::AddBranchTool, feature_catego
   let(:tool) { described_class.new(current_user: user, params: params, access_token: nil) }
 
   describe 'versioning' do
-    it 'registers version using VERSIONS constant' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
+    it 'registers version 0.1.0' do
+      expect(tool.version).to eq('0.1.0')
     end
 
-    it 'has correct operation name for version 0.1.0' do
-      expect(tool.operation_name).to eq('createBranch')
-    end
+    it_behaves_like 'an MCP GraphQL tool that infers its root field', 'createBranch'
 
     it 'has correct GraphQL operation for version 0.1.0' do
       operation = tool.graphql_operation

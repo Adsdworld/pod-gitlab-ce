@@ -1,14 +1,9 @@
 <script>
 import { GlLink, GlSprintf } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import DetailsRow from '~/vue_shared/components/registry/details_row.vue';
 
 export default {
   name: 'MetadataNuget',
-  i18n: {
-    sourceText: s__('PackageRegistry|Source project located at %{link}'),
-    licenseText: s__('PackageRegistry|License information located at %{link}'),
-  },
   components: {
     DetailsRow,
     GlLink,
@@ -32,7 +27,7 @@ export default {
       dashed
       data-testid="nuget-source"
     >
-      <gl-sprintf :message="$options.i18n.sourceText">
+      <gl-sprintf :message="s__('PackageRegistry|Source project located at %{link}')">
         <template #link>
           <gl-link :href="packageMetadata.projectUrl" target="_blank">{{
             packageMetadata.projectUrl
@@ -46,7 +41,7 @@ export default {
       padding="gl-p-4"
       data-testid="nuget-license"
     >
-      <gl-sprintf :message="$options.i18n.licenseText">
+      <gl-sprintf :message="s__('PackageRegistry|License information located at %{link}')">
         <template #link>
           <gl-link :href="packageMetadata.licenseUrl" target="_blank">{{
             packageMetadata.licenseUrl

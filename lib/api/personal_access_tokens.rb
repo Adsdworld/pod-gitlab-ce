@@ -17,7 +17,11 @@ module API
       desc 'List all personal access tokens' do
         detail 'Lists all personal access tokens accessible by the authenticated user. For administrators, returns ' \
           'all personal access tokens in the instance. For non-administrators, returns all of their personal access ' \
-          'tokens.'
+          'tokens. The `granular_scopes` attribute is present only for tokens created with granular scopes. In ' \
+          'each granular scope, `project_id` is set when the scope targets a project, and `group_id` when it ' \
+          'targets a group. Both are `null` for scopes with `access` of `user`, `instance`, `all_memberships`, or ' \
+          '`personal_projects`. The `granular_scopes` attribute was ' \
+          '[introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/589500) in GitLab 19.2.'
         is_array true
         success Entities::PersonalAccessToken
         tags %w[access_tokens]
@@ -47,7 +51,8 @@ module API
 
       desc 'Retrieve a personal access token' do
         detail 'Retrieves details for a specified personal access token. Administrators can retrieve details on any ' \
-          'token. Non-administrators can only retrieve details on their own tokens.'
+          'token. Non-administrators can only retrieve details on their own tokens. The `granular_scopes` attribute ' \
+          'was [introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/589500) in GitLab 19.2.'
         success Entities::PersonalAccessToken
         failure [
           { code: 401, message: 'Unauthorized' },
@@ -76,7 +81,9 @@ module API
       desc 'Rotate a personal access token' do
         detail 'Rotates a specified personal access token. This revokes the previous token and creates a token that ' \
           'expires after one week. Administrators can revoke tokens for any user. Non-administrators can only revoke ' \
-          'their own tokens.'
+          'their own tokens. The `granular_scopes` attribute was ' \
+          '[introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/589500) in GitLab 19.2. The `last_used_ips` ' \
+          'attribute was [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/250307) in GitLab 19.4.'
         success Entities::PersonalAccessTokenWithToken
         tags %w[access_tokens]
       end

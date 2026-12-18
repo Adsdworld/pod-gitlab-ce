@@ -31,7 +31,7 @@ RSpec.describe Aws::Role, feature_category: :deployment_management do
       end
 
       context 'ARN is nil' do
-        let(:role_arn) {}
+        let(:role_arn) { nil }
 
         it { is_expected.to be_truthy }
       end

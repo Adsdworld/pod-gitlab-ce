@@ -33,11 +33,11 @@ RSpec.describe 'Projects > Snippets > Create Snippet', :js, feature_category: :s
     click_button('Create snippet')
     wait_for_requests
 
-    expect(page).to have_content(title)
-    expect(page).to have_content(file_content)
+    expect(page).to have_text(title)
+    expect(page).to have_text(file_content)
     within_testid('snippet-description') do
-      expect(page).to have_content(description)
-      expect(page).to have_selector('strong')
+      expect(page).to have_text(description)
+      expect(page).to have_css('strong')
     end
   end
 
@@ -45,7 +45,7 @@ RSpec.describe 'Projects > Snippets > Create Snippet', :js, feature_category: :s
     fill_form
     dropzone_file Rails.root.join('spec', 'fixtures', 'banana_sample.gif')
 
-    expect(snippet_description_value).to have_content('banana_sample')
+    expect(snippet_description_value).to have_text('banana_sample')
 
     click_button('Create snippet')
     wait_for_requests
@@ -69,8 +69,8 @@ RSpec.describe 'Projects > Snippets > Create Snippet', :js, feature_category: :s
     end
 
     it 'renders the new page and displays the error' do
-      expect(page).to have_content(error)
-      expect(page).to have_content('New snippet')
+      expect(page).to have_text(error)
+      expect(page).to have_text('New snippet')
     end
   end
 end

@@ -465,21 +465,9 @@ export const callbackImportGithubPath = /*#__PURE__*/ (...args) => {
  * - controller#action: `import/github#realtime_changes`
  *
  * @param {object | undefined} options
- * @param {string | null | undefined} options.organizationPath Path of organization to nest under. Pass `null` to remove path from URL params when outside of an organization data context.
  * @returns {string} route path
  */
-export const realtimeChangesImportGithubPath = /*#__PURE__*/ (...args) => {
-  const _realtimeChangesOrganizationImportGithubPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"format":{}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"import"],[2,[7,"/"],[2,[6,"github"],[2,[7,"/"],[2,[6,"realtime_changes"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]);
-  const _realtimeChangesImportGithubPath = /*#__PURE__*/ __jsr.r({"format":{}}, [2,[7,"/"],[2,[6,"import"],[2,[7,"/"],[2,[6,"github"],[2,[7,"/"],[2,[6,"realtime_changes"],[1,[2,[8,"."],[3,"format"]]]]]]]]]);
-
-  const { organizationPath, routeArgs } = resolveOrganizationScope(args);
-
-  if (organizationPath) {
-    return _realtimeChangesOrganizationImportGithubPath(organizationPath, ...routeArgs);
-  }
-
-  return _realtimeChangesImportGithubPath(...routeArgs);
-};
+export const realtimeChangesImportGithubPath = /*#__PURE__*/ __jsr.r({"format":{}}, [2,[7,"/"],[2,[6,"import"],[2,[7,"/"],[2,[6,"github"],[2,[7,"/"],[2,[6,"realtime_changes"],[1,[2,[8,"."],[3,"format"]]]]]]]]]);
 
 /**
  * Generates the Rails route:
@@ -690,21 +678,9 @@ export const statusImportGiteaPath = /*#__PURE__*/ (...args) => {
  * - controller#action: `import/gitea#realtime_changes`
  *
  * @param {object | undefined} options
- * @param {string | null | undefined} options.organizationPath Path of organization to nest under. Pass `null` to remove path from URL params when outside of an organization data context.
  * @returns {string} route path
  */
-export const realtimeChangesImportGiteaPath = /*#__PURE__*/ (...args) => {
-  const _realtimeChangesOrganizationImportGiteaPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"format":{}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"import"],[2,[7,"/"],[2,[6,"gitea"],[2,[7,"/"],[2,[6,"realtime_changes"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]);
-  const _realtimeChangesImportGiteaPath = /*#__PURE__*/ __jsr.r({"format":{}}, [2,[7,"/"],[2,[6,"import"],[2,[7,"/"],[2,[6,"gitea"],[2,[7,"/"],[2,[6,"realtime_changes"],[1,[2,[8,"."],[3,"format"]]]]]]]]]);
-
-  const { organizationPath, routeArgs } = resolveOrganizationScope(args);
-
-  if (organizationPath) {
-    return _realtimeChangesOrganizationImportGiteaPath(organizationPath, ...routeArgs);
-  }
-
-  return _realtimeChangesImportGiteaPath(...routeArgs);
-};
+export const realtimeChangesImportGiteaPath = /*#__PURE__*/ __jsr.r({"format":{}}, [2,[7,"/"],[2,[6,"import"],[2,[7,"/"],[2,[6,"gitea"],[2,[7,"/"],[2,[6,"realtime_changes"],[1,[2,[8,"."],[3,"format"]]]]]]]]]);
 
 /**
  * Generates the Rails route:
@@ -815,21 +791,9 @@ export const callbackImportBitbucketPath = /*#__PURE__*/ (...args) => {
  * - controller#action: `import/bitbucket#realtime_changes`
  *
  * @param {object | undefined} options
- * @param {string | null | undefined} options.organizationPath Path of organization to nest under. Pass `null` to remove path from URL params when outside of an organization data context.
  * @returns {string} route path
  */
-export const realtimeChangesImportBitbucketPath = /*#__PURE__*/ (...args) => {
-  const _realtimeChangesOrganizationImportBitbucketPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"format":{}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"import"],[2,[7,"/"],[2,[6,"bitbucket"],[2,[7,"/"],[2,[6,"realtime_changes"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]);
-  const _realtimeChangesImportBitbucketPath = /*#__PURE__*/ __jsr.r({"format":{}}, [2,[7,"/"],[2,[6,"import"],[2,[7,"/"],[2,[6,"bitbucket"],[2,[7,"/"],[2,[6,"realtime_changes"],[1,[2,[8,"."],[3,"format"]]]]]]]]]);
-
-  const { organizationPath, routeArgs } = resolveOrganizationScope(args);
-
-  if (organizationPath) {
-    return _realtimeChangesOrganizationImportBitbucketPath(organizationPath, ...routeArgs);
-  }
-
-  return _realtimeChangesImportBitbucketPath(...routeArgs);
-};
+export const realtimeChangesImportBitbucketPath = /*#__PURE__*/ __jsr.r({"format":{}}, [2,[7,"/"],[2,[6,"import"],[2,[7,"/"],[2,[6,"bitbucket"],[2,[7,"/"],[2,[6,"realtime_changes"],[1,[2,[8,"."],[3,"format"]]]]]]]]]);
 
 /**
  * Generates the Rails route:
@@ -940,21 +904,9 @@ export const callbackImportBitbucketServerPath = /*#__PURE__*/ (...args) => {
  * - controller#action: `import/bitbucket_server#realtime_changes`
  *
  * @param {object | undefined} options
- * @param {string | null | undefined} options.organizationPath Path of organization to nest under. Pass `null` to remove path from URL params when outside of an organization data context.
  * @returns {string} route path
  */
-export const realtimeChangesImportBitbucketServerPath = /*#__PURE__*/ (...args) => {
-  const _realtimeChangesOrganizationImportBitbucketServerPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"format":{}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"import"],[2,[7,"/"],[2,[6,"bitbucket_server"],[2,[7,"/"],[2,[6,"realtime_changes"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]);
-  const _realtimeChangesImportBitbucketServerPath = /*#__PURE__*/ __jsr.r({"format":{}}, [2,[7,"/"],[2,[6,"import"],[2,[7,"/"],[2,[6,"bitbucket_server"],[2,[7,"/"],[2,[6,"realtime_changes"],[1,[2,[8,"."],[3,"format"]]]]]]]]]);
-
-  const { organizationPath, routeArgs } = resolveOrganizationScope(args);
-
-  if (organizationPath) {
-    return _realtimeChangesOrganizationImportBitbucketServerPath(organizationPath, ...routeArgs);
-  }
-
-  return _realtimeChangesImportBitbucketServerPath(...routeArgs);
-};
+export const realtimeChangesImportBitbucketServerPath = /*#__PURE__*/ __jsr.r({"format":{}}, [2,[7,"/"],[2,[6,"import"],[2,[7,"/"],[2,[6,"bitbucket_server"],[2,[7,"/"],[2,[6,"realtime_changes"],[1,[2,[8,"."],[3,"format"]]]]]]]]]);
 
 /**
  * Generates the Rails route:

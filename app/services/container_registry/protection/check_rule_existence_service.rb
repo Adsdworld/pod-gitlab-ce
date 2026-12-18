@@ -35,9 +35,9 @@ module ContainerRegistry
 
       def current_user_can_do_action?
         if params[:action] == :push
-          can?(current_user, :create_container_image, project)
+          Ability.allowed?(current_user, :create_container_image, project)
         else
-          can?(current_user, :destroy_container_image, project)
+          Ability.allowed?(current_user, :delete_container_image, project)
         end
       end
 

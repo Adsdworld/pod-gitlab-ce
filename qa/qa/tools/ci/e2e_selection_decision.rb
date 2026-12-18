@@ -16,6 +16,7 @@ module QA
           quarantine: "Skipping e2e test execution because only quarantine changes detected in merge request!",
           spec_removal: "Skipping e2e test execution because only e2e spec removal detected in merge request!",
           non_e2e_changes: "Skipping e2e test execution because only non e2e test changes detected in merge request!",
+          no_e2e_coverage: "Skipping e2e test execution because no e2e test covers the changed files!",
           run_all_label: "Merge request has pipeline:run-all-e2e label, full test suite will be executed",
           empty_diff: "No changed file diff provided, full test suite will be executed",
           framework_changes: "Merge request contains qa framework changes, full test suite will be executed",
@@ -53,6 +54,11 @@ module QA
           NOOP_REASONS.include?(reason)
         end
 
+        # @return [Boolean] skip only the CNG functional run, keep Omnibus and performance
+        def cng_noop?
+          reason == :no_e2e_coverage
+        end
+
         def selective?
           reason == :selective
         end
@@ -60,6 +66,12 @@ module QA
         # @return [Array<String>] specs for the first pipeline pass, empty runs the full suite
         def tests
           @tests ||= FULL_SUITE_REASONS.include?(reason) ? [] : changes.qa_tests
+        end
+
+        # @return [Array<String>] specs selected from the coverage mappings, empty runs the full suite
+        # @raise [E2eTestSelector::MappingUnavailableError] when a mapping can't be downloaded
+        def mapped_tests
+          @mapped_tests ||= changes.qa_tests(from_code_path_mapping: true)
         end
 
         # @return [String, nil] flag states for the QA_FEATURE_FLAGS variable
@@ -92,8 +104,17 @@ module QA
           # Deleted flags skip the flag job, new flags run mapped specs
           return :feature_flags if feature_flags && !ff_changes.only_additions_or_deletions?
           return :not_eligible unless selective_eligible?
+          return :no_e2e_coverage if no_e2e_coverage?
 
           :selective
+        end
+
+        def no_e2e_coverage?
+          changes.only_mappable_changes? && mapped_tests.empty?
+        rescue E2eTestSelector::MappingUnavailableError => e
+          # Selection retries the download, then runs the full suite
+          logger.warn("Skipping coverage check: #{e.message}")
+          false
         end
 
         def ff_changes

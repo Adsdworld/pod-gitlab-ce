@@ -4,7 +4,7 @@ key_path: counts.templates_prometheus_active
 description: Count of active service templates for Prometheus
 product_group: platform_insights
 product_categories:
-- observability
+- incident_management
 value_type: number
 status: removed
 milestone_removed: '14.4'

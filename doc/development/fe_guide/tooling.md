@@ -231,6 +231,10 @@ We use [`@graphql-eslint/eslint-plugin`](https://www.npmjs.com/package/@graphql-
 to lint GraphQL schema and operations. This plugin requires the entire schema to function properly.
 It is thus recommended to generate an up-to-date dump of the schema when running ESLint locally.
 You can do this by running the `./scripts/dump_graphql_schema` script.
+The script uses Docker to process the schema with Apollo.
+If Docker is not running, the script uses the schema from Rails instead.
+The script also deletes the ESLint cache, so that ESLint checks all `.graphql` files
+against the new schema.
 
 ## Formatting with Prettier
 

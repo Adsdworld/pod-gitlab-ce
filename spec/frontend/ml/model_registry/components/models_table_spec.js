@@ -87,7 +87,7 @@ describe('ModelsTable', () => {
 
   it('renders the author information correctly', () => {
     const avatarLink = findTableRows().at(0).findComponent(GlAvatarLink);
-    expect(avatarLink.attributes('href')).toBe(items[0].author.webUrl);
+    expect(avatarLink.attributes('href')).toBe(items[0].author.webPath);
     expect(avatarLink.attributes('title')).toBe(items[0].author.name);
 
     const avatar = avatarLink.findComponent(GlAvatar);

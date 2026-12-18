@@ -24,6 +24,7 @@ export default {
   components: { GlColumnChart, GlStackedColumnChart, FormattedTooltipContent },
   inject: {
     getVisualizationTitle: { default: () => () => '' },
+    fitChartToPanel: { default: false },
   },
   props: {
     data: {
@@ -47,6 +48,9 @@ export default {
   computed: {
     visualizationTitle() {
       return this.getVisualizationTitle();
+    },
+    chartHeight() {
+      return this.fitChartToPanel ? 'auto' : null;
     },
     // GlColumnChart renders 1 metric (single series) or 2 metrics on a dual y-axis.
     // 3+ metrics, or stacking 2+, go through GlStackedColumnChart on a single axis.
@@ -137,6 +141,7 @@ export default {
     :bars="multiMetricData.bars"
     :option="chartOptions"
     :accessible-title="visualizationTitle"
+    :height="chartHeight"
     :presentation="presentation"
     :include-legend-avg-max="false"
   >
@@ -153,6 +158,7 @@ export default {
     :bars="primaryBars"
     :option="chartOptions"
     :accessible-title="visualizationTitle"
+    :height="chartHeight"
     x-axis-type="category"
     :x-axis-title="dimensionLabel"
     :y-axis-title="yAxisTitle"

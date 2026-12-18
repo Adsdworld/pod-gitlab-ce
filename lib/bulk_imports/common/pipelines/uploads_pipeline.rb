@@ -7,7 +7,7 @@ module BulkImports
         include Pipeline
         include IndexCacheStrategy
 
-        AVATAR_PATTERN = %r{.*\/#{BulkImports::UploadsExportService::AVATAR_PATH}\/(?<identifier>.*)}
+        AVATAR_PATTERN = %r{.*/#{BulkImports::UploadsExportService::AVATAR_PATH}/(?<identifier>.*)}
 
         AvatarLoadingError = Class.new(StandardError)
 
@@ -93,9 +93,7 @@ module BulkImports
           File.open(file_path) do |avatar|
             service = context.entity.update_service.new(portable, current_user, avatar: avatar)
 
-            unless service.execute
-              raise AvatarLoadingError, portable.errors.full_messages.to_sentence
-            end
+            raise AvatarLoadingError, portable.errors.full_messages.to_sentence unless service.execute
           end
         end
       end

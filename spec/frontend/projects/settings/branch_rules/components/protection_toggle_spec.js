@@ -36,7 +36,7 @@ describe('ProtectionToggle', () => {
 
   describe('when user can edit', () => {
     beforeEach(() => {
-      createComponent({ provided: { canAdminProtectedBranches: true } });
+      createComponent({ provided: { canUpdateProtectedBranches: true } });
     });
 
     it('renders the toggle', () => {
@@ -64,7 +64,7 @@ describe('ProtectionToggle', () => {
     it('renders the toggle description, when protection is on', () => {
       createComponent({
         props: { isProtected: true, description: 'Some description' },
-        provided: { canAdminProtectedBranches: true },
+        provided: { canUpdateProtectedBranches: true },
       });
 
       expect(wrapper.findComponent(GlSprintf).exists()).toBe(true);
@@ -74,7 +74,7 @@ describe('ProtectionToggle', () => {
       it('renders group inheritance popover and disabled toggle, when protection is on', () => {
         createComponent({
           props: { isProtected: true, isGroupLevel: true },
-          provided: { canAdminProtectedBranches: true },
+          provided: { canUpdateProtectedBranches: true },
         });
 
         expect(findToggle().props('disabled')).toBe(true);
@@ -86,7 +86,7 @@ describe('ProtectionToggle', () => {
       beforeEach(() => {
         createComponent({
           props: { isProtected: true, isProtectedByPolicy: true },
-          provided: { canAdminProtectedBranches: true },
+          provided: { canUpdateProtectedBranches: true },
         });
       });
 
@@ -100,7 +100,7 @@ describe('ProtectionToggle', () => {
       beforeEach(() => {
         createComponent({
           props: { isProtected: true, isProtectedByWarnPolicy: true },
-          provided: { canAdminProtectedBranches: true },
+          provided: { canUpdateProtectedBranches: true },
         });
       });
 
@@ -117,7 +117,7 @@ describe('ProtectionToggle', () => {
 
   describe('when user can not edit', () => {
     beforeEach(() => {
-      createComponent({ provided: { canAdminProtectedBranches: false } });
+      createComponent({ provided: { canUpdateProtectedBranches: false } });
     });
 
     it('renders the icon instead of the toggle', () => {
@@ -131,7 +131,7 @@ describe('ProtectionToggle', () => {
     it('renders the toggle description, when protection is on', () => {
       createComponent({
         props: { isProtected: true, description: 'Some description' },
-        provided: { canAdminProtectedBranches: false },
+        provided: { canUpdateProtectedBranches: false },
       });
 
       expect(wrapper.text()).toContain('Some description');

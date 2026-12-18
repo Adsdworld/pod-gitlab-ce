@@ -11,9 +11,6 @@
 #     ids: int[], optional
 module Crm
   class ContactsFinder
-    include Gitlab::Allowable
-    include Gitlab::Utils::StrongMemoize
-
     attr_reader :params, :current_user
 
     def self.counts_by_state(current_user, params = {})
@@ -28,7 +25,7 @@ module Crm
 
     def execute
       group = params[:group]&.crm_group
-      return CustomerRelations::Contact.none unless group && can?(@current_user, :read_crm_contact, group)
+      return CustomerRelations::Contact.none unless group && Ability.allowed?(@current_user, :read_crm_contact, group)
 
       contacts = group.contacts
       contacts = by_ids(contacts)

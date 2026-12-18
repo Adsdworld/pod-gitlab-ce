@@ -63,7 +63,7 @@ describe('PromoteRun', () => {
   const findMarkdownEditor = () => wrapper.findComponent(MarkdownEditor);
   const findModelSelection = () => wrapper.findByTestId('modelSelectionDescriptionId');
   const findModelSelectionDropdown = () => wrapper.findComponent(ModelSelectionDropdown);
-  const findVersionDescription = () => wrapper.findByTestId('versionDescriptionId');
+  const findVersionDescription = () => wrapper.findComponentByTestId('versionDescriptionId');
 
   describe('Initial state', () => {
     beforeEach(() => {
@@ -89,8 +89,8 @@ describe('PromoteRun', () => {
         expect(findVersionDescription().attributes().description).toBe(
           'Must be a semantic version. Latest version is 1.0.2',
         );
-        expect(findVersionDescription().attributes('invalid-feedback')).toBe('');
-        expect(findVersionDescription().attributes('valid-feedback')).toBe('');
+        expect(findVersionDescription().props('invalidFeedback')).toBe('');
+        expect(findVersionDescription().props('validFeedback')).toBe('');
       });
 
       it('renders the description input', () => {
@@ -111,10 +111,12 @@ describe('PromoteRun', () => {
         });
       });
 
-      it('disables the create button in the modal when semver is incorrect', () => {
-        expect(findPrimaryButton().props()).toMatchObject({
-          variant: 'confirm',
-          disabled: true,
+      describe('when semver is incorrect', () => {
+        it('disables the create button in the modal', () => {
+          expect(findPrimaryButton().props()).toMatchObject({
+            variant: 'confirm',
+            disabled: true,
+          });
         });
       });
 
@@ -157,7 +159,7 @@ describe('PromoteRun', () => {
       createWrapper();
     });
     it('renders the version input label for initial state', () => {
-      expect(findVersionDescription().attributes('invalid-feedback')).toBe('');
+      expect(findVersionDescription().props('invalidFeedback')).toBe('');
       expect(findPrimaryButton().props()).toMatchObject({
         variant: 'confirm',
         disabled: true,
@@ -168,7 +170,7 @@ describe('PromoteRun', () => {
       async (version) => {
         findVersionInput().vm.$emit('input', version);
         await nextTick();
-        expect(findVersionDescription().attributes('invalid-feedback')).toBe(
+        expect(findVersionDescription().props('invalidFeedback')).toBe(
           'Version is not a valid semantic version.',
         );
         expect(findPrimaryButton().props()).toMatchObject({
@@ -182,7 +184,7 @@ describe('PromoteRun', () => {
       async (version) => {
         findVersionInput().vm.$emit('input', version);
         await nextTick();
-        expect(findVersionDescription().attributes('valid-feedback')).toBe(
+        expect(findVersionDescription().props('validFeedback')).toBe(
           'Version is valid semantic version.',
         );
         expect(findPrimaryButton().props()).toMatchObject({

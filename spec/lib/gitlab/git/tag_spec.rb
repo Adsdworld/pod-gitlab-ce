@@ -35,7 +35,7 @@ RSpec.describe Gitlab::Git::Tag, feature_category: :source_code_management do
       it { expect(tag.name).to eq("v1.1.1") }
       it { expect(tag.target).to eq("8f03acbcd11c53d9c9468078f32a2622005a4841") }
       it { expect(tag.dereferenced_target.sha).to eq("189a6c924013fc3fe40d6f1ec1dc20214183bc97") }
-      it { expect(tag.message).to eq("x509 signed tag\n" + X509Helpers::User1.signed_tag_signature.chomp) }
+      it { expect(tag.message).to eq("x509 signed tag\n#{X509Helpers::User1.signed_tag_signature.chomp}") }
       it { expect(tag.has_signature?).to be_truthy }
       it { expect(tag.signature_type).to eq(:X509) }
       it { expect(tag.signature).not_to be_nil }
@@ -114,7 +114,7 @@ RSpec.describe Gitlab::Git::Tag, feature_category: :source_code_management do
 
     it 'gets tag messages' do
       expect(subject[0]).to eq("Release\n")
-      expect(subject[1]).to eq("x509 signed tag\n" + X509Helpers::User1.signed_tag_signature)
+      expect(subject[1]).to eq("x509 signed tag\n#{X509Helpers::User1.signed_tag_signature}")
     end
 
     it 'gets messages in one batch', :request_store do
@@ -194,6 +194,25 @@ RSpec.describe Gitlab::Git::Tag, feature_category: :source_code_management do
     end
   end
 
+  describe 'tag from a hash' do
+    let(:target_commit) { project.repository.commit }
+    let(:tag) do
+      described_class.new(repository, {
+        name: 'v1.0.0',
+        target: 'f4e6814c3e4e7a0de82a9e7cd20c626cc963a2f8',
+        target_commit: target_commit,
+        message: 'Release'
+      })
+    end
+
+    it 'assigns each serialized key', :aggregate_failures do
+      expect(tag.name).to eq('v1.0.0')
+      expect(tag.target).to eq('f4e6814c3e4e7a0de82a9e7cd20c626cc963a2f8')
+      expect(tag.target_commit).to eq(target_commit)
+      expect(tag.message).to eq('Release')
+    end
+  end
+
   describe 'tag into from Gitaly tag' do
     context 'message_size != message.size' do
       let(:gitaly_tag) { build(:gitaly_tag, message: ''.b, message_size: message_size) }
@@ -249,6 +268,23 @@ RSpec.describe Gitlab::Git::Tag, feature_category: :source_code_management do
       digest = Digest::SHA1.hexdigest(["v1.0.0", "Initial release", subject.target, subject.target_commit.sha].join)
 
       expect(subject.cache_key).to eq("tag:#{digest}")
+    end
+
+    context 'when target_commit is nil' do
+      subject do
+        described_class.new(repository, {
+          name: 'v1.0.0',
+          target: 'f4e6814c3e4e7a0de82a9e7cd20c626cc963a2f8',
+          target_commit: nil,
+          message: 'Release'
+        })
+      end
+
+      it 'builds the key without a target commit SHA' do
+        digest = Digest::SHA1.hexdigest(['v1.0.0', 'Release', 'f4e6814c3e4e7a0de82a9e7cd20c626cc963a2f8'].join)
+
+        expect(subject.cache_key).to eq("tag:#{digest}")
+      end
     end
   end
 

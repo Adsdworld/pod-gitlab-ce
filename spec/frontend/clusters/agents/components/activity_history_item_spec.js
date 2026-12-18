@@ -1,4 +1,4 @@
-import { GlSprintf } from '@gitlab/ui';
+import { GlLink, GlSprintf } from '@gitlab/ui';
 import { shallowMount } from '@vue/test-utils';
 import { sprintf } from '~/locale';
 import HistoryItem from '~/vue_shared/components/registry/history_item.vue';
@@ -24,6 +24,7 @@ describe('ActivityHistoryItem', () => {
 
   const findHistoryItem = () => wrapper.findComponent(HistoryItem);
   const findTimeAgo = () => wrapper.findComponent(TimeAgoTooltip);
+  const findUserLink = () => wrapper.findComponent(GlLink);
 
   describe.each`
     kind                    | icon                                              | title                                                                   | lineNumber
@@ -48,5 +49,11 @@ describe('ActivityHistoryItem', () => {
       const activityEvents = mockAgentHistoryActivityItems;
       expect(findTimeAgo().props('time')).toBe(activityEvents[lineNumber].recordedAt);
     });
+  });
+
+  it('links the user to their profile with `webPath`', () => {
+    createWrapper({ event: mockAgentHistoryActivityItems[0] });
+
+    expect(findUserLink().attributes('href')).toBe('/root');
   });
 });

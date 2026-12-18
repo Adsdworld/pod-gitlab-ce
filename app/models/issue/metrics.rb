@@ -17,12 +17,12 @@ class Issue::Metrics < ApplicationRecord
       first_added_to_board_at = issue_assigned_to_list_label?(issue) ? now : 'NULL'
 
       sql = <<~SQL
-        INSERT INTO #{self.table_name} (issue_id, first_associated_with_milestone_at, first_added_to_board_at, created_at, updated_at)
+        INSERT INTO #{table_name} (issue_id, first_associated_with_milestone_at, first_added_to_board_at, created_at, updated_at)
         VALUES (#{issue.id}, #{first_associated_with_milestone_at}, #{first_added_to_board_at}, NOW(), NOW())
         ON CONFLICT (issue_id)
         DO UPDATE SET
-          first_associated_with_milestone_at = LEAST(#{self.table_name}.first_associated_with_milestone_at, EXCLUDED.first_associated_with_milestone_at),
-          first_added_to_board_at = LEAST(#{self.table_name}.first_added_to_board_at, EXCLUDED.first_added_to_board_at),
+          first_associated_with_milestone_at = LEAST(#{table_name}.first_associated_with_milestone_at, EXCLUDED.first_associated_with_milestone_at),
+          first_added_to_board_at = LEAST(#{table_name}.first_added_to_board_at, EXCLUDED.first_added_to_board_at),
           updated_at = NOW()
         RETURNING id
       SQL

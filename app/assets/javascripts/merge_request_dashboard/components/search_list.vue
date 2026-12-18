@@ -1,10 +1,12 @@
 <script>
 import { defineAsyncComponent } from 'vue';
 import {
+  GlAlert,
   GlEmptyState,
   GlFilteredSearchToken,
   GlIcon,
   GlLink,
+  GlSprintf,
   GlTooltipDirective,
 } from '@gitlab/ui';
 import emptySearchSvgPath from '@gitlab/svgs/dist/illustrations/empty-state/empty-search-md.svg';
@@ -16,11 +18,12 @@ import { STATUS_ALL, STATUS_CLOSED, STATUS_MERGED, STATUS_OPEN } from '~/issues/
 import { fetchPolicies } from '~/lib/graphql';
 import { isPositiveInteger } from '~/lib/utils/number_utils';
 import { scrollUp } from '~/lib/utils/scroll_utils';
-import { getParameterByName } from '~/lib/utils/url_utility';
+import { getParameterByName, objectToQuery } from '~/lib/utils/url_utility';
+import { searchPath } from '~/lib/utils/path_helpers/routes';
 import { HTTP_STATUS_SERVICE_UNAVAILABLE } from '~/lib/utils/http_status';
 import { TYPENAME_USER } from '~/graphql_shared/constants';
 import { convertToGraphQLId } from '~/graphql_shared/utils';
-import { __ } from '~/locale';
+import { __, s__ } from '~/locale';
 import IssuableList from '~/vue_shared/issuable/list/components/issuable_list_root.vue';
 import IssuableMilestone from '~/vue_shared/issuable/list/components/issuable_milestone.vue';
 import { DEFAULT_PAGE_SIZE } from '~/vue_shared/issuable/list/constants';
@@ -34,6 +37,8 @@ import {
   OPERATORS_IS_NOT_OR,
   TOKEN_TITLE_APPROVED_BY,
   TOKEN_TYPE_APPROVED_BY,
+  TOKEN_TITLE_APPROVER,
+  TOKEN_TYPE_APPROVER,
   TOKEN_TITLE_ASSIGNEE,
   TOKEN_TYPE_ASSIGNEE,
   TOKEN_TITLE_AUTHOR,
@@ -61,6 +66,7 @@ import {
 } from '~/vue_shared/components/filtered_search_bar/constants';
 import {
   convertToApiParams,
+  convertToSearchQuery,
   convertToUrlParams,
   deriveSortKey,
   getFilterTokens,
@@ -84,8 +90,9 @@ import EmptyState from '~/merge_requests/list/components/empty_state.vue';
 import MergeRequestReviewers from '~/merge_requests/list/components/merge_request_reviewers.vue';
 import MergeRequestStatistics from '~/merge_requests/list/components/merge_request_statistics.vue';
 import getMergeRequestsQuery from 'ee_else_ce/merge_request_dashboard/queries/search/get_merge_requests.query.graphql';
-import getMergeRequestsApprovalsQuery from '../queries/search/get_merge_requests_approvals.query.graphql';
-import getMergeRequestsCountQuery from '../queries/search/get_merge_requests_count.query.graphql';
+import getMergeRequestsApprovalsQuery from 'ee_else_ce/merge_request_dashboard/queries/search/get_merge_requests_approvals.query.graphql';
+import getMergeRequestsCountQuery from 'ee_else_ce/merge_request_dashboard/queries/search/get_merge_requests_count.query.graphql';
+import { HAS_APPROVER_FILTER } from 'ee_else_ce/merge_request_dashboard/search_filters';
 
 const UserToken = defineAsyncComponent(
   () => import('~/vue_shared/components/filtered_search_bar/tokens/user_token.vue'),
@@ -110,11 +117,12 @@ const SELECTIVE_TOKEN_TYPES = [
   TOKEN_TYPE_ASSIGNEE,
   TOKEN_TYPE_REVIEWER,
   TOKEN_TYPE_APPROVED_BY,
+  HAS_APPROVER_FILTER && TOKEN_TYPE_APPROVER,
   TOKEN_TYPE_MERGE_USER,
   TOKEN_TYPE_MILESTONE,
   TOKEN_TYPE_LABEL,
   TOKEN_TYPE_MY_REACTION,
-];
+].filter(Boolean);
 
 const SUPPORTED_TOKEN_TYPES = [
   ...SELECTIVE_TOKEN_TYPES,
@@ -132,15 +140,16 @@ const comparableQuery = (query) =>
   Object.fromEntries(
     Object.entries(query)
       .filter(([, value]) => value !== undefined && value !== null && value !== '')
-      .map(([key, value]) => [key, [value].flat().map(String)]),
+      .map(([key, value]) => [key, [value].flat().map(String).sort()]),
   );
 
 export default {
   name: 'MergeRequestDashboardSearchList',
   i18n: {
     ...i18n,
-    noFilterTitle: __('Please select at least one filter to see results'),
-    filterPlaceholder: __('Filter results'),
+    unselectiveFilters: s__(
+      'MergeRequestsDashboard|To see results, add another filter for a specific user, milestone, label, or reaction. The selected filters are too broad on their own.',
+    ),
   },
   noTabs: [],
   STATUS_OPEN,
@@ -150,9 +159,11 @@ export default {
     CiIcon,
     DiscussionsBadge,
     EmptyState,
+    GlAlert,
     GlEmptyState,
     GlIcon,
     GlLink,
+    GlSprintf,
     IssuableList,
     IssuableMilestone,
     MergeRequestReviewers,
@@ -174,6 +185,7 @@ export default {
   emits: ['count-change'],
   data() {
     return {
+      droppedSearchText: null,
       filterTokens: [],
       mergeRequests: [],
       mergeRequestsCount: null,
@@ -183,6 +195,7 @@ export default {
       pageSize: DEFAULT_PAGE_SIZE,
       searchTimeout: false,
       sortKey: CREATED_DESC,
+      dismissedUnselectiveFilterParams: null,
     };
   },
   apollo: {
@@ -264,6 +277,11 @@ export default {
     urlFilterParams() {
       return convertToUrlParams(this.filterTokens);
     },
+    globalSearchPath() {
+      const query = objectToQuery({ scope: 'merge_requests', search: this.droppedSearchText });
+
+      return `${searchPath({ organizationPath: null })}?${query}`;
+    },
     hasFilters() {
       return this.filterTokens.some((token) => {
         if (!SELECTIVE_TOKEN_TYPES.includes(token.type)) return false;
@@ -278,6 +296,20 @@ export default {
           )
         );
       });
+    },
+    hasOnlyUnselectiveFilters() {
+      return (
+        !this.hasFilters &&
+        this.filterTokens.some(
+          (token) => token.type !== TOKEN_TYPE_STATE && [token.value?.data].flat().some(Boolean),
+        )
+      );
+    },
+    showUnselectiveFiltersAlert() {
+      return (
+        this.hasOnlyUnselectiveFilters &&
+        !isEqual(comparableQuery(this.urlFilterParams), this.dismissedUnselectiveFilterParams)
+      );
     },
     state() {
       return (
@@ -323,6 +355,7 @@ export default {
       return {
         sort: urlSortParams[this.sortKey],
         ...this.urlFilterParams,
+        search: this.droppedSearchText ?? undefined,
         first_page_size: this.pageParams.firstPageSize,
         last_page_size: this.pageParams.lastPageSize,
         page_after: this.pageParams.afterCursor ?? undefined,
@@ -400,6 +433,18 @@ export default {
           fetchUsers: this.fetchUsers,
           preloadedUsers,
           recentSuggestionsStorageKey: 'dashboard-merge-requests-recent-tokens-approved-by',
+          multiSelect: false,
+        },
+        HAS_APPROVER_FILTER && {
+          type: TOKEN_TYPE_APPROVER,
+          title: TOKEN_TITLE_APPROVER,
+          icon: 'approval',
+          token: UserToken,
+          dataType: 'user',
+          operators: OPERATORS_IS,
+          fetchUsers: this.fetchUsers,
+          preloadedUsers,
+          recentSuggestionsStorageKey: 'dashboard-merge-requests-recent-tokens-approver',
           multiSelect: false,
         },
         {
@@ -517,7 +562,7 @@ export default {
     this.updateData(this.initialSort);
     this.autocompleteCache = new AutocompleteCache();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.$emit('count-change', null);
   },
   methods: {
@@ -600,6 +645,7 @@ export default {
       this.updateUrl();
     },
     handleFilter(tokens) {
+      this.droppedSearchText = convertToSearchQuery(tokens) ?? null;
       this.filterTokens = this.normalizeTokens(tokens);
       this.pageParams = getInitialPageParams(this.pageSize);
 
@@ -614,6 +660,10 @@ export default {
       if (this.isSignedIn) this.saveSortPreference(sortKey);
 
       this.updateUrl();
+    },
+    dismissUnselectiveFiltersAlert() {
+      // Compare normalized params: tokens from the filter bar and the URL differ in shape.
+      this.dismissedUnselectiveFilterParams = comparableQuery(this.urlFilterParams);
     },
     handleDismissAlert() {
       this.mergeRequestsError = null;
@@ -638,9 +688,12 @@ export default {
       const lastPageSize = getParameterByName(PARAM_LAST_PAGE_SIZE);
       const state = getParameterByName(PARAM_STATE);
 
-      this.filterTokens = this.normalizeTokens(
-        getFilterTokens(window.location.search, { includeStateToken: true }),
-      );
+      // The HAML Search tab used `approver_usernames[]`. Map it so old bookmarks keep working.
+      const search = window.location.search.replaceAll('approver_usernames', 'approver');
+      const tokens = getFilterTokens(search, { includeStateToken: true });
+
+      this.droppedSearchText = convertToSearchQuery(tokens) ?? null;
+      this.filterTokens = this.normalizeTokens(tokens);
       this.pageParams = getInitialPageParams(
         this.pageSize,
         isPositiveInteger(firstPageSize) ? parseInt(firstPageSize, 10) : undefined,
@@ -655,115 +708,149 @@ export default {
 </script>
 
 <template>
-  <issuable-list
-    namespace="dashboard"
-    recent-searches-storage-key="merge_requests"
-    :search-tokens="searchTokens"
-    :has-scoped-labels-feature="hasScopedLabelsFeature"
-    :initial-filter-value="filterTokens"
-    :sort-options="sortOptions"
-    :initial-sort-by="existingSortKey"
-    :issuables="mergeRequests"
-    issuable-symbol="!"
-    :error="mergeRequestsError"
-    :search-input-placeholder="$options.i18n.filterPlaceholder"
-    :tabs="$options.noTabs"
-    :current-tab="state"
-    :issuables-loading="isLoading"
-    :show-pagination-controls="showPaginationControls"
-    :default-page-size="pageSize"
-    sync-filter-and-sort
-    use-keyset-pagination
-    :has-next-page="pageInfo.hasNextPage"
-    :has-previous-page="pageInfo.hasPreviousPage"
-    issuable-item-class="merge-request"
-    :search-timeout="searchTimeout"
-    always-allow-custom-empty-state
-    class="-gl-mt-3"
-    @next-page="handleNextPage"
-    @previous-page="handlePreviousPage"
-    @sort="handleSort"
-    @filter="handleFilter"
-    @dismiss-alert="handleDismissAlert"
-  >
-    <template #status="{ issuable = {} }">
-      {{ getStatus(issuable) }}
-      <gl-link
-        v-if="issuable.state === $options.STATUS_OPEN && isMergeRequestBroken(issuable)"
-        v-gl-tooltip
-        :href="issuable.webPath"
-        :title="__('Cannot be merged automatically')"
-        data-testid="merge-request-cannot-merge"
-      >
-        <gl-icon name="warning-solid" variant="strong" />
-      </gl-link>
-    </template>
-
-    <template #timeframe="{ issuable = {} }">
-      <issuable-milestone v-if="issuable.milestone" :milestone="issuable.milestone" />
-    </template>
-
-    <template #discussions="{ issuable = {} }">
-      <li
-        v-if="issuable.resolvableDiscussionsCount"
-        class="!gl-mr-0 gl-hidden @sm/panel:gl-inline-flex"
-      >
-        <discussions-badge :merge-request="issuable" />
-      </li>
-    </template>
-
-    <template #statistics="{ issuable = {} }">
-      <li
-        v-if="issuable.upvotes || issuable.downvotes"
-        class="!gl-mr-0 gl-hidden @sm/panel:gl-inline-flex"
-      >
-        <merge-request-statistics :merge-request="issuable" class="gl-flex" />
-      </li>
-    </template>
-
-    <template #approval-status="{ issuable = {} }">
-      <li
-        v-if="
-          issuable.approvalsRequired || (issuable.approvedBy && issuable.approvedBy.nodes.length)
+  <div class="-gl-mt-3">
+    <gl-alert
+      v-if="droppedSearchText"
+      variant="warning"
+      class="gl-mt-3"
+      data-testid="text-search-not-supported-alert"
+      @dismiss="droppedSearchText = null"
+    >
+      <gl-sprintf
+        :message="
+          s__(
+            'MergeRequestsDashboard|Raw text search is not supported on this page, so the results ignore %{searchText}. %{linkStart}Search for this text in global search%{linkEnd}.',
+          )
         "
-        class="!gl-mr-0"
       >
-        <approval-count :merge-request="issuable" full-text class="gl-mt-1" />
-      </li>
-    </template>
+        <template #searchText>
+          <strong>{{ droppedSearchText }}</strong>
+        </template>
+        <template #link="{ content }">
+          <gl-link :href="globalSearchPath">{{ content }}</gl-link>
+        </template>
+      </gl-sprintf>
+    </gl-alert>
+    <gl-alert
+      v-if="showUnselectiveFiltersAlert"
+      variant="warning"
+      class="gl-mt-3"
+      data-testid="unselective-filters-alert"
+      @dismiss="dismissUnselectiveFiltersAlert"
+    >
+      {{ $options.i18n.unselectiveFilters }}
+    </gl-alert>
+    <issuable-list
+      namespace="dashboard"
+      recent-searches-storage-key="merge_requests"
+      :search-tokens="searchTokens"
+      :has-scoped-labels-feature="hasScopedLabelsFeature"
+      :initial-filter-value="filterTokens"
+      :sort-options="sortOptions"
+      :initial-sort-by="existingSortKey"
+      :issuables="mergeRequests"
+      issuable-symbol="!"
+      :error="mergeRequestsError"
+      :search-input-placeholder="__('Filter results')"
+      :tabs="$options.noTabs"
+      :current-tab="state"
+      :issuables-loading="isLoading"
+      :show-pagination-controls="showPaginationControls"
+      :default-page-size="pageSize"
+      sync-filter-and-sort
+      use-keyset-pagination
+      :has-next-page="pageInfo.hasNextPage"
+      :has-previous-page="pageInfo.hasPreviousPage"
+      issuable-item-class="merge-request"
+      :search-timeout="searchTimeout"
+      always-allow-custom-empty-state
+      :search-text-option-label="s__('MergeRequestsDashboard|Raw text search is not supported')"
+      @next-page="handleNextPage"
+      @previous-page="handlePreviousPage"
+      @sort="handleSort"
+      @filter="handleFilter"
+      @dismiss-alert="handleDismissAlert"
+    >
+      <template #status="{ issuable = {} }">
+        {{ getStatus(issuable) }}
+        <gl-link
+          v-if="issuable.state === $options.STATUS_OPEN && isMergeRequestBroken(issuable)"
+          v-gl-tooltip
+          :href="issuable.webPath"
+          :title="__('Cannot be merged automatically')"
+          data-testid="merge-request-cannot-merge"
+        >
+          <gl-icon name="warning-solid" variant="strong" />
+        </gl-link>
+      </template>
 
-    <template #pipeline-status="{ issuable = {} }">
-      <li
-        v-if="issuable.headPipeline && issuable.headPipeline.detailedStatus"
-        class="issuable-pipeline-status !gl-mr-0 gl-hidden @sm/panel:gl-flex"
-      >
-        <ci-icon :status="issuable.headPipeline.detailedStatus" use-link show-tooltip />
-      </li>
-    </template>
+      <template #timeframe="{ issuable = {} }">
+        <issuable-milestone v-if="issuable.milestone" :milestone="issuable.milestone" />
+      </template>
 
-    <template #reviewers="{ issuable = {} }">
-      <li v-if="getReviewers(issuable).length" class="issuable-reviewers !gl-mr-0">
-        <merge-request-reviewers
-          :reviewers="getReviewers(issuable)"
-          :icon-size="16"
-          :max-visible="4"
-          class="gl-flex gl-items-center"
+      <template #discussions="{ issuable = {} }">
+        <li
+          v-if="issuable.resolvableDiscussionsCount"
+          class="!gl-mr-0 gl-hidden @sm/panel:gl-inline-flex"
+        >
+          <discussions-badge :merge-request="issuable" />
+        </li>
+      </template>
+
+      <template #statistics="{ issuable = {} }">
+        <li
+          v-if="issuable.upvotes || issuable.downvotes"
+          class="!gl-mr-0 gl-hidden @sm/panel:gl-inline-flex"
+        >
+          <merge-request-statistics :merge-request="issuable" class="gl-flex" />
+        </li>
+      </template>
+
+      <template #approval-status="{ issuable = {} }">
+        <li
+          v-if="
+            issuable.approvalsRequired || (issuable.approvedBy && issuable.approvedBy.nodes.length)
+          "
+          class="!gl-mr-0"
+        >
+          <approval-count :merge-request="issuable" full-text class="gl-mt-1" />
+        </li>
+      </template>
+
+      <template #pipeline-status="{ issuable = {} }">
+        <li
+          v-if="issuable.headPipeline && issuable.headPipeline.detailedStatus"
+          class="!gl-mr-0 gl-hidden @sm/panel:gl-flex"
+        >
+          <ci-icon :status="issuable.headPipeline.detailedStatus" use-link show-tooltip />
+        </li>
+      </template>
+
+      <template #reviewers="{ issuable = {} }">
+        <li v-if="getReviewers(issuable).length" class="issuable-reviewers !gl-mr-0">
+          <merge-request-reviewers
+            :reviewers="getReviewers(issuable)"
+            :icon-size="16"
+            :max-visible="4"
+            class="gl-flex gl-items-center"
+          />
+        </li>
+      </template>
+
+      <template #empty-state>
+        <empty-state v-if="hasFilters" has-search />
+        <gl-empty-state
+          v-else
+          :title="s__('MergeRequestsDashboard|Select at least one filter to see results')"
+          :description="hasOnlyUnselectiveFilters ? $options.i18n.unselectiveFilters : null"
+          :svg-path="$options.emptySearchSvgPath"
+          data-testid="no-filter-empty-state"
         />
-      </li>
-    </template>
+      </template>
 
-    <template #empty-state>
-      <empty-state v-if="hasFilters" has-search />
-      <gl-empty-state
-        v-else
-        :title="$options.i18n.noFilterTitle"
-        :svg-path="$options.emptySearchSvgPath"
-        data-testid="no-filter-empty-state"
-      />
-    </template>
-
-    <template #search-timeout>
-      <empty-state :search-timeout="searchTimeout" />
-    </template>
-  </issuable-list>
+      <template #search-timeout>
+        <empty-state :search-timeout="searchTimeout" />
+      </template>
+    </issuable-list>
+  </div>
 </template>

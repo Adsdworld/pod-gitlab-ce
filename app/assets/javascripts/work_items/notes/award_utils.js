@@ -44,7 +44,7 @@ export function optimisticAwardUpdate({ note, name, fullPath, workItemIid }) {
     store.updateQuery(
       {
         query: workItemNotesByIidQuery,
-        variables: { fullPath, iid: workItemIid, useWorkItemFeatures: true },
+        variables: { fullPath, iid: workItemIid },
       },
       (sourceData) => {
         const updatedNote = {
@@ -76,7 +76,6 @@ export const getNewCustomEmojiPath = ({ cache, fullPath, workItemIid }) => {
       fullPath,
       iid: workItemIid,
       pageSize: 1,
-      useWorkItemFeatures: true,
     },
   };
 

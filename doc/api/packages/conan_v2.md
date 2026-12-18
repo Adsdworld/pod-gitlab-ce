@@ -19,9 +19,6 @@ title: Conan v2 API
 
 {{< /history >}}
 
-> [!flag]
-> The availability of this feature is controlled by a feature flag. For more information, see the history.
-
 Use this API to interact with the [Conan v2 package manager](../../user/packages/conan_2_repository/_index.md).
 For Conan v1 operations, see [Conan v1 API](conan_v1.md).
 

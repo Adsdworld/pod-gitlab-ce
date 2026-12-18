@@ -96,7 +96,10 @@ module Sidebars
           setting_does_not_exist_or_is_enabled = !context.group.dependency_proxy_setting ||
             context.group.dependency_proxy_setting.enabled
 
-          return nil_menu_item(:dependency_proxy) unless can?(context.current_user, :read_dependency_proxy, context.group)
+          unless can?(context.current_user, :read_dependency_proxy, context.group)
+            return nil_menu_item(:dependency_proxy)
+          end
+
           return nil_menu_item(:dependency_proxy) unless setting_does_not_exist_or_is_enabled
 
           ::Sidebars::MenuItem.new(

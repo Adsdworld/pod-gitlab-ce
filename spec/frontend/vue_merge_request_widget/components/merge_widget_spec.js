@@ -1,5 +1,5 @@
 import Vue, { nextTick } from 'vue';
-import { GlButtonGroup, GlFormTextarea, GlSprintf } from '@gitlab/ui';
+import { GlButtonGroup, GlFormTextarea, GlLink, GlSprintf } from '@gitlab/ui';
 import VueApollo from 'vue-apollo';
 import produce from 'immer';
 import { createMockSubscription as createMockApolloSubscription } from 'mock-apollo-client';
@@ -928,6 +928,33 @@ describe('ReadyToMerge', () => {
           expect(wrapper.text()).toEqual(
             expect.stringContaining('The source branch is 9001 commits behind the target branch'),
           );
+        });
+
+        it('links to the comparison of the source and target branches', () => {
+          createComponent({
+            mr: {
+              divergedCommitsCount: 9001,
+              divergedCommitsComparePath: '/project/-/compare/feature...main',
+              targetBranchPath: '/project/-/commits/main',
+            },
+          });
+
+          const link = wrapper.findComponent(GlLink);
+
+          expect(link.attributes('href')).toBe('/project/-/compare/feature...main');
+          expect(link.text()).toBe('9001 commits behind');
+        });
+
+        it('falls back to the target branch commits when there is no compare path', () => {
+          createComponent({
+            mr: {
+              divergedCommitsCount: 9001,
+              divergedCommitsComparePath: null,
+              targetBranchPath: '/project/-/commits/main',
+            },
+          });
+
+          expect(wrapper.findComponent(GlLink).attributes('href')).toBe('/project/-/commits/main');
         });
 
         it('when the MR cannot be merged', () => {

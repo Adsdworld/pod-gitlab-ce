@@ -84,4 +84,36 @@ RSpec.describe Tooling::Danger::RouletteExperiment, feature_category: :tooling d
       expect(described_class.hidden_percent).to eq(0)
     end
   end
+
+  describe '.maintainer_pool_options' do
+    using RSpec::Parameterized::TableSyntax
+
+    where(:risk_tier, :options) do
+      nil        | { maintainer_pool: :maintainers_and_traintainers, traintainer_boost: 0 }
+      'LOW'      | { maintainer_pool: :maintainers }
+      'MEDIUM'   | { maintainer_pool: :maintainers_and_traintainers }
+      'HIGH'     | { maintainer_pool: :maintainers_and_traintainers }
+      'CRITICAL' | { maintainer_pool: :maintainers_and_traintainers }
+    end
+
+    with_them do
+      it { expect(described_class.maintainer_pool_options(risk_tier)).to eq(options) }
+    end
+  end
+
+  describe '.risk_tier' do
+    using RSpec::Parameterized::TableSyntax
+
+    where(:labels, :risk_tier) do
+      []                                              | nil
+      ['backend', 'code-risk::high']                  | nil
+      ['backend', 'gitlab-bot::risk::low']            | 'LOW'
+      ['gitlab-bot::risk::medium', 'code-risk::high'] | 'MEDIUM'
+      ['gitlab-bot::risk::high']                      | 'HIGH'
+    end
+
+    with_them do
+      it { expect(described_class.risk_tier(labels)).to eq(risk_tier) }
+    end
+  end
 end

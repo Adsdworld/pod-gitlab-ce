@@ -32,10 +32,10 @@ RSpec.describe 'Projects > Files > User browses LFS files', feature_category: :s
 
       within_testid('file-tree-table') { click_link 'lfs_object.iso' }
 
-      expect(page).to have_content 'version https://git-lfs.github.com/spec/v1'
-      expect(page).to have_content 'oid sha256:91eff75a492a3ed0dfcb544d7f31326bc4014c8551849c192fd1e48d4dd2c897'
-      expect(page).to have_content 'size 1575078'
-      expect(page).not_to have_content 'Download (1.50 MiB)'
+      expect(page).to have_text 'version https://git-lfs.github.com/spec/v1'
+      expect(page).to have_text 'oid sha256:91eff75a492a3ed0dfcb544d7f31326bc4014c8551849c192fd1e48d4dd2c897'
+      expect(page).to have_text 'size 1575078'
+      expect(page).to have_no_text 'Download (1.50 MiB)'
     end
   end
 
@@ -56,16 +56,16 @@ RSpec.describe 'Projects > Files > User browses LFS files', feature_category: :s
       within_testid('file-tree-table') { click_link('lfs') }
       within_testid('file-tree-table') { click_link('lfs_object.iso') }
 
-      expect(page).to have_content('Download (1.50 MiB)')
-      expect(page).not_to have_content('version https://git-lfs.github.com/spec/v1')
-      expect(page).not_to have_content('oid sha256:91eff75a492a3ed0dfcb544d7f31326bc4014c8551849c192fd1e48d4dd2c897')
-      expect(page).not_to have_content('size 1575078')
+      expect(page).to have_text('Download (1.50 MiB)')
+      expect(page).to have_no_text('version https://git-lfs.github.com/spec/v1')
+      expect(page).to have_no_text('oid sha256:91eff75a492a3ed0dfcb544d7f31326bc4014c8551849c192fd1e48d4dd2c897')
+      expect(page).to have_no_text('size 1575078')
 
       page.within('.content') do
-        expect(page).to have_content('History')
+        expect(page).to have_text('History')
 
-        expect(page).not_to have_content('Annotate')
-        expect(page).not_to have_content('Blame')
+        expect(page).to have_no_text('Annotate')
+        expect(page).to have_no_text('Blame')
 
         click_button 'File actions'
         expect(page).to have_button('Copy permalink')

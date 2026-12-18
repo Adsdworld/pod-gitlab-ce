@@ -48,7 +48,7 @@ describe('Import details table', () => {
       it('renders table with empty state', () => {
         createComponent({ mountFn: mount });
 
-        expect(findGlEmptyState().text()).toBe(ImportDetailsTable.i18n.emptyText);
+        expect(findGlEmptyState().text()).toBe('No import details');
       });
 
       it('does not render pagination', () => {
@@ -120,7 +120,7 @@ describe('Import details table', () => {
         await waitForPromises();
 
         expect(createAlert).toHaveBeenCalledWith({
-          message: ImportDetailsTable.i18n.fetchErrorMessage,
+          message: 'An error occurred while fetching import details.',
         });
       });
     });
@@ -166,6 +166,36 @@ describe('Import details table', () => {
           total: mockHeaders['x-total'],
           totalPages: mockHeaders['x-total-pages'],
         });
+      });
+    });
+
+    describe.each`
+      entityType   | expected
+      ${'project'} | ${'Project'}
+      ${'group'}   | ${'Group'}
+    `('when bulk_import is true and entity type is $entityType', ({ entityType, expected }) => {
+      beforeEach(async () => {
+        gon.api_version = 'v4';
+
+        mock
+          .onGet('/api/v4/bulk_imports/144/entities/68/failures')
+          .reply(HTTP_STATUS_OK, [{ relation: 'self' }], mockHeaders);
+
+        createComponent({
+          mountFn: mount,
+          props: {
+            bulkImport: true,
+            id: '144',
+            entityId: '68',
+            entityType,
+            fields: [{ key: 'relation', label: 'Type' }],
+          },
+        });
+        await waitForPromises();
+      });
+
+      it(`labels the entity attributes as ${expected}`, () => {
+        expect(findGlTableRows().at(0).text()).toBe(expected);
       });
     });
   });

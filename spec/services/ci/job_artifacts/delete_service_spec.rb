@@ -25,6 +25,19 @@ RSpec.describe Ci::JobArtifacts::DeleteService, feature_category: :job_artifacts
       expect { service.execute }.not_to change { build.has_trace? }.from(true)
     end
 
+    context 'with a current user' do
+      let_it_be(:user) { create(:user) }
+
+      subject(:service) { described_class.new(build, current_user: user) }
+
+      it 'passes the user to DestroyBatchService so the deletion is audited' do
+        expect(Ci::JobArtifacts::DestroyBatchService)
+          .to receive(:new).with(anything, current_user: user).and_call_original
+
+        service.execute
+      end
+    end
+
     context 'when project is undergoing stats refresh' do
       before do
         allow(build.project).to receive(:refreshing_build_artifacts_size?).and_return(true)

@@ -30,6 +30,7 @@ RSpec.describe DesignManagement::DeleteDesignsService, feature_category: :design
 
   shared_examples 'a top-level error' do
     let(:expected_error) { StandardError }
+
     it 'raises an en expected error', :aggregate_failures do
       expect { run_service }.to raise_error(expected_error)
     end

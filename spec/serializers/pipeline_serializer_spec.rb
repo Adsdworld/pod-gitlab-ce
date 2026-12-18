@@ -171,7 +171,7 @@ RSpec.describe PipelineSerializer, feature_category: :continuous_integration do
 
           it 'verifies number of queries', :request_store do
             recorded = ActiveRecord::QueryRecorder.new { subject }
-            # +4: resolve_project_access_from_memberships looks up memberships and shares (!263759).
+            # +4: resolving project access looks up memberships and shares (!263759).
             expected_queries = Gitlab.ee? ? 37 : 35
 
             expect(recorded.count).to be_within(3).of(expected_queries)
@@ -196,7 +196,7 @@ RSpec.describe PipelineSerializer, feature_category: :continuous_integration do
             # pipeline. With the same ref this check is cached but if refs are
             # different then there is an extra query per ref
             # https://gitlab.com/gitlab-org/gitlab-foss/issues/46368
-            # +4: resolve_project_access_from_memberships looks up memberships and shares (!263759).
+            # +4: resolving project access looks up memberships and shares (!263759).
             expected_queries = Gitlab.ee? ? 40 : 38
 
             expect(recorded.count).to be_within(3).of(expected_queries)

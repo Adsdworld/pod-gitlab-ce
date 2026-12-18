@@ -199,7 +199,8 @@ module API
         detail 'Lists all users on the instance. This endpoint supports keyset pagination. By default, offset ' \
           'pagination is limited to 50,000 results. Use keyset pagination to retrieve more. Only administrators ' \
           'and auditors can use the `created_after`, `created_before`, `two_factor`, and `without_projects` ' \
-          'parameters. For other users, these parameters are ignored.'
+          'parameters. For other users, these parameters are ignored. The response does not include the ' \
+          '`current_sign_in_ip` and `last_sign_in_ip` fields. To get them, use `GET /users/:id`.'
         success Entities::UserBasic
         is_array true
         tags ['users']
@@ -327,7 +328,7 @@ module API
       desc 'Follow a user' do
         detail 'Follows a specified user account.'
         tags ['users']
-        success Entities::User
+        success Entities::UserBasic
       end
       params do
         requires :id, type: Integer, desc: 'ID of the user.'
@@ -351,7 +352,7 @@ module API
       desc 'Unfollow a user' do
         detail 'Unfollows a specified user account.'
         tags ['users']
-        success Entities::User
+        success Entities::UserBasic
       end
       params do
         requires :id, type: Integer, desc: 'ID of the user.'
@@ -925,12 +926,11 @@ module API
         requires :id, type: Integer, desc: 'ID of the user.'
         optional :hard_delete, type: Boolean, desc: 'If `true`, contributions that would usually be [moved to a ghost user](https://docs.gitlab.com/user/profile/account/delete_account/#associated-records) are deleted instead, along with groups owned solely by this user.'
       end
-      # rubocop: disable CodeReuse/ActiveRecord
       route_setting :authorization, permissions: :delete_user, boundary_type: :instance, assignable_when: [:admin]
       delete ":id", feature_category: :user_profile do
-        authenticated_as_admin!
+        authorize! :delete_user
 
-        user = User.find_by(id: params[:id])
+        user = User.find_by_id(params[:id])
         not_found!('User') unless user
 
         unless user.can_be_removed? || params[:hard_delete]
@@ -941,7 +941,6 @@ module API
           user.delete_async(deleted_by: current_user, params: params)
         end
       end
-      # rubocop: enable CodeReuse/ActiveRecord
 
       desc 'Reactivate a user' do
         detail 'Reactivates a specified user account that was previously deactivated. Administrators only.'
@@ -1266,7 +1265,7 @@ module API
           params do
             requires :name, type: String, desc: 'Name of the impersonation token.'
             optional :description, type: String, desc: 'Description of the impersonation token. Limited to 255 characters.'
-            optional :expires_at, type: Date, desc: 'Date when the impersonation token expires. If omitted, the token does not expire, which is accepted only when [token expiry is not enforced](https://docs.gitlab.com/user/profile/personal_access_tokens/#access-token-expiration).'
+            optional :expires_at, type: Date, desc: 'Date when the impersonation token expires. If omitted and the token requires an expiration date, defaults to the [maximum allowable lifetime limit](https://docs.gitlab.com/user/profile/personal_access_tokens/#access-token-expiration). If not required, the token does not expire.'
             optional :scopes, type: Array[String], coerce_with: ::API::Validations::Types::CommaSeparatedToArray.coerce, desc: 'Array of approved scopes. For a list of possible values, see [access token scopes](https://docs.gitlab.com/security/tokens/access_token_scopes/). Required if `granular_scopes` is not provided.'
             use :granular_scope_params
             mutually_exclusive :scopes, :granular_scopes
@@ -1292,13 +1291,24 @@ module API
                 render_api_error!(response.message, response.reason || :unprocessable_entity)
               end
             else
-              impersonation_token = finder.build(declared_params(include_missing: false))
-              impersonation_token.organization = Current.organization
+              token_params = declared_params(include_missing: false)
+                .merge(impersonation: true, creation_source: PersonalAccessToken::CREATION_SOURCE_API)
 
-              if impersonation_token.save
+              response = ::PersonalAccessTokens::CreateService.new(
+                current_user: current_user,
+                target_user: find_user_by_id(params),
+                organization_id: Current.organization.id,
+                params: token_params
+              ).execute
+
+              impersonation_token = response.payload[:personal_access_token]
+
+              if response.success?
                 present impersonation_token, with: Entities::ImpersonationTokenWithToken
-              else
+              elsif impersonation_token
                 render_validation_error!(impersonation_token)
+              else
+                render_api_error!(response.message, response.reason || :unprocessable_entity)
               end
             end
           end
@@ -1721,14 +1731,14 @@ module API
 
       desc 'Update your user preferences' do
         success Entities::UserPreferences
-        detail 'Updates your user preferences.'
+        detail 'Updates your user preferences. At least one attribute is required.'
         tags ['users']
       end
       params do
         optional :view_diffs_file_by_file, type: Boolean, desc: 'If `true`, the user sees only one file diff per page.'
         optional :show_whitespace_in_diffs, type: Boolean, desc: 'If `true`, the user sees whitespace changes in diffs.'
         optional :pass_user_identities_to_ci_jwt, type: Boolean, desc: "If `true`, passes the user's external identities to CI jobs as part of a JSON web token. This attribute does not contain enough information to identify or authorize the user in an external system. It is internal to GitLab and must not be passed to third-party services. For more information, see [Token Payload](https://docs.gitlab.com/ci/secrets/id_token_authentication/#token-payload)."
-        optional :policy_advanced_editor, type: Boolean, desc: 'If `true`, enables the advanced editor.'
+        optional :policy_advanced_editor, type: Boolean, desc: 'If `true`, enables the advanced policy editor.'
         optional :emoji_skin_tone, type: String, values: UserPreference.emoji_skin_tones.keys,
           desc: 'Default skin tone for emoji that have skin tone variants. One of `default`, `light`, `medium_light`, `medium`, `medium_dark`, or `dark`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/633107) in GitLab 19.6.'
         optional :mobile_push_working_hours_enabled, type: Boolean,
@@ -1923,8 +1933,8 @@ module API
       desc 'Upload an avatar' do
         success Entities::Avatar
         detail 'Uploads an avatar for the currently authenticated user. The file must be 200 KB or smaller. The ' \
-          'ideal image size is 192 x 192 pixels. Supported file types are `.bmp`, `.gif`, `.ico`, `.jpeg`, `.jpg`, ' \
-          '`.png`, `.tiff`, and `.webp`. This feature was introduced in GitLab 17.0.'
+          'ideal image size is 192 x 192 pixels. Supported file types are `.avif`, `.bmp`, `.gif`, `.ico`, `.jpeg`, ' \
+          '`.jpg`, `.png`, `.tiff`, and `.webp`. This feature was introduced in GitLab 17.0.'
         tags ['avatars']
       end
       params do

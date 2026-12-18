@@ -397,11 +397,9 @@ namespace :gitlab do
     # wish to setup the geo database before the other databases have been setup,
     # and partition management attempts to connect to the main database.
     each_database(databases) do |database_name|
-      # simplecov:disable
       Rake::Task["db:schema:load:#{database_name}"].enhance do
         Rake::Task["gitlab:db:create_dynamic_partitions:#{database_name}"].invoke
       end
-      # simplecov:enable
     end
 
     # During testing, db:test:load_schema restores the database schema from scratch
@@ -580,7 +578,7 @@ namespace :gitlab do
     namespace :migration_testing do
       # Not possible to import Gitlab::Database::DATABASE_NAMES here
       # Specs verify that a task exists for each entry in that array.
-      all_databases = %i[main ci sec]
+      all_databases = %i[main ci sec pm]
 
       namespace :up do
         all_databases.each do |db|
@@ -851,7 +849,7 @@ namespace :gitlab do
 
         classes = {}
 
-        Gitlab::Database.database_base_models.each do |_, model_class|
+        Gitlab::Database.database_base_models.each_value do |model_class|
           tables = filter_openbao_tables(model_class.connection.tables)
 
           views = model_class.connection.views

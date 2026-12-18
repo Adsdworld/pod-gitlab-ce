@@ -137,7 +137,6 @@ export default {
         return {
           fullPath: this.workItemFullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       update(data) {
@@ -244,7 +243,6 @@ export default {
                 contactIds: newSelectedItemIds,
               },
             },
-            useWorkItemFeatures: true,
           },
         });
 

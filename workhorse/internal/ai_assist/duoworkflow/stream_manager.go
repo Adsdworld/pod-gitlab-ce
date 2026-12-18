@@ -5,10 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"runtime/debug"
 	"strings"
 	"sync"
+	"time"
 
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/api"
+	"gitlab.com/gitlab-org/gitlab/workhorse/internal/log"
 
 	pb "gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/clients/gopb/contract"
 
@@ -17,6 +20,12 @@ import (
 )
 
 var errUsageQuotaExceededError = errors.New("usage quota exceeded")
+
+// cloudServiceTrackingTimeout bounds one exchange with the cloud service. The
+// run still ends when tracking fails, so no LLM call goes unbilled.
+const cloudServiceTrackingTimeout = 30 * time.Second
+
+var errCloudServiceTrackingTimedOut = errors.New("cloud service tracking timed out")
 
 // errStreamUnavailable is returned by Recv when DWS closes the gRPC stream
 // with an Unavailable status code. This typically happens after DWS processes
@@ -72,6 +81,13 @@ type streamManager struct {
 	// that follows it, so concurrent actions don't take each other's
 	// acknowledgments.
 	cloudServiceMu sync.Mutex
+
+	// cloudServiceErr is set once an exchange times out. Its receive may still
+	// be pending, so the stream is not used again.
+	cloudServiceErr error
+
+	// cloudServiceTimeout overrides cloudServiceTrackingTimeout in tests.
+	cloudServiceTimeout time.Duration
 
 	// teardownReason reports what workhorse recorded as the cause for the
 	// stream ending. runner wires this to its own tracker; it is nil where
@@ -163,7 +179,7 @@ func (sm *streamManager) Close() error {
 }
 
 // HandleCloudServiceTracking sends tracking data to cloud service for self-hosted deployments
-func (sm *streamManager) HandleCloudServiceTracking(_ context.Context, action *pb.Action) error {
+func (sm *streamManager) HandleCloudServiceTracking(ctx context.Context, action *pb.Action) error {
 	if sm.cloudServiceStream == nil {
 		return fmt.Errorf("cloud service stream not initialized")
 	}
@@ -178,7 +194,7 @@ func (sm *streamManager) HandleCloudServiceTracking(_ context.Context, action *p
 		SourceType:           trackAction.SourceType,
 	}
 
-	if err := sm.trackOnCloudService(clientEvent); err != nil {
+	if err := sm.trackOnCloudService(ctx, clientEvent); err != nil {
 		return err
 	}
 
@@ -200,10 +216,52 @@ func (sm *streamManager) HandleCloudServiceTracking(_ context.Context, action *p
 	return nil
 }
 
-func (sm *streamManager) trackOnCloudService(event *pb.TrackSelfHostedClientEvent) error {
+func (sm *streamManager) trackOnCloudService(ctx context.Context, event *pb.TrackSelfHostedClientEvent) error {
 	sm.cloudServiceMu.Lock()
 	defer sm.cloudServiceMu.Unlock()
 
+	if sm.cloudServiceErr != nil {
+		return sm.cloudServiceErr
+	}
+
+	// Send and Recv take no context, so the wait happens here. A pending
+	// exchange ends when the session context cancels the stream.
+	done := make(chan error, 1)
+	go func() {
+		// Outside the dispatch goroutine recoverAction no longer covers a panic.
+		defer func() {
+			if p := recover(); p != nil {
+				sm.session.logger().WithFields(log.Fields{
+					"panic": fmt.Sprint(p),
+					"stack": string(debug.Stack()),
+				}).Error("streamManager: recovered from a panic in cloud service tracking")
+				done <- fmt.Errorf("cloud service tracking panicked: %v", p)
+			}
+		}()
+
+		done <- sm.exchangeWithCloudService(event)
+	}()
+
+	timeout := sm.cloudServiceTimeout
+	if timeout == 0 {
+		timeout = cloudServiceTrackingTimeout
+	}
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		sm.cloudServiceErr = fmt.Errorf("cloud service tracking canceled: %w", ctx.Err())
+	case <-timer.C:
+		sm.cloudServiceErr = fmt.Errorf("%w after %s", errCloudServiceTrackingTimedOut, timeout)
+	}
+
+	return sm.cloudServiceErr
+}
+
+func (sm *streamManager) exchangeWithCloudService(event *pb.TrackSelfHostedClientEvent) error {
 	if err := sm.cloudServiceStream.Send(event); err != nil {
 		return fmt.Errorf("failed to send to cloud service: %v", err)
 	}

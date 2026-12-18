@@ -8,7 +8,7 @@ title: GitLab Duo CLI (`duo`)
 
 {{< details >}}
 
-- Tier: Premium, Ultimate
+- Tier: [Free](../../subscriptions/gitlab_credits.md#for-the-free-tier), Premium, Ultimate
 - Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
 
 {{< /details >}}
@@ -91,11 +91,11 @@ Prerequisites:
 
 - You must be an administrator.
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **GitLab Duo**.
-1. Select **Change configuration**.
-1. Under **GitLab Duo CLI**, select or clear the **Turn on GitLab Duo CLI access** checkbox.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="GitLab Duo" >}}.
+1. Select {{< ui text="AiPowered|Change configuration" >}}.
+1. Under {{< ui text="AiPowered|GitLab Duo CLI" >}}, select or clear the {{< ui text="AiPowered|Turn on GitLab Duo CLI access" >}} checkbox.
+1. Select {{< ui text="Save changes" >}}.
 
 To enforce GitLab Duo CLI settings on users' machines, see [managed settings file](settings.md#managed-settings-file).
 
@@ -149,5 +149,6 @@ For information on contributing to the GitLab Duo CLI, see the
 
 - [GitLab Duo CLI complete reference](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/blob/main/packages/cli/app/docs/cli-reference.md)
 - [Security considerations for editor extensions](../../editor_extensions/security_considerations.md)
+- [Local sandbox](../../editor_extensions/local_sandbox.md)
 - [GitLab CLI](https://docs.gitlab.com/cli/)
 - [Customize GitLab Duo Agent Platform](../duo_agent_platform/customize/_index.md)

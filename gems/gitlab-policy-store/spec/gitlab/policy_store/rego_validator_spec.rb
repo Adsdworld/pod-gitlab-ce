@@ -6,9 +6,86 @@ require "timeout"
 RSpec.describe Gitlab::PolicyStore::RegoValidator do
   let(:engine) { Gitlab::Glaz.govern_policy_engine }
 
+  describe ".check!" do
+    it "returns the details the engine could not read alongside the details it could" do
+      allow(engine).to receive(:validate).and_return(
+        {
+          valid: true, errors: [], violation_details: [{ path: "a" }],
+          detail_issues: [
+            { message: "details `expected` is computed", location: "3:7", path: "a" },
+            { message: "details `path` is computed", location: " 4:1 ", path: "" }
+          ]
+        }
+      )
+
+      expect(described_class.check!(:policy_rego, "x")).to have_attributes(
+        violation_details: [{ path: "a" }],
+        detail_issues: [
+          { message: "details `expected` is computed", location: "3:7", path: "a" },
+          { message: "details `path` is computed", location: "4:1", path: nil }
+        ]
+      )
+    end
+
+    it "returns no issues from an engine that reports none" do
+      allow(engine).to receive(:validate).and_return({ valid: true, errors: [], violation_details: [] })
+
+      expect(described_class.check!(:policy_rego, "x").detail_issues).to eq([])
+    end
+  end
+
   describe ".validate!" do
-    it "returns true for a program the engine parses" do
-      expect(described_class.validate!(:policy_rego, "package governance\n\nallow := true\n")).to be(true)
+    def program_with_details(details)
+      "package governance\n\nviolation contains {\"msg\": \"m\", \"details\": #{details}} if input.a\n"
+    end
+
+    it "returns no violation details for a program that reports none" do
+      expect(described_class.validate!(:policy_rego, "package governance\n\nallow := true\n")).to eq([])
+    end
+
+    it "returns the violation details the program reports" do
+      program = program_with_details('{"path": "project.archived", "expected": true}')
+
+      expect(described_class.validate!(:policy_rego, program)).to eq([{ path: "project.archived", expected: true }])
+    end
+
+    it "leaves out expected for a detail that names no value" do
+      program = program_with_details('{"path": "project.archived"}')
+
+      expect(described_class.validate!(:policy_rego, program)).to eq([{ path: "project.archived" }])
+    end
+
+    it "drops detail keys other than path and expected" do
+      allow(engine).to receive(:validate)
+        .and_return({ valid: true, errors: [], violation_details: [{ path: "a", expected: 1, operator: "eq" }] })
+
+      expect(described_class.validate!(:policy_rego, "x")).to eq([{ path: "a", expected: 1 }])
+    end
+
+    it "drops a null expected, which names no value" do
+      allow(engine).to receive(:validate)
+        .and_return({ valid: true, errors: [], violation_details: [{ path: "a", expected: nil }] })
+
+      expect(described_class.validate!(:policy_rego, "x")).to eq([{ path: "a" }])
+    end
+
+    context "with a trigger" do
+      let(:trigger) { "project.before_settings_update" }
+      let(:program) { program_with_details('{"path": "project.archived", "expected": "yes"}') }
+
+      it "raises ValidationError for a detail that does not fit the trigger's schema" do
+        expect { described_class.validate!("rules[0]", program, trigger: trigger) }
+          .to raise_error(Gitlab::PolicyStore::ValidationError, /\Arules\[0\] is invalid: .*project\.archived.*boolean/)
+      end
+
+      it "raises EngineError when the merged module does not fit the trigger's schema" do
+        expect { described_class.validate!(described_class::MERGED_PROGRAM_FIELD, program, trigger: trigger) }
+          .to raise_error(Gitlab::PolicyStore::EngineError)
+      end
+
+      it "accepts the same detail without a trigger" do
+        expect(described_class.validate!("rules[0]", program)).to eq([{ path: "project.archived", expected: "yes" }])
+      end
     end
 
     it "raises ValidationError naming the field, the message, and the location" do
@@ -118,6 +195,44 @@ RSpec.describe Gitlab::PolicyStore::RegoValidator do
 
       expect { described_class.validate!(:policy_rego, "x") }
         .to raise_error(Gitlab::PolicyStore::EngineError, "policy_rego could not be validated")
+    end
+  end
+
+  describe ".unsupported_regexes" do
+    it "maps the patterns the engine cannot compile to why, in order" do
+      expect(described_class.unsupported_regexes(["\\C", "npm\\s+publish", "\\w{5}", "\\Q.env\\E"]))
+        .to eq({ "\\C" => :unsupported, "\\w{5}" => :too_large, "\\Q.env\\E" => :unsupported })
+    end
+
+    it "returns nothing when every pattern compiles" do
+      expect(described_class.unsupported_regexes(["(?i)^drop_", "\\.env$", "[A-Za-z0-9_]{5}"])).to eq({})
+    end
+
+    # GLAZ reads these classes as Unicode, which puts their compiled form over the engine's 100 KB cap.
+    ["\\w{5}", "\\pL{20}", "\\w+@\\w+\\.\\w+"].each do |pattern|
+      it "reports #{pattern} as over the engine's size limit" do
+        expect(described_class.unsupported_regexes([pattern])).to eq({ pattern => :too_large })
+      end
+    end
+
+    [
+      { result: nil, error: "evaluation error" },
+      { result: [], error: nil },
+      nil
+    ].each do |response|
+      it "raises EngineError when the engine answers #{response.inspect}" do
+        allow(engine).to receive(:debug_evaluate).and_return(response)
+
+        expect { described_class.unsupported_regexes(["a"]) }
+          .to raise_error(Gitlab::PolicyStore::EngineError, "patterns could not be validated")
+      end
+    end
+
+    it "raises EngineError when the engine faults" do
+      allow(engine).to receive(:debug_evaluate).and_raise(RuntimeError, "boom")
+
+      expect { described_class.unsupported_regexes(["a"]) }
+        .to raise_error(Gitlab::PolicyStore::EngineError, "patterns could not be validated")
     end
   end
 end

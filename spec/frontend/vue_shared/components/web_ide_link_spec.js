@@ -242,10 +242,14 @@ describe('vue_shared/components/web_ide_link', () => {
     });
 
     describe('when an action is clicked', () => {
-      it('tracks event', () => {
+      beforeEach(() => {
         expectedActions.forEach((action, index) => {
           findDisclosureDropdownItems().at(index).vm.$emit('action');
+        });
+      });
 
+      it('tracks event', () => {
+        expectedActions.forEach((action) => {
           expect(trackingSpy).toHaveBeenCalledWith(undefined, action.tracking.action, {
             label: action.tracking.label,
           });
@@ -293,13 +297,19 @@ describe('vue_shared/components/web_ide_link', () => {
       );
     });
 
-    it('when web ide button is clicked it opens in a new tab', async () => {
+    describe('when the web ide button is clicked', () => {
       const transformation = 'foo';
-      appendLineRangeHashToUrl.mockReturnValueOnce(transformation);
-      findDisclosureDropdownItems().at(1).props().item.handle();
-      await nextTick();
-      expect(appendLineRangeHashToUrl).toHaveBeenCalledWith(TEST_WEB_IDE_URL);
-      expect(visitUrl).toHaveBeenCalledWith(transformation, true);
+
+      beforeEach(async () => {
+        appendLineRangeHashToUrl.mockReturnValueOnce(transformation);
+        findDisclosureDropdownItems().at(1).props().item.handle();
+        await nextTick();
+      });
+
+      it('opens the Web IDE URL in a new tab', () => {
+        expect(appendLineRangeHashToUrl).toHaveBeenCalledWith(TEST_WEB_IDE_URL);
+        expect(visitUrl).toHaveBeenCalledWith(transformation, true);
+      });
     });
   });
 
@@ -318,10 +328,18 @@ describe('vue_shared/components/web_ide_link', () => {
       });
     });
 
-    it('visits Ona URL when ona option is clicked', async () => {
+    it('does not visit the Ona URL before the ona option is clicked', () => {
       expect(visitUrl).not.toHaveBeenCalled();
-      await wrapper.findByTestId('gitpod-menu-item').find('button').trigger('click');
-      expect(visitUrl).toHaveBeenCalledWith(GITPOD_URL, true);
+    });
+
+    describe('when ona option is clicked', () => {
+      beforeEach(async () => {
+        await wrapper.findByTestId('gitpod-menu-item').find('button').trigger('click');
+      });
+
+      it('visits Ona URL', () => {
+        expect(visitUrl).toHaveBeenCalledWith(GITPOD_URL, true);
+      });
     });
   });
 
@@ -350,19 +368,23 @@ describe('vue_shared/components/web_ide_link', () => {
       },
     ];
 
-    it.each(testActions)(
-      'emits the correct event when an action handler is called',
+    describe.each(testActions)(
+      'when the action handler is called for the $expectedEventPayload action',
       ({ props, expectedEventPayload }) => {
-        createComponent({
-          ...props,
-          needsToFork: true,
-          needsToForkWithWebIde: true,
-          disableForkModal: true,
+        beforeEach(() => {
+          createComponent({
+            ...props,
+            needsToFork: true,
+            needsToForkWithWebIde: true,
+            disableForkModal: true,
+          });
+
+          findDisclosureDropdownItems().at(0).props().item.handle();
         });
 
-        findDisclosureDropdownItems().at(0).props().item.handle();
-
-        expect(wrapper.emitted('edit')).toEqual([[expectedEventPayload]]);
+        it('emits the edit event with the action payload', () => {
+          expect(wrapper.emitted('edit')).toEqual([[expectedEventPayload]]);
+        });
       },
     );
 
@@ -377,23 +399,30 @@ describe('vue_shared/components/web_ide_link', () => {
       });
     });
 
-    it.each(testActions)('opens the modal when the button is clicked', async ({ props }) => {
-      createComponent(
-        { ...props, needsToFork: true, needsToForkWithWebIde: true },
-        { mountFn: mountExtended },
-      );
+    describe.each(testActions)(
+      'when the button is clicked for the $expectedEventPayload action',
+      ({ props }) => {
+        beforeEach(async () => {
+          createComponent(
+            { ...props, needsToFork: true, needsToForkWithWebIde: true },
+            { mountFn: mountExtended },
+          );
 
-      findDisclosureDropdownItems().at(0).props().item.handle();
+          findDisclosureDropdownItems().at(0).props().item.handle();
 
-      await nextTick();
-      await wrapper.findByRole('button', { name: /Web IDE|Edit/im }).trigger('click');
+          await nextTick();
+          await wrapper.findByRole('button', { name: /Web IDE|Edit/im }).trigger('click');
+        });
 
-      expect(findForkConfirmModal().props()).toEqual({
-        visible: true,
-        forkPath,
-        modalId: props.forkModalId,
-      });
-    });
+        it('opens the fork confirmation modal', () => {
+          expect(findForkConfirmModal().props()).toEqual({
+            visible: true,
+            forkPath,
+            modalId: props.forkModalId,
+          });
+        });
+      },
+    );
   });
 
   describe('disabled state', () => {

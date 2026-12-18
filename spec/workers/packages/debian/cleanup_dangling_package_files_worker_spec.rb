@@ -14,7 +14,7 @@ RSpec.describe Packages::Debian::CleanupDanglingPackageFilesWorker, feature_cate
     let_it_be_with_reload(:incoming) { create(:debian_incoming, project: distribution.project) }
     let_it_be(:package) { create(:debian_package, project: distribution.project) }
 
-    subject { described_class.new.perform }
+    subject(:perform_worker) { described_class.new.perform }
 
     context 'when debian_packages flag is disabled' do
       before do
@@ -24,7 +24,7 @@ RSpec.describe Packages::Debian::CleanupDanglingPackageFilesWorker, feature_cate
       it 'does nothing' do
         expect(::Packages::MarkPackageFilesForDestructionService).not_to receive(:new)
 
-        subject
+        perform_worker
       end
     end
 
@@ -37,7 +37,7 @@ RSpec.describe Packages::Debian::CleanupDanglingPackageFilesWorker, feature_cate
             .and_return(ServiceResponse.success)
         end
 
-        subject
+        perform_worker
       end
     end
 
@@ -50,7 +50,7 @@ RSpec.describe Packages::Debian::CleanupDanglingPackageFilesWorker, feature_cate
             .and_return(ServiceResponse.error(message: 'Custom error'))
         end
 
-        subject
+        perform_worker
       end
     end
 
@@ -64,7 +64,7 @@ RSpec.describe Packages::Debian::CleanupDanglingPackageFilesWorker, feature_cate
             .and_raise(ArgumentError, 'foobar')
         end
 
-        subject
+        perform_worker
       end
     end
 
@@ -79,7 +79,7 @@ RSpec.describe Packages::Debian::CleanupDanglingPackageFilesWorker, feature_cate
           expect(Gitlab::ErrorTracking).not_to receive(:log_exception)
 
           # Using subject inside this block will process the job multiple times
-          expect { subject }
+          expect { perform_idempotent_work }
             .to not_change { ::Packages::PackageFile.for_projects(distribution.project).count }
             .and change { ::Packages::PackageFile.for_projects(distribution.project).pending_destruction.count }
               .from(0).to(1)

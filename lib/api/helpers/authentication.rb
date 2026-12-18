@@ -45,7 +45,7 @@ module API
           # to handle it appropriately.
           def access_token_from_namespace_inheritable
             token = token_from_namespace_inheritable
-            return token if token.is_a?(OauthAccessToken)
+            return token if token.is_a?(OauthAccessToken) || token.is_a?(::Authn::Tokens::IamOauthToken)
             return unless token.is_a?(PersonalAccessToken)
 
             ::PersonalAccessTokens::LastUsedService.new(token).execute

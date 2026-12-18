@@ -15,4 +15,23 @@ RSpec.describe 'GroupMemberBulkUpdate', feature_category: :groups_and_projects d
   let_it_be(:response_member_field) { 'groupMembers' }
 
   it_behaves_like 'members bulk update mutation'
+
+  context 'when the user cannot update group members' do
+    let_it_be(:current_user) { create(:user, owner_of: group) }
+    let_it_be(:member) { create(:group_member, group: group) }
+
+    let(:mutation) do
+      graphql_mutation(mutation_name, {
+        source_id_key => group.to_global_id.to_s,
+        'user_ids' => [member.user.to_global_id.to_s],
+        'access_level' => 'GUEST'
+      })
+    end
+
+    before do
+      stub_ability(current_user, group, update_group_member: false)
+    end
+
+    it_behaves_like 'a mutation that returns a top-level access error'
+  end
 end

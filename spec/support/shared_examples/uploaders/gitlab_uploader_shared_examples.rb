@@ -5,7 +5,7 @@ RSpec.shared_examples "matches the method pattern" do |method|
   let(:args) { nil }
   let(:pattern) { patterns[method] }
 
-  it do
+  it 'matches the pattern' do
     skip "No pattern provided, skipping." unless pattern
 
     expect(target.method(method).call(*args)).to match(pattern)

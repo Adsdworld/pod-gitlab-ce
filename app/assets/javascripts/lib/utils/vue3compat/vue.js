@@ -43,17 +43,6 @@ class GitLabPatchedVue extends VueCompatOriginal {
     super(config, ...rest);
     if (originalEl) {
       const fragment = new DocumentFragment();
-
-      // Mark Vue 3 apps in production
-      for (const node of config.el.childNodes) {
-        if (node.nodeType === Node.ELEMENT_NODE) {
-          // Can be located with `document.querySelectorAll('[data-gitlab-vue3-app]')`.
-          // Specs use this attribute to verify that a page really mounted under
-          // Vue 3, so keep it stable while the migration is ongoing.
-          node.dataset.gitlabVue3App = appName || '';
-        }
-      }
-
       fragment.replaceChildren(...config.el.childNodes);
       originalEl.replaceWith(fragment);
     }

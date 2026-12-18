@@ -46,16 +46,16 @@ module Gitlab
           end
 
           def children(indexes)
-            indexes.select(&:attachment).each_with_object({}) do |index, map| # rubocop:disable Rails/IndexBy -- This gem does not depend on ActiveSupport.
-              map[index.attachment] = index
+            indexes.select(&:attachment).to_h do |index|
+              [index.attachment, index]
             end
           end
 
           def leftovers(indexes, other_children)
             unpaired = indexes.reject { |index| index.attachment && other_children.key?(index.attachment) }
 
-            unpaired.each_with_object({}) do |index, map| # rubocop:disable Rails/IndexBy -- This gem does not depend on ActiveSupport.
-              map[key(index)] = index
+            unpaired.to_h do |index|
+              [key(index), index]
             end
           end
         end

@@ -26,8 +26,26 @@ RSpec.describe Support::PerTestCoverageFormatter, feature_category: :tooling do 
     allow(File).to receive(:open).and_return(ndjson_file)
   end
 
+  describe '#example_group_started' do
+    def group_notification(top_level:)
+      double(group: double(top_level?: top_level))
+    end
+
+    it 'discards coverage from loading spec files before a top-level group' do
+      expect(Coverage).to receive(:result).with(stop: false, clear: true)
+
+      formatter.example_group_started(group_notification(top_level: true))
+    end
+
+    it 'keeps coverage for a nested group so the parent setup is not lost' do
+      expect(Coverage).not_to receive(:result)
+
+      formatter.example_group_started(group_notification(top_level: false))
+    end
+  end
+
   describe '#example_started' do
-    it 'discards coverage accumulated before the example (e.g. mid-run spec loads)' do
+    it 'takes the coverage accumulated before the example' do
       expect(Coverage).to receive(:result).with(stop: false, clear: true)
 
       formatter.example_started(notification_for('./spec/models/user_spec.rb[1:1]'))
@@ -57,6 +75,19 @@ RSpec.describe Support::PerTestCoverageFormatter, feature_category: :tooling do 
         "#{Gitlab::Json.generate(id: './spec/models/user_spec.rb[1:1]',
           files: { 'app/models/user.rb' => [1, nil, 2, 0] })}\n"
       )
+    end
+
+    it 'includes setup coverage taken when the example started (let_it_be, before_all)' do
+      allow(Coverage).to receive(:result).with(stop: false, clear: true).and_return(
+        { "#{project_dir}/spec/factories/ci/builds.rb" => [1, nil], "#{project_dir}/app/foo.rb" => [1, 0] },
+        { "#{project_dir}/app/foo.rb" => [0, 2] }
+      )
+
+      formatter.example_started(notification_for('id1'))
+      formatter.example_finished(notification_for('id1'))
+
+      record = Gitlab::Json.safe_parse(ndjson_file.string)
+      expect(record['files']).to eq('spec/factories/ci/builds.rb' => [1, nil], 'app/foo.rb' => [1, 2])
     end
 
     it 'writes one line per example when called multiple times' do

@@ -11,18 +11,36 @@ module Namespaces
     queue_namespace :update_namespace_statistics
     feature_category :source_code_management
     idempotent!
+    deduplicate :until_executing, including_scheduled: true
+
+    ROOT_DELAY = 1.minute
+
+    # @note The delay keeps the dedup key alive, so jobs for one root namespace merge.
+    def self.schedule_for(namespace)
+      return unless namespace
+
+      root_id = namespace.traversal_ids.first || namespace.id
+      # Only groups have children, so a root that is not the namespace itself is a group.
+      root_actor = root_id == namespace.id ? namespace : Group.actor_from_id(root_id)
+
+      if Feature.enabled?(:schedule_namespace_aggregation_by_root, root_actor)
+        perform_in(ROOT_DELAY, root_id)
+      else
+        perform_async(namespace.id)
+      end
+    end
 
     def perform(namespace_id)
       return unless aggregation_schedules_table_exists?
 
-      namespace = Namespace.find(namespace_id)
+      namespace = Namespace.find_by_id(namespace_id)
+      return unless namespace
+
       root_ancestor = namespace.root_ancestor
 
       return if root_ancestor.aggregation_scheduled?
 
-      Namespace::AggregationSchedule.safe_find_or_create_by!(namespace_id: root_ancestor.id)
-    rescue ActiveRecord::RecordNotFound => ex
-      Gitlab::ErrorTracking.track_exception(ex, namespace_id: namespace_id)
+      Namespace::AggregationSchedule.safe_find_or_create_by(namespace_id: root_ancestor.id)
     end
 
     private

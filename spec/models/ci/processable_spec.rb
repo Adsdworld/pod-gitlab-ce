@@ -9,10 +9,28 @@ RSpec.describe Ci::Processable, feature_category: :continuous_integration do
   describe 'associations' do
     it { is_expected.to have_one(:trigger).through(:pipeline) }
     it { is_expected.to have_one(:job_environment).class_name('Environments::Job').inverse_of(:job) }
-    it { is_expected.to have_one(:job_definition_instance) }
+
+    it 'has one job source through composite keys' do
+      is_expected.to have_one(:job_source).class_name('Ci::BuildSource').inverse_of(:job)
+        .with_query_constraints([:build_id, :partition_id]).with_primary_key([:id, :partition_id])
+    end
+
+    it 'has one job definition instance through composite keys' do
+      is_expected.to have_one(:job_definition_instance).class_name('Ci::JobDefinitionInstance').inverse_of(:job)
+        .with_query_constraints([:job_id, :partition_id]).with_primary_key([:id, :partition_id])
+    end
+
     it { is_expected.to have_one(:job_definition).through(:job_definition_instance) }
-    it { is_expected.to have_many(:job_messages).class_name('Ci::JobMessage').inverse_of(:job) }
-    it { is_expected.to have_many(:error_job_messages).class_name('Ci::JobMessage').inverse_of(:job) }
+
+    it 'has many job messages through composite keys' do
+      is_expected.to have_many(:job_messages).class_name('Ci::JobMessage').inverse_of(:job)
+        .with_query_constraints([:job_id, :partition_id]).with_primary_key([:id, :partition_id])
+    end
+
+    it 'has many error job messages through composite keys' do
+      is_expected.to have_many(:error_job_messages).class_name('Ci::JobMessage').inverse_of(:job)
+        .with_query_constraints([:job_id, :partition_id]).with_primary_key([:id, :partition_id])
+    end
   end
 
   describe 'delegations' do
@@ -271,10 +289,8 @@ RSpec.describe Ci::Processable, feature_category: :continuous_integration do
 
       it 'returns all needs attributes' do
         is_expected.to contain_exactly(
-          { 'artifacts' => true, 'name' => 'test1', 'optional' => false, 'partition_id' => build.partition_id,
-            'project_id' => build.project_id },
-          { 'artifacts' => true, 'name' => 'test2', 'optional' => false, 'partition_id' => build.partition_id,
-            'project_id' => build.project_id }
+          { 'artifacts' => true, 'name' => 'test1', 'optional' => false, 'project_id' => build.project_id },
+          { 'artifacts' => true, 'name' => 'test2', 'optional' => false, 'project_id' => build.project_id }
         )
       end
     end
@@ -441,6 +457,28 @@ RSpec.describe Ci::Processable, feature_category: :continuous_integration do
       subject(:job) { build(:ci_build) }
 
       it { expect(job.manual_confirmation_message).to be_nil }
+    end
+  end
+
+  describe '#job_description' do
+    subject(:job_description) { job.job_description }
+
+    context 'when the job options have a description' do
+      let(:job) { build(:ci_build, options: { script: 'echo', description: 'Unit tests' }) }
+
+      it { is_expected.to eq('Unit tests') }
+    end
+
+    context 'when the job options have no description' do
+      let(:job) { build(:ci_build, options: { script: 'echo' }) }
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'when the job is a bridge' do
+      let(:job) { build(:ci_bridge, options: { trigger: { project: 'my/project' }, description: 'Deploy' }) }
+
+      it { is_expected.to eq('Deploy') }
     end
   end
 

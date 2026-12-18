@@ -277,7 +277,7 @@ RSpec.describe Projects::Settings::OperationsController, feature_category: :inci
     end
   end
 
-  context 'error tracking', feature_category: :observability do
+  context 'error tracking', feature_category: :incident_management do
     describe 'GET #show' do
       context 'with existing setting' do
         let!(:error_tracking_setting) do

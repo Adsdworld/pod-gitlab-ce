@@ -146,6 +146,26 @@ RSpec.describe TimeZoneHelper, :aggregate_failures do
         expect(helper.local_time('Foo/Bar')).to eq('10:30 PM')
       end
     end
+
+    context 'when a viewer is passed' do
+      using RSpec::Parameterized::TableSyntax
+
+      let(:viewer) { build(:user) }
+
+      where(:time_display_format, :expected) do
+        :system         | '3:30 PM'
+        :non_iso_format | '3:30 PM'
+        :iso_format     | '15:30'
+      end
+
+      with_them do
+        it 'formats the local time in the viewer preference' do
+          viewer.time_display_format = UserPreference::TIME_DISPLAY_FORMATS[time_display_format]
+
+          expect(helper.local_time(timezone, viewer)).to eq(expected)
+        end
+      end
+    end
   end
 
   describe '#local_timezone_instance' do

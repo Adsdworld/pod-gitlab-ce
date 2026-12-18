@@ -1,11 +1,14 @@
 import { shallowMount } from '@vue/test-utils';
 
 import { nextTick } from 'vue';
+import { stubComponent } from 'helpers/stub_component';
 import { listObj } from 'jest/boards/mock_data';
 import BoardColumn from '~/boards/components/board_column.vue';
+import BoardListHeader from 'ee_else_ce/boards/components/board_list_header.vue';
 import BoardList from '~/boards/components/board_list.vue';
 import { ListType } from '~/boards/constants';
 import BoardAddNewColumnBetween from '~/boards/components/board_add_new_column_between.vue';
+import BoardAddNewColumn from '~/boards/components/board_add_new_column.vue';
 
 describe('Board Column Component', () => {
   let wrapper;
@@ -40,6 +43,7 @@ describe('Board Column Component', () => {
         columnIndex: 0,
       },
       stubs: {
+        BoardListHeader: stubComponent(BoardListHeader, { props: ['listDragDisabled'] }),
         BoardAddNewColumnBetween,
       },
     });
@@ -57,6 +61,16 @@ describe('Board Column Component', () => {
 
       expect(isExpandable()).toBe(true);
     });
+  });
+
+  it('passes the list drag state to the header', async () => {
+    createComponent({ listType: ListType.label });
+    const findHeader = () => wrapper.findComponent(BoardListHeader);
+
+    expect(findHeader().props('listDragDisabled')).toBe(false);
+
+    await wrapper.setProps({ listDragDisabled: true });
+    expect(findHeader().props('listDragDisabled')).toBe(true);
   });
 
   describe('expanded / collapsed column', () => {
@@ -102,7 +116,7 @@ describe('Board Column Component', () => {
       expect(findAddColumnBetween().exists()).toBe(false);
     });
 
-    it('BoardAddNewColumnBetween is showNewListForm is true', async () => {
+    it('reports when the form between columns opens and closes', async () => {
       createComponent({
         canAdminList: true,
         last: false,
@@ -110,11 +124,27 @@ describe('Board Column Component', () => {
 
       expect(findAddColumnBetween().exists()).toBe(true);
 
-      wrapper.vm.setShowNewListAfter(true);
-
-      await nextTick();
+      await findAddColumnBetween().trigger('click');
 
       expect(findAddColumnBetween().exists()).toBe(false);
+      expect(wrapper.emitted('set-add-column-form-visibility')).toEqual([[true]]);
+
+      wrapper.findComponent(BoardAddNewColumn).vm.$emit('set-add-column-form-visibility', false);
+      await nextTick();
+
+      expect(findAddColumnBetween().exists()).toBe(true);
+      expect(wrapper.emitted('set-add-column-form-visibility')).toEqual([[true], [false]]);
+    });
+
+    it('reports that the open form closes when its column is destroyed', async () => {
+      createComponent({ canAdminList: true, last: false });
+
+      await findAddColumnBetween().trigger('click');
+      expect(wrapper.emitted('set-add-column-form-visibility')).toEqual([[true]]);
+
+      wrapper.destroy();
+
+      expect(wrapper.emitted('set-add-column-form-visibility')).toContainEqual([false]);
     });
   });
 

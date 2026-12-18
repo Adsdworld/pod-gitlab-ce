@@ -7,15 +7,16 @@ import { uniqueId } from 'lodash-es';
 import { REFERENCE_TYPES } from '~/content_editor/constants/reference_types';
 import { isEmojiAutocompleteEnabled } from '~/lib/utils/emoji_autocomplete';
 import {
-  findDuoCodeReviewDepthQuery,
-  isDuoCodeReviewDepthEnabled,
-} from 'ee_else_ce/content_editor/services/duo_code_review_depths';
+  findDuoCodeReviewLevelQuery,
+  isDuoCodeReviewLevelEnabled,
+} from 'ee_else_ce/content_editor/services/duo_code_review_levels';
 import {
   prioritizeCommandsWithFrequent,
   recordFrequentCommandUsage,
 } from '~/editor/quick_action_suggestions';
+import { MEMBER_COMMAND } from '~/lib/utils/member_commands';
 import SuggestionsDropdown from '../components/suggestions_dropdown.vue';
-import { COMMANDS, MEMBER_COMMANDS } from '../constants';
+import { COMMANDS } from '../constants';
 import CodeBlockHighlight from './code_block_highlight';
 import Diagram from './diagram';
 import Frontmatter from './frontmatter';
@@ -151,19 +152,18 @@ function createSuggestionPlugin({
       activeReferenceType = resolveReferenceType?.(prefixCommand) || referenceType;
 
       if (
-        activeReferenceType === REFERENCE_TYPES.DUO_CODE_REVIEW_DEPTH &&
-        findDuoCodeReviewDepthQuery(markdownLine) === null
+        activeReferenceType === REFERENCE_TYPES.DUO_CODE_REVIEW_LEVEL &&
+        findDuoCodeReviewLevelQuery(markdownLine) === null
       ) {
         return [];
       }
 
       // Like the plain text editor, ask the backend to include users already
-      // mentioned in the document, and float them to the top for member quick actions.
+      // mentioned in the document, so member quick actions can float them to the top.
       const mentioned =
         activeReferenceType === REFERENCE_TYPES.USER
           ? mentionedUsernamesInDoc(tiptapEditor.state.doc)
           : [];
-      const prioritizeUsernames = MEMBER_COMMANDS.includes(prefixCommand) ? mentioned : [];
       const threadParticipants =
         activeReferenceType === REFERENCE_TYPES.USER ? autocompleteHelper.threadParticipants : [];
 
@@ -172,7 +172,7 @@ function createSuggestionPlugin({
         // plain text editor.
         const keepOrder =
           query ||
-          activeReferenceType === REFERENCE_TYPES.DUO_CODE_REVIEW_DEPTH ||
+          activeReferenceType === REFERENCE_TYPES.DUO_CODE_REVIEW_LEVEL ||
           activeReferenceType === REFERENCE_TYPES.USER;
 
         return keepOrder ? data : prioritizeCommandsWithFrequent(data);
@@ -187,7 +187,6 @@ function createSuggestionPlugin({
         })
         .search(prefixCommand, query, {
           mentioned,
-          prioritizeUsernames,
           threadParticipants,
           onRefine: (refined) => {
             if (requestedFor === shownProps) showRefinedItems?.(finalize(refined));
@@ -200,6 +199,8 @@ function createSuggestionPlugin({
       let component;
       let popup;
       let isHidden = false;
+
+      const getActivePopup = () => popup?.[0];
 
       showRefinedItems = (items) => component?.updateProps({ items });
 
@@ -214,7 +215,7 @@ function createSuggestionPlugin({
 
         if (!props.clientRect) return;
 
-        popup?.[0].setProps({
+        getActivePopup()?.setProps({
           getReferenceClientRect: props.clientRect,
         });
       };
@@ -223,6 +224,7 @@ function createSuggestionPlugin({
         onBeforeStart: (props) => {
           shownProps = props;
           awaitingItemsFor = props;
+          isHidden = false;
           component = new VueRenderer(SuggestionsDropdown, {
             propsData: {
               ...props,
@@ -289,7 +291,7 @@ function createSuggestionPlugin({
 
           if (event.key === 'Escape') {
             event.stopPropagation();
-            popup?.[0].hide();
+            getActivePopup()?.hide();
 
             return true;
           }
@@ -297,7 +299,7 @@ function createSuggestionPlugin({
           const handled = component?.ref?.onKeyDown(props) ?? false;
 
           if (!handled && (event.key === 'Enter' || event.key === 'Tab')) {
-            popup?.[0].hide();
+            getActivePopup()?.hide();
           }
 
           return handled;
@@ -305,8 +307,10 @@ function createSuggestionPlugin({
 
         onExit() {
           shownProps = null;
-          popup?.[0].destroy();
+          getActivePopup()?.destroy();
+          popup = null;
           component?.destroy();
+          component = null;
         },
       };
     },
@@ -366,8 +370,8 @@ export default Node.create({
         resolveReferenceType: (prefixCommand) => QUOTED_QUICK_ACTION_REFERENCE_TYPES[prefixCommand],
       }),
       createPlugin('%', 'reference', REFERENCE_TYPES.MILESTONE),
-      ...(isDuoCodeReviewDepthEnabled()
-        ? [createPlugin('-', 'text', REFERENCE_TYPES.DUO_CODE_REVIEW_DEPTH)]
+      ...(isDuoCodeReviewLevelEnabled()
+        ? [createPlugin('-', 'text', REFERENCE_TYPES.DUO_CODE_REVIEW_LEVEL)]
         : []),
       ...(isEmojiAutocompleteEnabled() ? [createPlugin(':', 'emoji', REFERENCE_TYPES.EMOJI)] : []),
       createPlugin('[[', 'link', REFERENCE_TYPES.WIKI),
@@ -379,15 +383,7 @@ export default Node.create({
           [COMMANDS.LABEL]: '~',
           [COMMANDS.UNLABEL]: '~',
           [COMMANDS.RELABEL]: '~',
-          [COMMANDS.ASSIGN]: '@',
-          [COMMANDS.UNASSIGN]: '@',
-          [COMMANDS.REASSIGN]: '@',
-          [COMMANDS.ASSIGN_REVIEWER]: '@',
-          [COMMANDS.UNASSIGN_REVIEWER]: '@',
-          [COMMANDS.REASSIGN_REVIEWER]: '@',
-          [COMMANDS.REQUEST_REVIEW]: '@',
-          [COMMANDS.REVIEWER]: '@',
-          [COMMANDS.REMOVE_REVIEWER]: '@',
+          ...Object.fromEntries(Object.values(MEMBER_COMMAND).map((command) => [command, '@'])),
           [COMMANDS.MILESTONE]: '%',
           [COMMANDS.ITERATION]: '*iteration:',
           [COMMANDS.STATUS]: '"',

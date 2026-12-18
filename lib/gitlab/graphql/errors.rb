@@ -20,7 +20,7 @@ module Gitlab
 
       # This error class is abstract: raise a subclass, not this class.
       # Only the subclasses are registered in GraphqlController::ERROR_STATUS_MAP,
-      # which keys on the exact class, so raising this directly returns a 500.
+      # so raising this directly falls back to StandardError and returns a 500.
       class OrganizationMaintenanceModeError < BaseError
         attr_reader :headers
 

@@ -20,7 +20,7 @@ export default {
     this.debouncedVisibilityHandler = createDebouncedVisibilityHandler(() => this.$emit('visible'));
     document.addEventListener('visibilitychange', this.debouncedVisibilityHandler);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.debouncedVisibilityHandler) {
       document.removeEventListener('visibilitychange', this.debouncedVisibilityHandler);
     }
@@ -30,6 +30,6 @@ export default {
 
 <template>
   <div :class="{ 'gl-border gl-rounded-pill gl-p-5': applyDefaultStyling }">
-    <slot></slot>
+    <slot />
   </div>
 </template>

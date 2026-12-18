@@ -445,6 +445,12 @@ export const PROJECT_FILES_COPY_FILE_PERMALINK = {
   defaultKeys: ['y'],
 };
 
+export const PROJECT_FILES_TOGGLE_BLAME = {
+  id: 'projectFiles.toggleBlame',
+  description: __('Show or hide blame information'),
+  defaultKeys: ['b'],
+};
+
 export const PROJECT_FILES_GO_TO_COMPARE = {
   id: 'projectFiles.goToCompare',
   description: __('Compare Branches'),
@@ -669,8 +675,8 @@ export const SIDEBAR_CLOSE_WIDGET = {
   overrideGlobalHotkey: true,
 };
 
-export const WORK_ITEM_TOGGLE_SIDEBAR = {
-  id: 'workitems.toggleSidebar',
+export const TOGGLE_DETAIL_LAYOUT_SIDEBAR = {
+  id: 'globalShortcuts.toggleDetailLayoutSidebar',
   description: __('Show or hide sidebar'),
   defaultKeys: ['mod+/', 'shift+mod+7'], // eslint-disable-line @gitlab/require-i18n-strings
   // Shift+7 is equivalent to forward-slash on some keyboards without a dedicated key
@@ -719,6 +725,7 @@ const GLOBAL_SHORTCUTS_GROUP = {
     TOGGLE_PERFORMANCE_BAR,
     HIDE_APPEARING_CONTENT,
     TOGGLE_SUPER_SIDEBAR,
+    TOGGLE_DETAIL_LAYOUT_SIDEBAR,
     OPEN_FEATURE_LIBRARY,
     DUO_CHAT,
   ],
@@ -793,6 +800,7 @@ const PROJECT_FILES_SHORTCUTS_GROUP = {
     PROJECT_FILES_OPEN_SELECTION,
     PROJECT_FILES_GO_BACK,
     PROJECT_FILES_COPY_FILE_PERMALINK,
+    PROJECT_FILES_TOGGLE_BLAME,
     PROJECT_FILES_GO_TO_COMPARE,
   ],
 };

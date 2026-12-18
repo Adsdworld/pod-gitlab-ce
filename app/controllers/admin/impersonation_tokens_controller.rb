@@ -7,7 +7,7 @@ class Admin::ImpersonationTokensController < Admin::ApplicationController
   feature_category :user_management
 
   def index
-    set_index_vars
+    set_index_vars unless Feature.enabled?(:migrate_impersonation_tokens, current_user)
     @can_impersonate = helpers.can_impersonate_user(user, impersonation_in_progress?)
     @impersonation_error_text = helpers.impersonation_error_text(user, impersonation_in_progress?) if @can_impersonate
   end

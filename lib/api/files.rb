@@ -9,6 +9,31 @@ module API
     # Computing the SHA streams the full blob from Gitaly, which can exceed gitaly_timeout_fast for larger files.
     CONTENT_SHA_MAX_SIZE = 300.megabytes
 
+    # Documentation only: Workhorse stores the body of file writes in `file`, so Grape cannot validate these fields.
+    FILE_WRITE_BODY_PARAMS = {
+      'branch' => {
+        type: 'String', required: true,
+        desc: 'Name of the branch to commit into. To create a new branch, also provide `start_branch`.'
+      },
+      'commit_message' => { type: 'String', required: true, desc: 'Commit message.' },
+      'content' => { type: 'String', required: true, desc: "File's content." },
+      'author_email' => { type: 'String', required: false, desc: 'Email address of the commit author.' },
+      'author_name' => { type: 'String', required: false, desc: 'Name of the commit author.' },
+      'encoding' => {
+        type: 'String', required: false, values: %w[text base64], default: 'text', desc: 'Encoding of `content`.'
+      },
+      'execute_filemode' => {
+        type: 'Boolean', required: false,
+        desc: 'If `true`, enables the `execute` flag on the file. If `false`, disables it.'
+      },
+      'start_branch' => {
+        type: 'String', required: false, desc: 'Name of the base branch to create the branch from.'
+      }
+    }.freeze
+    FILE_WRITE_ATTRS = %i[
+      branch commit_message content start_branch author_email author_name encoding last_commit_id execute_filemode
+    ].freeze
+
     # Workhorse and the Duo Workflow Service cap each agent message at 4 MiB, which the
     # Base64-encoded content of a larger file does not fit into.
     MAX_AI_WORKFLOW_BLOB_SIZE = 3_000_000
@@ -52,28 +77,38 @@ module API
         authorize_read_code!
         authorize_ai_access! if ai_workflow_scope?
 
-        @commit = user_project.commit(params[:ref])
+        @repo = user_project.repository
+        @commit = find_commit(params[:ref])
 
-        verify_gitaly_availability! unless @commit
         not_found!('Commit') unless @commit
 
-        @repo = user_project.repository
         @blob = @repo.blob_at(@commit.sha, params[:file_path], limit: Gitlab::Git::Blob::LFS_POINTER_MAX_SIZE)
 
         not_found!('File') unless @blob
 
         audit_repository_file_api_access
-      rescue Gitlab::Git::CommandError
+      rescue Gitlab::Git::CommandError => e
+        Gitlab::ErrorTracking.log_exception(e)
         service_unavailable!
       end
 
-      def verify_gitaly_availability!
-        storage = user_project.repository.storage
-        result = Gitlab::GitalyClient::HealthCheckService.new(storage).check
+      # @note Mirrors Repository#commit but skips Commit.find, which turns
+      #   Gitaly transport errors into a false 404 that GitOps clients act on.
+      #   See https://gitlab.com/gitlab-org/gitlab/-/work_items/642295
+      # @param ref [String, nil] the ref to resolve, defaults to the root ref
+      # @return [Commit, nil] nil only when the ref does not resolve
+      # @raise [Gitlab::Git::CommandError] when Gitaly fails
+      #
+      def find_commit(ref)
+        return unless @repo.exists?
 
-        return if result[:success]
+        ref ||= @repo.root_ref
+        return unless Gitlab::Git::Commit.valid?(ref)
 
-        raise Gitlab::Git::CommandError, result[:message] || 'Gitaly is not available'
+        raw_commit = Gitlab::Git::Commit.find_commit(@repo.raw_repository, ref)
+        ::Commit.new(Gitlab::Git::Commit.decorate(@repo.raw_repository, raw_commit), user_project) if raw_commit
+      rescue Gitlab::Git::Repository::NoRepository, ArgumentError
+        nil
       end
 
       def audit_repository_file_api_access
@@ -102,7 +137,9 @@ module API
       end
 
       def authorize_ai_access!
-        return if can?(current_user, :duo_workflow, user_project) || can?(current_user, :access_duo_agentic_chat, user_project)
+        if can?(current_user, :duo_workflow, user_project) || can?(current_user, :access_duo_agentic_chat, user_project)
+          return
+        end
 
         forbidden!('Insufficient permissions for Duo Agent Platform')
       end
@@ -228,17 +265,7 @@ module API
       end
 
       def filter_file_params!(params)
-        params.slice!(
-          :branch,
-          :commit_message,
-          :content,
-          :start_branch,
-          :author_email,
-          :author_name,
-          :encoding,
-          :last_commit_id,
-          :execute_filemode
-        )
+        params.slice!(*FILE_WRITE_ATTRS)
 
         params
       end
@@ -271,14 +298,17 @@ module API
 
       desc 'Retrieve file blame history from a repository' do
         detail 'Retrieves blame history for a specified file in a repository. Each blame range contains lines and ' \
-          'their corresponding commit information. This endpoint is rate-limited for each authenticated user for ' \
+          'their corresponding commit information. For files larger than 300 MiB, this endpoint does not return ' \
+          'the `X-Gitlab-Content-Sha256` header. This size limit is behind a feature flag named ' \
+          '`files_api_content_sha_size_cap`, disabled by default. This endpoint is rate-limited for each authenticated user for ' \
           'a given project, and for each IP address for unauthenticated requests. On GitLab Self-Managed and ' \
           'GitLab Dedicated, an administrator can change these limits in the application settings. The default ' \
           'limits are 400 requests every minute for each user and project, set by ' \
           '`project_repositories_blame_limit`, and 400 requests every minute for each IP address, set by ' \
           '`project_repositories_blame_unauthenticated_limit`. A limit of `0` disables it. `HEAD` requests do ' \
           'not count toward these limits. The GraphQL `blame` field on `RepositoryBlob` shares these limits.'
-        success [Entities::BlameRange]
+        success Entities::BlameRange
+        is_array true
         failure [{ code: 429, message: 'Too many requests' }]
         tags %w[files]
       end
@@ -426,9 +456,10 @@ module API
           'rate-limited to 3 requests every 30 seconds for each user.'
         success code: 201
         tags %w[files]
+        params FILE_WRITE_BODY_PARAMS
       end
       params do
-        requires :file, type: ::API::Validations::Types::WorkhorseFile, desc: 'The file content to be created (generated by Multipart middleware)', documentation: { type: 'file' }
+        requires :file, type: ::API::Validations::Types::WorkhorseFile, desc: 'The file content to be created (generated by Multipart middleware)', documentation: { type: 'file', hidden: true }
         requires :file_path, type: String, file_path: true,
           desc: 'URL-encoded full path to the file, for example `lib%2Fclass%2Erb`.', documentation: { example: 'lib%2Fclass%2Erb' }
       end
@@ -478,9 +509,12 @@ module API
           'the edit was in progress.'
         success code: 200
         tags %w[files]
+        params FILE_WRITE_BODY_PARAMS.merge(
+          'last_commit_id' => { type: 'String', required: false, desc: 'Last known file commit ID.' }
+        )
       end
       params do
-        requires :file, type: ::API::Validations::Types::WorkhorseFile, desc: 'The file content to be updated (generated by Multipart middleware)', documentation: { type: 'file' }
+        requires :file, type: ::API::Validations::Types::WorkhorseFile, desc: 'The file content to be updated (generated by Multipart middleware)', documentation: { type: 'file', hidden: true }
         requires :file_path, type: String, file_path: true,
           desc: 'URL-encoded full path to the file, for example `lib%2Fclass%2Erb`.', documentation: { example: 'lib%2Fclass%2Erb' }
       end
@@ -542,9 +576,7 @@ module API
           render_api_error!(e.message, 400)
         end
 
-        if result[:status] != :success
-          render_api_error!(result[:message], 400)
-        end
+        render_api_error!(result[:message], 400) if result[:status] != :success
       end
     end
   end

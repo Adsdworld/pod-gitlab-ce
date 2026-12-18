@@ -17,21 +17,10 @@ module ServiceDesk
     end
 
     def post_suppression_notice(work_item)
-      # Notes::CreateService downgrades `internal: true` to a public note
-      # instead of erroring when the author lacks :mark_note_as_internal,
-      # and the support bot lacks it whenever Service Desk is disabled for
-      # the project. A public notice would be visible to external
-      # participants, so don't create a note at all in that case.
-      #
-      return unless can_post_internal_note?(work_item)
-      return if suppression_notice_throttled?(work_item)
-
-      ::Notes::CreateService.new(
-        project,
-        support_bot,
-        noteable: work_item,
+      ::ServiceDesk::PostNoticeService.new(
+        work_item,
         note: suppression_notice_text,
-        internal: true
+        throttle_key: :service_desk_suppression_notice
       ).execute
     end
 
@@ -54,29 +43,10 @@ module ServiceDesk
         # Service Desk suppresses the batch that trips the window (hard cap),
         # unlike the new large-recipient features which allow one overshoot.
         #
-        overshoot: :hard_cap,
-        plan_limits: -> { plan_limits }
+        overshoot: :hard_cap
       )
     end
     strong_memoize_attr :limiter
-
-    # Overridden in EE
-    def plan_limits
-      project.root_namespace.actual_limits
-    end
-
-    def can_post_internal_note?(work_item)
-      note = ::Note.new(project: project, noteable: work_item, author: support_bot)
-
-      Ability.allowed?(support_bot, :mark_note_as_internal, note)
-    end
-
-    def suppression_notice_throttled?(work_item)
-      ::Gitlab::ApplicationRateLimiter.throttled?(
-        :service_desk_suppression_notice,
-        scope: { work_item: work_item.id }
-      )
-    end
 
     def suppression_notice_text
       s_(
@@ -85,12 +55,5 @@ module ServiceDesk
           'Emails resume automatically when the rate falls below the limit.'
       )
     end
-
-    def support_bot
-      Users::Internal.in_organization(project.organization_id).support_bot
-    end
-    strong_memoize_attr :support_bot
   end
 end
-
-ServiceDesk::EmailRateLimiter.prepend_mod

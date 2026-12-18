@@ -75,7 +75,7 @@ With these groups in mind, the following are general rules for where new items s
 - Subscription and billing documentation belongs under **Subscribe**.
   This includes pages about plans and tiers, managing subscriptions, seats and billing accounts,
   and general GitLab Credits concepts. Add pages about how a specific feature consumes GitLab
-  Credits under that feature’s section.
+  Credits under that feature's section.
 - Other documentation belongs at the top-level, but care must be taken to not create an enormously
   long top-level navigation, which defeats the purpose of it.
 

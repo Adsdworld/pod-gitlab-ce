@@ -1,4 +1,5 @@
-import { nextTick } from 'vue';
+import { nextTick, reactive } from 'vue';
+import { cloneDeep } from 'lodash-es';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
 import SuggestionsComponent from '~/vue_shared/components/markdown/suggestions.vue';
 
@@ -43,7 +44,6 @@ const MOCK_DATA = {
       <div class="line">+newtest</div>
     </div>
   `,
-  isApplied: false,
   helpPagePath: 'path_to_docs',
   defaultCommitMessage: 'Apply suggestion',
 };
@@ -96,51 +96,138 @@ describe('Suggestion component', () => {
       expect(codeBlock.firstElementChild.classList).toContain('md-suggestion');
     });
 
-    it('emits `add-to-batch` when the add to batch button is clicked', async () => {
-      await createWithRenderedSuggestion();
+    describe('when the add to batch button is clicked', () => {
+      beforeEach(async () => {
+        await createWithRenderedSuggestion();
 
-      await wrapper.find('.js-add-to-batch-btn').trigger('click');
-
-      expect(wrapper.emitted('add-to-batch')).toEqual([[MOCK_DATA.suggestions[0].id]]);
-    });
-
-    it('emits `remove-from-batch` when the remove from batch button is clicked', async () => {
-      await createWithRenderedSuggestion({
-        batchSuggestionsInfo: [{ suggestionId: MOCK_DATA.suggestions[0].id }],
+        await wrapper.find('.js-add-to-batch-btn').trigger('click');
       });
 
-      await wrapper.find('.js-remove-from-batch-btn').trigger('click');
-
-      expect(wrapper.emitted('remove-from-batch')).toEqual([[MOCK_DATA.suggestions[0].id]]);
+      it('emits `add-to-batch`', () => {
+        expect(wrapper.emitted('add-to-batch')).toEqual([[MOCK_DATA.suggestions[0].id]]);
+      });
     });
 
-    it('emits `apply` when the apply suggestion button is clicked without a batch', async () => {
-      await createWithRenderedSuggestion();
+    describe('when the remove from batch button is clicked', () => {
+      beforeEach(async () => {
+        await createWithRenderedSuggestion({
+          batchSuggestionsInfo: [{ suggestionId: MOCK_DATA.suggestions[0].id }],
+        });
 
-      await wrapper.find('[data-testid="commit-with-custom-message-button"]').trigger('click');
-
-      expect(wrapper.emitted('apply')).toEqual([
-        [
-          {
-            suggestionId: MOCK_DATA.suggestions[0].id,
-            callback: expect.any(Function),
-            flashContainer: wrapper.vm.$el,
-            message: null,
-          },
-        ],
-      ]);
-    });
-
-    it('emits `apply-batch` when the apply suggestions button is clicked', async () => {
-      await createWithRenderedSuggestion({
-        batchSuggestionsInfo: [{ suggestionId: MOCK_DATA.suggestions[0].id }, { suggestionId: 2 }],
+        await wrapper.find('.js-remove-from-batch-btn').trigger('click');
       });
 
-      await wrapper.find('[data-testid="commit-with-custom-message-button"]').trigger('click');
+      it('emits `remove-from-batch`', () => {
+        expect(wrapper.emitted('remove-from-batch')).toEqual([[MOCK_DATA.suggestions[0].id]]);
+      });
+    });
 
-      expect(wrapper.emitted('apply-batch')).toEqual([
-        [{ message: null, flashContainer: wrapper.vm.$el }],
-      ]);
+    describe('when the apply suggestion button is clicked without a batch', () => {
+      beforeEach(async () => {
+        await createWithRenderedSuggestion();
+
+        await wrapper.find('[data-testid="commit-with-custom-message-button"]').trigger('click');
+      });
+
+      it('emits `apply`', () => {
+        expect(wrapper.emitted('apply')).toEqual([
+          [
+            {
+              suggestionId: MOCK_DATA.suggestions[0].id,
+              callback: expect.any(Function),
+              flashContainer: wrapper.vm.$el,
+              message: null,
+            },
+          ],
+        ]);
+      });
+    });
+
+    describe('when the apply suggestions button is clicked', () => {
+      beforeEach(async () => {
+        await createWithRenderedSuggestion({
+          batchSuggestionsInfo: [
+            { suggestionId: MOCK_DATA.suggestions[0].id },
+            { suggestionId: 2 },
+          ],
+        });
+
+        await wrapper.find('[data-testid="commit-with-custom-message-button"]').trigger('click');
+      });
+
+      it('emits `apply-batch`', () => {
+        expect(wrapper.emitted('apply-batch')).toEqual([
+          [{ message: null, flashContainer: wrapper.vm.$el }],
+        ]);
+      });
+    });
+  });
+
+  describe('when the suggestions prop changes', () => {
+    const findRenderedSuggestion = () =>
+      findSuggestionsContainer().element.querySelector('.md-suggestion');
+
+    beforeEach(async () => {
+      window.gon = { current_user_id: 1 };
+      createComponent({
+        noteHtml: `<div class="suggestion"><div class="js-render-suggestion">+newtest</div></div>`,
+      });
+      await nextTick();
+    });
+
+    describe('when the new suggestions are equal', () => {
+      let renderedSuggestion;
+
+      beforeEach(async () => {
+        renderedSuggestion = findRenderedSuggestion();
+
+        await wrapper.setProps({ suggestions: cloneDeep(MOCK_DATA.suggestions) });
+        await nextTick();
+      });
+
+      it('keeps the rendered suggestion', () => {
+        expect(findRenderedSuggestion()).toBe(renderedSuggestion);
+      });
+    });
+
+    describe('when the new suggestions differ', () => {
+      let renderedSuggestion;
+
+      beforeEach(async () => {
+        renderedSuggestion = findRenderedSuggestion();
+
+        await wrapper.setProps({
+          suggestions: [{ ...MOCK_DATA.suggestions[0], appliable: false, applied: true }],
+        });
+        await nextTick();
+      });
+
+      it('renders the suggestion again', () => {
+        expect(findRenderedSuggestion()).not.toBe(renderedSuggestion);
+        expect(findRenderedSuggestion()).not.toBeNull();
+      });
+    });
+
+    describe('when the suggestions array changes in place', () => {
+      let renderedSuggestion;
+
+      beforeEach(async () => {
+        const suggestions = reactive(cloneDeep(MOCK_DATA.suggestions));
+        createComponent({
+          suggestions,
+          noteHtml: `<div class="suggestion"><div class="js-render-suggestion">+newtest</div></div>`,
+        });
+        await nextTick();
+        renderedSuggestion = findRenderedSuggestion();
+
+        suggestions.push({ ...MOCK_DATA.suggestions[0], id: 2 });
+        await nextTick();
+      });
+
+      it('renders the suggestion again', () => {
+        expect(findRenderedSuggestion()).not.toBe(renderedSuggestion);
+        expect(findRenderedSuggestion()).not.toBeNull();
+      });
     });
   });
 

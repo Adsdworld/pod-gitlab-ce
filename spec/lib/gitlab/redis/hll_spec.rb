@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::Redis::HLL, :clean_gitlab_redis_shared_state do
+RSpec.describe Gitlab::Redis::HLL, :clean_gitlab_redis_shared_state, feature_category: :redis do
   using RSpec::Parameterized::TableSyntax
 
   let(:expiry) { 1.day }

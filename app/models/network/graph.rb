@@ -187,9 +187,7 @@ module Network
     # @param [::Commit] the commit object.
     def place_chain(commit, parent_time = nil)
       leaves = take_left_leaves(commit)
-      if leaves.empty?
-        return
-      end
+      return if leaves.empty?
 
       time_range = leaves.first.time..leaves.last.time
       space_base = get_space_base(leaves)
@@ -208,9 +206,7 @@ module Network
 
       max_time = leaves.last.time
       leaves.last.parents(@map).each do |parent|
-        if max_time < parent.time
-          max_time = parent.time
-        end
+        max_time = parent.time if max_time < parent.time
       end
       mark_reserved(min_time..max_time, space)
 
@@ -227,9 +223,7 @@ module Network
       space_base = 1
       parents = leaves.last.parents(@map)
       if parents.present?
-        if parents.first.space > 0
-          space_base = parents.first.space
-        end
+        space_base = parents.first.space if parents.first.space > 0
       end
 
       space_base

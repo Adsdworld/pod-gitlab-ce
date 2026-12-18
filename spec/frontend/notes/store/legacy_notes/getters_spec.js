@@ -158,6 +158,83 @@ describe('Getters Notes Store', () => {
           expect(getDiscussions()).toContainEqual(labelNote);
         });
       });
+
+      describe('with notes from bots', () => {
+        const botComment = () => {
+          const discussion = JSON.parse(JSON.stringify(discussionMock));
+          discussion.notes[0].author.bot = true;
+          return discussion;
+        };
+
+        const botSystemNote = (attributes) => {
+          const discussion = botComment();
+          discussion.individual_note = true;
+          Object.assign(discussion.notes[0], { system: true, type: null, ...attributes });
+          return discussion;
+        };
+
+        const clearFilter = (clearedValue) => {
+          store.mergeRequestFilters = MR_FILTER_OPTIONS.map(({ value }) => value).filter(
+            (value) => value !== clearedValue,
+          );
+        };
+
+        beforeEach(() => {
+          store.noteableData = { targetType: 'merge_request' };
+        });
+
+        describe('when the bot comments filter is cleared', () => {
+          beforeEach(() => {
+            clearFilter('bot_comments');
+          });
+
+          it('hides comments from bots', () => {
+            const comment = botComment();
+            discussionsStore.discussions = [comment];
+
+            expect(getDiscussions()).not.toContainEqual(comment);
+          });
+
+          it.each([
+            [
+              'merge train',
+              {
+                system_note_icon_name: 'mr-system-note-empty',
+                note: 'removed this merge request from the merge train because the pipeline did not succeed.',
+              },
+            ],
+            ['approval', { system_note_icon_name: 'check', note: 'approved this merge request' }],
+          ])('keeps %s system notes from bots', (_, attributes) => {
+            const systemNote = botSystemNote(attributes);
+            discussionsStore.discussions = [systemNote];
+
+            expect(getDiscussions()).toContainEqual(systemNote);
+          });
+        });
+
+        describe.each([
+          ['labels', { system_note_icon_name: 'label', note: 'added ~1 label' }],
+          [
+            'tracking',
+            {
+              type: 'MilestoneNote',
+              system_note_icon_name: 'milestone',
+              note: 'changed milestone',
+            },
+          ],
+        ])('when the %s filter is cleared', (clearedValue, attributes) => {
+          beforeEach(() => {
+            clearFilter(clearedValue);
+          });
+
+          it('hides system notes from bots in that category', () => {
+            const systemNote = botSystemNote(attributes);
+            discussionsStore.discussions = [systemNote];
+
+            expect(getDiscussions()).not.toContainEqual(systemNote);
+          });
+        });
+      });
     });
 
     describe('without batchComments module', () => {

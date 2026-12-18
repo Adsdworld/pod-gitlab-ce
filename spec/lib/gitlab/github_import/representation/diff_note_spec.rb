@@ -32,7 +32,7 @@ RSpec.describe Gitlab::GithubImport::Representation::DiffNote, feature_category:
   let(:note_body) { 'Hello world' }
   let(:user_data) { { id: 4, login: 'alice' } }
   let(:side) { 'RIGHT' }
-  let(:created_at) { Time.new(2017, 1, 1, 12, 00) }
+  let(:created_at) { Time.new(2017, 1, 1, 12, 0) }
   let(:updated_at) { Time.new(2017, 1, 1, 12, 15) }
 
   shared_examples 'a DiffNote representation' do

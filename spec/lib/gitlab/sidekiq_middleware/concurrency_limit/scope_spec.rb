@@ -127,12 +127,16 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::Scope, feature_categ
   end
 
   describe '#key_for' do
-    let(:job) { { 'args' => [1], 'meta.root_namespace' => 'my-top-group', 'meta.gl_user_id' => 7 } }
+    let(:job) do
+      { 'args' => [1], 'meta.root_namespace' => 'my-top-group', 'meta.project' => 'my-top-group/my-project',
+        'meta.gl_user_id' => 7 }
+    end
 
     subject(:key) { scope.key_for(job) }
 
     where(:scope_type, :expected_key) do
       :root_namespace | 'root_namespace:my-top-group'
+      :project        | 'project:my-top-group/my-project'
       :user           | 'user:7'
     end
 
@@ -140,7 +144,7 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::Scope, feature_categ
       it { is_expected.to eq(expected_key) }
 
       context 'without the tenant in the job context' do
-        let(:job) { { 'args' => [1], 'meta.root_namespace' => '', 'meta.gl_user_id' => nil } }
+        let(:job) { { 'args' => [1], 'meta.root_namespace' => '', 'meta.project' => nil, 'meta.gl_user_id' => nil } }
 
         it { is_expected.to be_nil }
       end

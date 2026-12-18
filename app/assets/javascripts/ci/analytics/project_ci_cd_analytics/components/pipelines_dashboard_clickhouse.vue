@@ -122,7 +122,7 @@ export default {
   mounted() {
     window.addEventListener('popstate', this.updateParamsFromQuery);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('popstate', this.updateParamsFromQuery);
   },
   methods: {

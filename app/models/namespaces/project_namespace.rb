@@ -38,16 +38,6 @@ module Namespaces
       'Namespaces::ProjectNamespace'
     end
 
-    def self.create_from_project!(project)
-      return unless project.new_record?
-      return unless project.namespace
-
-      proj_namespace = project.project_namespace || project.build_project_namespace
-      project.project_namespace.sync_attributes_from_project(project)
-      proj_namespace.save!
-      proj_namespace
-    end
-
     override :owner_entity
     def owner_entity
       project

@@ -24,10 +24,23 @@ RSpec.describe 'NamespaceSettingsUpdate', feature_category: :pipeline_compositio
   subject(:request) { post_graphql_mutation(mutation, current_user: user) }
 
   it_behaves_like 'authorizing granular token permissions for GraphQL', :update_ci_namespace_settings do
-    let(:user) { create(:user).tap { |u| namespace.add_owner(u) } }
+    let(:user) { create(:user, owner_of: namespace) }
     let(:boundary_object) { namespace }
     let(:mutation) { graphql_mutation(:namespace_settings_update, variables, 'errors') }
     let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+  end
+
+  context 'when the mutation returns the settings' do
+    let(:user) { create(:user, owner_of: namespace) }
+    let(:boundary_object) { namespace }
+    let(:mutation) do
+      graphql_mutation(:namespace_settings_update, variables, 'errors ciCdSettings { pipelineVariablesDefaultRole }')
+    end
+
+    let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL',
+      [:update_ci_namespace_settings, :read_ci_namespace_settings]
   end
 
   context 'when unauthorized' do

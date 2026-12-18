@@ -18,18 +18,13 @@ export default {
       const selected = this.$options.statusDropdownOptions.find(
         (option) => option.value === this.selectedValue,
       );
-      return selected?.text || this.$options.i18n.defaultDropdownText;
+      return selected?.text || __('Select state');
     },
   },
   methods: {
     handleReset() {
       this.selectedValue = undefined;
     },
-  },
-  i18n: {
-    dropdownTitle: __('Change state'),
-    defaultDropdownText: __('Select state'),
-    resetText: __('Reset'),
   },
   statusDropdownOptions,
 };
@@ -40,8 +35,8 @@ export default {
     <gl-collapsible-listbox
       v-model="selectedValue"
       block
-      :header-text="$options.i18n.dropdownTitle"
-      :reset-button-label="$options.i18n.resetText"
+      :header-text="__('Change state')"
+      :reset-button-label="__('Reset')"
       :toggle-text="dropdownText"
       :items="$options.statusDropdownOptions"
       @reset="handleReset"

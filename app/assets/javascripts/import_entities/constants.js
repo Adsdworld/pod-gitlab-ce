@@ -19,6 +19,8 @@ export const PROVIDERS = {
   BITBUCKET_SERVER: 'bitbucket_server',
 };
 
+export const CONTINUOUS_SYNC_STAGE = 'continuous_sync';
+
 // Retrieved from value of `PAGE_LENGTH` in lib/bitbucket_server/paginator.rb
 export const BITBUCKET_SERVER_PAGE_LENGTH = 25;
 

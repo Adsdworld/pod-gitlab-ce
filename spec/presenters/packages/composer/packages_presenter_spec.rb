@@ -2,15 +2,24 @@
 
 require 'spec_helper'
 
-RSpec.describe ::Packages::Composer::PackagesPresenter do
+RSpec.describe ::Packages::Composer::PackagesPresenter, feature_category: :package_registry do
   using RSpec::Parameterized::TableSyntax
 
   let_it_be(:package_name) { 'sample-project' }
   let_it_be(:json) { { 'name' => package_name } }
   let_it_be(:group) { create(:group) }
-  let_it_be(:project) { create(:project, :public, :custom_repo, files: { 'composer.json' => json.to_json }, group: group) }
-  let_it_be(:package1_sti) { create(:composer_package_sti, :with_metadatum, project: project, name: package_name, version: '1.0.0', json: json) }
-  let_it_be(:package2_sti) { create(:composer_package_sti, :with_metadatum, project: project, name: package_name, version: '2.0.0', json: json) }
+  let_it_be(:project) do
+    create(:project, :public, :custom_repo, files: { 'composer.json' => json.to_json }, group: group)
+  end
+
+  let_it_be(:package1_sti) do
+    create(:composer_package_sti, :with_metadatum, project: project, name: package_name, version: '1.0.0', json: json)
+  end
+
+  let_it_be(:package2_sti) do
+    create(:composer_package_sti, :with_metadatum, project: project, name: package_name, version: '2.0.0', json: json)
+  end
+
   let_it_be(:package1) { ::Packages::Composer::Package.find(package1_sti.id) }
   let_it_be(:package2) { ::Packages::Composer::Package.find(package2_sti.id) }
 
@@ -21,7 +30,7 @@ RSpec.describe ::Packages::Composer::PackagesPresenter do
   let(:presenter) { described_class.new(group, packages, is_v2) }
 
   describe '#package_versions' do
-    subject { presenter.package_versions }
+    subject(:package_versions) { presenter.package_versions }
 
     def expected_json(package)
       {
@@ -43,7 +52,7 @@ RSpec.describe ::Packages::Composer::PackagesPresenter do
     end
 
     it 'returns the packages json' do
-      result = subject['packages'][package_name]
+      result = package_versions['packages'][package_name]
 
       expect(result['1.0.0']).to eq(expected_json(packages[0]))
       expect(result['2.0.0']).to eq(expected_json(packages[1]))
@@ -51,7 +60,7 @@ RSpec.describe ::Packages::Composer::PackagesPresenter do
   end
 
   describe '#provider' do
-    subject { presenter.provider }
+    subject(:provider_json) { presenter.provider }
 
     let(:expected_json) do
       {
@@ -64,12 +73,12 @@ RSpec.describe ::Packages::Composer::PackagesPresenter do
     end
 
     it 'returns the provider json' do
-      expect(subject).to match(expected_json)
+      expect(provider_json).to match(expected_json)
     end
   end
 
   describe '#root' do
-    subject { presenter.root }
+    subject(:root_json) { presenter.root }
 
     let(:expected_json) do
       {
@@ -85,7 +94,7 @@ RSpec.describe ::Packages::Composer::PackagesPresenter do
     end
 
     it 'returns the provider json' do
-      expect(subject).to match(expected_json)
+      expect(root_json).to match(expected_json)
     end
 
     context 'with a client version 2' do
@@ -98,7 +107,7 @@ RSpec.describe ::Packages::Composer::PackagesPresenter do
       end
 
       it 'returns the provider json' do
-        expect(subject).to match(expected_json)
+        expect(root_json).to match(expected_json)
       end
     end
   end

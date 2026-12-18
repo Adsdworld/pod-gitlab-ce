@@ -12,7 +12,7 @@ RSpec.describe AntiAbuse::Event, feature_category: :insider_threat do
 
   describe "associations" do
     it { is_expected.to belong_to(:user).class_name("User").inverse_of(:abuse_events) }
-    it { is_expected.to belong_to(:abuse_report).inverse_of(:abuse_events) }
+    it { is_expected.to belong_to(:abuse_report).inverse_of(:abuse_events).required }
     it { is_expected.to belong_to(:organization).optional }
   end
 

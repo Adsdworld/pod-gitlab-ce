@@ -33,6 +33,7 @@ module Gitlab
       # across slots. The CROSSSLOT error is swallowed by failsafe and nothing gets deleted.
       def delete_multi_entries(entries, **options)
         return super unless enable_rails_cache_pipeline_patch?
+        return pipelined_delete_multi_entries(entries) if options[:pipeline_per_key]
 
         ::Gitlab::Redis::ClusterUtil.batch_entries(entries) do |batched_names|
           failsafe(:delete_multi_entries, returning: 0) do
@@ -52,6 +53,16 @@ module Gitlab
       end
 
       private
+
+      # redis-cluster-client also sends a multi-key `del` unsplit when its first key has a hash tag,
+      # so `delete_multi(keys, pipeline_per_key: true)` pipelines one single-key `del` per key instead.
+      def pipelined_delete_multi_entries(entries)
+        ::Gitlab::Redis::ClusterUtil.batch_entries(entries) do |batched_names|
+          failsafe(:delete_multi_entries, returning: 0) do
+            redis.with { |c| ::Gitlab::Redis::ClusterUtil.batch_del(batched_names, c) }
+          end
+        end.sum
+      end
 
       def enable_rails_cache_pipeline_patch?
         redis.with { |c| ::Gitlab::Redis::ClusterUtil.cluster?(c) }

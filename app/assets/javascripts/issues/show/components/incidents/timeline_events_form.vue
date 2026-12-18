@@ -78,6 +78,10 @@ export default {
   data() {
     // if occurredAt is null, returns "now" in UTC
     const placeholderDate = getUtcShiftedDate(this.previousOccurredAt);
+    const selectedTags = getPreviousEventTags(this.previousTags).map((name) => {
+      const savedName = name.toLowerCase();
+      return this.tags.find(({ value }) => value.toLowerCase() === savedName)?.value ?? name;
+    });
 
     return {
       timelineText: this.previousNote,
@@ -85,7 +89,7 @@ export default {
       hourPickerInput: placeholderDate.getHours(),
       minutePickerInput: placeholderDate.getMinutes(),
       datePickerInput: placeholderDate,
-      selectedTags: getPreviousEventTags(this.previousTags),
+      selectedTags,
     };
   },
   computed: {
@@ -116,7 +120,7 @@ export default {
 
       const listboxText =
         this.selectedTags.length === 1
-          ? this.selectedTags[0]
+          ? this.getTagLabel(this.selectedTags[0])
           : sprintf(__('%{numberOfSelectedTags} tags'), {
               numberOfSelectedTags: this.selectedTags.length,
             });
@@ -143,6 +147,9 @@ export default {
     setTimelineTextDirty() {
       this.timelineTextIsDirty = true;
     },
+    getTagLabel(tag) {
+      return this.tags.find(({ value }) => value === tag)?.text ?? tag;
+    },
     onTagsChange(tagValue) {
       this.selectedTags = [...tagValue];
 
@@ -155,7 +162,7 @@ export default {
         return '';
       }
 
-      const tagsMessage = tags.map((tag) => tag.toLocaleLowerCase()).join(', ');
+      const tagsMessage = tags.map((tag) => this.getTagLabel(tag).toLocaleLowerCase()).join(', ');
 
       return `${timelineFormI18n.areaDefaultMessage} ${tagsMessage}`;
     },

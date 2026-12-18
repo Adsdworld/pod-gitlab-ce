@@ -220,9 +220,7 @@ module Gitlab
         data = []
         blob = nil
         response.each do |msg|
-          if blob.nil?
-            blob = msg
-          end
+          blob = msg if blob.nil?
 
           data << msg.data
         end

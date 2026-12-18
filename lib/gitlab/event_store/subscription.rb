@@ -17,13 +17,21 @@ module Gitlab
       end
 
       def consume_event(event)
-        return unless condition_met?(event)
-
-        if delay
-          worker.perform_in(delay, event.class.name, event.data_hash)
-        else
-          worker.perform_async(event.class.name, event.data_hash)
+        unless condition_met?(event)
+          count_dispatch(event.class, 'filtered')
+          return
         end
+
+        scheduled_worker = forward_ip_address_state?(event) ? worker.with_ip_address_state : worker
+
+        jid = if delay
+                scheduled_worker.perform_in(delay, event.class.name, event.data_hash)
+              else
+                scheduled_worker.perform_async(event.class.name, event.data_hash)
+              end
+
+        count_dispatch(event.class, jid ? 'enqueued' : 'not_pushed')
+        jid
 
         # We rescue and track any exceptions here because we don't want to
         # impact other subscribers if one is faulty.
@@ -31,6 +39,7 @@ module Gitlab
         # a bug. By raising an exception here we could interrupt the publishing
         # process, preventing other subscribers from consuming the event.
       rescue StandardError => e
+        count_dispatch(event.class, 'failed')
         Gitlab::ErrorTracking.track_and_raise_for_dev_exception(e, event_class: event.class.name, event_data: event.data)
       end
 
@@ -44,21 +53,37 @@ module Gitlab
         worker_args = events_worker_args(event_class, matched_events)
 
         # rubocop:disable Scalability/BulkPerformWithContext -- Context info is already available in `ApplicationContext` here.
-        if worker_args.size > SCHEDULING_BATCH_SIZE
-          # To reduce the number of concurrent jobs, we batch the group of events and add delay between each batch.
-          # We add a delay of 1s as bulk_perform_in does not support 0s delay.
-          worker.bulk_perform_in(delay || 1.second, worker_args, batch_size: SCHEDULING_BATCH_SIZE, batch_delay: SCHEDULING_BATCH_DELAY)
-        elsif delay
-          worker.bulk_perform_in(delay, worker_args)
-        else
-          worker.bulk_perform_async(worker_args)
-        end
+        jids = if worker_args.size > SCHEDULING_BATCH_SIZE
+                 # To reduce the number of concurrent jobs, we batch the group of events and add delay between each batch.
+                 # We add a delay of 1s as bulk_perform_in does not support 0s delay.
+                 worker.bulk_perform_in(delay || 1.second, worker_args, batch_size: SCHEDULING_BATCH_SIZE, batch_delay: SCHEDULING_BATCH_DELAY)
+               elsif delay
+                 worker.bulk_perform_in(delay, worker_args)
+               else
+                 worker.bulk_perform_async(worker_args)
+               end
         # rubocop:enable Scalability/BulkPerformWithContext
+
+        not_pushed_count = worker_args.zip(Array(jids)).sum { |(_, events_group), jid| jid ? 0 : events_group.size }
+
+        count_dispatch(event_class, 'filtered', events.size - matched_events.size)
+        count_dispatch(event_class, 'enqueued', matched_events.size - not_pushed_count)
+        count_dispatch(event_class, 'not_pushed', not_pushed_count)
       rescue StandardError => e
+        count_dispatch(event_class, 'failed', events.size)
         Gitlab::ErrorTracking.track_and_raise_for_dev_exception(e, event_class: event_class, events: events.map(&:data))
       end
 
       private
+
+      # @note Grouped events (`consume_events`) are never forwarded the publisher's IP.
+      def forward_ip_address_state?(event)
+        ::Gitlab::IpAddressState.current.present? && worker.forward_ip_address_state?(event)
+      end
+
+      def count_dispatch(event_class, status, events_count = 1)
+        Metrics.count_dispatch(event_class: event_class, subscriber: worker, status: status, events_count: events_count)
+      end
 
       def condition_met?(event)
         return true unless condition

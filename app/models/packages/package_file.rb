@@ -9,6 +9,11 @@ module Packages
     include Packages::Installable
     include Packages::Destructible
 
+    ignore_columns %i[
+      verification_state verification_started_at verification_retry_at verified_at
+      verification_retry_count verification_checksum verification_failure
+    ], remove_with: '19.9', remove_after: '2027-01-21'
+
     STORE_COLUMN = :file_store
     INSTALLABLE_STATUSES = [:default].freeze
     ENCODED_SLASH = "%2F"
@@ -19,7 +24,7 @@ module Packages
     FILE_SHA256_MAX_LENGTH = 64.bytes
 
     delegate :conan_file_type, to: :conan_file_metadatum
-    delegate :dsc?, :component, :architecture, :fields, to: :debian_file_metadatum, prefix: :debian
+    delegate :dsc?, :fields, to: :debian_file_metadatum, prefix: :debian
     delegate :channel, :metadata, to: :helm_file_metadatum, prefix: :helm, allow_nil: true
 
     enum :status, { default: 0, pending_destruction: 1, processing: 2, error: 3 }

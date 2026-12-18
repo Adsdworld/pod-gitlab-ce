@@ -165,4 +165,53 @@ RSpec.describe 'getting Alert Management Alerts', feature_category: :incident_ma
       end
     end
   end
+
+  context 'when authenticated with a granular personal access token' do
+    let(:user) { current_user }
+    let(:boundary_object) { project }
+    let(:fields) { 'nodes { id }' }
+    let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+
+    before_all do
+      project.add_developer(current_user)
+    end
+
+    before do
+      stub_feature_flags(hide_incident_management_features: false)
+    end
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL', [:read_project, :read_alert]
+
+    it_behaves_like 'denying a granular token that only authorizes the parent of a field', :read_project do
+      let(:parent_data_path) { %i[project] }
+      let(:field_data_path) { %i[project alert_management_alerts] }
+    end
+
+    context 'with read_project and read_alert' do
+      let(:pat) do
+        create(:granular_pat, user: current_user, boundary: ::Authz::Boundary.for(project),
+          permissions: [:read_project, :read_alert].map do |permission|
+            ::Authz::PermissionGroups::Assignable.preferred_for_permission(permission).name
+          end)
+      end
+
+      it 'returns the alerts of the project', :aggregate_failures do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(graphql_data_at(:project, :alert_management_alerts, :nodes, :id))
+          .to contain_exactly(resolved_alert.to_global_id.to_s, triggered_alert.to_global_id.to_s)
+      end
+
+      it 'avoids N+1 queries' do
+        post_graphql(query, token: { personal_access_token: pat })
+
+        control = ActiveRecord::QueryRecorder.new { post_graphql(query, token: { personal_access_token: pat }) }
+
+        create(:alert_management_alert, project: project)
+
+        expect { post_graphql(query, token: { personal_access_token: pat }) }.not_to exceed_query_limit(control)
+      end
+    end
+  end
 end

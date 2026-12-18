@@ -11,6 +11,7 @@ module API
       end
       desc 'Create a test run' do
         detail 'Creates a test run for a webhook. Executes the webhook with mock data.'
+        success code: 201
         tags ['hooks']
       end
       route_setting :authorization, permissions: :test_webhook, boundary_type: :instance, assignable_when: [:admin]

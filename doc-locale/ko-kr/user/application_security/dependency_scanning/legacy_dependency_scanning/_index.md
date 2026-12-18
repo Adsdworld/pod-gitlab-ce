@@ -821,9 +821,9 @@ variables:
   PIPENV_PYPI_MIRROR: https://pypi.example.com/simple
 ```
 
-<!-- markdownlint-disable MD044 -->
+<!-- vale gitlab_docs.Capitalization = NO -->
 또는 비공개 레지스트리를 사용할 수 없는 경우 필요한 패키지를 Pipenv 가상 환경 캐시에 로드할 수 있습니다. 이 옵션의 경우 프로젝트는 `Pipfile.lock`을 리포지토리에 커밋하고 기본 및 개발 패키지를 캐시에 로드해야 합니다. 이 방법을 수행하는 방법의 예는 [python-pipenv](https://gitlab.com/gitlab-org/security-products/tests/python-pipenv/-/blob/41cc017bd1ed302f6edebcfa3bc2922f428e07b6/.gitlab-ci.yml#L20-42) 예를 참조하세요.
-<!-- markdownlint-enable MD044 -->
+<!-- vale gitlab_docs.Capitalization = YES -->
 
 ## 종속성 감지 {#dependency-detection}
 

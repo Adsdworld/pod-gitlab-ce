@@ -48,7 +48,9 @@ export default {
       return Boolean(this.sidebarData.display_whats_new);
     },
     dataTestId() {
-      return `whats-new-for-you-${this.placement.replace('_', '-')}-item`;
+      return this.placement === 'profile_menu'
+        ? 'whats-new-for-you-profile-menu-item'
+        : 'whats-new-for-you-help-menu-item';
     },
     item() {
       return {

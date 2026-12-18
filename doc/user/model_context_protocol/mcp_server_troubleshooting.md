@@ -38,7 +38,7 @@ To find the cause, read the message in the response body. Administrators can als
 - `MCP server not enabled for any of your groups` (`denial_reason`: `no_enabled_namespace`):
   On GitLab.com, no top-level group you belong to has the MCP server
   [turned on](../group/access_and_permissions.md#allow-access-to-the-mcp-server).
-  For a newly created group, see
+  If you recently joined a top-level group, see
   [Error: `MCP server not enabled for any of your groups`](../group/access_and_permissions.md#error-mcp-server-not-enabled-for-any-of-your-groups).
 
 > [!note]
@@ -109,6 +109,9 @@ If you got an HTTP `429 Too Many Requests` response instead, see [`429 Too Many 
 You might get a tool result with `isError: true`, even though the MCP server itself returned `200 OK`.
 This happens when a tool call hits a rate limit on the underlying GitLab API endpoint it calls, for
 example the search rate limit when a search tool runs.
+It also happens when you exceed a limit on the tool itself, such as the
+[security tool limits](mcp_server.md#security-tool-limits), which apply only when the
+`mcp_security_rate_limits` feature flag is enabled.
 
 The MCP server does not return `429 Too Many Requests` for this case. Instead, it follows the Model
 Context Protocol specification, which classifies API failures as tool execution errors reported in

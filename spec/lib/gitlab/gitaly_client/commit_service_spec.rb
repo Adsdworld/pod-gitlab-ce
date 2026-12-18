@@ -6,7 +6,7 @@ RSpec.describe Gitlab::GitalyClient::CommitService, feature_category: :gitaly do
   let_it_be(:project) { create(:project, :repository) }
 
   let(:storage_name) { project.repository_storage }
-  let(:relative_path) { project.disk_path + '.git' }
+  let(:relative_path) { "#{project.disk_path}.git" }
   let(:repository) { project.repository }
   let(:repository_message) { repository.gitaly_repository }
   let(:revision) { '913c66a37b4a45b9769037c55c2d238bd0942d2e' }
@@ -645,6 +645,19 @@ RSpec.describe Gitlab::GitalyClient::CommitService, feature_category: :gitaly do
           .and_return(instance_double(GRPC::ActiveCall::Operation, execute: [response], trailing_metadata: {}))
 
         is_expected.to eq([[], pagination_cursor])
+      end
+    end
+
+    context 'with an offset in the pagination parameters' do
+      let(:pagination_params) { { limit: 3, page_token: nil, offset: 6 } }
+
+      it 'sends the offset as a request field' do
+        expect_any_instance_of(Gitaly::CommitService::Stub)
+          .to receive(:get_tree_entries)
+          .with(gitaly_request_with_params({ pagination_params: Gitaly::PaginationParameter.new(limit: 3), offset: 6 }), kind_of(Hash))
+          .and_return(instance_double(GRPC::ActiveCall::Operation, execute: [], trailing_metadata: {}))
+
+        is_expected.to eq([[], nil])
       end
     end
 
@@ -1430,6 +1443,28 @@ RSpec.describe Gitlab::GitalyClient::CommitService, feature_category: :gitaly do
 
       client.find_commits(order: 'default', path: ' ')
     end
+
+    it 'sends an RPC request with include_shortstat enabled' do
+      request = Gitaly::FindCommitsRequest.new(
+        repository: repository_message,
+        disable_walk: true,
+        include_shortstat: true,
+        global_options: Gitaly::GlobalOptions.new(literal_pathspecs: false)
+      )
+
+      # Earlier examples may have populated the process-wide stub cache.
+      ::Gitlab::GitalyClient.clear_stubs!
+
+      expect_next_instance_of(Gitaly::CommitService::Stub) do |service|
+        expect(service).to receive(:find_commits)
+          .with(request, kind_of(Hash))
+          .and_return(
+            instance_double(GRPC::ActiveCall::Operation, execute: [], trailing_metadata: {})
+          )
+      end
+
+      client.find_commits(include_shortstat: true)
+    end
   end
 
   describe '#object_existence_map' do
@@ -1892,6 +1927,14 @@ RSpec.describe Gitlab::GitalyClient::CommitService, feature_category: :gitaly do
       it 'returns the git-patch-id of the given revisions' do
         expect(client.get_patch_id('HEAD~', 'HEAD', whole_diff_hash: false)).to eq('67cc1b19744f71ee68e5aa6aa0dbadf03a6ba912')
       end
+    end
+
+    it 'leaves the context lines out of a context-free patch ID' do
+      # Edits lines in the middle of existing files. This is the ID of `git diff -U0 | git patch-id --verbatim`.
+      change = '570e7b2abdd848b95f2f578043fc23bd6f6fd24d'
+
+      expect(client.get_patch_id("#{change}~", change, context_free: true, whole_diff_hash: false))
+        .to eq('84c4613df7b3ded2a435450813ae931af6316574')
     end
 
     context 'when one of the param is invalid' do

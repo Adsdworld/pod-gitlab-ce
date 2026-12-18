@@ -24,7 +24,7 @@ describe('ContributionEventJoined', () => {
     expect(wrapper.findComponent(ContributionEventBase).props()).toMatchObject({
       event: defaultPropsData.event,
       iconName: 'users',
-      message: ContributionEventJoined.i18n.message,
+      message: 'Joined project %{resourceParentLink}.',
     });
   });
 });

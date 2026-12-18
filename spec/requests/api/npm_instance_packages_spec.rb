@@ -20,14 +20,6 @@ RSpec.describe API::NpmInstancePackages, feature_category: :package_registry do
     it_behaves_like 'handling get metadata requests for packages in multiple projects'
     it_behaves_like 'handling get metadata requests from the project metadata cache'
 
-    context 'when metadata cache exists' do
-      let_it_be(:npm_metadata_cache) { create(:npm_metadata_cache, package_name: package.name, project_id: project.id) }
-
-      subject { get(url) }
-
-      it_behaves_like 'generates metadata response "on-the-fly"'
-    end
-
     context 'with an unscoped package name and request forwarding disabled' do
       include_context 'dependency proxy helpers context'
 

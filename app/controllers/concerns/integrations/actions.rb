@@ -8,8 +8,8 @@ module Integrations::Actions
     include IntegrationsHelper
 
     # rubocop:disable Rails/LexicallyScopedActionFilter
-    before_action :ensure_integration_enabled, only: [:edit, :update, :overrides, :test]
-    before_action :integration, only: [:edit, :update, :overrides, :test]
+    before_action :ensure_integration_enabled, only: [:edit, :update, :overrides, :test, :reset]
+    before_action :integration, only: [:edit, :update, :overrides, :test, :reset]
     # rubocop:enable Rails/LexicallyScopedActionFilter
 
     before_action :render_404, only: [:edit, :update, :overrides, :test], if: -> do
@@ -56,7 +56,11 @@ module Integrations::Actions
     if integration.manual_activation?
       integration.destroy!
 
-      flash[:notice] = s_('Integrations|This integration, and inheriting projects were reset.')
+      flash[:notice] = if integration.propagatable?
+                         s_('Integrations|This integration, and inheriting projects were reset.')
+                       else
+                         s_('Integrations|This integration was reset.')
+                       end
 
       render json: {}, status: :ok
     else
@@ -117,3 +121,5 @@ module Integrations::Actions
     result[:data].presence || {}
   end
 end
+
+Integrations::Actions.prepend_mod_with('Integrations::Actions')

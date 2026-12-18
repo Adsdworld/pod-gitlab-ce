@@ -213,3 +213,47 @@ RSpec.shared_examples 'MLflow|an endpoint that validates pagination parameters' 
     end
   end
 end
+
+# Includers define `route`, `headers`, the `params` of a valid create request, and `created_tags`
+# (the key and value pairs that the request stored).
+RSpec.shared_examples 'MLflow|an endpoint that validates tags' do
+  let(:request) { post api(route), params: params.merge(tags: tags), headers: headers, as: :json }
+
+  context 'with valid tags' do
+    where(:tags, :stored_tags) do
+      [
+        [[{ key: 'a', value: 'b' }], [%w[a b]]],
+        [[{ key: 1, value: 'b' }], [%w[1 b]]]
+      ]
+    end
+
+    with_them do
+      it 'stores the tags', :aggregate_failures do
+        is_expected.to have_gitlab_http_status(:ok)
+        expect(created_tags).to eq(stored_tags)
+      end
+    end
+  end
+
+  context 'with invalid tags' do
+    where(:tags, :message) do
+      [
+        [['a'], 'tags[0] is not an object, tags[0][key] is missing, tags[0][key] is invalid'],
+        [[nil], 'tags[0] is not an object'],
+        ['[{"key":"a","value":"b"}]', 'tags is invalid'],
+        [[{ key: 'a', value: { x: 1 } }], 'tags[0][value] is invalid'],
+        [[{ key: 'a', value: ['x'] }], 'tags[0][value] is invalid'],
+        [[{ value: 'b' }], 'tags[0][key] is missing'],
+        [[{ key: nil, value: 'b' }], 'tags[0][key] is empty'],
+        [[{ key: '', value: 'b' }], 'tags[0][key] is empty']
+      ]
+    end
+
+    with_them do
+      it 'returns an invalid parameter error', :aggregate_failures do
+        is_expected.to have_gitlab_http_status(:bad_request)
+        expect(json_response).to eq('error_code' => 'INVALID_PARAMETER_VALUE', 'message' => message)
+      end
+    end
+  end
+end

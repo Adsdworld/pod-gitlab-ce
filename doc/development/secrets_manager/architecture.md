@@ -53,7 +53,7 @@ The columns are scheduled for removal in a later release.
 
 ### Other secrets manager tables
 
-Secrets Manager also uses five more tables for supporting data.
+Secrets Manager also uses seven more tables for supporting data.
 
 | Model | Table | Purpose |
 |-------|-------|---------|
@@ -62,8 +62,38 @@ Secrets Manager also uses five more tables for supporting data.
 | `GroupSecretRotationInfo` | `group_secret_rotation_infos` | Rotation reminder tracking for group secrets |
 | `ProjectSecretsManagerMaintenanceTask` | `project_secrets_manager_maintenance_tasks` | Provision and deprovision tasks for a project |
 | `GroupSecretsManagerMaintenanceTask` | `group_secrets_manager_maintenance_tasks` | Provision and deprovision tasks for a group |
+| `CiVariablesMigration::Run` | `secrets_manager_variable_migration_runs` | The latest CI/CD variable migration run of a project |
+| `CiVariablesMigration::Item` | `secrets_manager_variable_migration_items` | One row per variable in a migration run, with its secret and result |
 
 For how maintenance tasks and the destroy trigger work together, see [Side effects on state transitions](states_and_side_effects.md#side-effects-on-state-transitions).
+
+### CI/CD variable migration tables
+
+A migration run belongs to the project namespace of its project.
+The unique index on `namespace_id` keeps one run per project.
+Deleting the namespace deletes the run and its items.
+The run's `updated_at` is its heartbeat.
+
+| Run state | Meaning |
+|-----------|---------|
+| `running` | Items are still waiting or being created. |
+| `finished` | No item is left to process. |
+
+Each item stores the variable's ID, key, environment scope, and type, but never its value.
+The type tells a job's `secrets` entry whether it needs `file: false`, because a secret reaches a job as a file by default.
+The variable table is in the CI database, so `variable_id` has no foreign key.
+The secret's environment is the variable's environment scope.
+A created item's `updated_at` is the time its secret was created.
+
+| Item state | Meaning |
+|------------|---------|
+| `waiting` | Not processed yet. |
+| `creating` | A job is creating the secret. |
+| `created` | The secret was created. |
+| `failed` | The secret wasn't created. `failure_reason` says why. |
+
+A `running` run is stale when its `updated_at` is more than 15 minutes old (`Run::STALE_AFTER`), because its jobs touch it for every item.
+A new start replaces a stale run, and the GraphQL API shows it as `INTERRUPTED`.
 
 ## Model helper modules
 
@@ -274,8 +304,9 @@ They are stored as custom metadata on the same KV entry.
 ## Secret attributes
 
 `ProjectSecret` and `GroupSecret` both inherit shared attributes from `BaseSecret`: `name`,
-`description`, `environment`, `rotation_info`, `metadata_version`, and the create and update
-timestamp pairs used to compute secret status, described in [States that can combine](states_and_side_effects.md#states-that-can-combine).
+`description`, `environment`, `rotation_info`, `metadata_version`, `migrated_from_variable_id` (the
+CI/CD variable a migration created the secret from), and the create and update timestamp pairs used
+to compute secret status, described in [States that can combine](states_and_side_effects.md#states-that-can-combine).
 
 | Model | Extra attributes |
 |-------|-------------------|

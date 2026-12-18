@@ -588,14 +588,14 @@ RSpec.describe BulkImport, feature_category: :importers do
 
   describe '#source_url' do
     it 'returns migration source url via configuration' do
-      import = create(:bulk_import, :with_configuration)
+      import = build_stubbed(:bulk_import, :with_configuration)
 
       expect(import.source_url).to eq(import.configuration.url)
     end
 
     context 'when configuration is missing' do
       it 'returns nil' do
-        import = create(:bulk_import)
+        import = build_stubbed(:bulk_import)
 
         expect(import.source_url).to be_nil
       end

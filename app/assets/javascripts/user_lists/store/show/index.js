@@ -4,6 +4,9 @@ import { HTTP_STATUS_TOO_MANY_REQUESTS } from '~/lib/utils/http_status';
 import { states } from '../../constants/show';
 import { parseUserIds, stringifyUserIds } from '../utils';
 
+const savedUserIds = (userList) =>
+  userList?.user_xids?.length > 0 ? parseUserIds(userList.user_xids) : [];
+
 export const useUserListShow = defineStore('userListShow', {
   state() {
     return {
@@ -22,7 +25,7 @@ export const useUserListShow = defineStore('userListShow', {
     },
     receiveSuccess(data) {
       this.state = states.SUCCESS;
-      this.userIds = data.user_xids?.length > 0 ? parseUserIds(data.user_xids) : [];
+      this.userIds = savedUserIds(data);
       this.userList = data;
     },
     async fetchUserList() {
@@ -58,6 +61,8 @@ export const useUserListShow = defineStore('userListShow', {
         });
         this.receiveSuccess(response.data);
       } catch (error) {
+        // The add or remove changed userIds before the request, so we restore the saved list
+        this.userIds = savedUserIds(this.userList);
         this.errorMessage =
           error?.response?.status === HTTP_STATUS_TOO_MANY_REQUESTS
             ? (error.response.data?.message?.error ?? '')

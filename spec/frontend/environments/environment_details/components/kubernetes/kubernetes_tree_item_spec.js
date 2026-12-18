@@ -35,20 +35,28 @@ describe('~/environments/environment_details/components/kubernetes/kubernetes_tr
       expect(wrapper.text()).toBe(`${kind}: ${name}`);
     });
 
-    it('renders correct status icon when the status is provided', () => {
-      createWrapper();
+    describe('when the status is provided', () => {
+      beforeEach(() => {
+        createWrapper();
+      });
 
-      const iconData = TREE_ITEM_STATUS_ICONS.reconciled;
+      it('renders correct status icon', () => {
+        const iconData = TREE_ITEM_STATUS_ICONS.reconciled;
 
-      expect(findStatusIcon().props('name')).toBe(iconData.icon);
-      expect(findStatusIcon().props('variant')).toContain(iconData.variant);
-      expect(findStatusIcon().attributes('title')).toBe(statusReconciled);
+        expect(findStatusIcon().props('name')).toBe(iconData.icon);
+        expect(findStatusIcon().props('variant')).toContain(iconData.variant);
+        expect(findStatusIcon().attributes('title')).toBe(statusReconciled);
+      });
     });
 
-    it("doesn't render status icon when the status is not provided", () => {
-      createWrapper({ status: '' });
+    describe('when the status is not provided', () => {
+      beforeEach(() => {
+        createWrapper({ status: '' });
+      });
 
-      expect(findStatusIcon().exists()).toBe(false);
+      it("doesn't render status icon", () => {
+        expect(findStatusIcon().exists()).toBe(false);
+      });
     });
   });
 });

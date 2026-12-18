@@ -7,8 +7,6 @@ module Gitlab
       class ActionView < ActiveSupport::Subscriber
         attach_to :action_view
 
-        SERIES = 'views'
-
         def render_template(event)
           track(event) if current_transaction
         end

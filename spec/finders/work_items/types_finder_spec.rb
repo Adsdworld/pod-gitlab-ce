@@ -36,6 +36,7 @@ RSpec.describe ::WorkItems::TypesFinder, feature_category: :team_planning do
 
     it_behaves_like 'filtering work item types by existing name' do
       let(:name) { 'issue' }
+
       subject(:types_list) { finder.execute(name: name, only_available: false).map(&:base_type) }
 
       context 'and filtering by available' do
@@ -51,6 +52,7 @@ RSpec.describe ::WorkItems::TypesFinder, feature_category: :team_planning do
 
     it_behaves_like 'filtering work item types by non-existing name' do
       let(:name) { 'unknown' }
+
       subject(:types_list) { finder.execute(name: name, only_available: false).map(&:base_type) }
     end
   end
@@ -72,6 +74,7 @@ RSpec.describe ::WorkItems::TypesFinder, feature_category: :team_planning do
 
     it_behaves_like 'filtering work item types by existing name' do
       let(:name) { 'issue' }
+
       subject(:types_list) { finder.execute(name: name, only_available: false).map(&:base_type) }
 
       context 'and filtering by available' do
@@ -87,6 +90,7 @@ RSpec.describe ::WorkItems::TypesFinder, feature_category: :team_planning do
 
     it_behaves_like 'filtering work item types by non-existing name' do
       let(:name) { 'unknown' }
+
       subject(:types_list) { finder.execute(name: name, only_available: false).map(&:base_type) }
     end
   end
@@ -108,6 +112,7 @@ RSpec.describe ::WorkItems::TypesFinder, feature_category: :team_planning do
 
     it_behaves_like 'filtering work item types by existing name' do
       let(:name) { 'issue' }
+
       subject(:types_list) { finder.execute(name: name, only_available: false).map(&:base_type) }
 
       context 'and filtering by available' do
@@ -124,6 +129,7 @@ RSpec.describe ::WorkItems::TypesFinder, feature_category: :team_planning do
 
     it_behaves_like 'filtering work item types by non-existing name' do
       let(:name) { 'unknown' }
+
       subject(:types_list) { finder.execute(name: name, only_available: false).map(&:base_type) }
     end
   end

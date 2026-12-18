@@ -3,6 +3,9 @@
 require 'spec_helper'
 
 RSpec.describe Groups::Registry::RepositoriesController, feature_category: :container_registry do
+  # `freeze: false` is required: a frozen `user` changes the query count in the N+1 example below.
+  # Don't drop this opt-out or convert it to `let_it_be_with_reload`/`refind`
+  # (see gitlab-org/gitlab#602925).
   let_it_be(:user, freeze: false) { create(:user) }
   let_it_be_with_reload(:group) { create(:group, reporters: user) }
 

@@ -11,8 +11,9 @@ module Mcp
         TYPE_VALUES = ::Types::IssueTypeEnum.values.keys.freeze
         MAX_FILTER_VALUES = 100
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :work_items,
+          human_description: 'List work items in a GitLab project or group.',
           description:
             "List or search work items (#{TYPE_VALUES.join(', ')}) " \
             'in a group or project. Filter by state, author, assignees, labels, milestone, dates, parent, ' \
@@ -130,11 +131,6 @@ module Mcp
 
         def perform_v0_1_0(arguments)
           execute_graphql_tool(arguments)
-        end
-
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
       end
     end

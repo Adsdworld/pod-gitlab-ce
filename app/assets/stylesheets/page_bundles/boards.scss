@@ -7,6 +7,11 @@ $focus-mode-z-index: 9000;
   pointer-events: none;
 }
 
+// A card dragged across the gap between lists must not light up the "New list" button.
+body.is-dragging .board-add-new-column-between:hover {
+  @apply gl-opacity-0;
+}
+
 .issue-boards-page .panel-content {
   @apply gl-pb-0;
 }
@@ -199,10 +204,6 @@ $focus-mode-z-index: 9000;
 
 .board-card-info {
   @apply gl-whitespace-nowrap;
-
-  .board-card-info-icon {
-    vertical-align: text-top;
-  }
 
   @include gl-container-width-down(lg, panel) {
     font-size: $label-font-size;

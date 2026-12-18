@@ -60,9 +60,54 @@ To change the server's SSH port:
 
 1. Save the file and restart the SSH service:
 
+   {{< tabs >}}
+
+   {{< tab title="Ubuntu 22.04 and Debian" >}}
+
    ```shell
    sudo systemctl restart ssh
    ```
+
+   {{< /tab >}}
+
+   {{< tab title="Ubuntu 24.04 and later" >}}
+
+   On Ubuntu 24.04 and later, systemd listens on the SSH port (`ssh.socket`).
+   Reload the systemd configuration so that it reads the new port from `/etc/ssh/sshd_config`.
+   Then restart the socket:
+
+   ```shell
+   sudo systemctl daemon-reload
+   sudo systemctl restart ssh.socket
+   ```
+
+   {{< /tab >}}
+
+   {{< tab title="AlmaLinux, RHEL, and Oracle Linux" >}}
+
+   By default, SELinux restricts `sshd` to port 22.
+   Add the new port to the SELinux policy before you restart `sshd`.
+   Otherwise, `sshd` fails to start and listens on no port.
+   To add the port and restart `sshd`:
+
+   ```shell
+   sudo semanage port -a -t ssh_port_t -p tcp 2424
+   sudo systemctl restart sshd
+   ```
+
+   If the `semanage` command is not found, install the `policycoreutils-python-utils` package.
+
+   {{< /tab >}}
+
+   {{< tab title="Amazon Linux 2023 and SUSE" >}}
+
+   ```shell
+   sudo systemctl restart sshd
+   ```
+
+   {{< /tab >}}
+
+   {{< /tabs >}}
 
 1. Verify that you can connect over SSH. Open a new terminal session and SSH to the server using
    the new port.
@@ -234,7 +279,7 @@ Alternatively, you can install GitLab using Docker Engine.
      ```
 
      This command downloads and starts a GitLab container, and
-     [publishes ports](https://docs.docker.com/network/#published-ports) needed to
+     [publishes ports](https://docs.docker.com/engine/network/#published-ports) needed to
      access SSH, HTTP, and HTTPS. All GitLab data are stored as subdirectories of
      `$GITLAB_HOME`. The container automatically restarts after a system reboot.
 

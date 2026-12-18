@@ -193,51 +193,67 @@ describe('~/environments/components/flux_resource_selector.vue', () => {
   describe('on error', () => {
     const error = new Error('Error from the cluster_client API');
 
-    it('renders an alert with both resource types mentioned when both queries failed', async () => {
-      wrapper = createWrapper({
-        kustomizationsQueryResult: jest.fn().mockRejectedValueOnce(error),
-        helmReleasesQueryResult: jest.fn().mockRejectedValueOnce(error),
+    describe('when both queries failed', () => {
+      beforeEach(async () => {
+        wrapper = createWrapper({
+          kustomizationsQueryResult: jest.fn().mockRejectedValueOnce(error),
+          helmReleasesQueryResult: jest.fn().mockRejectedValueOnce(error),
+        });
+        await waitForPromises();
       });
-      await waitForPromises();
 
-      expect(findAlert().text()).toContain(
-        'Unable to access the following resources from this environment. Check your authorization on the following and try again',
-      );
-      expect(findAlert().text()).toContain('Kustomization');
-      expect(findAlert().text()).toContain('HelmRelease');
+      it('renders an alert with both resource types mentioned', () => {
+        expect(findAlert().text()).toContain(
+          'Unable to access the following resources from this environment. Check your authorization on the following and try again',
+        );
+        expect(findAlert().text()).toContain('Kustomization');
+        expect(findAlert().text()).toContain('HelmRelease');
+      });
     });
 
-    it('renders an alert with only failed resource type mentioned when one query failed', async () => {
-      wrapper = createWrapper({
-        kustomizationsQueryResult: jest.fn().mockRejectedValueOnce(error),
+    describe('when one query failed', () => {
+      beforeEach(async () => {
+        wrapper = createWrapper({
+          kustomizationsQueryResult: jest.fn().mockRejectedValueOnce(error),
+        });
+        await waitForPromises();
       });
-      await waitForPromises();
 
-      expect(findAlert().text()).toContain(
-        'Unable to access the following resources from this environment. Check your authorization on the following and try again',
-      );
-      expect(findAlert().text()).toContain('Kustomization');
-      expect(findAlert().text()).not.toContain('HelmRelease');
+      it('renders an alert with only failed resource type mentioned', () => {
+        expect(findAlert().text()).toContain(
+          'Unable to access the following resources from this environment. Check your authorization on the following and try again',
+        );
+        expect(findAlert().text()).toContain('Kustomization');
+        expect(findAlert().text()).not.toContain('HelmRelease');
+      });
     });
   });
 
   describe('version discovery', () => {
-    it('discovers available versions when namespace is selected', async () => {
-      wrapper = createWrapper();
-      await waitForPromises();
+    describe('when namespace is selected', () => {
+      beforeEach(async () => {
+        wrapper = createWrapper();
+        await waitForPromises();
+      });
 
-      expect(getDiscoverKustomizationsQueryResult).toHaveBeenCalled();
-      expect(getDiscoverHelmReleasesQueryResult).toHaveBeenCalled();
+      it('discovers available versions', () => {
+        expect(getDiscoverKustomizationsQueryResult).toHaveBeenCalled();
+        expect(getDiscoverHelmReleasesQueryResult).toHaveBeenCalled();
+      });
     });
 
-    it('does not discover versions when namespace is not selected', async () => {
-      wrapper = createWrapper({
-        propsData: { namespace: '' },
+    describe('when namespace is not selected', () => {
+      beforeEach(async () => {
+        wrapper = createWrapper({
+          propsData: { namespace: '' },
+        });
+        await waitForPromises();
       });
-      await waitForPromises();
 
-      expect(getDiscoverKustomizationsQueryResult).not.toHaveBeenCalled();
-      expect(getDiscoverHelmReleasesQueryResult).not.toHaveBeenCalled();
+      it('does not discover versions', () => {
+        expect(getDiscoverKustomizationsQueryResult).not.toHaveBeenCalled();
+        expect(getDiscoverHelmReleasesQueryResult).not.toHaveBeenCalled();
+      });
     });
 
     it('uses discovered supported version to fetch resources', async () => {
@@ -260,44 +276,56 @@ describe('~/environments/components/flux_resource_selector.vue', () => {
   });
 
   describe('unsupported version warning', () => {
-    it('does not show warning when preferred and supported versions match', async () => {
-      wrapper = createWrapper();
-      await waitForPromises();
+    describe('when preferred and supported versions match', () => {
+      beforeEach(async () => {
+        wrapper = createWrapper();
+        await waitForPromises();
+      });
 
-      expect(findAlert().exists()).toBe(false);
+      it('does not show warning', () => {
+        expect(findAlert().exists()).toBe(false);
+      });
     });
 
-    it('shows warning when preferred version differs from supported version', async () => {
-      wrapper = createWrapper({
-        discoverKustomizationsQueryResult: jest.fn().mockReturnValue({
-          preferredVersion: 'kustomize.toolkit.fluxcd.io/v999',
-          supportedVersion: SUPPORTED_KUSTOMIZATIONS[0],
-        }),
+    describe('when preferred version differs from supported version', () => {
+      beforeEach(async () => {
+        wrapper = createWrapper({
+          discoverKustomizationsQueryResult: jest.fn().mockReturnValue({
+            preferredVersion: 'kustomize.toolkit.fluxcd.io/v999',
+            supportedVersion: SUPPORTED_KUSTOMIZATIONS[0],
+          }),
+        });
+        await waitForPromises();
       });
-      await waitForPromises();
 
-      expect(findAlert().text()).toContain(
-        'The preferred version of your resource is not supported',
-      );
-      expect(findAlert().text()).toContain('kustomize.toolkit.fluxcd.io/v999');
-      expect(findAlert().text()).toContain(SUPPORTED_KUSTOMIZATIONS[0]);
+      it('shows warning', () => {
+        expect(findAlert().text()).toContain(
+          'The preferred version of your resource is not supported',
+        );
+        expect(findAlert().text()).toContain('kustomize.toolkit.fluxcd.io/v999');
+        expect(findAlert().text()).toContain(SUPPORTED_KUSTOMIZATIONS[0]);
+      });
     });
 
-    it('shows warning for both resource types when both have unsupported versions', async () => {
-      wrapper = createWrapper({
-        discoverKustomizationsQueryResult: jest.fn().mockReturnValue({
-          preferredVersion: 'kustomize.toolkit.fluxcd.io/v999',
-          supportedVersion: SUPPORTED_KUSTOMIZATIONS[0],
-        }),
-        discoverHelmReleasesQueryResult: jest.fn().mockReturnValue({
-          preferredVersion: 'helm.toolkit.fluxcd.io/v999',
-          supportedVersion: SUPPORTED_HELM_RELEASES[0],
-        }),
+    describe('when both have unsupported versions', () => {
+      beforeEach(async () => {
+        wrapper = createWrapper({
+          discoverKustomizationsQueryResult: jest.fn().mockReturnValue({
+            preferredVersion: 'kustomize.toolkit.fluxcd.io/v999',
+            supportedVersion: SUPPORTED_KUSTOMIZATIONS[0],
+          }),
+          discoverHelmReleasesQueryResult: jest.fn().mockReturnValue({
+            preferredVersion: 'helm.toolkit.fluxcd.io/v999',
+            supportedVersion: SUPPORTED_HELM_RELEASES[0],
+          }),
+        });
+        await waitForPromises();
       });
-      await waitForPromises();
 
-      expect(findAlert().text()).toContain('kustomize.toolkit.fluxcd.io/v999');
-      expect(findAlert().text()).toContain('helm.toolkit.fluxcd.io/v999');
+      it('shows warning for both resource types', () => {
+        expect(findAlert().text()).toContain('kustomize.toolkit.fluxcd.io/v999');
+        expect(findAlert().text()).toContain('helm.toolkit.fluxcd.io/v999');
+      });
     });
 
     it('shows request version support and API documentation links in warning', async () => {
@@ -322,18 +350,22 @@ describe('~/environments/components/flux_resource_selector.vue', () => {
       );
     });
 
-    it('shows warning when supported version is empty', async () => {
-      wrapper = createWrapper({
-        discoverKustomizationsQueryResult: jest.fn().mockReturnValue({
-          preferredVersion: 'kustomize.toolkit.fluxcd.io/v999',
-          supportedVersion: '',
-        }),
+    describe('when supported version is empty', () => {
+      beforeEach(async () => {
+        wrapper = createWrapper({
+          discoverKustomizationsQueryResult: jest.fn().mockReturnValue({
+            preferredVersion: 'kustomize.toolkit.fluxcd.io/v999',
+            supportedVersion: '',
+          }),
+        });
+        await waitForPromises();
       });
-      await waitForPromises();
 
-      expect(findAlert().exists()).toBe(true);
-      expect(findAlert().text()).toContain('kustomize.toolkit.fluxcd.io/v999');
-      expect(findAlert().text()).not.toContain('available version');
+      it('shows warning', () => {
+        expect(findAlert().exists()).toBe(true);
+        expect(findAlert().text()).toContain('kustomize.toolkit.fluxcd.io/v999');
+        expect(findAlert().text()).not.toContain('available version');
+      });
     });
 
     it('shows both authorization errors and version warnings together', async () => {
@@ -356,32 +388,29 @@ describe('~/environments/components/flux_resource_selector.vue', () => {
   });
 
   describe('discover error handling', () => {
-    it('shows error alert when version discovery fails', async () => {
-      wrapper = createWrapper({
-        discoverKustomizationsQueryResult: jest
-          .fn()
-          .mockRejectedValueOnce(new Error('Discovery failed')),
+    describe('when version discovery fails', () => {
+      beforeEach(async () => {
+        wrapper = createWrapper({
+          discoverKustomizationsQueryResult: jest
+            .fn()
+            .mockRejectedValueOnce(new Error('Discovery failed')),
+        });
+        await waitForPromises();
       });
-      await waitForPromises();
 
-      expect(findAlert().exists()).toBe(true);
-      expect(findAlert().text()).toContain('Unable to discover supported Flux resource versions');
-    });
-
-    it('still fetches resources with fallback version when discovery fails', async () => {
-      wrapper = createWrapper({
-        discoverKustomizationsQueryResult: jest
-          .fn()
-          .mockRejectedValueOnce(new Error('Discovery failed')),
+      it('shows error alert', () => {
+        expect(findAlert().exists()).toBe(true);
+        expect(findAlert().text()).toContain('Unable to discover supported Flux resource versions');
       });
-      await waitForPromises();
 
-      expect(getKustomizationsQueryResult).toHaveBeenCalledWith(
-        expect.anything(),
-        { configuration, namespace, version: SUPPORTED_KUSTOMIZATIONS[0] },
-        expect.anything(),
-        expect.anything(),
-      );
+      it('still fetches resources with fallback version', () => {
+        expect(getKustomizationsQueryResult).toHaveBeenCalledWith(
+          expect.anything(),
+          { configuration, namespace, version: SUPPORTED_KUSTOMIZATIONS[0] },
+          expect.anything(),
+          expect.anything(),
+        );
+      });
     });
   });
 });

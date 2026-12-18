@@ -1,6 +1,6 @@
 ---
 stage: Analytics
-group: Platform Insights
+group: Optimize
 info: To determine the technical writer assigned to the Stage/Group associated with this page, see <https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments>
 title: Code suggestions
 ---
@@ -17,6 +17,8 @@ title: Code suggestions
 - [Introduced](https://gitlab.com/groups/gitlab-org/-/work_items/21212) in GitLab 19.1.
 - `daily`, `weekly`, and fixed-day `granularity` values for `timestamp` [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/528) in GitLab 19.5.
 - `!=` and `not in` operators on the `ideName`, `language`, and `user` filters [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/537) in GitLab 19.5.
+- `organization` scope [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/585) in GitLab 19.7.
+- `workforceUnit` filter [introduced](https://gitlab.com/gitlab-org/glql/-/merge_requests/592) in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named `workforce_unit_filter`. Disabled by default.
 
 {{< /history >}}
 
@@ -34,9 +36,9 @@ usage across your project or group.
 | --------- | --------------------------------------------------------------------------- |
 | `project` | Query code suggestions in a specific project.                               |
 | `group`   | Query code suggestions across all projects in a group, including subgroups. |
+| `organization` | Query code suggestions across an [organization](_index.md#organization). |
 
-To aggregate code suggestions across multiple groups or projects, use a list with the `in` operator.
-For more information, see [multiple groups and projects](_index.md#multiple-groups-and-projects).
+To aggregate code suggestions across [multiple groups and projects](_index.md#multiple-groups-and-projects), use a list with the `in` operator.
 
 ## Query filters
 
@@ -44,12 +46,13 @@ Use these fields in the `query` parameter to filter your results.
 
 | Field                                      | Name (and alias) | Operators                 |
 | ------------------------------------------ | ---------------- | ------------------------- |
-| [IDE name](#cs-ide-name)                   | `ideName`        | `=`, `!=`, `in`, `not in` |
-| [Language](#cs-language)                    | `language`       | `=`, `!=`, `in`, `not in` |
-| [Timestamp](#cs-timestamp)                 | `timestamp`      | `=`, `>`, `<`, `>=`, `<=` |
-| [User](#cs-user)                           | `user`           | `=`, `!=`, `in`, `not in` |
+| [IDE name](#ide-name)                   | `ideName`        | `=`, `!=`, `in`, `not in` |
+| [Language](#language)                    | `language`       | `=`, `!=`, `in`, `not in` |
+| [Timestamp](#timestamp)                 | `timestamp`      | `=`, `>`, `<`, `>=`, `<=` |
+| [User](#user)                           | `user`           | `=`, `!=`, `in`, `not in` |
+| [Workforce unit](#workforce-unit)          | `workforceUnit`  | `=`, `in`                 |
 
-### IDE name {#cs-ide-name}
+### IDE name
 
 **Description**: Filter by the IDE used to generate suggestions.
 
@@ -58,7 +61,7 @@ Use these fields in the `query` parameter to filter your results.
 - `String`
 - `List` (use `in` or `not in` operator for multiple values)
 
-### Language {#cs-language}
+### Language
 
 **Description**: Filter by the programming language of the suggestion.
 
@@ -67,7 +70,7 @@ Use these fields in the `query` parameter to filter your results.
 - `String`
 - `List` (use `in` or `not in` operator for multiple values)
 
-### Timestamp {#cs-timestamp}
+### Timestamp
 
 **Description**: Filter by when the suggestion was generated.
 Use range operators to define a time window.
@@ -78,7 +81,7 @@ Use range operators to define a time window.
 - `RelativeDate` (in the format `<sign><digit><unit>`, where sign is `+`, `-`, or omitted,
   digit is an integer, and `unit` is one of `d` (days), `w` (weeks), `m` (months) or `y` (years))
 
-### User {#cs-user}
+### User
 
 **Description**: Filter by the user who received the suggestion.
 
@@ -89,6 +92,37 @@ Use range operators to define a time window.
 
 > [!note]
 > Support for username filtering is being tracked in [issue 599750](https://gitlab.com/gitlab-org/gitlab/-/work_items/599750).
+
+### Workforce unit
+
+{{< details >}}
+
+- Tier: Ultimate
+- Offering: GitLab.com
+
+{{< /details >}}
+
+> [!flag]
+> The availability of the `workforceUnit` filter is controlled by a feature flag.
+> For more information, see the history.
+> This filter is available for testing, but not ready for production use.
+
+**Description**: Filter results to the members of workforce units and their descendant units.
+
+**Allowed value types**:
+
+- `String` (a workforce unit global ID, for example `"gid://gitlab/Workforce::Unit/1"`)
+- `List` (use the `in` operator for multiple workforce unit global IDs)
+
+**Additional details**:
+
+- Workforce units are imported by the [Workday integration](../../../api/group_integrations.md#workday).
+  To find the global ID of a unit, use the GraphQL [`workforceHierarchies`](../../../api/graphql/reference/queries.md#workforcehierarchies) query.
+- Scope the query to a group, an organization, or a list of groups and projects with `in`.
+  A query scoped to a single project with `project =` returns an error.
+- A query can use `workforceUnit` only once.
+- The selected units and their descendant units can include at most 1,000 users.
+  A larger selection returns an error.
 
 ## Dimensions
 
@@ -196,5 +230,18 @@ information, see [analytics mode sorting](../_index.md#sorting).
   dimensions: ideName as "IDE", language as "Language"
   metrics: totalCount as "Total", acceptanceRate as "Rate"
   sort: totalCount desc
+  ```
+  ````
+
+- Acceptance rate by language across an organization:
+
+  ````yaml
+  ```glql
+  display: table
+  mode: analytics
+  query: type = CodeSuggestion and organization = "gid://gitlab/Organizations::Organization/1" and timestamp >= -30d
+  dimensions: language as "Language"
+  metrics: totalCount as "Total", acceptanceRate as "Acceptance Rate"
+  sort: acceptanceRate desc
   ```
   ````

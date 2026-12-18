@@ -30,7 +30,7 @@ module Packages
 
       def with_zip_file(&block)
         package_file.file.use_open_file(unlink_early: false) do |open_file|
-          Zip::File.open(open_file.file_path, &block) # rubocop: disable Performance/Rubyzip
+          Zip::File.open(open_file.file_path, &block) # rubocop: disable Performance/Rubyzip -- The metadata service needs random access to the zip entries, which Zip::InputStream does not offer
         end
       end
     end

@@ -12,7 +12,7 @@ RSpec.describe Projects::ContainerRepository::Gitlab::DeleteTagsService, feature
   describe '#execute' do
     let(:tag_names) { %w[A Ba] }
 
-    subject { service.execute }
+    subject(:result) { service.execute }
 
     RSpec.shared_examples 'deleting tags' do
       it 'deletes the tags by name' do
@@ -47,7 +47,7 @@ RSpec.describe Projects::ContainerRepository::Gitlab::DeleteTagsService, feature
       context 'with invalid tag names' do
         shared_examples 'returning error with invalid tag message' do
           it 'blocks deletion and returns an error' do
-            expect_any_instance_of(ContainerRegistry::Client).not_to receive(:delete_repository_tag_by_digest)
+            expect(repository.client).not_to receive(:delete_repository_tag_by_digest)
 
             is_expected.to include(status: :error, message: described_class::INVALID_TAGS_ERROR_MESSAGE)
           end
@@ -139,36 +139,52 @@ RSpec.describe Projects::ContainerRepository::Gitlab::DeleteTagsService, feature
             end
 
             it 'truncates the log message' do
-              expect(subject).to eq(status: :error, message: "could not delete tags: #{tag_names.join(', ')}".truncate(1000))
+              expect(result).to eq(
+                status: :error,
+                message: "could not delete tags: #{tag_names.join(', ')}".truncate(1000)
+              )
             end
           end
         end
       end
 
       context 'with timeout' do
-        context 'set to a valid value' do
+        context 'when set to a valid value' do
           before do
             allow(service).to receive(:timeout?).and_return(false, true)
             stub_delete_reference_requests('A' => 200)
           end
 
-          it { is_expected.to eq(status: :error, message: 'error while deleting tags', deleted: ['A'], exception_class_name: Projects::ContainerRepository::Gitlab::DeleteTagsService::TimeoutError.name) }
+          let(:timeout_error_result) do
+            {
+              status: :error,
+              message: 'error while deleting tags',
+              deleted: ['A'],
+              exception_class_name: Projects::ContainerRepository::Gitlab::DeleteTagsService::TimeoutError.name
+            }
+          end
+
+          it { is_expected.to eq(timeout_error_result) }
 
           it 'tracks the exception' do
             expect(::Gitlab::ErrorTracking)
-              .to receive(:track_exception).with(::Projects::ContainerRepository::Gitlab::DeleteTagsService::TimeoutError, tags_count: tag_names.size, container_repository_id: repository.id)
+              .to receive(:track_exception).with(
+                ::Projects::ContainerRepository::Gitlab::DeleteTagsService::TimeoutError,
+                tags_count: tag_names.size,
+                container_repository_id: repository.id
+              )
 
-            subject
+            result
           end
         end
 
-        context 'set to 0' do
+        context 'when set to 0' do
           let(:timeout) { 0 }
 
           it_behaves_like 'deleting tags'
         end
 
-        context 'set to nil' do
+        context 'when set to nil' do
           let(:timeout) { nil }
 
           it_behaves_like 'deleting tags'
@@ -177,16 +193,41 @@ RSpec.describe Projects::ContainerRepository::Gitlab::DeleteTagsService, feature
 
       context 'with a network error' do
         before do
-          expect(service).to receive(:delete_tags).and_raise(::Faraday::TimeoutError)
+          allow(service).to receive(:delete_tags).and_raise(::Faraday::TimeoutError)
         end
 
-        it { is_expected.to eq(status: :error, message: 'error while deleting tags', deleted: [], exception_class_name: ::Faraday::TimeoutError.name) }
+        it 'returns an error', :aggregate_failures do
+          is_expected.to eq(status: :error, message: 'error while deleting tags', deleted: [], exception_class_name: ::Faraday::TimeoutError.name)
 
-        it 'tracks the exception' do
+          expect(service).to have_received(:delete_tags)
+        end
+
+        it 'tracks the exception', :aggregate_failures do
           expect(::Gitlab::ErrorTracking)
-            .to receive(:track_exception).with(::Faraday::TimeoutError, tags_count: tag_names.size, container_repository_id: repository.id)
+            .to receive(:track_exception).with(
+              ::Faraday::TimeoutError, tags_count: tag_names.size, container_repository_id: repository.id
+            )
 
-          subject
+          result
+
+          expect(service).to have_received(:delete_tags)
+        end
+      end
+
+      context 'with a network error when the tag names and repository are no longer available' do
+        before do
+          allow(service).to receive(:delete_tags) do
+            allow(service).to receive_messages(tag_names: nil, container_repository: nil)
+
+            raise ::Faraday::TimeoutError
+          end
+        end
+
+        it 'tracks the exception without the tags count and repository id' do
+          expect(::Gitlab::ErrorTracking)
+            .to receive(:track_exception).with(::Faraday::TimeoutError, tags_count: nil, container_repository_id: nil)
+
+          is_expected.to eq(status: :error, message: 'error while deleting tags', deleted: [], exception_class_name: ::Faraday::TimeoutError.name)
         end
       end
     end
@@ -195,7 +236,7 @@ RSpec.describe Projects::ContainerRepository::Gitlab::DeleteTagsService, feature
       let_it_be(:tag_names) { [] }
 
       it 'does not remove anything' do
-        expect_any_instance_of(ContainerRegistry::Client).not_to receive(:delete_repository_tag_by_digest)
+        expect(repository.client).not_to receive(:delete_repository_tag_by_digest)
 
         is_expected.to eq(status: :success, deleted: [])
       end

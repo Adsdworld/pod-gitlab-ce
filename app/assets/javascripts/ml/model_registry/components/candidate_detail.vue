@@ -21,16 +21,6 @@ export default {
   },
   i18n: {
     ciSectionLabel: s__('MlModelRegistry|CI Info'),
-    jobLabel: __('Job'),
-    ciUserLabel: s__('MlModelRegistry|Triggered by'),
-    ciMrLabel: __('Merge request'),
-    parametersLabel: s__('MlModelRegistry|Parameters'),
-    metadataLabel: s__('MlModelRegistry|Metadata'),
-    performanceLabel: s__('MlModelRegistry|Performance'),
-    noParametersMessage: s__('MlModelRegistry|No logged parameters'),
-    noMetricsMessage: s__('MlModelRegistry|No logged metrics'),
-    noMetadataMessage: s__('MlModelRegistry|No logged metadata'),
-    noCiMessage: s__('MlModelRegistry|Run not linked to a CI build'),
   },
   computed: {
     info() {
@@ -83,13 +73,13 @@ export default {
 
       <table v-if="ciJob" class="candidate-details">
         <tbody>
-          <detail-row :label="$options.i18n.jobLabel" :section-label="$options.i18n.ciSectionLabel">
+          <detail-row :label="__('Job')" :section-label="$options.i18n.ciSectionLabel">
             <gl-link :href="ciJob.path">
               {{ ciJob.name }}
             </gl-link>
           </detail-row>
 
-          <detail-row v-if="ciJob.user" :label="$options.i18n.ciUserLabel">
+          <detail-row v-if="ciJob.user" :label="s__('MlModelRegistry|Triggered by')">
             <gl-avatar-labeled label="" :size="24" :src="ciJob.user.avatar">
               <gl-link :href="ciJob.user.path">
                 {{ ciJob.user.name }}
@@ -97,7 +87,7 @@ export default {
             </gl-avatar-labeled>
           </detail-row>
 
-          <detail-row v-if="ciJob.mergeRequest" :label="$options.i18n.ciMrLabel">
+          <detail-row v-if="ciJob.mergeRequest" :label="__('Merge request')">
             <gl-link :href="ciJob.mergeRequest.path">
               !{{ ciJob.mergeRequest.iid }} {{ ciJob.mergeRequest.title }}
             </gl-link>
@@ -105,11 +95,13 @@ export default {
         </tbody>
       </table>
 
-      <div v-else class="gl-text-subtle">{{ $options.i18n.noCiMessage }}</div>
+      <div v-else class="gl-text-subtle">
+        {{ s__('MlModelRegistry|Run not linked to a CI build') }}
+      </div>
     </section>
 
     <section class="gl-mb-6">
-      <h3 :class="$options.HEADER_CLASSES">{{ $options.i18n.parametersLabel }}</h3>
+      <h3 :class="$options.HEADER_CLASSES">{{ s__('MlModelRegistry|Parameters') }}</h3>
 
       <table v-if="hasParameters" class="candidate-details">
         <tbody>
@@ -119,11 +111,11 @@ export default {
         </tbody>
       </table>
 
-      <div v-else class="gl-text-subtle">{{ $options.i18n.noParametersMessage }}</div>
+      <div v-else class="gl-text-subtle">{{ s__('MlModelRegistry|No logged parameters') }}</div>
     </section>
 
     <section class="gl-mb-6">
-      <h3 :class="$options.HEADER_CLASSES">{{ $options.i18n.metadataLabel }}</h3>
+      <h3 :class="$options.HEADER_CLASSES">{{ s__('MlModelRegistry|Metadata') }}</h3>
 
       <table v-if="hasMetadata" class="candidate-details">
         <tbody>
@@ -133,11 +125,11 @@ export default {
         </tbody>
       </table>
 
-      <div v-else class="gl-text-subtle">{{ $options.i18n.noMetadataMessage }}</div>
+      <div v-else class="gl-text-subtle">{{ s__('MlModelRegistry|No logged metadata') }}</div>
     </section>
 
     <section class="gl-mb-6">
-      <h3 :class="$options.HEADER_CLASSES">{{ $options.i18n.performanceLabel }}</h3>
+      <h3 :class="$options.HEADER_CLASSES">{{ s__('MlModelRegistry|Performance') }}</h3>
 
       <div v-if="hasMetrics" class="gl-overflow-x-auto">
         <gl-table-lite
@@ -148,7 +140,7 @@ export default {
         />
       </div>
 
-      <div v-else class="gl-text-subtle">{{ $options.i18n.noMetricsMessage }}</div>
+      <div v-else class="gl-text-subtle">{{ s__('MlModelRegistry|No logged metrics') }}</div>
     </section>
   </div>
 </template>

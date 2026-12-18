@@ -54,7 +54,7 @@ module SystemCheck
     #
     # @return [String] the name
     def self.display_name
-      call_or_return(@name) || self.name
+      call_or_return(@name) || name
     end
 
     # Skip reason defined by the subclass

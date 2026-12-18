@@ -7,7 +7,7 @@ RSpec.describe Mcp::Tools::Notes::SaveNoteTool, feature_category: :mcp_server do
 
   let_it_be(:user) { create(:user) }
   let_it_be(:project) { create(:project, :public) }
-  let_it_be(:merge_request) { create(:merge_request, source_project: project) }
+  let_it_be(:merge_request) { create(:merge_request, :skip_diff_creation, source_project: project) }
   let_it_be(:work_item) { create(:work_item, :issue, project: project, iid: 42) }
   let_it_be(:mr_discussion, freeze: false) do
     create(:discussion_note_on_merge_request, project: project, noteable: merge_request).discussion
@@ -24,9 +24,93 @@ RSpec.describe Mcp::Tools::Notes::SaveNoteTool, feature_category: :mcp_server do
     project.add_developer(user)
   end
 
+  describe 'resolvable comments' do
+    let(:params) do
+      { method: 'create_note', project_id: project.id.to_s,
+        merge_request_iid: merge_request.iid, body: 'Review finding', resolvable: true, internal: true }
+    end
+
+    it 'creates an internal resolvable discussion through GraphQL', :aggregate_failures do
+      result = tool.execute
+
+      expect(result[:isError]).to be(false)
+      note = merge_request.notes.order(:id).last
+      expect(note).to be_a(DiscussionNote)
+      expect(note).to be_resolvable
+      expect(merge_request.unresolved_notes).to include(note)
+      expect(note).not_to be_resolved
+      expect(note).to be_internal
+      expect(result[:structuredContent]['note']['resolvable']).to be(true)
+    end
+
+    it 'rejects quick actions before mutation execution' do
+      params[:body] = '/merge'
+
+      expect { tool.build_variables }
+        .to raise_error(ArgumentError, 'Quick actions (commands starting with /) are not allowed in note body')
+    end
+
+    it 'returns mutation validation errors without creating a note', :aggregate_failures do
+      params[:body] = ''
+      result = nil
+
+      expect(tool.graphql_operation).to include('createDiscussion(input: $input)')
+      expect { result = tool.execute }.not_to change { merge_request.notes.count }
+      expect(result[:isError]).to be(true)
+    end
+
+    context 'when omitted' do
+      before do
+        params.delete(:resolvable)
+      end
+
+      it 'keeps the existing response', :aggregate_failures do
+        expect(tool.graphql_operation).to include('createNote(input: $input)')
+        result = tool.execute
+
+        expect(result[:isError]).to be(false)
+        expect(result[:structuredContent]['note']).not_to have_key('resolvable')
+      end
+    end
+
+    context 'when false' do
+      before do
+        params[:resolvable] = false
+      end
+
+      it 'keeps plain comment creation', :aggregate_failures do
+        result = tool.execute
+
+        expect(result[:isError]).to be(false)
+        expect(merge_request.notes.order(:id).last).not_to be_resolvable
+        expect(result[:structuredContent]['note']).not_to have_key('resolvable')
+      end
+    end
+
+    context 'on a work item' do
+      let(:params) do
+        { method: 'create_note', project_id: project.id.to_s,
+          work_item_iid: work_item.iid, body: 'Finding', resolvable: true }
+      end
+
+      it 'permits a plain comment when false', :aggregate_failures do
+        params[:resolvable] = false
+        result = tool.execute
+
+        expect(result[:isError]).to be(false)
+        expect(result[:structuredContent]['note']).not_to have_key('resolvable')
+      end
+
+      it 'rejects the request before creating a note' do
+        expect { tool.build_variables }
+          .to raise_error(ArgumentError, 'resolvable: true is only supported for merge requests')
+      end
+    end
+  end
+
   describe 'versioning' do
-    it 'registers version using VERSIONS constant' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
+    it 'registers version 0.1.0' do
+      expect(tool.version).to eq('0.1.0')
     end
 
     it 'has correct operation name for version 0.1.0' do
@@ -209,7 +293,7 @@ RSpec.describe Mcp::Tools::Notes::SaveNoteTool, feature_category: :mcp_server do
       context 'when the url points at a merge request in a nested subgroup' do
         let_it_be(:subgroup) { create(:group, :nested) }
         let_it_be(:nested_project) { create(:project, :public, group: subgroup) }
-        let_it_be(:nested_merge_request) { create(:merge_request, source_project: nested_project) }
+        let_it_be(:nested_merge_request) { create(:merge_request, :skip_diff_creation, source_project: nested_project) }
 
         let(:params) { { url: Gitlab::UrlBuilder.build(nested_merge_request), body: 'Test comment' } }
 
@@ -228,7 +312,9 @@ RSpec.describe Mcp::Tools::Notes::SaveNoteTool, feature_category: :mcp_server do
 
       context 'when the user lacks access to the merge request' do
         let_it_be(:private_project) { create(:project, :private) }
-        let_it_be(:private_merge_request) { create(:merge_request, source_project: private_project) }
+        let_it_be(:private_merge_request) do
+          create(:merge_request, :skip_diff_creation, source_project: private_project)
+        end
 
         let(:params) do
           { project_id: private_project.id.to_s, merge_request_iid: private_merge_request.iid, body: 'Test comment' }
@@ -343,6 +429,35 @@ RSpec.describe Mcp::Tools::Notes::SaveNoteTool, feature_category: :mcp_server do
     end
   end
 
+  describe '#governed_containers' do
+    it 'governs a merge request note by the merge request project' do
+      expect(tool.governed_containers).to contain_exactly(project)
+    end
+
+    it 'governs a project work item note by the work item project' do
+      params.replace(project_id: project.full_path, work_item_iid: work_item.iid, body: 'Test comment')
+
+      expect(tool.governed_containers).to contain_exactly(project)
+    end
+
+    context 'with a group work item' do
+      let_it_be(:group) { create(:group, :public) }
+      let_it_be(:group_work_item) { create(:work_item, :epic, namespace: group) }
+
+      let(:params) { { group_id: group.full_path, work_item_iid: group_work_item.iid, body: 'Test comment' } }
+
+      before_all do
+        group.add_developer(user)
+      end
+
+      it 'governs by the group' do
+        allow(tool).to receive(:find_work_item_in_parent!).with(group, group_work_item.iid).and_return(group_work_item)
+
+        expect(tool.governed_containers).to contain_exactly(group)
+      end
+    end
+  end
+
   describe '#execute' do
     it 'creates a comment on a merge request', :aggregate_failures do
       result = tool.execute
@@ -394,6 +509,7 @@ RSpec.describe Mcp::Tools::Notes::SaveNoteTool, feature_category: :mcp_server do
 
         expect(result[:isError]).to be(false)
         expect(result[:structuredContent]['note']['discussion']['id']).to eq(mr_discussion.to_global_id.to_s)
+        expect(result[:structuredContent]['note']).not_to have_key('resolvable')
       end
     end
 
@@ -436,6 +552,74 @@ RSpec.describe Mcp::Tools::Notes::SaveNoteTool, feature_category: :mcp_server do
           expect(result[:isError]).to be(true)
           expect(work_item.notes.find_discussion(work_item_discussion.id).resolved?).to be(false)
         end
+      end
+    end
+
+    context 'when the resolve result has no discussion hash' do
+      let(:params) do
+        {
+          method: 'resolve_discussion',
+          project_id: project.id.to_s,
+          work_item_iid: work_item.iid,
+          discussion_id: work_item_discussion.id,
+          resolved: true
+        }
+      end
+
+      let(:graphql_result) do
+        {
+          'data' => {
+            'discussionToggleResolve' => {
+              'discussion' => nil,
+              'errors' => []
+            }
+          }
+        }
+      end
+
+      before do
+        allow(GitlabSchema).to receive(:execute).and_return(graphql_result)
+      end
+
+      it 'returns an error response instead of raising', :aggregate_failures do
+        result = tool.execute
+
+        expect(result[:isError]).to be(true)
+        expect(result[:content].first[:text]).to eq('Operation returned no data')
+      end
+    end
+
+    context 'when the discussion payload is not a hash' do
+      let(:params) do
+        {
+          method: 'resolve_discussion',
+          project_id: project.id.to_s,
+          work_item_iid: work_item.iid,
+          discussion_id: work_item_discussion.id,
+          resolved: true
+        }
+      end
+
+      let(:graphql_result) do
+        {
+          'data' => {
+            'discussionToggleResolve' => {
+              'discussion' => 'not-a-discussion',
+              'errors' => []
+            }
+          }
+        }
+      end
+
+      before do
+        allow(GitlabSchema).to receive(:execute).and_return(graphql_result)
+      end
+
+      it 'returns an error response instead of raising', :aggregate_failures do
+        result = tool.execute
+
+        expect(result[:isError]).to be(true)
+        expect(result[:content].first[:text]).to eq('Operation returned no data')
       end
     end
   end

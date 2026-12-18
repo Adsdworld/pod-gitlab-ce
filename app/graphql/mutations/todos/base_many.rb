@@ -27,12 +27,12 @@ module Mutations
 
       private
 
-      def process_todos(todos)
-        raise NotImplementedError, "#{self.class} must implement #process_todos"
+      def process_todos(_todos)
+        raise Gitlab::AbstractMethodError, "#{self.class} must implement #process_todos"
       end
 
       def todo_state_to_find
-        raise NotImplementedError, "#{self.class} must implement #todo_state_to_find"
+        raise Gitlab::AbstractMethodError, "#{self.class} must implement #todo_state_to_find"
       end
 
       def model_ids_of(ids)

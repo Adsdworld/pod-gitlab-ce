@@ -258,13 +258,17 @@ describe('Pipeline editor branch switcher', () => {
         expect(findGlListboxItems()).toHaveLength(mockTotalSearchResults);
       });
 
-      it('does not hide dropdown when search result is empty', async () => {
-        mockAvailableBranchQuery.mockResolvedValue(mockEmptySearchBranches);
-        findGlCollapsibleListbox().vm.$emit('search', 'aaaa');
-        await waitForPromises();
+      describe('when search result is empty', () => {
+        beforeEach(async () => {
+          mockAvailableBranchQuery.mockResolvedValue(mockEmptySearchBranches);
+          findGlCollapsibleListbox().vm.$emit('search', 'aaaa');
+          await waitForPromises();
+        });
 
-        expect(findGlCollapsibleListbox().exists()).toBe(true);
-        expect(findGlListboxItems()).toHaveLength(0);
+        it('does not hide dropdown', () => {
+          expect(findGlCollapsibleListbox().exists()).toBe(true);
+          expect(findGlListboxItems()).toHaveLength(0);
+        });
       });
     });
 

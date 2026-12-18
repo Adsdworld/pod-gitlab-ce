@@ -55,8 +55,9 @@ RSpec.describe Users::AutoBanService, feature_category: :instance_resiliency do
         end
 
         it 'does not modify the BannedUser record or user state' do
-          expect { execute }.not_to change { Users::BannedUser.count }
-          expect { execute }.not_to change { user.state }
+          expect { execute }
+            .to not_change { Users::BannedUser.count }
+            .and not_change { user.state }
         end
       end
     end

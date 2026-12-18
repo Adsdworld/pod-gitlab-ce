@@ -42,7 +42,7 @@ export default {
 <template>
   <div class="gl-mt-3">
     <p>
-      <slot></slot>
+      <slot />
     </p>
     <gl-skeleton-loader v-if="loading" :width="300" :lines="3" />
     <gl-area-chart
@@ -57,10 +57,10 @@ export default {
       :option="areaChartOptions"
     >
       <template v-if="glSlots()['tooltip-title']" #tooltip-title>
-        <slot name="tooltip-title"></slot>
+        <slot name="tooltip-title" />
       </template>
       <template v-if="glSlots()['tooltip-content']" #tooltip-content>
-        <slot name="tooltip-content"></slot>
+        <slot name="tooltip-content" />
       </template>
     </gl-area-chart>
   </div>

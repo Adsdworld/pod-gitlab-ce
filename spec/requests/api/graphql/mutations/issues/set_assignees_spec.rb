@@ -5,10 +5,10 @@ require 'spec_helper'
 RSpec.describe 'Setting assignees of an issue', feature_category: :team_planning do
   include GraphqlHelpers
 
-  let_it_be(:current_user) { create(:user) }
   let_it_be(:project) { create(:project) }
+  let_it_be(:current_user) { create(:user, developer_of: project) }
   let_it_be(:issue) { create(:issue, project: project) }
-  let_it_be(:assignee) { create(:user) }
+  let_it_be(:assignee) { create(:user, developer_of: project) }
 
   let(:input) { { assignee_usernames: [assignee.username] } }
 
@@ -33,11 +33,6 @@ RSpec.describe 'Setting assignees of an issue', feature_category: :team_planning
 
   def mutation_response
     graphql_mutation_response(:issue_set_assignees)
-  end
-
-  before_all do
-    project.add_developer(current_user)
-    project.add_developer(assignee)
   end
 
   it 'returns an error if the user is not allowed to update the issue' do

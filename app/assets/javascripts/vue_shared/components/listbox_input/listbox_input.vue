@@ -1,6 +1,5 @@
 <script>
 import { GlFormGroup, GlCollapsibleListbox } from '@gitlab/ui';
-import { __ } from '~/locale';
 import { searchInItemsProperties } from '~/lib/utils/search_utils';
 import { glSlotsMixin } from '~/lib/utils/vue3compat/gl_slots_mixin';
 
@@ -8,9 +7,6 @@ const MIN_ITEMS_COUNT_FOR_SEARCHING = 10;
 
 export default {
   name: 'ListboxInput',
-  i18n: {
-    noResultsText: __('No results found'),
-  },
   components: {
     GlFormGroup,
     GlCollapsibleListbox,
@@ -177,7 +173,7 @@ export default {
       :toggle-class="toggleClass"
       :items="filteredItems"
       :searchable="isSearchable"
-      :no-results-text="$options.i18n.noResultsText"
+      :no-results-text="__('No results found')"
       :disabled="disabled"
       :fluid-width="fluidWidth"
       :placement="placement"

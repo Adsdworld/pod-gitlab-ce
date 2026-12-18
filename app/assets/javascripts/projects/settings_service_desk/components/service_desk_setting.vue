@@ -24,9 +24,6 @@ export default {
       ticketVisibility: s__('ServiceDesk|Ticket visibility'),
       externalParticipants: s__('ServiceDesk|External participants'),
     },
-    issueTrackerEnableMessage: __(
-      'To use Service Desk in this project, you must %{linkStart}activate the issue tracker%{linkEnd}.',
-    ),
     areTicketsConfidentialByDefault: {
       label: s__('ServiceDesk|New tickets are confidential by default'),
       help: {
@@ -232,7 +229,13 @@ export default {
 <template>
   <div>
     <gl-alert v-if="!isIssueTrackerEnabled" class="gl-mb-5" variant="info" :dismissible="false">
-      <gl-sprintf :message="$options.i18n.issueTrackerEnableMessage">
+      <gl-sprintf
+        :message="
+          __(
+            'To use Service Desk in this project, you must %{linkStart}activate the issue tracker%{linkEnd}.',
+          )
+        "
+      >
         <template #link="{ content }">
           <gl-link
             class="gl-inline-block"

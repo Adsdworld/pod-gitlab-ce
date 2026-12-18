@@ -53,7 +53,8 @@ RSpec.describe PipelineDetailsEntity, feature_category: :continuous_integration 
 
     context 'when disable_manual_and_scheduled_actions is true' do
       let(:pipeline) { create(:ci_pipeline, status: :success, project: project) }
-      let(:subject) do
+
+      subject do
         described_class.represent(pipeline, request: request, disable_manual_and_scheduled_actions: true).as_json
       end
 

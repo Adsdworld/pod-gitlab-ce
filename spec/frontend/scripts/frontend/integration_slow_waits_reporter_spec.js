@@ -53,6 +53,50 @@ describe('formatSlowWaits', () => {
       ]);
     });
   });
+
+  describe('with a wait projected to be slow on CI', () => {
+    it('lists it by its projected time, above a slower local wait', () => {
+      expect(
+        formatSlowWaits({
+          slowWaits: [
+            { path: 'a_spec.js', test: 'renders', elapsedMs: 2100, ceilingMs: 3000 },
+            {
+              path: 'a_spec.js',
+              test: 'filters',
+              elapsedMs: 473,
+              ceilingMs: 3000,
+              projectedMs: 4257,
+            },
+          ],
+          timedOut: [],
+          path: 'tmp/w.jsonl',
+        }).slice(2, 4),
+      ).toEqual([
+        '  ⚠️  473ms ≈ 4.3s on CI  a_spec.js  filters',
+        '  ⚠️  2.1s / 3s           a_spec.js  renders',
+      ]);
+    });
+  });
+
+  describe('with a slow setup wait', () => {
+    it('labels the wait as setup', () => {
+      expect(
+        formatSlowWaits({
+          slowWaits: [
+            {
+              path: 'a_spec.js',
+              test: 'boots',
+              elapsedMs: 10000,
+              ceilingMs: 15000,
+              phase: 'setup',
+            },
+          ],
+          timedOut: [],
+          path: 'tmp/w.jsonl',
+        })[2],
+      ).toBe('  ⚠️  setup 10.0s / 15s  a_spec.js  boots');
+    });
+  });
 });
 
 describe('IntegrationSlowWaitsReporter', () => {

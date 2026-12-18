@@ -11,11 +11,16 @@ module Ml
     urgency :low
     idempotent!
     defer_on_database_health_signal :gitlab_main_org,
-      %i[ml_candidates ml_candidate_metrics ml_candidate_params ml_candidate_metadata], 1.minute
+      %i[ml_candidates ml_candidate_latest_metrics ml_candidate_metrics ml_candidate_params ml_candidate_metadata
+        packages_package_files packages_packages], 1.minute
 
     MAX_CAPACITY = 2
     # Small slices let the database health check run between them during a large deletion.
     MAX_DELETED_ROWS = 25_000
+    # A marked file writes about 20 times the WAL of a deleted metric row, so marking has its own budget.
+    # The limits apply only between slices of 20 runs. A job can pass this budget and MAX_RUNTIME by the
+    # files of one slice: about 21,000 on GitLab.com, with no cap on self-managed.
+    MAX_MARKED_ROWS = 5_000
     MAX_RUNTIME = 2.minutes
     # Longer than a slice, so another job picks the experiment up only if this one died.
     CLAIM_TIMEOUT = 10.minutes
@@ -25,7 +30,8 @@ module Ml
       return unless experiment
 
       service = Ml::DeleteExperimentRunsService.new(experiment,
-        max_rows: MAX_DELETED_ROWS, runtime_limiter: Gitlab::Metrics::RuntimeLimiter.new(MAX_RUNTIME))
+        max_rows: MAX_DELETED_ROWS, max_marked_rows: MAX_MARKED_ROWS,
+        runtime_limiter: Gitlab::Metrics::RuntimeLimiter.new(MAX_RUNTIME))
       completed = service.execute.payload[:completed]
 
       if completed
@@ -37,6 +43,7 @@ module Ml
       log_extra_metadata_on_done(:experiment_id, experiment.id)
       log_extra_metadata_on_done(:project_id, experiment.project_id)
       log_extra_metadata_on_done(:deleted_rows, service.deleted_rows)
+      log_extra_metadata_on_done(:marked_rows, service.marked_rows)
       log_extra_metadata_on_done(:completed, completed)
     rescue StandardError => exception
       # The claim stays, so the experiment is retried after CLAIM_TIMEOUT.

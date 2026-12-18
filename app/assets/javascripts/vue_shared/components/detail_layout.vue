@@ -1,55 +1,152 @@
 <script>
+import { GlButton, GlTooltipDirective } from '@gitlab/ui';
+import { uniqueId } from 'lodash-es';
 import { glSlotsMixin } from '~/lib/utils/vue3compat/gl_slots_mixin';
+import { __ } from '~/locale';
+import {
+  SCROLL_CONTAINER_SELECTOR,
+  sidebarToggleAriaKeyshortcuts,
+  sidebarToggleLabel,
+  sidebarToggleTooltip,
+  syncSidebarSpace,
+} from '~/detail_layout_sidebar';
 import BaseLayout from './base_layout.vue';
 import DetailLayoutSkeleton from './detail_layout_skeleton.vue';
-
-const SCROLL_CONTAINER_SELECTOR = '.panel-content-inner';
+import PanelActionsPortal from './panel_actions_portal.vue';
 
 export default {
   name: 'DetailLayout',
-  components: { BaseLayout, DetailLayoutSkeleton },
+  components: { BaseLayout, DetailLayoutSkeleton, GlButton, PanelActionsPortal },
+  directives: {
+    GlTooltip: GlTooltipDirective,
+  },
   mixins: [glSlotsMixin],
   props: {
     ...BaseLayout.props,
+    // Without `sidebarToggle`, a hidden sidebar's content joins the main column. With it, the
+    // sidebar collapses, and the toggle shows it again.
     showSidebar: {
       type: Boolean,
       required: false,
       default: true,
     },
+    sidebarLabel: {
+      type: String,
+      required: false,
+      default: null,
+    },
+    // Puts the sidebar before the content in the DOM at every width, so it shows on top when the
+    // layout stacks. Keep in sync with `sidebar_first` in Layouts::DetailLayout.
+    sidebarFirst: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+    // Adds a show/hide sidebar button to the panel header actions, which emits `toggle-sidebar`.
+    // The mod+/ shortcut clicks it, see Shortcuts.toggleDetailLayoutSidebar.
+    sidebarToggle: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+    // Keeps the sidebar shown when it stacks under the content on narrow panels, and hides the
+    // toggle there.
+    keepSidebarWhenStacked: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+    // Keeps a sidebar that only shows a skeleton out of the tab order and the landmarks
+    sidebarLoading: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
   },
-  watch: {
-    loading() {
-      // The sidebar only renders once loading is done, so (re-)wire against it then.
-      this.$nextTick(this.setupSidebarSync);
+  emits: ['toggle-sidebar'],
+  data() {
+    return {
+      sidebarId: uniqueId('detail-layout-sidebar-'),
+    };
+  },
+  computed: {
+    sidebarAttributes() {
+      return {
+        id: this.sidebarId,
+        class: [
+          'gl-detail-layout-sidebar',
+          {
+            'gl-contents': !this.showSidebar && !this.sidebarToggle,
+            'gl-detail-layout-sidebar-no-animation': !this.animateStickyHeader,
+          },
+        ],
+        'data-testid': 'detail-layout-sidebar',
+        tabindex: this.showSidebar && !this.sidebarLoading ? 0 : null,
+        'aria-label': this.sidebarLoading ? null : this.sidebarLabel || __('Sidebar'),
+        'aria-busy': this.sidebarLoading ? 'true' : null,
+      };
+    },
+    sidebarToggleLabel() {
+      return sidebarToggleLabel(this.showSidebar);
+    },
+    sidebarToggleTooltip() {
+      return sidebarToggleTooltip(this.showSidebar);
+    },
+    sidebarToggleAriaKeyshortcuts() {
+      return sidebarToggleAriaKeyshortcuts();
     },
   },
   mounted() {
     this.$nextTick(this.setupSidebarSync);
     window.addEventListener('resize', this.scheduleSyncSidebarSpace);
   },
-  beforeDestroy() {
+  updated() {
+    // The sidebar can render after mount: once loading is done, or when a page adds the slot later.
+    this.setupSidebarSync();
+  },
+  beforeUnmount() {
     cancelAnimationFrame(this.syncFrame);
     this.scrollContainer?.removeEventListener('scroll', this.scheduleSyncSidebarSpace);
     window.removeEventListener('resize', this.scheduleSyncSidebarSpace);
     this.contentResizeObserver?.disconnect();
   },
   methods: {
+    // A method rather than a computed: glSlots() is not reactive (see gl_slots_mixin).
+    containerClasses() {
+      const collapsible = Boolean(this.glSlots().sidebar) && this.sidebarToggle;
+
+      return {
+        // A collapsed sidebar keeps its grid column, so the container still has a sidebar
+        'gl-detail-layout-container-has-sidebar':
+          Boolean(this.glSlots().sidebar) && (this.showSidebar || this.sidebarToggle),
+        'gl-detail-layout-container-collapsible': collapsible,
+        'gl-detail-layout-sidebar-collapsed': collapsible && !this.showSidebar,
+        'gl-detail-layout-keep-sidebar-when-stacked': this.keepSidebarWhenStacked,
+      };
+    },
     setupSidebarSync() {
-      const scrollContainer = this.$refs.sidebar?.closest(SCROLL_CONTAINER_SELECTOR);
-      if (!scrollContainer || scrollContainer === this.scrollContainer) return;
+      const { sidebar } = this.$refs;
+      if (!sidebar || sidebar === this.syncedSidebar) return;
 
-      // Detach from a previously resolved container so it can't leak a listener.
-      this.scrollContainer?.removeEventListener('scroll', this.scheduleSyncSidebarSpace);
-      this.scrollContainer = scrollContainer;
-      this.scrollContainer.addEventListener('scroll', this.scheduleSyncSidebarSpace, {
-        passive: true,
-      });
+      const scrollContainer = sidebar.closest(SCROLL_CONTAINER_SELECTOR);
+      if (!scrollContainer) return;
 
-      // Re-measure when content above the sidebar changes height after mount.
-      this.contentResizeObserver?.disconnect();
-      if (typeof ResizeObserver !== 'undefined') {
-        this.contentResizeObserver = new ResizeObserver(this.scheduleSyncSidebarSpace);
-        this.contentResizeObserver.observe(this.$el);
+      this.syncedSidebar = sidebar;
+
+      if (scrollContainer !== this.scrollContainer) {
+        // Detach from a previously resolved container so it can't leak a listener.
+        this.scrollContainer?.removeEventListener('scroll', this.scheduleSyncSidebarSpace);
+        this.scrollContainer = scrollContainer;
+        this.scrollContainer.addEventListener('scroll', this.scheduleSyncSidebarSpace, {
+          passive: true,
+        });
+
+        // Re-measure when content above the sidebar changes height after mount.
+        this.contentResizeObserver?.disconnect();
+        if (typeof ResizeObserver !== 'undefined') {
+          this.contentResizeObserver = new ResizeObserver(this.scheduleSyncSidebarSpace);
+          this.contentResizeObserver.observe(this.$el);
+        }
       }
 
       this.syncSidebarSpace();
@@ -67,27 +164,7 @@ export default {
       const { sidebar } = this.$refs;
       if (!sidebar || !this.scrollContainer) return;
 
-      const space = this.measureSidebarSpace(sidebar);
-      sidebar.style.setProperty('--detail-layout-sidebar-space', `${Math.max(space, 0)}px`);
-    },
-    measureSidebarSpace(sidebar) {
-      const container = this.scrollContainer;
-      const containerRect = container.getBoundingClientRect();
-      const style = window.getComputedStyle(sidebar);
-
-      if (style.position !== 'sticky') {
-        return sidebar.getBoundingClientRect().top - containerRect.top;
-      }
-
-      // Derived from the layout, not the sidebar's own rect, which can be stale mid-scroll.
-      // The sticky inset applies to the border box, so the margin only affects naturalTop.
-      const scrollportTop = containerRect.top + container.clientTop;
-      const marginTop = parseFloat(style.marginTop) || 0;
-      const inset = parseFloat(style.top);
-      const naturalTop = sidebar.parentElement.getBoundingClientRect().top + marginTop;
-      const stuckTop = Number.isNaN(inset) ? -Infinity : scrollportTop + inset;
-
-      return Math.max(naturalTop, stuckTop) - scrollportTop;
+      syncSidebarSpace(sidebar, this.scrollContainer);
     },
   },
 };
@@ -115,30 +192,55 @@ export default {
       />
     </template>
     <template #content>
+      <panel-actions-portal v-if="sidebarToggle && glSlots().sidebar" trailing>
+        <div
+          class="gl-flex gl-items-center gl-gap-3"
+          :class="{
+            'gl-detail-layout-toggle-hidden-when-stacked gl-hidden @md/panel:gl-flex':
+              keepSidebarWhenStacked,
+          }"
+        >
+          <span class="gl-border-l gl-h-5"></span>
+          <gl-button
+            v-gl-tooltip.bottom.html
+            :title="sidebarToggleTooltip"
+            :aria-label="sidebarToggleLabel"
+            :aria-keyshortcuts="sidebarToggleAriaKeyshortcuts"
+            :aria-controls="sidebarId"
+            category="tertiary"
+            :selected="showSidebar"
+            icon="sidebar-right"
+            size="small"
+            class="js-detail-layout-sidebar-toggle"
+            data-testid="detail-layout-sidebar-toggle"
+            @click="$emit('toggle-sidebar', !showSidebar)"
+          />
+        </div>
+      </panel-actions-portal>
       <div
         class="gl-detail-layout-container"
-        :class="{ 'gl-detail-layout-container-has-sidebar': glSlots().sidebar && showSidebar }"
+        :class="containerClasses()"
         data-testid="detail-layout-container"
       >
-        <div class="gl-detail-layout-content" data-testid="detail-layout-content">
-          <slot></slot>
-        </div>
-        <div
-          v-if="glSlots().sidebar"
+        <aside
+          v-if="glSlots().sidebar && sidebarFirst"
           ref="sidebar"
-          class="gl-detail-layout-sidebar"
-          :class="{
-            'gl-contents': !showSidebar,
-            'gl-detail-layout-sidebar-no-animation': !animateStickyHeader,
-          }"
-          data-testid="detail-layout-sidebar"
-          tabindex="0"
-          role="region"
-          :aria-label="__('Sidebar')"
+          v-bind="sidebarAttributes"
           @transitionend.self="scheduleSyncSidebarSpace"
         >
           <slot name="sidebar"></slot>
+        </aside>
+        <div class="gl-detail-layout-content" data-testid="detail-layout-content">
+          <slot></slot>
         </div>
+        <aside
+          v-if="glSlots().sidebar && !sidebarFirst"
+          ref="sidebar"
+          v-bind="sidebarAttributes"
+          @transitionend.self="scheduleSyncSidebarSpace"
+        >
+          <slot name="sidebar"></slot>
+        </aside>
         <div
           v-if="glSlots().widgets"
           class="gl-detail-layout-widgets"

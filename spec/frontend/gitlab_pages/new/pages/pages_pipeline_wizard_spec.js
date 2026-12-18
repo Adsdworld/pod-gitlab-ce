@@ -1,9 +1,14 @@
 import Vue, { nextTick } from 'vue';
+import { parseDocument } from 'yaml';
 import VueApollo from 'vue-apollo';
 import waitForPromises from 'helpers/wait_for_promises';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
-import PagesPipelineWizard, { i18n } from '~/gitlab_pages/components/pages_pipeline_wizard.vue';
+import PagesPipelineWizard, {
+  i18n,
+  templateTranslations,
+  translateTemplate,
+} from '~/gitlab_pages/components/pages_pipeline_wizard.vue';
 import PipelineWizard from '~/pipeline_wizard/pipeline_wizard.vue';
 import pagesTemplate from '~/pipeline_wizard/templates/pages.yml';
 import pagesMarkOnboardingComplete from '~/gitlab_pages/queries/mark_onboarding_complete.graphql';
@@ -57,7 +62,9 @@ describe('PagesPipelineWizard', () => {
   it('passes the appropriate props', () => {
     const pipelineWizardWrapperProps = findPipelineWizardWrapper().props();
 
-    expect(pipelineWizardWrapperProps.template).toBe(pagesTemplate);
+    expect(parseDocument(pipelineWizardWrapperProps.template).toJS()).toEqual(
+      parseDocument(pagesTemplate).toJS(),
+    );
     expect(pipelineWizardWrapperProps.projectPath).toBe(props.projectPath);
     expect(pipelineWizardWrapperProps.defaultBranch).toBe(props.defaultBranch);
   });
@@ -93,6 +100,47 @@ describe('PagesPipelineWizard', () => {
       await waitForPromises();
 
       expect(visitUrl).toHaveBeenCalledWith(props.redirectToWhenDone);
+    });
+  });
+
+  describe('template translations', () => {
+    const userFacingPaths = () => {
+      const { steps } = parseDocument(pagesTemplate).toJS();
+      const inputPaths = steps.flatMap(({ inputs }, step) =>
+        inputs.flatMap((input, index) =>
+          ['label', 'description', 'invalid-feedback']
+            .filter((key) => key in input)
+            .map((key) => ['steps', step, 'inputs', index, key]),
+        ),
+      );
+      return [['title'], ['description'], ...inputPaths];
+    };
+
+    it('has a translation for each user-facing text in the template', () => {
+      expect(templateTranslations.map(([path]) => path)).toEqual(userFacingPaths());
+    });
+
+    it('has the same text as the template in English', () => {
+      const template = parseDocument(pagesTemplate);
+
+      templateTranslations.forEach(([path, text]) => {
+        expect(text).toBe(template.getIn(path));
+      });
+    });
+
+    it('replaces the text at each path and keeps the rest of the template', () => {
+      const template =
+        'title: Get started\nsteps:\n  - inputs:\n      - label: Build\n        target: $BUILD\n';
+
+      const translated = translateTemplate(template, [
+        [['title'], 'Commencer'],
+        [['steps', 0, 'inputs', 0, 'label'], 'Construire'],
+      ]);
+
+      expect(parseDocument(translated).toJS()).toEqual({
+        title: 'Commencer',
+        steps: [{ inputs: [{ label: 'Construire', target: '$BUILD' }] }],
+      });
     });
   });
 });

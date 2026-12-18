@@ -11,10 +11,10 @@ module NotesHelper
   end
 
   def note_target_fields(note)
-    if note.noteable
-      hidden_field_tag(:target_type, note.noteable.class.name.underscore) +
-        hidden_field_tag(:target_id, note.noteable.id)
-    end
+    return unless note.noteable
+
+    hidden_field_tag(:target_type, note.noteable.class.name.underscore) +
+      hidden_field_tag(:target_id, note.noteable.id)
   end
 
   def note_supports_quick_actions?(note)
@@ -91,7 +91,7 @@ module NotesHelper
       version_params = discussion.merge_request_version_params
       return unless version_params
 
-      path_params = version_params.merge(anchor: discussion.line_code)
+      path_params = version_params.merge(merge_request_diff_note_link_params(discussion, version_params))
 
       diffs_project_merge_request_path(discussion.project, discussion.noteable, path_params)
     elsif discussion.for_commit?
@@ -99,6 +99,22 @@ module NotesHelper
 
       project_commit_path(discussion.project, discussion.noteable, anchor: anchor)
     end
+  end
+
+  # Rapid Diffs links a file with `file_path` (or `old_path` and `new_path`) and a note with its anchor.
+  # Commit and legacy discussions keep the line code anchor.
+  def merge_request_diff_note_link_params(discussion, version_params)
+    position = discussion.position unless discussion.legacy_diff_discussion? || version_params[:commit_id]
+    return { anchor: discussion.line_code } unless position
+
+    file_params =
+      if position.paths.one?
+        { file_path: position.file_path }
+      else
+        { old_path: position.old_path, new_path: position.new_path }
+      end
+
+    file_params.merge(anchor: "note_#{discussion.first_note.id}")
   end
 
   def notes_url(params = {})

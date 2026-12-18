@@ -230,12 +230,9 @@ In this example, if the job name is `test` and the SHA checksum is `abc123`, the
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/262094) as a [beta](../../../../policy/development_stages_support.md#beta) in GitLab 19.6 [with a feature flag](../../../../administration/feature_flags/_index.md) named `dap_reference_repository`. Disabled by default.
+- Feature flag `dap_reference_repository` [removed](https://gitlab.com/gitlab-org/gitlab/-/work_items/638379) in GitLab 19.7.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
 
 The runner clones your whole repository at the start of every flow.
 For a large repository, this clone can take most of the time before the flow starts.
@@ -401,6 +398,12 @@ see [OpenID Connect (OIDC) authentication using ID tokens](../../../../ci/secret
 
 ## Configure runners to execute flows
 
+{{< history >}}
+
+- [Changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269262) in GitLab 19.7 to clone the repository with native `git clone`, which can start from [Git bundles](../../../../administration/gitaly/bundle_uris.md).
+
+{{< /history >}}
+
 Flows that use CI/CD run on runners.
 
 On GitLab.com, flows can use [hosted runners](../../../../ci/runners/hosted_runners/_index.md), which GitLab provides. These are enabled by default.
@@ -419,7 +422,12 @@ Prerequisites:
 
 To configure your own runner for flows:
 
-1. Create an [instance runner](../../../../ci/runners/runners_scope.md) or a group runner assigned to the top-level group. If you want flows to use project runners or group runners assigned to a subgroup, turn off the `duo_runner_restrictions` feature flag (GitLab Self-Managed only).
+1. Create an [instance runner](../../../../ci/runners/runners_scope.md) or a group runner assigned to the top-level group.
+   With the `duo_runner_restrictions` feature flag on (the default), a project or subgroup runner
+   with the `gitlab--duo` tag can take the flow job, and GitLab then fails the job.
+   For more information, see [a flow's job or session fails to start](../../troubleshooting.md#a-flows-job-or-session-fails-to-start).
+   On GitLab Self-Managed, if you want flows to use project runners or group runners assigned
+   to a subgroup, turn off the flag.
 1. Add the `gitlab--duo` tag to the runner so that it picks up jobs for flows. If the runner does not have this tag, jobs with flows remain queued indefinitely.
    Use any of the following methods:
    - When you create the runner, in the **Tags** field, enter `gitlab--duo`.

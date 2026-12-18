@@ -126,14 +126,10 @@ export default {
       return this.dateType === dateTypes.start ? startDateQueries : dueDateQueries;
     },
     dateLabel() {
-      return this.dateType === dateTypes.start
-        ? this.$options.i18n.startDate
-        : this.$options.i18n.dueDate;
+      return this.dateType === dateTypes.start ? __('Start date') : __('Due date');
     },
     removeDateLabel() {
-      return this.dateType === dateTypes.start
-        ? this.$options.i18n.removeStartDate
-        : this.$options.i18n.removeDueDate;
+      return this.dateType === dateTypes.start ? __('remove start date') : __('remove due date');
     },
     dateValue() {
       return this.issuable?.[this.dateType] || null;
@@ -156,7 +152,7 @@ export default {
     },
     formattedDate() {
       if (!this.hasDate) {
-        return this.$options.i18n.noDate;
+        return __('None');
       }
 
       return localeDateFormat.asDate.format(this.parsedDate);
@@ -242,18 +238,6 @@ export default {
         });
     },
   },
-  i18n: {
-    dueDate: __('Due date'),
-    startDate: __('Start date'),
-    noDate: __('None'),
-    removeDueDate: __('remove due date'),
-    removeStartDate: __('remove start date'),
-    dateHelpValidMessage: __(
-      'These dates affect how your epics appear in the roadmap. Set a fixed date or one inherited from the milestones assigned to issues in this epic.',
-    ),
-    help: __('Help'),
-    learnMore: __('Learn more'),
-  },
   dateHelpUrl: helpPagePath('user/group/epics/manage_epics.md', {
     anchor: 'start-and-due-date-inheritance',
   }),
@@ -266,7 +250,7 @@ export default {
     :title="dateLabel"
     :tracking="tracking"
     :loading="isLoading"
-    class="block"
+    class="block gl-detail-layout-sidebar-item"
     :data-testid="dataTestId"
     @open="openDatePicker"
   >
@@ -275,18 +259,22 @@ export default {
         ref="epicDatePopover"
         class="hide-collapsed gl-ml-3 gl-cursor-pointer"
         tabindex="0"
-        :aria-label="$options.i18n.help"
+        :aria-label="__('Help')"
         data-testid="inherit-date-popover"
       />
       <gl-popover :target="epicDatePopoverEl" placement="left" boundary="viewport">
-        <p>{{ $options.i18n.dateHelpValidMessage }}</p>
-        <gl-link :href="$options.dateHelpUrl" target="_blank">{{
-          $options.i18n.learnMore
-        }}</gl-link>
+        <p>
+          {{
+            __(
+              'These dates affect how your epics appear in the roadmap. Set a fixed date or one inherited from the milestones assigned to issues in this epic.',
+            )
+          }}
+        </p>
+        <gl-link :href="$options.dateHelpUrl" target="_blank">{{ __('Learn more') }}</gl-link>
       </gl-popover>
     </template>
     <template #collapsed>
-      <div v-gl-tooltip.viewport.left :title="dateLabel" class="sidebar-collapsed-icon">
+      <div v-gl-tooltip.left :title="dateLabel" class="sidebar-collapsed-icon">
         <gl-icon :size="16" name="calendar" />
         <span class="gl-px-3 gl-pt-2 gl-text-sm">{{ formattedDate }}</span>
       </div>

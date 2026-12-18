@@ -28,7 +28,7 @@ module API
           params do
             optional :database,
               type: String,
-              values: Gitlab::Database.all_database_names,
+              values: Gitlab::Database.sorted_database_names,
               desc: 'Name of the database.',
               default: 'main'
             optional :job_class_name,
@@ -37,7 +37,7 @@ module API
           end
           route_setting :authorization, permissions: :read_batched_background_operation, boundary_type: :instance,
             assignable_when: [:admin]
-          get do
+          get do # rubocop:disable API/ListEndpointPagination -- capped at RETURNED_OPERATIONS (20) by the finder
             Gitlab::Database::SharedModel.using_connection(base_model.connection) do
               operations = ::Database::BatchedBackgroundOperationsCellLocalFinder.new(params: params).execute
               present_entity(operations)
@@ -63,7 +63,7 @@ module API
             params do
               optional :database,
                 type: String,
-                values: Gitlab::Database.all_database_names,
+                values: Gitlab::Database.sorted_database_names,
                 desc: 'Name of the database.',
                 default: 'main'
             end
@@ -90,7 +90,7 @@ module API
             params do
               optional :database,
                 type: String,
-                values: Gitlab::Database.all_database_names,
+                values: Gitlab::Database.sorted_database_names,
                 desc: 'Name of the database.',
                 default: 'main'
             end
@@ -123,7 +123,7 @@ module API
             params do
               optional :database,
                 type: String,
-                values: Gitlab::Database.all_database_names,
+                values: Gitlab::Database.sorted_database_names,
                 desc: 'Name of the database.',
                 default: 'main'
             end

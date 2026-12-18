@@ -33,6 +33,15 @@ module Gitlab
             add_reviewer!(gitlab_user_id) if options[:add_reviewer]
           end
 
+          # Rewrites an already imported review note after the review was edited or dismissed on GitHub.
+          def update_review_note!(note)
+            return if note.system?
+
+            note.importing = true
+            note.assign_attributes(note: review_note_content, updated_at: review.version_timestamp)
+            note.save!(touch: false)
+          end
+
           private
 
           attr_reader :review, :merge_request, :project, :client, :user_finder

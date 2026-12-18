@@ -79,7 +79,7 @@ describe('Work Item title', () => {
 
     it('renders the editable title with label', () => {
       expect(findEditableTitleForm().exists()).toBe(true);
-      expect(findEditableTitleForm().attributes('label')).toBe(WorkItemTitle.i18n.titleLabel);
+      expect(findEditableTitleForm().attributes('label')).toBe('Title (required)');
     });
 
     it('emits `update-draft` event on change of the input', () => {

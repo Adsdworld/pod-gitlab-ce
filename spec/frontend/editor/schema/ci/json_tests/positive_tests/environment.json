@@ -100,5 +100,53 @@
         }
       }
     }
+  },
+  "deploy pages with a bare variable url": {
+    "stage": "deploy",
+    "script": "echo",
+    "environment": {
+      "name": "pages",
+      "url": "$CI_PAGES_URL"
+    }
+  },
+  "deploy pages with a braced variable url": {
+    "stage": "deploy",
+    "script": "echo",
+    "environment": {
+      "name": "pages",
+      "url": "${CI_PAGES_URL}"
+    }
+  },
+  "deploy pages with a bare variable url and a path": {
+    "stage": "deploy",
+    "script": "echo",
+    "environment": {
+      "name": "pages",
+      "url": "$CI_PAGES_URL/mr-1"
+    }
+  },
+  "deploy pages with a braced variable url and a path": {
+    "stage": "deploy",
+    "script": "echo",
+    "environment": {
+      "name": "pages",
+      "url": "${CI_PAGES_URL}/mr-1"
+    }
+  },
+  "deploy with braced variables and a scheme separator": {
+    "stage": "deploy",
+    "script": "echo",
+    "environment": {
+      "name": "pages",
+      "url": "${SCHEME}://${HOST}"
+    }
+  },
+  "deploy with two concatenated bare variables": {
+    "stage": "deploy",
+    "script": "echo",
+    "environment": {
+      "name": "pages",
+      "url": "$A$B"
+    }
   }
 }

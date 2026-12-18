@@ -11,7 +11,7 @@ RSpec.describe 'Sessions (JavaScript fixtures)', feature_category: :system_acces
     render_views
 
     before do
-      set_devise_mapping(context: @request)
+      set_devise_mapping(context: request)
     end
 
     it 'sessions/new.html' do

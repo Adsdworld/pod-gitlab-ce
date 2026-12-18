@@ -13,8 +13,10 @@ describe('post_signin_fragment', () => {
       expect(applyDeepLinkFragment('/users/sign_in')).toBe('/users/sign_in#L7');
     });
 
-    it('returns the url unchanged when there is no fragment', () => {
-      expect(applyDeepLinkFragment('/users/sign_in')).toBe('/users/sign_in');
+    describe('when there is no fragment', () => {
+      it('returns the url unchanged', () => {
+        expect(applyDeepLinkFragment('/users/sign_in')).toBe('/users/sign_in');
+      });
     });
 
     it('replaces an existing fragment on the url', () => {
@@ -23,10 +25,14 @@ describe('post_signin_fragment', () => {
       expect(applyDeepLinkFragment('/users/sign_in#old')).toBe('/users/sign_in#L7');
     });
 
-    it('returns the url unchanged when it is empty', () => {
-      setWindowLocation('https://gitlab.test/users/sign_in#L7');
+    describe('when the url is empty', () => {
+      beforeEach(() => {
+        setWindowLocation('https://gitlab.test/users/sign_in#L7');
+      });
 
-      expect(applyDeepLinkFragment('')).toBe('');
+      it('returns the url unchanged', () => {
+        expect(applyDeepLinkFragment('')).toBe('');
+      });
     });
   });
 });

@@ -170,7 +170,7 @@ describe('GlobalSearchTopbar', () => {
           expect(findSyntaxOptionButton().exists()).toBe(hasSyntaxOptions);
         });
 
-        it(`renders correctly drawer when branch name is ${state.query.repository_ref}`, () => {
+        it(`renders correctly drawer with branch name ${state.query.repository_ref}`, () => {
           expect(findSyntaxOptionDrawer().exists()).toBe(hasSyntaxOptions);
         });
       });

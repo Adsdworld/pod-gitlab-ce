@@ -26,7 +26,7 @@ module QA
             show.switch_to_branch(branch_name)
 
             # To prevent false positives: https://gitlab.com/gitlab-org/gitlab/-/issues/383863
-            expect(show).to have_no_content('An error occurred')
+            expect(show).to have_no_text('An error occurred')
 
             show.close_dap_panel_if_exists
             show.click_file('test-folder')
@@ -35,7 +35,7 @@ module QA
 
             show.click_file('test-file.md')
 
-            expect(show).to have_content('new content')
+            expect(show).to have_text('new content')
           end
         end
       end

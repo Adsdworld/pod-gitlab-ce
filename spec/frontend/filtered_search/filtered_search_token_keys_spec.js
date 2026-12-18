@@ -52,49 +52,85 @@ describe('Filtered Search Token Keys', () => {
   });
 
   describe('searchByKey', () => {
-    it('should return null when key not found', () => {
-      const tokenKey = new FilteredSearchTokenKeys(tokenKeys).searchByKey('notakey');
+    describe('when key not found', () => {
+      let tokenKey;
 
-      expect(tokenKey).toBeNull();
+      beforeEach(() => {
+        tokenKey = new FilteredSearchTokenKeys(tokenKeys).searchByKey('notakey');
+      });
+
+      it('should return null', () => {
+        expect(tokenKey).toBeNull();
+      });
     });
 
-    it('should return tokenKey when found by key', () => {
-      const result = new FilteredSearchTokenKeys(tokenKeys).searchByKey(tokenKeys[0].key);
+    describe('when found by key', () => {
+      let result;
 
-      expect(result).toEqual(tokenKeys[0]);
+      beforeEach(() => {
+        result = new FilteredSearchTokenKeys(tokenKeys).searchByKey(tokenKeys[0].key);
+      });
+
+      it('should return tokenKey', () => {
+        expect(result).toEqual(tokenKeys[0]);
+      });
     });
   });
 
   describe('searchBySymbol', () => {
-    it('should return null when symbol not found', () => {
-      const tokenKey = new FilteredSearchTokenKeys(tokenKeys).searchBySymbol('notasymbol');
+    describe('when symbol not found', () => {
+      let tokenKey;
 
-      expect(tokenKey).toBeNull();
+      beforeEach(() => {
+        tokenKey = new FilteredSearchTokenKeys(tokenKeys).searchBySymbol('notasymbol');
+      });
+
+      it('should return null', () => {
+        expect(tokenKey).toBeNull();
+      });
     });
 
-    it('should return tokenKey when found by symbol', () => {
-      const result = new FilteredSearchTokenKeys(tokenKeys).searchBySymbol(tokenKeys[0].symbol);
+    describe('when found by symbol', () => {
+      let result;
 
-      expect(result).toEqual(tokenKeys[0]);
+      beforeEach(() => {
+        result = new FilteredSearchTokenKeys(tokenKeys).searchBySymbol(tokenKeys[0].symbol);
+      });
+
+      it('should return tokenKey', () => {
+        expect(result).toEqual(tokenKeys[0]);
+      });
     });
   });
 
   describe('searchByKeyParam', () => {
-    it('should return null when key param not found', () => {
-      const tokenKey = new FilteredSearchTokenKeys(tokenKeys).searchByKeyParam('notakeyparam');
+    describe('when key param not found', () => {
+      let tokenKey;
 
-      expect(tokenKey).toBeNull();
+      beforeEach(() => {
+        tokenKey = new FilteredSearchTokenKeys(tokenKeys).searchByKeyParam('notakeyparam');
+      });
+
+      it('should return null', () => {
+        expect(tokenKey).toBeNull();
+      });
     });
 
-    it('should return tokenKey when found by key param', () => {
-      const result = new FilteredSearchTokenKeys(tokenKeys).searchByKeyParam(
-        `${tokenKeys[0].key}_${tokenKeys[0].param}`,
-      );
+    describe('when found by key param', () => {
+      let result;
 
-      expect(result).toEqual(tokenKeys[0]);
+      beforeEach(() => {
+        result = new FilteredSearchTokenKeys(tokenKeys).searchByKeyParam(
+          `${tokenKeys[0].key}_${tokenKeys[0].param}`,
+        );
+      });
+
+      it('should return tokenKey', () => {
+        expect(result).toEqual(tokenKeys[0]);
+      });
     });
 
-    it('should return alternative tokenKey when found by key param', () => {
+    it('should return alternative tokenKey for a key param', () => {
       const result = new FilteredSearchTokenKeys(tokenKeys).searchByKeyParam(
         `${tokenKeys[0].key}_${tokenKeys[0].param}`,
       );
@@ -104,40 +140,64 @@ describe('Filtered Search Token Keys', () => {
   });
 
   describe('searchByConditionUrl', () => {
-    it('should return null when condition url not found', () => {
-      const condition = new FilteredSearchTokenKeys([], [], conditions).searchByConditionUrl(null);
+    describe('when condition url not found', () => {
+      let condition;
 
-      expect(condition).toBeNull();
+      beforeEach(() => {
+        condition = new FilteredSearchTokenKeys([], [], conditions).searchByConditionUrl(null);
+      });
+
+      it('should return null', () => {
+        expect(condition).toBeNull();
+      });
     });
 
-    it('should return condition when found by url', () => {
-      const result = new FilteredSearchTokenKeys([], [], conditions).searchByConditionUrl(
-        conditions[0].url,
-      );
+    describe('when found by url', () => {
+      let result;
 
-      expect(result).toBe(conditions[0]);
+      beforeEach(() => {
+        result = new FilteredSearchTokenKeys([], [], conditions).searchByConditionUrl(
+          conditions[0].url,
+        );
+      });
+
+      it('should return condition', () => {
+        expect(result).toBe(conditions[0]);
+      });
     });
   });
 
   describe('searchByConditionKeyValue', () => {
-    it('should return null when condition tokenKey and value not found', () => {
-      const condition = new FilteredSearchTokenKeys([], [], conditions).searchByConditionKeyValue(
-        null,
-        null,
-        null,
-      );
+    describe('when condition tokenKey and value not found', () => {
+      let condition;
 
-      expect(condition).toBeNull();
+      beforeEach(() => {
+        condition = new FilteredSearchTokenKeys([], [], conditions).searchByConditionKeyValue(
+          null,
+          null,
+          null,
+        );
+      });
+
+      it('should return null', () => {
+        expect(condition).toBeNull();
+      });
     });
 
-    it('should return condition when found by tokenKey and value', () => {
-      const result = new FilteredSearchTokenKeys([], [], conditions).searchByConditionKeyValue(
-        conditions[0].tokenKey,
-        conditions[0].operator,
-        conditions[0].value,
-      );
+    describe('when found by tokenKey and value', () => {
+      let result;
 
-      expect(result).toEqual(conditions[0]);
+      beforeEach(() => {
+        result = new FilteredSearchTokenKeys([], [], conditions).searchByConditionKeyValue(
+          conditions[0].tokenKey,
+          conditions[0].operator,
+          conditions[0].value,
+        );
+      });
+
+      it('should return condition', () => {
+        expect(result).toEqual(conditions[0]);
+      });
     });
   });
 });

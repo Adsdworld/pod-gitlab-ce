@@ -148,120 +148,59 @@ RSpec.describe Authz::ProjectAuthorizations::RefreshEvent, feature_category: :pe
     described_class.connection.execute('ALTER TABLE authz_refresh_events ALTER COLUMN partition SET DEFAULT 2')
   end
 
-  describe '.computed?' do
-    let_it_be(:project) { create(:project) }
-    let_it_be(:other_project) { create(:project) }
-    let_it_be(:user) { create(:user) }
-    let_it_be(:other_user) { create(:user) }
-
-    before do
-      stub_feature_flags(authz_refresh_write_path: true, authz_project_refresh_write_path: true,
-        authz_refresh_compute_projects: project, authz_refresh_compute_memberships: user)
-    end
-
-    it 'checks project types per project' do
-      expect(described_class.computed?(:project, project.id)).to be(true)
-      expect(described_class.computed?(:user_in_project, project.id)).to be(true)
-      expect(described_class.computed?(:project, other_project.id)).to be(false)
-    end
-
-    it 'is not true for every project until the projects flag is fully on' do
-      expect(described_class.computed?(:project)).to be(false)
-
-      stub_feature_flags(authz_refresh_compute_projects: true)
-
-      expect(described_class.computed?(:project)).to be(true)
-    end
-
-    it 'computes membership types only once projects compute for every project, then per user' do
-      expect(described_class.computed?(:user_in_group, user.id)).to be(false)
-
-      stub_feature_flags(authz_refresh_compute_projects: true)
-
-      expect(described_class.computed?(:user_in_group, user.id)).to be(true)
-      expect(described_class.computed?(:user, user.id)).to be(true)
-      expect(described_class.computed?(:user, other_user.id)).to be(false)
-    end
-
-    it 'computes nothing until the write path is on for every user' do
-      stub_feature_flags(authz_refresh_write_path: user, authz_refresh_compute_projects: true)
-
-      expect(described_class.computed?(:project, project.id)).to be(false)
-      expect(described_class.computed?(:user, user.id)).to be(false)
-    end
-
-    it 'computes nothing until the project write path is on for every project' do
-      stub_feature_flags(authz_project_refresh_write_path: project, authz_refresh_compute_projects: true,
-        authz_refresh_compute_memberships: true)
-
-      expect(described_class.computed?(:project, project.id)).to be(false)
-      expect(described_class.computed?(:user, user.id)).to be(false)
-    end
-  end
-
-  describe '.group_of' do
-    it 'is the compute group of a computed type, and nil for an expansion' do
-      expect(described_class.group_of(:user_in_project)).to eq(:projects)
-      expect(described_class.group_of(:user)).to eq(:memberships)
-      expect(described_class.group_of(:namespace_subtree)).to be_nil
-    end
-  end
-
   describe '.replaces_sidekiq?' do
     before do
-      stub_feature_flags(authz_refresh_write_path: true, authz_project_refresh_write_path: true,
-        authz_refresh_compute_projects: true, authz_refresh_compute_memberships: true,
-        authz_refresh_sidekiq_projects: false, authz_refresh_sidekiq_memberships: false)
+      stub_feature_flags(authz_refresh_sidekiq_projects: false, authz_refresh_sidekiq_memberships: true)
     end
 
-    it "is true once the group's Sidekiq flag is off and it computes for every target" do
+    it "is whether the group's Sidekiq flag is off" do
       expect(described_class.replaces_sidekiq?(:projects)).to be(true)
-      expect(described_class.replaces_sidekiq?(:memberships)).to be(true)
-    end
-
-    it 'is false while the Sidekiq flag is on' do
-      stub_feature_flags(authz_refresh_sidekiq_projects: true)
-
-      expect(described_class.replaces_sidekiq?(:projects)).to be(false)
-    end
-
-    it 'is false until the group computes for every target, memberships only once projects do' do
-      stub_feature_flags(authz_refresh_compute_projects: create(:project))
-
-      expect(described_class.replaces_sidekiq?(:projects)).to be(false)
       expect(described_class.replaces_sidekiq?(:memberships)).to be(false)
     end
 
     it 'raises for an unknown group' do
-      expect { described_class.replaces_sidekiq?(:unknown) }.to raise_error(KeyError)
-    end
-  end
-
-  describe '.sidekiq_switched_off?' do
-    it "is whether the group's Sidekiq flag is off, whether or not the group computes" do
-      stub_feature_flags(authz_refresh_compute_projects: false, authz_refresh_sidekiq_projects: false)
-
-      expect(described_class.sidekiq_switched_off?(:projects)).to be(true)
-      expect(described_class.sidekiq_switched_off?(:memberships)).to be(false)
-    end
-
-    it 'raises for an unknown group' do
-      expect { described_class.sidekiq_switched_off?(:unknown) }.to raise_error(ArgumentError)
-    end
-  end
-
-  describe 'Lease#actor_id' do
-    it "is the project for a user's project event, and the target otherwise" do
-      create(:authz_refresh_event, target_type: :user_in_project, target_id: 1, scope_id: 2)
-      create(:authz_refresh_event, target_type: :user_in_group, target_id: 3, scope_id: 4)
-
-      expect(described_class.lease(duration: 1.minute).actor_id).to eq(2)
-      expect(described_class.lease(duration: 1.minute).actor_id).to eq(3)
+      expect { described_class.replaces_sidekiq?(:unknown) }.to raise_error(ArgumentError)
     end
   end
 
   describe '.lease' do
     let(:lease) { described_class.lease(duration: 4.minutes) }
+
+    describe 'waiting for the leasing lock' do
+      let(:waits) { [] }
+
+      def lease_reporting_waits
+        described_class.lease(duration: 4.minutes, on_lock_wait: ->(seconds) { waits << seconds })
+      end
+
+      it "doesn't report a wait when no other lease holds the lock" do
+        lease_reporting_waits
+
+        expect(waits).to be_empty
+      end
+
+      context 'when another lease holds the lock' do
+        before do
+          allow(described_class.connection).to receive(:select_value).and_call_original
+          allow(described_class.connection).to receive(:select_value)
+            .with(/pg_try_advisory_xact_lock/).and_return(false)
+        end
+
+        it 'reports the time spent waiting' do
+          allow(Gitlab::Metrics::System).to receive(:monotonic_time).and_return(10.0, 10.25)
+
+          lease_reporting_waits
+
+          expect(waits).to eq([0.25])
+        end
+
+        it 'still leases when no callback is given' do
+          event = create(:authz_refresh_event)
+
+          expect(lease.event_ids).to contain_exactly(event.id)
+        end
+      end
+    end
 
     it 'returns nil when nothing is ready' do
       create(:authz_refresh_event, visible_at: 1.minute.from_now)
@@ -357,6 +296,174 @@ RSpec.describe Authz::ProjectAuthorizations::RefreshEvent, feature_category: :pe
       new = create(:authz_refresh_event, target_id: 1)
 
       expect(lease.event_ids_by_partition).to eq(1 => [old.id], 2 => [new.id])
+    end
+  end
+
+  describe 'leasing per scope' do
+    def queue(scope_id, target_id, target_type: :user_in_group)
+      create(:authz_refresh_event, target_type: target_type, target_id: target_id, scope_id: scope_id)
+    end
+
+    def lease(**options)
+      described_class.lease(duration: 4.minutes, **options)
+    end
+
+    before do
+      stub_const("#{described_class}::SCOPE_SLOTS", 2)
+    end
+
+    it 'leases scopes nobody is working on first' do
+      queue(100, 1)
+      queue(100, 2)
+      queue(200, 3)
+
+      expect([lease, lease, lease].map(&:target_id)).to eq([1, 3, 2])
+    end
+
+    it 'stops leasing a scope once SCOPE_SLOTS of its targets are leased' do
+      queue(100, 1)
+      queue(100, 2)
+      queue(100, 3)
+
+      expect([lease, lease].map(&:target_id)).to eq([1, 2])
+      expect(lease).to be_nil
+    end
+
+    it 'keys scopes by target type' do
+      queue(100, 1)
+      queue(100, 2)
+      queue(100, 3)
+      queue(100, 4, target_type: :group_group_link)
+
+      expect([lease, lease, lease].map(&:target_id)).to eq([1, 4, 2])
+      expect(lease).to be_nil
+    end
+
+    it 'leases a scope again once its leases run out' do
+      queue(100, 1)
+      queue(100, 2)
+      queue(100, 3)
+      2.times { lease }
+      described_class.where.not(visible_at: nil).update_all(visible_at: 1.second.ago)
+
+      expect(lease.target_id).to eq(1)
+    end
+
+    it "doesn't count retries waiting out their backoff as leases" do
+      2.times do |n|
+        create(:authz_refresh_event, target_type: :user_in_group, target_id: n, scope_id: 100, attempts: 1,
+          visible_at: 1.hour.from_now)
+      end
+      queue(100, 3)
+
+      expect(lease.target_id).to eq(3)
+      expect(described_class.workers_wanted(waited: 0.seconds, up_to: 16)).to eq(0)
+    end
+
+    it 'never caps events without a scope' do
+      3.times { |n| create(:authz_refresh_event, target_type: :user, target_id: n) }
+
+      expect([lease, lease, lease]).to all(be_present)
+    end
+
+    it 'leases only scopes nobody is working on, when asked to' do
+      queue(100, 1)
+      queue(100, 2)
+      lease
+
+      expect(lease(idle_scopes_only: true)).to be_nil
+
+      queue(200, 3)
+
+      expect(lease(idle_scopes_only: true).target_id).to eq(3)
+    end
+
+    it 'leases only events queued recently, when asked to' do
+      create(:authz_refresh_event, target_type: :user, target_id: 1, first_queued_at: 1.minute.ago)
+
+      expect(lease(queued_within: 10.seconds)).to be_nil
+
+      create(:authz_refresh_event, target_type: :user, target_id: 2)
+
+      expect(lease(queued_within: 10.seconds).target_id).to eq(2)
+    end
+
+    it 'skips scopes with older events pending, when asked for recent events' do
+      create(:authz_refresh_event, target_type: :user_in_group, target_id: 1, scope_id: 100,
+        first_queued_at: 1.minute.ago)
+      queue(100, 2)
+
+      expect(lease(queued_within: 10.seconds)).to be_nil
+
+      queue(200, 3)
+
+      expect(lease(queued_within: 10.seconds).target_id).to eq(3)
+    end
+
+    describe '.workers_wanted' do
+      def queue_waiting(namespace_id, target_id)
+        create(:authz_refresh_event, target_type: :user_in_group, target_id: target_id, scope_id: namespace_id,
+          first_queued_at: 1.minute.ago)
+      end
+
+      def workers_wanted
+        described_class.workers_wanted(waited: 10.seconds, up_to: 16)
+      end
+
+      it 'is zero when nothing has waited' do
+        queue(100, 1)
+        lease
+        queue(100, 2)
+
+        expect(workers_wanted).to eq(0)
+      end
+
+      it 'counts leased targets and waiting ones, up to the free slots of each scope' do
+        3.times { |n| queue_waiting(100, n) }
+        queue_waiting(200, 10)
+        2.times { |n| create(:authz_refresh_event, target_type: :user, target_id: n, first_queued_at: 1.minute.ago) }
+
+        expect(workers_wanted).to eq(5)
+
+        lease
+        lease
+
+        expect(workers_wanted).to eq(5)
+      end
+
+      it 'counts a user leased or waiting in several groups once, since one lease takes all of them' do
+        3.times { |n| queue_waiting(100 + n, 7) }
+        queue_waiting(200, 8)
+
+        expect(workers_wanted).to eq(2)
+
+        lease
+
+        expect(workers_wanted).to eq(2)
+      end
+
+      it "doesn't count users who wait only in scopes at their cap" do
+        queue_waiting(100, 1)
+        queue_waiting(100, 2)
+        2.times { lease }
+        [3, 5].each { |user_id| queue_waiting(100, user_id) }
+        [101, 102].each { |namespace_id| queue_waiting(namespace_id, 4) }
+
+        expect(workers_wanted).to eq(3)
+      end
+
+      it 'stops counting waiting users at the most workers the caller can start' do
+        3.times { |n| 2.times { |g| queue_waiting(100 + g, n) } }
+
+        expect(described_class.workers_wanted(waited: 10.seconds, up_to: 2)).to eq(2)
+      end
+
+      it 'is zero when the waiting events are all in scopes at their cap' do
+        3.times { |n| queue_waiting(100, n) }
+        2.times { lease }
+
+        expect(workers_wanted).to eq(0)
+      end
     end
   end
 

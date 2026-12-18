@@ -68,17 +68,21 @@ describe('WorkItemTypeToken', () => {
   }
 
   describe('template', () => {
-    it.each`
+    describe.each`
       data   | expectedText
       ${'1'} | ${'Issue'}
       ${'5'} | ${'Task'}
-    `('when "$value" is selected, shows "$expectedText"', async ({ data, expectedText }) => {
-      createComponent({ props: { value: { data } } });
-      await waitForPromises();
+    `('when "$data" is selected', ({ data, expectedText }) => {
+      beforeEach(async () => {
+        createComponent({ props: { value: { data } } });
+        await waitForPromises();
+      });
 
-      const tokenSegments = findTokenSegments();
-      expect(tokenSegments).toHaveLength(3); // Type, =, "Issue"
-      expect(tokenSegments.at(2).text()).toBe(expectedText);
+      it(`shows "${expectedText}"`, () => {
+        const tokenSegments = findTokenSegments();
+        expect(tokenSegments).toHaveLength(3);
+        expect(tokenSegments.at(2).text()).toBe(expectedText);
+      });
     });
 
     it('renders isFilterableListView suggestions by default', async () => {
@@ -95,24 +99,34 @@ describe('WorkItemTypeToken', () => {
       ]);
     });
 
-    it('renders isFilterableBoardView suggestions when isFilterableBoardView config is passed', async () => {
-      createComponent({
-        props: { active: true, config: { ...mockTypeToken, isFilterableBoardView: true } },
-        stubs: { GlFilteredSearchSuggestionList: false },
+    describe('when isFilterableBoardView config is passed', () => {
+      beforeEach(async () => {
+        createComponent({
+          props: { active: true, config: { ...mockTypeToken, isFilterableBoardView: true } },
+          stubs: { GlFilteredSearchSuggestionList: false },
+        });
+        await waitForPromises();
       });
-      await waitForPromises();
 
-      expect(findSuggestions().length).toBeGreaterThan(0);
-      expect(findBaseToken().props('suggestions')).toMatchObject([{ name: 'Issue' }]);
+      it('renders isFilterableBoardView suggestions', () => {
+        expect(findSuggestions().length).toBeGreaterThan(0);
+        expect(findBaseToken().props('suggestions')).toMatchObject([{ name: 'Issue' }]);
+      });
     });
 
-    it('emits input event when token value changes', () => {
-      const mockInput = jest.fn();
-      createComponent({ listeners: { input: mockInput } });
+    describe('when token value changes', () => {
+      let mockInput;
 
-      findBaseToken().vm.$emit('input', [{ data: 'ISSUE', operator: '=' }]);
+      beforeEach(() => {
+        mockInput = jest.fn();
+        createComponent({ listeners: { input: mockInput } });
 
-      expect(mockInput).toHaveBeenLastCalledWith([{ data: 'ISSUE', operator: '=' }]);
+        findBaseToken().vm.$emit('input', [{ data: 'ISSUE', operator: '=' }]);
+      });
+
+      it('emits input event', () => {
+        expect(mockInput).toHaveBeenLastCalledWith([{ data: 'ISSUE', operator: '=' }]);
+      });
     });
   });
 
@@ -156,14 +170,18 @@ describe('WorkItemTypeToken', () => {
       });
     });
 
-    it('renders an error when an error occurs', async () => {
-      createComponent({ queryHandler: jest.fn().mockRejectedValue(new Error('aaah')) });
-      await waitForPromises();
-
-      expect(createAlert).toHaveBeenCalledWith({
-        message: 'Something went wrong when fetching work item types. Please try again',
+    describe('when an error occurs', () => {
+      beforeEach(async () => {
+        createComponent({ queryHandler: jest.fn().mockRejectedValue(new Error('aaah')) });
+        await waitForPromises();
       });
-      expect(Sentry.captureException).toHaveBeenCalledWith(new Error('aaah'));
+
+      it('renders an error', () => {
+        expect(createAlert).toHaveBeenCalledWith({
+          message: 'Something went wrong when fetching work item types. Please try again',
+        });
+        expect(Sentry.captureException).toHaveBeenCalledWith(new Error('aaah'));
+      });
     });
   });
 });

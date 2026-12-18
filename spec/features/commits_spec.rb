@@ -39,7 +39,7 @@ RSpec.describe 'Commits', feature_category: :source_code_management do
       )
     end
 
-    context 'commit status is Generic Commit Status' do
+    context 'when commit status is Generic Commit Status' do
       let(:stage) { create(:ci_stage, pipeline: pipeline, name: 'external') }
       let!(:status) { create(:generic_commit_status, pipeline: pipeline, ref: pipeline.ref, ci_stage: stage) }
 
@@ -56,20 +56,20 @@ RSpec.describe 'Commits', feature_category: :source_code_management do
 
         it 'contains commit short id' do
           within_testid('pipeline-header') do
-            expect(page).to have_content pipeline.sha[0..7]
+            expect(page).to have_text pipeline.sha[0..7]
           end
         end
 
         it 'contains generic commit status build' do
           within_testid('jobs-tab-table') do
-            expect(page).to have_content "##{status.id}" # build id
-            expect(page).to have_content 'generic'       # build name
+            expect(page).to have_text "##{status.id}"
+            expect(page).to have_text 'generic'
           end
         end
       end
     end
 
-    context 'commit status is Ci Build' do
+    context 'when commit status is Ci Build' do
       let!(:build) { create(:ci_build, pipeline: pipeline) }
       let(:artifacts_file) { fixture_file_upload('spec/fixtures/banana_sample.gif', 'image/gif') }
 
@@ -91,7 +91,7 @@ RSpec.describe 'Commits', feature_category: :source_code_management do
             )
           end
 
-          context 'while viewing a branch' do
+          context 'when viewing a branch' do
             before do
               visit project_commits_path(project, :master)
             end
@@ -144,7 +144,7 @@ RSpec.describe 'Commits', feature_category: :source_code_management do
             end
           end
 
-          context 'while viewing a commit' do
+          context 'when viewing a commit' do
             let_it_be(:sha) { project.commit.sha }
             let_it_be(:short_sha) { sha[..7] }
 
@@ -162,7 +162,7 @@ RSpec.describe 'Commits', feature_category: :source_code_management do
                 # Git prioritizes matching short SHAs to branches over commits
                 it 'does not show any build status' do
                   page.within("#commit-#{commit_short_id}") do
-                    expect(page).not_to have_css("[data-testid='ci-icon']")
+                    expect(page).to have_no_css("[data-testid='ci-icon']")
                   end
                 end
               end
@@ -174,7 +174,7 @@ RSpec.describe 'Commits', feature_category: :source_code_management do
 
                 it 'does not show any build status' do
                   page.within("#commit-#{commit_short_id}") do
-                    expect(page).not_to have_css("[data-testid='ci-icon']")
+                    expect(page).to have_no_css("[data-testid='ci-icon']")
                   end
                 end
               end
@@ -201,7 +201,7 @@ RSpec.describe 'Commits', feature_category: :source_code_management do
 
                 it 'does not show any build status' do
                   page.within("#commit-#{commit_short_id}") do
-                    expect(page).not_to have_css("[data-testid='ci-icon']")
+                    expect(page).to have_no_css("[data-testid='ci-icon']")
                   end
                 end
               end
@@ -216,12 +216,12 @@ RSpec.describe 'Commits', feature_category: :source_code_management do
           end
 
           it 'shows pipeline data' do
-            expect(page).to have_content pipeline.sha[0..7]
-            expect(page).to have_content pipeline.user.name
+            expect(page).to have_text pipeline.sha[0..7]
+            expect(page).to have_text pipeline.user.name
           end
         end
 
-        context 'Download artifacts', :js do
+        context 'when downloading artifacts', :js do
           before do
             create(:ci_job_artifact, :archive, file: artifacts_file, job: build)
           end
@@ -254,7 +254,7 @@ RSpec.describe 'Commits', feature_category: :source_code_management do
           end
 
           it 'cancels pipeline and jobs', :js, :sidekiq_might_not_need_inline do
-            expect(page).to have_content 'Canceled'
+            expect(page).to have_text 'Canceled'
           end
         end
       end
@@ -268,10 +268,10 @@ RSpec.describe 'Commits', feature_category: :source_code_management do
         end
 
         it 'renders header' do
-          expect(page).to have_content pipeline.sha[0..7]
-          expect(page).to have_content pipeline.user.name
-          expect(page).not_to have_button('Cancel the running pipeline')
-          expect(page).not_to have_link('Retry')
+          expect(page).to have_text pipeline.sha[0..7]
+          expect(page).to have_text pipeline.user.name
+          expect(page).to have_no_button('Cancel the running pipeline')
+          expect(page).to have_no_link('Retry')
         end
 
         it 'shows the download artifacts link' do
@@ -290,20 +290,22 @@ RSpec.describe 'Commits', feature_category: :source_code_management do
         end
 
         it 'shows pipeline data without cancel or retry actions' do
-          expect(page).to have_content pipeline.sha[0..7]
-          expect(page).to have_content pipeline.user.name
+          expect(page).to have_text pipeline.sha[0..7]
+          expect(page).to have_text pipeline.user.name
 
-          expect(page).not_to have_button('Cancel the running pipeline')
-          expect(page).not_to have_link('Retry')
+          expect(page).to have_no_button('Cancel the running pipeline')
+          expect(page).to have_no_link('Retry')
         end
       end
     end
   end
 
-  context 'viewing commits for a branch', :js do
+  context 'when viewing commits for a branch', :js do
     let(:branch_name) { 'master' }
 
     before do
+      # The flag swaps the author line checked below for the attribution line, covered in Jest.
+      stub_feature_flags(commit_agent_sessions: false)
       project.add_maintainer(user)
       sign_in(user)
       project.repository.create_branch(ref_with_hash, branch_name)
@@ -319,7 +321,7 @@ RSpec.describe 'Commits', feature_category: :source_code_management do
       expect(page).to have_testid('daily-commits', count: expected_days.length)
 
       expected_days.each do |day|
-        expect(page).to have_content(day)
+        expect(page).to have_text(day)
       end
 
       within_testid('daily-commits', match: :first) do
@@ -334,7 +336,7 @@ RSpec.describe 'Commits', feature_category: :source_code_management do
       expect(page).to have_testid('commit-row', count: commits.length)
 
       within_testid('commit-row', match: :first) do
-        expect(page).to have_content("#{commits.first.author_name} authored")
+        expect(page).to have_text("#{commits.first.author_name} authored")
         expect(page).to have_testid('commit-authored-date')
       end
     end
@@ -342,11 +344,11 @@ RSpec.describe 'Commits', feature_category: :source_code_management do
     it 'switches ref to ref containing a hash' do
       switch_ref_to(ref_with_hash)
 
-      expect(page).to have_selector ref_selector, text: ref_with_hash
+      expect(page).to have_css ref_selector, text: ref_with_hash
     end
   end
 
-  context 'viewing commits for an author', :js do
+  context 'when viewing commits for an author', :js do
     let(:author_commit) { project.repository.commit }
     let(:other_author_commit) do
       # A commit on the first (unfiltered) page authored by someone else,
@@ -366,10 +368,10 @@ RSpec.describe 'Commits', feature_category: :source_code_management do
         visit project_commits_path(project, nil, author: author)
 
         expect(page).to have_testid('commit-row')
-        expect(page).to have_content("#{author_commit.author_name} authored")
+        expect(page).to have_text("#{author_commit.author_name} authored")
 
-        expect(page).not_to have_content("#{other_author_commit.author_name} authored")
-        expect(page).not_to have_content(other_author_commit.title)
+        expect(page).to have_no_text("#{other_author_commit.author_name} authored")
+        expect(page).to have_no_text(other_author_commit.title)
       end
     end
 

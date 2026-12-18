@@ -6,6 +6,6 @@ class FeatureFlagSerializer < BaseSerializer
   entity FeatureFlagEntity
 
   def represent(resource, opts = {})
-    super(resource, opts)
+    super
   end
 end

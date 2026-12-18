@@ -49,6 +49,25 @@ RSpec.describe Resolvers::BlobsResolver, feature_category: :source_code_manageme
         project.add_developer(user)
       end
 
+      context 'with the repository read rate limit' do
+        let(:paths) { ['README.md'] }
+
+        it 'rejects a throttled request before any Gitaly call', :aggregate_failures do
+          allow(Gitlab::ApplicationRateLimiter).to receive(:throttled?)
+            .with(:repository_read, scope: { user: user })
+            .and_return(true)
+          expect(Gitlab::GitalyClient).not_to receive(:call)
+
+          expect_graphql_error_to_be_created(Gitlab::Graphql::Errors::ResourceNotAvailable) { resolve_blobs }
+        end
+
+        it 'resolves when not throttled' do
+          allow(Gitlab::ApplicationRateLimiter).to receive(:throttled?).and_return(false)
+
+          expect(resolve_blobs).to match_array([have_attributes(path: 'README.md')])
+        end
+      end
+
       context 'using no filter' do
         it_behaves_like 'returns nothing'
       end

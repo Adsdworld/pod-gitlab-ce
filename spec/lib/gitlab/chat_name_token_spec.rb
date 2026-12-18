@@ -4,7 +4,7 @@ require 'spec_helper'
 
 RSpec.describe Gitlab::ChatNameToken do
   context 'when using unknown token' do
-    let(:token) {}
+    let(:token) { nil }
 
     subject { described_class.new(token).get }
 
@@ -16,11 +16,9 @@ RSpec.describe Gitlab::ChatNameToken do
   context 'when storing data' do
     let(:data) { { key: 'value' } }
 
-    subject { described_class.new(@token) }
+    let(:token) { described_class.new.store!(data) }
 
-    before do
-      @token = described_class.new.store!(data)
-    end
+    subject { described_class.new(token) }
 
     it 'returns stored data' do
       expect(subject.get).to eq(data)

@@ -75,17 +75,19 @@ describe('Create Runner Optional Fields', () => {
   });
 
   describe('when the runner is created', () => {
-    it('emits `on-get-new-runner-id` with the new runner id, then `next`', async () => {
+    beforeEach(async () => {
       findForm().vm.$emit('submit', { preventDefault: jest.fn() });
       await waitForPromises();
+    });
 
+    it('emits `on-get-new-runner-id` with the new runner id, then `next`', () => {
       expect(wrapper.emitted('on-get-new-runner-id')).toEqual([[mockRunnerId]]);
       expect(wrapper.emitted('next')).toHaveLength(1);
     });
   });
 
-  describe('when runner creation fails', () => {
-    it('does not emit `on-get-new-runner-id` when the mutation returns errors', async () => {
+  describe('when the runner creation mutation returns errors', () => {
+    beforeEach(async () => {
       createComponent({
         runnerCreateHandler: jest.fn().mockResolvedValue({
           data: { runnerCreate: { errors: ['Runner could not be created'], runner: null } },
@@ -94,7 +96,9 @@ describe('Create Runner Optional Fields', () => {
 
       findForm().vm.$emit('submit', { preventDefault: jest.fn() });
       await waitForPromises();
+    });
 
+    it('does not emit `on-get-new-runner-id`', () => {
       expect(wrapper.emitted('on-get-new-runner-id')).toBeUndefined();
     });
   });
@@ -104,9 +108,14 @@ describe('Create Runner Optional Fields', () => {
       expect(findBackButton().text()).toBe('Go back');
     });
 
-    it(`emits the "back" event when the back button is clicked`, () => {
-      findBackButton().vm.$emit('click');
-      expect(wrapper.emitted('back')).toHaveLength(1);
+    describe('when the back button is clicked', () => {
+      beforeEach(() => {
+        findBackButton().vm.$emit('click');
+      });
+
+      it('emits the "back" event', () => {
+        expect(wrapper.emitted('back')).toHaveLength(1);
+      });
     });
   });
 

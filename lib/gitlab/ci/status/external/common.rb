@@ -11,7 +11,7 @@ module Gitlab
 
           def has_details?
             subject.target_url.present? &&
-              can?(user, :read_commit_status, subject)
+              Ability.allowed?(user, :read_commit_status, subject)
           end
 
           def details_path

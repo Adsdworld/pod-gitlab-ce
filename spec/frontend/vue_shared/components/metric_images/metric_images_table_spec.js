@@ -32,7 +32,7 @@ describe('Metrics upload item', () => {
       MetricsImageTable,
       merge(
         {
-          pinia,
+          global: { plugins: [pinia] },
           propsData: {
             ...defaultProps,
           },
@@ -96,24 +96,32 @@ describe('Metrics upload item', () => {
       expect(findMetricImageBody().isVisible()).toBe(true);
     });
 
-    it('the card is collapsed when clicked', async () => {
-      findCollapseButton().trigger('click');
+    describe('when the collapse button is clicked', () => {
+      beforeEach(async () => {
+        findCollapseButton().trigger('click');
 
-      await waitForPromises();
+        await waitForPromises();
+      });
 
-      expect(findMetricImageBody().isVisible()).toBe(false);
+      it('the card is collapsed', () => {
+        expect(findMetricImageBody().isVisible()).toBe(false);
+      });
     });
   });
 
   describe('delete functionality', () => {
-    it('should open the delete modal when clicked', async () => {
-      mountComponent({ stubs: { GlModal: true } });
+    describe('when the delete button is clicked', () => {
+      beforeEach(async () => {
+        mountComponent({ stubs: { GlModal: true } });
 
-      deleteImage();
+        deleteImage();
 
-      await waitForPromises();
+        await waitForPromises();
+      });
 
-      expect(findModal().attributes('visible')).toBe('true');
+      it('should open the delete modal', () => {
+        expect(findModal().attributes('visible')).toBe('true');
+      });
     });
 
     describe('when the modal is open', () => {
@@ -128,57 +136,78 @@ describe('Metrics upload item', () => {
         );
       });
 
-      it('should close the modal when cancelled', async () => {
-        closeModal();
+      describe('when cancelled', () => {
+        beforeEach(async () => {
+          closeModal();
 
-        await waitForPromises();
-        expect(findModal().attributes('visible')).toBeUndefined();
+          await waitForPromises();
+        });
+
+        it('should close the modal', () => {
+          expect(findModal().attributes('visible')).toBeUndefined();
+        });
       });
 
-      it('should delete the image when selected', async () => {
-        store.deleteImage.mockResolvedValue();
+      describe('when the modal is submitted', () => {
+        beforeEach(async () => {
+          store.deleteImage.mockResolvedValue();
 
-        submitModal();
+          submitModal();
 
-        await waitForPromises();
+          await waitForPromises();
+        });
 
-        expect(store.deleteImage).toHaveBeenCalledWith(defaultProps.id);
+        it('should delete the image', () => {
+          expect(store.deleteImage).toHaveBeenCalledWith(defaultProps.id);
+        });
       });
     });
 
     describe('canUpdate permission', () => {
-      it('delete button is hidden when user lacks update permissions', () => {
-        mountComponent({ provide: { canUpdate: false } });
+      describe('when user lacks update permissions', () => {
+        beforeEach(() => {
+          mountComponent({ provide: { canUpdate: false } });
+        });
 
-        expect(findDeleteButton().exists()).toBe(false);
+        it('delete button is hidden', () => {
+          expect(findDeleteButton().exists()).toBe(false);
+        });
       });
     });
   });
 
   describe('edit functionality', () => {
-    it('should open the metric image details dialog when clicked', async () => {
-      mountComponent({ stubs: { MetricImageDetailsModal: true } });
+    describe('when the edit button is clicked', () => {
+      beforeEach(async () => {
+        mountComponent({ stubs: { MetricImageDetailsModal: true } });
 
-      editImage();
+        editImage();
 
-      await waitForPromises();
-
-      expect(findImageDetailsModal().attributes('visible')).toBe('true');
-    });
-
-    it('should close the metric image details dialog when cancelled', async () => {
-      mountComponent({
-        data() {
-          return { editModalVisible: true };
-        },
-        stubs: { MetricImageDetailsModal: true },
+        await waitForPromises();
       });
 
-      closeEditModal();
+      it('should open the metric image details dialog', () => {
+        expect(findImageDetailsModal().attributes('visible')).toBe('true');
+      });
+    });
 
-      await waitForPromises();
+    describe('when cancelled', () => {
+      beforeEach(async () => {
+        mountComponent({
+          data() {
+            return { editModalVisible: true };
+          },
+          stubs: { MetricImageDetailsModal: true },
+        });
 
-      expect(findImageDetailsModal().attributes('visible')).toBeUndefined();
+        closeEditModal();
+
+        await waitForPromises();
+      });
+
+      it('should close the metric image details dialog', () => {
+        expect(findImageDetailsModal().attributes('visible')).toBeUndefined();
+      });
     });
   });
 });

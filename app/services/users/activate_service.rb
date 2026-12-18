@@ -27,7 +27,7 @@ module Users
     attr_reader :current_user
 
     def allowed?
-      can?(current_user, :admin_all_resources)
+      Ability.allowed?(current_user, :admin_all_resources)
     end
 
     def after_activate_hook(user)

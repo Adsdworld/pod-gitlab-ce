@@ -3,8 +3,6 @@
 unless Rails.env.production?
   desc "GitLab | Run ESLint"
   task eslint: ['yarn:install'] do
-    unless system('yarn run lint:eslint:all')
-      abort('rake eslint failed')
-    end
+    abort('rake eslint failed') unless system('yarn run lint:eslint:all')
   end
 end

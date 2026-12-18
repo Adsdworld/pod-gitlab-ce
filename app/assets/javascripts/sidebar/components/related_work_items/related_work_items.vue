@@ -139,7 +139,7 @@ export default {
   created() {
     window.addEventListener('popstate', this.checkDetailPanelParams);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('popstate', this.checkDetailPanelParams);
   },
   methods: {

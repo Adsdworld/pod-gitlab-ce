@@ -100,15 +100,23 @@ describe('~/environments/environment_details/components/kubernetes/delete_pod_mo
       expect(findModal().findAllComponents(GlButton).at(1).text()).toBe('Delete pod');
     });
 
-    it('calls trackEvent method when clicked on primary button', () => {
-      createComponent();
+    describe('when clicked on primary button', () => {
+      let trackEventSpy;
 
-      const { triggerEvent, trackEventSpy } = bindInternalEventDocument(wrapper.element);
+      beforeEach(() => {
+        createComponent();
 
-      triggerEvent(findDeletePodButton().element);
-      expect(trackEventSpy).toHaveBeenCalledWith('click_delete_pod', {
-        label: 'agent_1',
-        property: 'environment_2',
+        const tracking = bindInternalEventDocument(wrapper.element);
+        trackEventSpy = tracking.trackEventSpy;
+
+        tracking.triggerEvent(findDeletePodButton().element);
+      });
+
+      it('calls trackEvent method', () => {
+        expect(trackEventSpy).toHaveBeenCalledWith('click_delete_pod', {
+          label: 'agent_1',
+          property: 'environment_2',
+        });
       });
     });
 
@@ -119,7 +127,7 @@ describe('~/environments/environment_details/components/kubernetes/delete_pod_mo
         await nextTick();
       });
 
-      it('calls the mutation when primary button is clicked', () => {
+      it('calls the mutation', () => {
         expect(deleteKubernetesPodMutationMock).toHaveBeenCalledWith(
           {},
           {

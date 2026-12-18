@@ -3,7 +3,7 @@ import VueApollo from 'vue-apollo';
 import { createMockSubscription } from 'mock-apollo-client';
 // eslint-disable-next-line no-restricted-imports
 import Vuex from 'vuex';
-import { GlAlert } from '@gitlab/ui';
+import { GlAlert, GlAvatarLink } from '@gitlab/ui';
 import MockAdapter from 'axios-mock-adapter';
 import { setHTMLFixture, resetHTMLFixture } from 'helpers/fixtures';
 import { PanelBreakpointInstance } from '~/panel_breakpoint_instance';
@@ -35,7 +35,13 @@ import axios from '~/lib/utils/axios_utils';
 import { HTTP_STATUS_OK } from '~/lib/utils/http_status';
 import { MANUAL_STATUS } from '~/ci/constants';
 import job from 'jest/ci/jobs_mock_data';
-import { mockPendingJobData, mockJobResponse } from './mock_data';
+import {
+  mockPendingJobData,
+  mockJobResponse,
+  mockJobWithDescriptionResponse,
+  mockJobWithInputsResponse,
+  mockManualJobResponse,
+} from './mock_data';
 
 jest.mock('~/panel_breakpoint_instance');
 
@@ -202,6 +208,57 @@ describe('Job App', () => {
     });
   });
 
+  describe('sidebar toggle', () => {
+    beforeEach(async () => {
+      await setupAndMount();
+
+      jest.spyOn(store, 'dispatch');
+    });
+
+    it('uses the layout sidebar toggle at every width', () => {
+      expect(findDetailLayout().props()).toMatchObject({
+        sidebarToggle: true,
+        keepSidebarWhenStacked: false,
+      });
+    });
+
+    it('sets the sidebar to the value the layout toggle emits', () => {
+      findDetailLayout().vm.$emit('toggle-sidebar', false);
+
+      expect(store.dispatch).toHaveBeenCalledWith('hideSidebar');
+
+      findDetailLayout().vm.$emit('toggle-sidebar', true);
+
+      expect(store.dispatch).toHaveBeenCalledWith('showSidebar');
+    });
+  });
+
+  describe('when the panel starts narrow', () => {
+    beforeEach(async () => {
+      PanelBreakpointInstance.isDesktop.mockReturnValue(false);
+
+      await setupAndMount();
+    });
+
+    it('does not mount the hidden sidebar', () => {
+      expect(findSidebar().exists()).toBe(false);
+    });
+
+    describe('when the sidebar is opened', () => {
+      beforeEach(async () => {
+        await store.dispatch('showSidebar');
+      });
+
+      it('mounts the sidebar and keeps it mounted after hiding it again', async () => {
+        expect(findSidebar().exists()).toBe(true);
+
+        await store.dispatch('hideSidebar');
+
+        expect(findSidebar().exists()).toBe(true);
+      });
+    });
+  });
+
   describe('while scrolling inside a content panel', () => {
     let contentPanelWrapper;
 
@@ -223,7 +280,7 @@ describe('Job App', () => {
       resetHTMLFixture();
     });
 
-    it('should update scrolling when content panel is scrolled', async () => {
+    it('should update scrolling after the content panel scrolls', async () => {
       expect(store.dispatch).not.toHaveBeenCalledWith('toggleScrollButtons');
 
       contentPanelWrapper.dispatchEvent(new Event('scroll'));
@@ -232,7 +289,7 @@ describe('Job App', () => {
       expect(store.dispatch).toHaveBeenCalledWith('toggleScrollButtons');
     });
 
-    it('should update scrolling when resized', async () => {
+    it('should update scrolling on resize', async () => {
       expect(store.dispatch).not.toHaveBeenCalledWith('toggleScrollButtons');
 
       getBinding(wrapper.element, 'gl-resize-observer').value();
@@ -246,38 +303,56 @@ describe('Job App', () => {
     describe('Header section', () => {
       const findGlAlert = () => wrapper.findComponent(GlAlert);
       describe('job callout message', () => {
-        it('should not render the reason when reason is absent', () =>
-          setupAndMount().then(() => {
-            expect(findGlAlert().exists()).toBe(false);
-          }));
+        describe('when reason is absent', () => {
+          beforeEach(() => setupAndMount());
 
-        it('should render the reason when reason is present', () =>
-          setupAndMount({
-            jobData: {
-              callout_message: 'There is an unkown failure, please try again',
-            },
-          }).then(() => {
+          it('should not render the reason', () => {
+            expect(findGlAlert().exists()).toBe(false);
+          });
+        });
+
+        describe('when reason is present', () => {
+          beforeEach(() =>
+            setupAndMount({
+              jobData: {
+                callout_message: 'There is an unkown failure, please try again',
+              },
+            }),
+          );
+
+          it('should render the reason', () => {
             expect(findGlAlert().exists()).toBe(true);
             expect(findGlAlert().text()).toBe('There is an unkown failure, please try again');
-          }));
+          });
+        });
       });
 
       describe('attestation warning message', () => {
-        it('should not render the warning when the warning is absent', async () => {
-          await setupAndMount();
-          expect(findGlAlert().exists()).toBe(false);
+        describe('when the warning is absent', () => {
+          beforeEach(async () => {
+            await setupAndMount();
+          });
+
+          it('should not render the warning', () => {
+            expect(findGlAlert().exists()).toBe(false);
+          });
         });
 
-        it('should render the warning when the warning is present', async () => {
-          await setupAndMount({
-            jobData: {
-              supply_chain_attestation_status: 'error',
-            },
+        describe('when the warning is present', () => {
+          beforeEach(async () => {
+            await setupAndMount({
+              jobData: {
+                supply_chain_attestation_status: 'error',
+              },
+            });
           });
-          expect(findGlAlert().exists()).toBe(true);
-          expect(findGlAlert().text()).toBe(
-            'An error occurred while generating an attestation for build artifacts in this job. Please check the configuration, and try again.',
-          );
+
+          it('should render the warning', () => {
+            expect(findGlAlert().exists()).toBe(true);
+            expect(findGlAlert().text()).toBe(
+              'An error occurred while generating an attestation for build artifacts in this job. Please check the configuration, and try again.',
+            );
+          });
         });
       });
 
@@ -290,6 +365,13 @@ describe('Job App', () => {
           id: `gid://gitlab/Ci::Build/${job.id}`,
         });
         expect(findJobName().text()).toContain(mockJobResponse.data.project.job.name);
+      });
+
+      it('links the job author to the user path', async () => {
+        await setupAndMount();
+        await waitForPromises();
+
+        expect(wrapper.findComponent(GlAvatarLink).attributes('href')).toBe('/root');
       });
 
       it('renders the job name inside the page heading (h1)', async () => {
@@ -324,15 +406,19 @@ describe('Job App', () => {
         expect(wrapper.findByTestId('job-header-content').exists()).toBe(true);
       });
 
-      it('does not render the job name when the header query returns no job', async () => {
-        const emptyResponse = {
-          data: { project: { ...mockJobResponse.data.project, job: null } },
-        };
+      describe('when the header query returns no job', () => {
+        beforeEach(async () => {
+          const emptyResponse = {
+            data: { project: { ...mockJobResponse.data.project, job: null } },
+          };
 
-        await setupAndMount({ jobQueryResponse: emptyResponse });
-        await waitForPromises();
+          await setupAndMount({ jobQueryResponse: emptyResponse });
+          await waitForPromises();
+        });
 
-        expect(findJobName().exists()).toBe(false);
+        it('does not render the job name', () => {
+          expect(findJobName().exists()).toBe(false);
+        });
       });
 
       it('renders the new issue button in the panel header actions', async () => {
@@ -360,7 +446,8 @@ describe('Job App', () => {
         mockSubscription.next({
           data: {
             ciJobStatusUpdated: {
-              id: 'gid://gitlab/Ci::Build/389',
+              __typename: 'CiJob',
+              id: mockJobResponse.data.project.job.id,
               detailedStatus: {
                 __typename: 'DetailedStatus',
                 detailsPath: '/root/ci-project/-/jobs/389',
@@ -383,7 +470,7 @@ describe('Job App', () => {
 
     describe('stuck block', () => {
       describe('without active runners available', () => {
-        it('renders stuck block when there are no runners', () =>
+        beforeEach(() =>
           setupAndMount({
             jobData: {
               status: {
@@ -400,54 +487,67 @@ describe('Job App', () => {
               },
               tags: [],
             },
-          }).then(() => {
-            expect(findStuckBlockComponent().exists()).toBe(true);
-          }));
+          }),
+        );
+
+        it('renders stuck block', () => {
+          expect(findStuckBlockComponent().exists()).toBe(true);
+        });
       });
 
-      it('does not render stuck block when there are runners', () =>
-        setupAndMount({
-          jobData: {
-            runners: { available: true },
-          },
-        }).then(() => {
+      describe('when there are runners', () => {
+        beforeEach(() =>
+          setupAndMount({
+            jobData: {
+              runners: { available: true },
+            },
+          }),
+        );
+
+        it('does not render stuck block', () => {
           expect(findStuckBlockComponent().exists()).toBe(false);
-        }));
+        });
+      });
     });
 
     describe('unmet prerequisites block', () => {
-      it('renders unmet prerequisites block when there is an unmet prerequisites failure', () =>
-        setupAndMount({
-          jobData: {
-            status: {
-              group: 'failed',
-              icon: 'status_failed',
-              label: 'failed',
-              text: 'failed',
-              details_path: 'path',
-              action: {
-                confirmation_message: null,
-                button_title: 'Retry job',
-                method: 'post',
-                path: '/path',
+      describe('when there is an unmet prerequisites failure', () => {
+        beforeEach(() =>
+          setupAndMount({
+            jobData: {
+              status: {
+                group: 'failed',
+                icon: 'status_failed',
+                label: 'failed',
+                text: 'failed',
+                details_path: 'path',
+                action: {
+                  confirmation_message: null,
+                  button_title: 'Retry job',
+                  method: 'post',
+                  path: '/path',
+                },
+                illustration: {
+                  content: 'Run this job again in order to create the necessary resources.',
+                  image: 'path',
+                  size: 'svg-430',
+                  title: 'Failed to create resources',
+                },
               },
-              illustration: {
-                content: 'Run this job again in order to create the necessary resources.',
-                image: 'path',
-                size: 'svg-430',
-                title: 'Failed to create resources',
+              failure_reason: 'unmet_prerequisites',
+              has_trace: false,
+              runners: {
+                available: true,
               },
+              tags: [],
             },
-            failure_reason: 'unmet_prerequisites',
-            has_trace: false,
-            runners: {
-              available: true,
-            },
-            tags: [],
-          },
-        }).then(() => {
+          }),
+        );
+
+        it('renders unmet prerequisites block', () => {
           expect(findFailedJobComponent().exists()).toBe(true);
-        }));
+        });
+      });
     });
 
     describe('troubleshoot button', () => {
@@ -474,209 +574,293 @@ describe('Job App', () => {
       // The root cause analysis button is an EE-only component; in FOSS it is a
       // no-op stub without props, so only assert the forwarded prop in EE.
       (IS_EE ? describe : describe.skip)('in EE', () => {
-        it('passes canTroubleshootJob as false when troubleshootJobWithAi is false', () =>
-          setupAndMount({
-            jobData: {
-              status: {
-                group: 'failed',
-                icon: 'status_failed',
+        describe('when troubleshootJobWithAi is false', () => {
+          beforeEach(() =>
+            setupAndMount({
+              jobData: {
+                status: {
+                  group: 'failed',
+                  icon: 'status_failed',
+                },
+                has_trace: true,
+                runners: {
+                  available: true,
+                },
+                tags: [],
               },
-              has_trace: true,
-              runners: {
-                available: true,
-              },
-              tags: [],
-            },
-          }).then(() => {
-            expect(findRootCauseAnalysisButton().props('canTroubleshootJob')).toBe(false);
-          }));
+            }),
+          );
 
-        it('passes canTroubleshootJob as true when troubleshootJobWithAi is true', () =>
-          setupAndMount({
-            jobData: {
-              status: {
-                group: 'failed',
-                icon: 'status_failed',
+          it('passes canTroubleshootJob as false', () => {
+            expect(findRootCauseAnalysisButton().props('canTroubleshootJob')).toBe(false);
+          });
+        });
+
+        describe('when troubleshootJobWithAi is true', () => {
+          beforeEach(() =>
+            setupAndMount({
+              jobData: {
+                status: {
+                  group: 'failed',
+                  icon: 'status_failed',
+                },
+                has_trace: true,
+                runners: {
+                  available: true,
+                },
+                tags: [],
               },
-              has_trace: true,
-              runners: {
-                available: true,
+              abilities: {
+                troubleshootJobWithAi: true,
               },
-              tags: [],
-            },
-            abilities: {
-              troubleshootJobWithAi: true,
-            },
-          }).then(() => {
+            }),
+          );
+
+          it('passes canTroubleshootJob as true', () => {
             expect(findRootCauseAnalysisButton().props('canTroubleshootJob')).toBe(true);
-          }));
+          });
+        });
       });
     });
 
     describe('environments block', () => {
-      it('renders environment block when job has environment', () =>
-        setupAndMount({
-          jobData: {
-            deployment_status: {
-              environment: {
-                environment_path: '/path',
-                name: 'foo',
+      describe('when job has environment', () => {
+        beforeEach(() =>
+          setupAndMount({
+            jobData: {
+              deployment_status: {
+                environment: {
+                  environment_path: '/path',
+                  name: 'foo',
+                },
               },
             },
-          },
-        }).then(() => {
-          expect(findEnvironmentsBlockComponent().exists()).toBe(true);
-        }));
+          }),
+        );
 
-      it('does not render environment block when job has environment', () =>
-        setupAndMount().then(() => {
+        it('renders environment block', () => {
+          expect(findEnvironmentsBlockComponent().exists()).toBe(true);
+        });
+      });
+
+      describe('when job has no environment', () => {
+        beforeEach(() => setupAndMount());
+
+        it('does not render environment block', () => {
           expect(findEnvironmentsBlockComponent().exists()).toBe(false);
-        }));
+        });
+      });
     });
 
     describe('erased block', () => {
-      it('renders erased block when `erased` is true', () =>
-        setupAndMount({
-          jobData: {
-            erased_by: {
-              username: 'root',
-              web_url: 'gitlab.com/root',
+      describe('when `erased` is true', () => {
+        beforeEach(() =>
+          setupAndMount({
+            jobData: {
+              erased_by: {
+                username: 'root',
+                path: '/root',
+              },
+              erased_at: '2016-11-07T11:11:16.525Z',
             },
-            erased_at: '2016-11-07T11:11:16.525Z',
-          },
-        }).then(() => {
-          expect(findErasedBlock().exists()).toBe(true);
-        }));
+          }),
+        );
 
-      it('does not render erased block when `erased` is false', () =>
-        setupAndMount({
-          jobData: {
-            erased_at: null,
-          },
-        }).then(() => {
+        it('renders erased block', () => {
+          expect(findErasedBlock().exists()).toBe(true);
+        });
+      });
+
+      describe('when `erased` is false', () => {
+        beforeEach(() =>
+          setupAndMount({
+            jobData: {
+              erased_at: null,
+            },
+          }),
+        );
+
+        it('does not render erased block', () => {
           expect(findErasedBlock().exists()).toBe(false);
-        }));
+        });
+      });
     });
 
     describe('job form block', () => {
-      it('renders job form block when job is playable and not scheduled', async () => {
-        await setupAndMount({
-          jobData: {
-            has_trace: false,
-            playable: true,
-            scheduled: false,
-            status: {
-              group: 'pending',
-              icon: 'status_pending',
-              label: 'pending',
-              text: 'pending',
-              details_path: 'path',
-              illustration: {
-                image: 'path',
-                size: '340',
-                title: 'Empty State',
-                content: 'This is an empty state',
-              },
-              action: {
-                confirmation_message: 'Confirm',
-                button_title: 'Retry job',
-                method: 'post',
-                path: '/path',
+      describe('when job is playable and not scheduled', () => {
+        beforeEach(async () => {
+          await setupAndMount({
+            jobData: {
+              has_trace: false,
+              playable: true,
+              scheduled: false,
+              status: {
+                group: 'pending',
+                icon: 'status_pending',
+                label: 'pending',
+                text: 'pending',
+                details_path: 'path',
+                illustration: {
+                  image: 'path',
+                  size: '340',
+                  title: 'Empty State',
+                  content: 'This is an empty state',
+                },
+                action: {
+                  confirmation_message: 'Confirm',
+                  button_title: 'Retry job',
+                  method: 'post',
+                  path: '/path',
+                },
               },
             },
-          },
+          });
         });
-        expect(findJobForm().props()).toMatchObject({
-          isRetryable: true,
-          jobId: job.id,
-          jobName: job.name,
-          confirmationMessage: 'Confirm',
+
+        it('renders job form block', () => {
+          expect(findJobForm().props()).toMatchObject({
+            isRetryable: true,
+            jobId: job.id,
+            jobName: job.name,
+            confirmationMessage: 'Confirm',
+          });
         });
       });
 
-      it('renders job form block when the sidebar header emits update variables', async () => {
-        await setupAndMount({
-          jobData: {
-            has_trace: false,
-            status: {
-              group: 'pending',
-              icon: 'status_pending',
-              label: 'pending',
-              text: 'pending',
-              details_path: 'path',
-              illustration: {
-                image: 'path',
-                size: '340',
-                title: 'Empty State',
-                content: 'This is an empty state',
-              },
-              action: {
-                button_title: 'Retry job',
-                method: 'post',
-                path: '/path',
-              },
-            },
-          },
+      it.each`
+        response                     | description
+        ${mockManualJobResponse}     | ${'a manual job'}
+        ${mockJobWithInputsResponse} | ${'a job with inputs'}
+      `(
+        'passes the header query data to the sidebar header for $description',
+        async ({ response }) => {
+          await setupAndMount({ jobQueryResponse: response });
+          await waitForPromises();
+
+          const { manualJob, inputsSpec } = response.data.project.job;
+
+          expect(findSidebarHeader().props()).toMatchObject({ manualJob, inputsSpec });
+        },
+      );
+
+      describe('when the header query fails', () => {
+        beforeEach(async () => {
+          await setupAndMount({ jobQueryResponse: Promise.reject(new Error('GraphQL error')) });
+          await waitForPromises();
         });
-        findSidebarHeader().vm.$emit('update-variables');
-        await nextTick();
-        expect(findJobForm().exists()).toBe(true);
+
+        it('does not render the sidebar header', () => {
+          expect(findSidebarHeader().exists()).toBe(false);
+          expect(wrapper.findByTestId('job-header-error').exists()).toBe(true);
+        });
       });
 
-      it('does not render job form block when job has log but it is not running', async () => {
-        await setupAndMount({ jobData: { has_trace: true } });
-        expect(findJobForm().exists()).toBe(false);
+      describe('when the sidebar header emits update variables', () => {
+        beforeEach(async () => {
+          await setupAndMount({
+            jobData: {
+              has_trace: false,
+              status: {
+                group: 'pending',
+                icon: 'status_pending',
+                label: 'pending',
+                text: 'pending',
+                details_path: 'path',
+                illustration: {
+                  image: 'path',
+                  size: '340',
+                  title: 'Empty State',
+                  content: 'This is an empty state',
+                },
+                action: {
+                  button_title: 'Retry job',
+                  method: 'post',
+                  path: '/path',
+                },
+              },
+            },
+          });
+          findSidebarHeader().vm.$emit('update-variables');
+          await nextTick();
+        });
+
+        it('renders job form block', () => {
+          expect(findJobForm().exists()).toBe(true);
+        });
+      });
+
+      describe('when job has log but it is not running', () => {
+        beforeEach(async () => {
+          await setupAndMount({ jobData: { has_trace: true } });
+        });
+
+        it('does not render job form block', () => {
+          expect(findJobForm().exists()).toBe(false);
+        });
       });
     });
 
     describe('empty states block', () => {
-      it('renders empty state when job does not have log and is not running', () =>
-        setupAndMount({
-          jobData: {
-            has_trace: false,
-            status: {
-              group: 'pending',
-              icon: 'status_pending',
-              label: 'pending',
-              text: 'pending',
-              details_path: 'path',
-              illustration: {
-                image: 'path',
-                size: '340',
-                title: 'Empty State',
-                content: 'This is an empty state',
-              },
-              action: {
-                button_title: 'Retry job',
-                method: 'post',
-                path: '/path',
+      describe('when job does not have log and is not running', () => {
+        beforeEach(() =>
+          setupAndMount({
+            jobData: {
+              has_trace: false,
+              status: {
+                group: 'pending',
+                icon: 'status_pending',
+                label: 'pending',
+                text: 'pending',
+                details_path: 'path',
+                illustration: {
+                  image: 'path',
+                  size: '340',
+                  title: 'Empty State',
+                  content: 'This is an empty state',
+                },
+                action: {
+                  button_title: 'Retry job',
+                  method: 'post',
+                  path: '/path',
+                },
               },
             },
-          },
-        }).then(() => {
+          }),
+        );
+
+        it('renders empty state', () => {
           expect(findEmptyState().exists()).toBe(true);
-        }));
+        });
+      });
 
-      it('does not render empty state when job does not have log but it is running', () =>
-        setupAndMount({
-          jobData: {
-            has_trace: false,
-            status: {
-              group: 'running',
-              icon: 'status_running',
-              label: 'running',
-              text: 'running',
-              details_path: 'path',
+      describe('when job does not have log but it is running', () => {
+        beforeEach(() =>
+          setupAndMount({
+            jobData: {
+              has_trace: false,
+              status: {
+                group: 'running',
+                icon: 'status_running',
+                label: 'running',
+                text: 'running',
+                details_path: 'path',
+              },
             },
-          },
-        }).then(() => {
-          expect(findEmptyState().exists()).toBe(false);
-        }));
+          }),
+        );
 
-      it('does not render empty state when job has log but it is not running', () =>
-        setupAndMount({ jobData: { has_trace: true } }).then(() => {
+        it('does not render empty state', () => {
           expect(findEmptyState().exists()).toBe(false);
-        }));
+        });
+      });
+
+      describe('when job has log but it is not running', () => {
+        beforeEach(() => setupAndMount({ jobData: { has_trace: true } }));
+
+        it('does not render empty state', () => {
+          expect(findEmptyState().exists()).toBe(false);
+        });
+      });
     });
 
     describe('empty state retry button variant', () => {
@@ -722,6 +906,13 @@ describe('Job App', () => {
         await setupAndMount();
 
         expect(findSidebar().exists()).toBe(true);
+      });
+
+      it('passes the job description from the header query to the sidebar', async () => {
+        await setupAndMount({ jobQueryResponse: mockJobWithDescriptionResponse });
+        await waitForPromises();
+
+        expect(findSidebar().props('jobDescription')).toBe('Unit tests for the application');
       });
 
       it('renders sidebar for job retrial', async () => {
@@ -787,6 +978,17 @@ describe('Job App', () => {
       await setupAndMount({
         jobData: manualPendingJobData,
       });
+
+      expect(store.dispatch).not.toHaveBeenCalledWith('fetchJobLog');
+    });
+
+    it('does not poll job log again once it is archived', async () => {
+      await setupAndMount();
+      store.dispatch.mockClear();
+
+      store.commit('RECEIVE_ARCHIVED_JOB_LOG');
+      store.commit('RECEIVE_JOB_SUCCESS', { ...job });
+      await nextTick();
 
       expect(store.dispatch).not.toHaveBeenCalledWith('fetchJobLog');
     });

@@ -22,7 +22,8 @@ module API
             documentation: {
               type: 'object',
               desc: 'Status of the latest pipeline for the branch. Null if the branch has no pipeline or ' \
-                'the current user cannot view it.'
+                'the current user cannot view it. A fine-grained token without Pipeline: Read on the ' \
+                'project gets the status an anonymous user would see.'
             }
           # rubocop:enable API/EntityFieldType
         end

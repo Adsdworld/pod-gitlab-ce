@@ -5,13 +5,16 @@ module Ci
   class RunningBuild < Ci::ApplicationRecord
     include Ci::Partitionable
 
-    partitionable scope: :build
+    partitionable
 
     belongs_to :project
-    belongs_to :build, # rubocop: disable Rails/InverseOf -- this relation is not present on build
-      ->(running_build) { in_partition(running_build) },
+    # An inverse would make `Ci::Build#save!` autosave the unsaved entry that
+    # `upsert_build!` builds, and raise on the unique `build_id` index.
+    belongs_to :build,
       class_name: 'Ci::Build',
-      partition_foreign_key: :partition_id
+      foreign_key: [:build_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: false
     belongs_to :runner, class_name: 'Ci::Runner'
 
     has_one :runner_manager_build, # rubocop: disable Rails/InverseOf -- Relation not present on Ci::RunnerManagerBuild

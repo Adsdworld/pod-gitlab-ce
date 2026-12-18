@@ -13,7 +13,7 @@ module Gitlab
     # which is correct, because we don't know which header is the safe one - but
     # we want the block to be a 400, rather than 500, error.
     #
-    # This middleware needs to go before ActionDispatch::RemoteIp in the chain.
+    # This middleware needs to go directly after ActionDispatch::RemoteIp in the chain.
     class HandleIpSpoofAttackError
       attr_reader :app
 
@@ -22,9 +22,15 @@ module Gitlab
       end
 
       def call(env)
+        # RemoteIp resolves the address lazily. Resolve it here, or the error is raised
+        # inside ActionDispatch::ShowExceptions, which turns it into a 500.
+        if Feature.enabled?(:return_bad_request_for_ip_spoofing, Feature.current_request)
+          env['action_dispatch.remote_ip'].to_s
+        end
+
         app.call(env)
       rescue ActionDispatch::RemoteIp::IpSpoofAttackError => err
-        Gitlab::ErrorTracking.track_exception(err)
+        Gitlab::ErrorTracking.log_exception(err)
 
         [400, { 'Content-Type' => 'text/plain' }, ['Bad Request']]
       end

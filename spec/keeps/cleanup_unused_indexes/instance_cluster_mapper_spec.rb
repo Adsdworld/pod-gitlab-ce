@@ -20,9 +20,10 @@ RSpec.describe Keeps::CleanupUnusedIndexes::InstanceClusterMapper, feature_categ
     context 'with the canonical multi-database configuration' do
       before do
         stub_connections(
-          'main' => [:gitlab_main, :gitlab_main_clusterwide, :gitlab_main_cell, :gitlab_pm, :gitlab_shared],
+          'main' => [:gitlab_main, :gitlab_main_clusterwide, :gitlab_main_cell, :gitlab_shared],
           'ci' => [:gitlab_ci],
-          'sec' => [:gitlab_sec]
+          'sec' => [:gitlab_sec],
+          'pm' => [:gitlab_pm]
         )
       end
 
@@ -30,9 +31,12 @@ RSpec.describe Keeps::CleanupUnusedIndexes::InstanceClusterMapper, feature_categ
         expect(mapper.for_schema('gitlab_main')).to eq('patroni')
       end
 
-      it "returns 'patroni' for any schema owned by main (e.g. gitlab_pm, gitlab_main_cell)", :aggregate_failures do
-        expect(mapper.for_schema('gitlab_pm')).to eq('patroni')
+      it "returns 'patroni' for any schema owned by main (e.g. gitlab_main_cell)" do
         expect(mapper.for_schema('gitlab_main_cell')).to eq('patroni')
+      end
+
+      it "returns 'patroni' for a connection without its own GitLab.com cluster (e.g. pm)" do
+        expect(mapper.for_schema('gitlab_pm')).to eq('patroni')
       end
 
       it "returns 'patroni-ci' for gitlab_ci" do
@@ -50,6 +54,14 @@ RSpec.describe Keeps::CleanupUnusedIndexes::InstanceClusterMapper, feature_categ
       it "falls back to 'patroni' when gitlab_schema is nil" do
         expect(mapper.for_schema(nil)).to eq('patroni')
       end
+    end
+
+    it 'maps the database connections defined in db/database_connections', :aggregate_failures do
+      expect(mapper.for_schema('gitlab_main')).to eq('patroni')
+      expect(mapper.for_schema('gitlab_ci')).to eq('patroni-ci')
+      expect(mapper.for_schema('gitlab_sec')).to eq('patroni-sec')
+      expect(mapper.for_schema('gitlab_pm')).to eq('patroni')
+      expect(mapper.for_schema('gitlab_mr_diff')).to eq('patroni')
     end
 
     it 'memoises results per gitlab_schema' do

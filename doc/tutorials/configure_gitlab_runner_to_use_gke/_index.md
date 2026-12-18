@@ -30,7 +30,7 @@ Before you can configure GitLab Runner to use the GKE you must:
 
 Install the tools to configure and use GitLab Runner in the GKE.
 
-1. [Install and configure Google Cloud CLI](https://cloud.google.com/sdk/docs/install). You use Google Cloud CLI to connect to the cluster.
+1. [Install and configure Google Cloud CLI](https://docs.cloud.google.com/sdk/docs/install-sdk). You use Google Cloud CLI to connect to the cluster.
 1. [Install and configure kubectl](https://kubernetes.io/docs/tasks/tools/). You use kubectl to communicate with the remote cluster from your local environment.
 
 ## Create and connect to a cluster

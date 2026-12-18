@@ -16,10 +16,12 @@ jest.mock('~/lib/utils/csrf', () => ({ headers: { token: 'mock-csrf-token' } }))
 
 describe('k8s_integration_helper', () => {
   describe('humanizeClusterErrors', () => {
-    it.each(['unauthorized', 'forbidden', 'not found', 'other'])(
-      'returns correct object of statuses when error reason is %s',
+    describe.each(['unauthorized', 'forbidden', 'not found', 'other'])(
+      'when error reason is %s',
       (reason) => {
-        expect(humanizeClusterErrors(reason)).toEqual(CLUSTER_AGENT_ERROR_MESSAGES[reason]);
+        it('returns correct object of statuses', () => {
+          expect(humanizeClusterErrors(reason)).toEqual(CLUSTER_AGENT_ERROR_MESSAGES[reason]);
+        });
       },
     );
   });
@@ -66,7 +68,7 @@ describe('k8s_integration_helper', () => {
     const message = 'message from Flux';
     let fluxConditions;
 
-    it.each`
+    describe.each`
       suspended | status            | type             | reason                | statusText                    | statusMessage
       ${false}  | ${STATUS_TRUE}    | ${'Stalled'}     | ${''}                 | ${'stalled'}                  | ${{ message }}
       ${false}  | ${STATUS_TRUE}    | ${'Reconciling'} | ${''}                 | ${'reconciling'}              | ${''}
@@ -76,22 +78,26 @@ describe('k8s_integration_helper', () => {
       ${true}   | ${STATUS_FALSE}   | ${'Ready'}       | ${''}                 | ${'suspended'}                | ${''}
       ${false}  | ${STATUS_UNKNOWN} | ${'Ready'}       | ${''}                 | ${'unknown'}                  | ${''}
     `(
-      'renders sync status as $statusText when status is $status, type is $type, and reason is $reason',
+      'when status is $status, type is $type, and reason is $reason',
       ({ suspended, status, type, reason, statusText, statusMessage }) => {
-        fluxConditions = [
-          {
-            status,
-            type,
-            reason,
-            message,
-          },
-        ];
+        beforeEach(() => {
+          fluxConditions = [
+            {
+              status,
+              type,
+              reason,
+              message,
+            },
+          ];
+        });
 
-        const fluxResourceStatus = { conditions: fluxConditions, suspend: suspended };
+        it(`returns sync status ${statusText}`, () => {
+          const fluxResourceStatus = { conditions: fluxConditions, suspend: suspended };
 
-        expect(fluxSyncStatus(fluxResourceStatus)).toMatchObject({
-          status: statusText,
-          ...statusMessage,
+          expect(fluxSyncStatus(fluxResourceStatus)).toMatchObject({
+            status: statusText,
+            ...statusMessage,
+          });
         });
       },
     );

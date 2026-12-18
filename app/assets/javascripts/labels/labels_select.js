@@ -140,10 +140,6 @@ export default class LabelsSelect {
             }
             $value.removeAttr('style').html(template);
             $sidebarCollapsedValue.text(labelCount);
-
-            $('.has-tooltip', $value).tooltip({
-              container: 'body',
-            });
           })
           .catch(() =>
             createAlert({

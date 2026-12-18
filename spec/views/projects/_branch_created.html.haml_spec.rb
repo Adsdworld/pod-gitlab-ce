@@ -18,7 +18,7 @@ RSpec.describe 'projects/_branch_created', feature_category: :source_code_manage
     let(:can_create_mr) { true }
 
     it 'names the branch with a link and a copy button' do
-      expect(rendered).to have_content('Branch feature/login was created.')
+      expect(rendered).to have_text('Branch feature/login was created.')
       expect(rendered).to have_link('feature/login', href: project_commits_path(project, branch_name))
       expect(rendered).to have_button('Copy branch name')
     end
@@ -33,8 +33,8 @@ RSpec.describe 'projects/_branch_created', feature_category: :source_code_manage
     let(:can_create_mr) { false }
 
     it 'does not show a create merge request button' do
-      expect(rendered).to have_content('Branch feature/login was created.')
-      expect(rendered).not_to have_link('Create merge request')
+      expect(rendered).to have_text('Branch feature/login was created.')
+      expect(rendered).to have_no_link('Create merge request')
     end
   end
 end

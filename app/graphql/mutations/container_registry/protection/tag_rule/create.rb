@@ -11,7 +11,7 @@ module Mutations
 
           include FindsProject
 
-          authorize :admin_container_image
+          authorize :create_container_registry_protection_tag_rule
           authorize_granular_token permissions: :create_container_registry_protection_tag_rule,
             boundary_argument: :project_path, boundary_type: :project
 

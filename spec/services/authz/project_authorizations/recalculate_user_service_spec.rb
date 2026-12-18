@@ -135,12 +135,99 @@ RSpec.describe Authz::ProjectAuthorizations::RecalculateUserService, feature_cat
     expect(barrier).to be < read
   end
 
-  it 'does nothing for a user that no longer exists' do
-    expect(Authz::ProjectAuthorizations::WriteBatchService).not_to receive(:wait_for_user_writers)
+  it 'reads the user and the first slice together, then each later slice on its own' do
+    stub_const("#{described_class}::SLICE_SIZE", 1)
+    user_read = nil
+    allow(User).to receive(:find_by_id).and_wrap_original do |original, *args|
+      user_read ||= ProjectAuthorization.connection.current_transaction
+      original.call(*args)
+    end
+    slice_reads = {}
+    allow(ProjectAuthorization).to receive(:stored_levels_for_user).and_wrap_original do |original, *args|
+      slice_reads[args.last] ||= ProjectAuthorization.connection.current_transaction
+      original.call(*args)
+    end
 
-    result = described_class.new(non_existing_record_id, group_ids: [group.id]).execute
+    described_class.new(user.id, group_ids: [group.id, other_group.id]).execute
 
-    expect(result.payload).to include(complete: true, cursor: nil)
+    first, second = [project.id, other_project.id].sort.map { |id| slice_reads.fetch([id]) }
+    expect(first).to equal(user_read)
+    expect(second).not_to equal(user_read)
+  end
+
+  it 'checks that the user exists on the primary' do
+    session = ::Gitlab::Database::LoadBalancing::SessionMap.current(User.load_balancer)
+    primary_queries = []
+    allow(session).to receive(:use_primary).and_wrap_original do |original, *args, &block|
+      result = nil
+      primary_queries.concat(ActiveRecord::QueryRecorder.new { result = original.call(*args, &block) }.log)
+      result
+    end
+
+    described_class.new(user.id, project_ids: [project.id]).execute
+
+    expect(primary_queries).to include(/SELECT 1 AS one FROM "users" WHERE "users"."id" = #{user.id}/)
+  end
+
+  context 'when the user no longer exists' do
+    let(:deleted_user_id) { non_existing_record_id }
+
+    before do
+      ProjectAuthorization.insert_all([project, other_project].map do |p|
+        { user_id: deleted_user_id, project_id: p.id, access_level: Gitlab::Access::GUEST, is_unique: true }
+      end)
+    end
+
+    it 'deletes all of their rows, whatever the change, without calculating' do
+      expect(Authz::UserProjectGrants).not_to receive(:new)
+
+      result = described_class.new(deleted_user_id, project_ids: [project.id]).execute
+
+      expect(ProjectAuthorization.where(user_id: deleted_user_id)).to be_empty
+      expect(result.payload).to include(complete: true, cursor: nil)
+      expect(result.payload[:written]).to have_attributes(rows_added: 0, rows_deleted: 2)
+    end
+
+    it 'is complete without writing once no rows are left' do
+      ProjectAuthorization.where(user_id: deleted_user_id).delete_all
+
+      expect(Authz::ProjectAuthorizations::WriteBatchService).not_to receive(:new)
+
+      expect(described_class.new(deleted_user_id).execute.payload).to include(complete: true, cursor: nil)
+    end
+
+    it 'ignores a cursor from a run before the deletion' do
+      cursor = [project.id, other_project.id].max
+
+      result = described_class.new(deleted_user_id, cursor: cursor).execute
+
+      expect(ProjectAuthorization.where(user_id: deleted_user_id)).to be_empty
+      expect(result.payload).to include(complete: true)
+    end
+
+    it 'deletes every slice in one run without a runtime limiter' do
+      stub_const("#{described_class}::SLICE_SIZE", 1)
+
+      result = described_class.new(deleted_user_id).execute
+
+      expect(ProjectAuthorization.where(user_id: deleted_user_id)).to be_empty
+      expect(result.payload).to include(complete: true, cursor: nil)
+      expect(result.payload[:written]).to have_attributes(rows_deleted: 2)
+    end
+
+    it 'stops between slices when over time and finishes on the next run' do
+      stub_const("#{described_class}::SLICE_SIZE", 1)
+      limiter = instance_double(Gitlab::Metrics::RuntimeLimiter, over_time?: true)
+
+      result = described_class.new(deleted_user_id, runtime_limiter: limiter).execute
+
+      expect(result.payload).to include(complete: false, cursor: be_present)
+      expect(ProjectAuthorization.where(user_id: deleted_user_id).count).to eq(1)
+
+      described_class.new(deleted_user_id, cursor: result.payload[:cursor]).execute
+
+      expect(ProjectAuthorization.where(user_id: deleted_user_id)).to be_empty
+    end
   end
 
   context 'when the user is blocked' do
@@ -157,18 +244,6 @@ RSpec.describe Authz::ProjectAuthorizations::RecalculateUserService, feature_cat
 
       expect(execute.payload).to include(complete: true, cursor: nil)
       expect(ProjectAuthorization.where(user: blocked_user)).to be_empty
-    end
-
-    context 'when skip_authorization_refresh_for_blocked_users is disabled' do
-      before do
-        stub_feature_flags(skip_authorization_refresh_for_blocked_users: false)
-      end
-
-      it 'recalculates their rows' do
-        execute
-
-        expect(ProjectAuthorization.where(user: blocked_user).pluck(:project_id)).to contain_exactly(project.id)
-      end
     end
   end
 end

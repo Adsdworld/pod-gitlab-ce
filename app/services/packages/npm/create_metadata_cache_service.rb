@@ -21,7 +21,9 @@ module Packages
             .update!(
               file: CarrierWaveStringFile.new(metadata_content),
               size: metadata_content.bytesize,
-              metadata_version: Packages::Npm::MetadataCache.metadata_version(include_time: include_time?)
+              metadata_version: Packages::Npm::MetadataCache.metadata_version(
+                include_time: include_time?, include_integrity: include_integrity?
+              )
             )
         end
       end
@@ -42,13 +44,21 @@ module Packages
       end
 
       def metadata
-        Packages::Npm::GenerateMetadataService.new(package_name, packages, include_time: include_time?).execute
+        Packages::Npm::GenerateMetadataService
+          .new(package_name, packages, include_time: include_time?, include_integrity: include_integrity?)
+          .execute
       end
 
       def include_time?
         Feature.enabled?(:npm_metadata_time, project.root_ancestor)
       end
       strong_memoize_attr :include_time?
+
+      # Memoized like include_time?, so the stored version always matches the content.
+      def include_integrity?
+        Feature.enabled?(:npm_metadata_dist_integrity, project.root_ancestor)
+      end
+      strong_memoize_attr :include_integrity?
 
       # used by ExclusiveLeaseGuard
       def lease_key

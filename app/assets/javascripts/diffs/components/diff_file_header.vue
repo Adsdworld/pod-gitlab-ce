@@ -55,7 +55,6 @@ export default {
   i18n: {
     ...DIFF_FILE_HEADER,
     compareButtonLabel: __('Compare submodule commit revisions'),
-    fileModeTooltip: __('File permissions'),
   },
   props: {
     discussionPath: {
@@ -384,7 +383,6 @@ export default {
           v-gl-tooltip
           :title="filePath"
           class="file-title-name"
-          data-container="body"
           data-testid="file-name-content"
         >
           {{ filePath }}
@@ -408,7 +406,7 @@ export default {
         ref="fileMode"
         v-gl-tooltip.hover.focus
         class="gl-mr-2 gl-text-subtle"
-        :title="$options.i18n.fileModeTooltip"
+        :title="__('File permissions')"
       >
         {{ diffFile.a_mode }} → {{ diffFile.b_mode }}
       </small>

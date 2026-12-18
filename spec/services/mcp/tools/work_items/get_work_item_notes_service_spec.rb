@@ -87,50 +87,6 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemNotesService, feature_category:
     end
   end
 
-  describe '#graphql_tool_class' do
-    it 'returns GetWorkItemNotesTool class' do
-      expect(service.send(:graphql_tool_class)).to eq(Mcp::Tools::WorkItems::GetWorkItemNotesTool)
-    end
-  end
-
-  describe '#perform_v0_1_0' do
-    let(:arguments) do
-      {
-        project_id: project.id.to_s,
-        work_item_iid: work_item.iid
-      }
-    end
-
-    it 'executes graphql tool with arguments' do
-      expect(service).to receive(:execute_graphql_tool).with(arguments)
-
-      service.send(:perform_v0_1_0, arguments)
-    end
-
-    it 'returns result from graphql tool' do
-      result = service.send(:perform_v0_1_0, arguments)
-
-      expect(result).to be_a(Hash)
-      expect(result[:isError]).to be(false)
-      expect(result[:structuredContent]['nodes']).to be_present
-    end
-  end
-
-  describe '#perform_default' do
-    let(:arguments) do
-      {
-        project_id: project.id.to_s,
-        work_item_iid: work_item.iid
-      }
-    end
-
-    it 'delegates to perform_v0_1_0' do
-      expect(service).to receive(:perform_v0_1_0).with(arguments)
-
-      service.send(:perform_default, arguments)
-    end
-  end
-
   describe '#execute' do
     let(:params) do
       {
@@ -139,6 +95,21 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemNotesService, feature_category:
           work_item_iid: work_item.iid
         }
       }
+    end
+
+    context 'with version 0.1.0' do
+      let(:arguments) do
+        {
+          project_id: project.id.to_s,
+          work_item_iid: work_item.iid
+        }
+      end
+
+      it 'executes graphql tool with arguments' do
+        expect(service).to receive(:execute_graphql_tool).with(arguments)
+
+        service.execute(params: { arguments: arguments })
+      end
     end
 
     it 'retrieves notes from work item' do
@@ -222,6 +193,14 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemNotesService, feature_category:
         create(:note, :with_system_note_metadata, noteable: noteable,
           project: notes_project, author: create(:user))
       end
+    end
+  end
+
+  describe '#governed_containers' do
+    it 'governs by the project holding the work item' do
+      arguments = { url: Gitlab::UrlBuilder.build(work_item) }.with_indifferent_access
+
+      expect(service.governed_containers(arguments).containers).to contain_exactly(project)
     end
   end
 end

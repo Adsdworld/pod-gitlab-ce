@@ -62,7 +62,7 @@ export default {
 <template>
   <div class="gl-inline-flex gl-self-start gl-align-middle">
     <gl-disclosure-dropdown
-      v-gl-tooltip.top.viewport="moreActionsTooltip"
+      v-gl-tooltip.top="moreActionsTooltip"
       class="glql-actions"
       :items="items"
       :toggle-id="toggleId"

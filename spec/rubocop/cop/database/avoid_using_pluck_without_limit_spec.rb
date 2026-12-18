@@ -5,12 +5,17 @@ require 'rubocop-rails'
 require_relative '../../../../rubocop/cop/database/avoid_using_pluck_without_limit'
 
 RSpec.describe RuboCop::Cop::Database::AvoidUsingPluckWithoutLimit, feature_category: :database do
+  let(:msg) do
+    'Avoid using `pluck` without defining a proper `limit`. Querying with too much values inside an `IN` clause can ' \
+      'result in database performance degradation. See https://gitlab.com/gitlab-com/gl-infra/production/-/issues/17168'
+  end
+
   context 'when using pluck without a limit' do
     it 'flags the use of pluck as a model scope' do
       expect_offense(<<~RUBY)
         class MyModel < ApplicationRecord
           scope :all_users, -> { where(user_id: User.pluck(:id)) }
-                                                     ^^^^^ #{described_class::MSG}
+                                                     ^^^^^ #{msg}
         end
       RUBY
     end
@@ -20,7 +25,7 @@ RSpec.describe RuboCop::Cop::Database::AvoidUsingPluckWithoutLimit, feature_cate
         class MyModel < ApplicationRecord
           def all
            self.pluck(:id)
-                ^^^^^ #{described_class::MSG}
+                ^^^^^ #{msg}
           end
         end
       RUBY
@@ -31,7 +36,7 @@ RSpec.describe RuboCop::Cop::Database::AvoidUsingPluckWithoutLimit, feature_cate
         class MyModel < ApplicationRecord
           def all_projects
            Project.where(id: self.pluck(:id))
-                                  ^^^^^ #{described_class::MSG}
+                                  ^^^^^ #{msg}
           end
         end
       RUBY
@@ -44,7 +49,7 @@ RSpec.describe RuboCop::Cop::Database::AvoidUsingPluckWithoutLimit, feature_cate
         class MyClass < Model
           def all_users
            User.where(id: self.pluck(:id))
-                               ^^^^^ #{described_class::MSG}
+                               ^^^^^ #{msg}
           end
         end
       RUBY
@@ -57,7 +62,7 @@ RSpec.describe RuboCop::Cop::Database::AvoidUsingPluckWithoutLimit, feature_cate
         class MyFinder
           def find(path)
            Project.where(path: path).pluck(:id)
-                                     ^^^^^ #{described_class::MSG}
+                                     ^^^^^ #{msg}
           end
         end
       RUBY
@@ -70,7 +75,7 @@ RSpec.describe RuboCop::Cop::Database::AvoidUsingPluckWithoutLimit, feature_cate
         class MyService
           def delete_all(project)
            delete(project.for_scan_result_policy_read(scan_result_policy_reads.pluck(:id)))
-                                                                               ^^^^^ #{described_class::MSG}
+                                                                               ^^^^^ #{msg}
           end
         end
       RUBY

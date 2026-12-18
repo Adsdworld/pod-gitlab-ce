@@ -131,7 +131,7 @@ module Gitlab
         end
 
         def self.increment_runner_tick(runner)
-          self.new(runner).increment_queue_operation(:runner_queue_tick)
+          new(runner).increment_queue_operation(:runner_queue_tick)
         end
 
         def self.failed_attempt_counter

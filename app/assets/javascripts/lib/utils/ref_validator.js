@@ -87,6 +87,22 @@ export class ValidationResult {
   };
 }
 
+export const isExactBranchName = (name) => {
+  if (typeof name !== 'string' || name.length === 0) return false;
+  // eslint-disable-next-line no-control-regex -- Git reference names cannot contain ASCII control characters.
+  if (/[\x00-\x1f\x7f ~^:?*[\\]/.test(name)) return false;
+  if (name.includes('..') || name.includes('@{')) return false;
+  if (name.startsWith('-') || name.startsWith('/') || name.endsWith('/') || name.endsWith('.')) {
+    return false;
+  }
+  if (name === 'HEAD' || name.startsWith('refs/heads/') || name.startsWith('refs/remotes/')) {
+    return false;
+  }
+  return !name
+    .split('/')
+    .some((part) => part === '' || part.startsWith('.') || part.endsWith('.lock'));
+};
+
 export const validateTag = (refName) => {
   if (typeof refName !== 'string') {
     throw new Error('refName argument must be a string');

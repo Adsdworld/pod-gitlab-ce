@@ -16,7 +16,7 @@ module Resolvers
       def resolve_with_lookahead(**args)
         return unless runner.project_type?
 
-        # rubocop:disable CodeReuse/ActiveRecord
+        # rubocop:disable CodeReuse/ActiveRecord -- batch loading query used only by this resolver
         BatchLoader::GraphQL.for(runner.id).batch do |runner_ids, loader|
           plucked_runner_and_project_ids = ::Ci::RunnerProject
                                              .select(:runner_id, :project_id)

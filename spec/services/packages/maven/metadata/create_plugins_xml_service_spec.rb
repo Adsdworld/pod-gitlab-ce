@@ -11,7 +11,7 @@ RSpec.describe ::Packages::Maven::Metadata::CreatePluginsXmlService, feature_cat
   let(:service) { described_class.new(metadata_content: metadata_xml, package: package) }
 
   describe '#execute' do
-    subject { service.execute }
+    subject(:response) { service.execute }
 
     before do
       next unless package
@@ -35,17 +35,17 @@ RSpec.describe ::Packages::Maven::Metadata::CreatePluginsXmlService, feature_cat
 
     shared_examples 'returning an xml with plugins from the database' do
       it 'returns an metadata versions xml with versions in the database', :aggregate_failures do
-        expect(subject).to be_success
-        expect(subject.payload[:changes_exist]).to be(true)
-        expect(subject.payload[:empty_versions]).to be(false)
-        expect(plugins_from(subject.payload[:metadata_content])).to match_array(plugins_in_database)
+        expect(response).to be_success
+        expect(response.payload[:changes_exist]).to be(true)
+        expect(response.payload[:empty_versions]).to be(false)
+        expect(plugins_from(response.payload[:metadata_content])).to match_array(plugins_in_database)
       end
     end
 
     shared_examples 'returning no changes' do
       it 'returns no changes', :aggregate_failures do
-        expect(subject).to be_success
-        expect(subject.payload).to eq(changes_exist: false, empty_versions: false)
+        expect(response).to be_success
+        expect(response.payload).to eq(changes_exist: false, empty_versions: false)
       end
     end
 
@@ -74,7 +74,7 @@ RSpec.describe ::Packages::Maven::Metadata::CreatePluginsXmlService, feature_cat
       let(:plugins_in_database) { [] }
 
       it 'returns a success', :aggregate_failures do
-        result = subject
+        result = response
 
         expect(result).to be_success
         expect(result.payload).to eq(changes_exist: true, empty_plugins: true)

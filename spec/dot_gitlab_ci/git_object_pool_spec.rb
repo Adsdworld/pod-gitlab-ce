@@ -4,6 +4,8 @@
 #       They are necessary so it doesn't match the regex in `scripts/run-fast-specs.sh`,
 #       and make the "fast" portion of that suite run slow.
 require('fast_spec_helper') # NOTE: Do not remove the parentheses from this require statement!
+require 'open3'
+require 'tmpdir'
 
 # Guards the per-VM git object pool set up by the `pre_get_sources_script` hook in `default:`.
 RSpec.describe 'CI per-VM git object pool', feature_category: :tooling do
@@ -58,6 +60,72 @@ RSpec.describe 'CI per-VM git object pool', feature_category: :tooling do
 
     expect(default_seed_script.index('rm -f "$glci_pool_template_alternates"')).to be < write_at
     expect(default_seed_script.index('"$GLCI_GIT_OBJECT_POOL_ATTACH" != "false"')).to be < write_at
+  end
+
+  # Some runners mount the pool read-only, so a retry cannot remove it, and attaching it again
+  # repeats the fetch that failed on the first attempt.
+  context 'when the pool cannot be removed' do
+    let(:tmp_dir) { Dir.mktmpdir }
+    let(:pools_dir) { File.join(tmp_dir, 'cache', 'git-object-pools') }
+    let(:project_dir) { File.join(tmp_dir, 'builds', 'gitlab-org', 'gitlab') }
+    let(:pool) { "#{pools_dir}#{project_dir}/.git" }
+    let(:template_alternates) { "#{project_dir}.tmp/git-template/objects/info/alternates" }
+    let(:base_env) { { 'PATH' => ENV.fetch('PATH'), 'HOME' => tmp_dir, 'GIT_CONFIG_NOSYSTEM' => '1' } }
+    let(:hook_env) do
+      base_env.merge(
+        'GLCI_GIT_OBJECT_POOL_DIR' => pools_dir,
+        'CI_PROJECT_DIR' => project_dir,
+        'CI_JOB_ID' => '1',
+        'GIT_STRATEGY' => 'clone',
+        'GLCI_GIT_OBJECT_POOL' => 'false'
+      )
+    end
+
+    let(:hook_script) do
+      step = default_seed_steps.find { |s| s.include?('glci_pool_attempt=') }
+
+      <<~SH
+        rm() { case "$*" in *'#{pool}'*) return 1 ;; esac; command rm "$@"; }
+        #{step.sub('/cache/?*)', "#{tmp_dir}/cache/?*)")}
+      SH
+    end
+
+    let(:run_hook) do
+      Open3.capture2e(hook_env, 'sh', '-c', hook_script, chdir: tmp_dir, unsetenv_others: true)
+    end
+
+    before do
+      work = File.join(tmp_dir, 'work')
+      git = ->(*args) { system(base_env, 'git', *args, exception: true, unsetenv_others: true, out: File::NULL) }
+
+      git.call('init', '--quiet', work)
+      git.call('-C', work, '-c', 'user.name=CI', '-c', 'user.email=ci@example.com',
+        'commit', '--quiet', '--allow-empty', '--no-gpg-sign', '-m', 'pool')
+      git.call('clone', '--quiet', '--bare', work, pool)
+    end
+
+    after do
+      FileUtils.rm_rf(tmp_dir)
+    end
+
+    it 'attaches the pool on the first get_sources attempt', :aggregate_failures do
+      output, status = run_hook
+
+      expect(status).to be_success
+      expect(File.read(template_alternates).chomp).to eq("#{pool}/objects")
+      expect(output).to include("Git object pool: attaching #{pool}")
+    end
+
+    it 'does not attach it again when a get_sources attempt is retried', :aggregate_failures do
+      FileUtils.touch(File.join(pools_dir, '.attempt-1'))
+
+      output, status = run_hook
+
+      expect(status).to be_success
+      expect(File).not_to exist(template_alternates)
+      expect(output).not_to include('Git object pool removed')
+      expect(output).to include('Git object pool: not attached on a get_sources retry')
+    end
   end
 
   # The variable applies to every git process in the job, so fixture repositories created by

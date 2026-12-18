@@ -14,6 +14,6 @@ class ContainerTagsSerializer < BaseSerializer
   def represent(resource, opts = {})
     resource = @paginator.paginate(resource) if paginated?
 
-    super(resource, opts)
+    super
   end
 end

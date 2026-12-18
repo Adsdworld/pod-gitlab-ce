@@ -7,6 +7,8 @@ module Types
       graphql_name 'SentryErrorStackTraceEntry'
       description 'An object containing a stack trace entry for a Sentry error'
 
+      authorize_granular_token parent_authorizes: :read_sentry_issue
+
       field :col, GraphQL::Types::String,
         null: true,
         description: 'Function in which the Sentry error occurred.', hash_key: "colNo"

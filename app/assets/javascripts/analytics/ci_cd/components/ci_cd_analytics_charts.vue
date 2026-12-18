@@ -61,7 +61,7 @@ export default {
   <div>
     <div class="gl-flex gl-flex-wrap gl-gap-5">
       <gl-segmented-control :options="chartRanges" :value="selectedChart" @input="onInput" />
-      <slot name="extend-button-group"></slot>
+      <slot name="extend-button-group" />
     </div>
     <ci-cd-analytics-area-chart
       v-if="chart"
@@ -71,14 +71,14 @@ export default {
       :loading="loading"
       :format-tooltip-text="formatTooltipText"
     >
-      <slot name="alerts"></slot>
+      <slot name="alerts" />
       <p>{{ dateRange }}</p>
-      <slot name="metrics" :selected-chart="selectedChart"></slot>
+      <slot name="metrics" :selected-chart="selectedChart" />
       <template v-if="glSlots()['tooltip-title']" #tooltip-title>
-        <slot name="tooltip-title"></slot>
+        <slot name="tooltip-title" />
       </template>
       <template v-if="glSlots()['tooltip-content']" #tooltip-content>
-        <slot name="tooltip-content"></slot>
+        <slot name="tooltip-content" />
       </template>
     </ci-cd-analytics-area-chart>
   </div>

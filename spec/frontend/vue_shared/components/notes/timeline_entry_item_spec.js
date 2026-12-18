@@ -31,11 +31,15 @@ describe(`TimelineEntryItem`, () => {
     expect(content.html()).toBe(dummyContent);
   });
 
-  it.each(['mouseenter', 'mouseleave'])('emits `%s` when the entry is hovered', async (event) => {
-    factory();
+  describe.each(['mouseenter', 'mouseleave'])('when the entry triggers %s', (event) => {
+    beforeEach(async () => {
+      factory();
 
-    await wrapper.trigger(event);
+      await wrapper.trigger(event);
+    });
 
-    expect(wrapper.emitted(event)).toHaveLength(1);
+    it(`emits ${event} once`, () => {
+      expect(wrapper.emitted(event)).toHaveLength(1);
+    });
   });
 });

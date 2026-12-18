@@ -280,8 +280,8 @@ RSpec.describe RapidDiffs::DiffFileHeaderComponent, feature_category: :code_revi
   context "with blob diff" do
     before do
       allow(diff_file).to receive_messages(binary?: true, stored_externally?: false)
-      allow(diff_file).to receive_message_chain(:old_blob, :size).and_return(100)
-      allow(diff_file).to receive_message_chain(:new_blob, :size).and_return(1024)
+      allow(diff_file).to receive_message_chain(:old_blob, :raw_size).and_return(100)
+      allow(diff_file).to receive_message_chain(:new_blob, :raw_size).and_return(1024)
     end
 
     it "renders added blob size" do
@@ -307,7 +307,7 @@ RSpec.describe RapidDiffs::DiffFileHeaderComponent, feature_category: :code_revi
       end
 
       it "renders blob size changed to less bytes changed" do
-        allow(diff_file).to receive_message_chain(:old_blob, :size).and_return(2048)
+        allow(diff_file).to receive_message_chain(:old_blob, :raw_size).and_return(2048)
         render_component
         expect(page).to have_text("−1 KiB (1 KiB)")
       end
@@ -317,12 +317,35 @@ RSpec.describe RapidDiffs::DiffFileHeaderComponent, feature_category: :code_revi
         old_blob = double
 
         allow(diff_file).to receive_messages(new_blob: new_blob, old_blob: old_blob)
-        expect(new_blob).to receive(:size).once.and_return(1024)
-        expect(old_blob).to receive(:size).once.and_return(100)
+        expect(new_blob).to receive(:raw_size).once.and_return(1024)
+        expect(old_blob).to receive(:raw_size).once.and_return(100)
 
         render_component
 
         expect(page).to have_text("+924 B (1 KiB)")
+      end
+    end
+
+    context 'when the file is stored in LFS' do
+      include FakeBlobHelpers
+
+      let(:project) { diff_file.repository.project }
+
+      before do
+        stub_lfs_setting(enabled: true)
+        allow(diff_file).to receive_messages(
+          new_file?: false,
+          deleted_file?: false,
+          old_blob: fake_blob(path: 'image.png', size: 128, lfs: true),
+          new_blob: fake_blob(path: 'image.png', size: 128, lfs: true)
+        )
+        allow(diff_file.new_blob).to receive(:external_size).and_return(3.megabytes)
+      end
+
+      it 'renders the LFS object size instead of the pointer size' do
+        render_component
+
+        expect(find_by_testid('rd-diff-file-stats')).to have_text('+2 MiB (3 MiB)')
       end
     end
 

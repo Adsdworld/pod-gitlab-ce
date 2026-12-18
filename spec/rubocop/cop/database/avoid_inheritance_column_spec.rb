@@ -3,7 +3,7 @@
 require 'rubocop_spec_helper'
 require_relative '../../../../rubocop/cop/database/avoid_inheritance_column'
 
-RSpec.describe RuboCop::Cop::Database::AvoidInheritanceColumn, feature_category: :shared do
+RSpec.describe RuboCop::Cop::Database::AvoidInheritanceColumn, feature_category: :database do
   it 'flags when :inheritance_column is used' do
     src = <<~SRC
       self.inheritance_column = 'some_column'

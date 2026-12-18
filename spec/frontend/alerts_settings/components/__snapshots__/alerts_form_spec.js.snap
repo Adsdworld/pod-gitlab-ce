@@ -25,9 +25,9 @@ exports[`Alert integration settings form default state should match the default 
     </gl-form-group-stub>
     <gl-form-group-stub
       class="gl-col-8 gl-col-md-9 gl-px-6"
-      label-for="alert-integration-settings-issue-template"
-      label-size="sm"
       labeldescription=""
+      labelfor="alert-integration-settings-issue-template"
+      labelsize="sm"
       optionaltext="(optional)"
     >
       <label

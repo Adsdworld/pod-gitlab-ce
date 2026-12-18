@@ -21,7 +21,7 @@ export default {
       const developmentWidget = findDevelopmentWidget(this.issue);
 
       // `closingMergeRequestsCount` is the cheap scalar the `features` path selects; the
-      // `widgets` and REST paths still return the connection.
+      // REST path still returns the connection.
       return (
         this.issue.mergeRequestsCount ||
         developmentWidget?.closingMergeRequestsCount ||

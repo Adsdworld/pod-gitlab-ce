@@ -81,6 +81,23 @@ RSpec.describe Files::UpdateService, feature_category: :source_code_management d
         end
       end
 
+      context 'when starting from a commit SHA before the file last changed' do
+        let(:last_change) { project.repository.last_commit_for_path(project.default_branch, file_path) }
+        let(:start_sha) { last_change.parent_id }
+        let(:start_branch) { nil }
+        let(:branch_name) { 'update-from-sha' }
+        let(:last_commit_sha) { project.repository.last_commit_for_path(start_sha, file_path).sha }
+        let(:commit_params) { super().merge(start_sha: start_sha) }
+
+        it 'checks for changes against the commit and commits on the new branch' do
+          result = update_service.execute
+
+          expect(result[:status]).to eq(:success)
+          expect(project.repository.commit(branch_name).parent_id).to eq(start_sha)
+          expect(project.repository.blob_at(branch_name, file_path).data).to eq(new_contents)
+        end
+      end
+
       context "when the last_commit_sha is not supplied" do
         it "returns a hash with the :success status" do
           results = update_service.execute

@@ -4,7 +4,7 @@ module ContainerRegistry
   class CleanupWorker
     include ApplicationWorker
     # we don't have any project, user or group context here
-    include CronjobQueue # rubocop:disable Scalability/CronWorkerContext
+    include CronjobQueue # rubocop:disable Scalability/CronWorkerContext -- The worker does not run in the context of a project or namespace
 
     data_consistency :always
     idempotent!

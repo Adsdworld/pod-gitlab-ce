@@ -16,8 +16,6 @@ class IssueSerializer < BaseSerializer
       IssueSidebarBasicEntity
     when 'sidebar_extras'
       IssueSidebarExtrasEntity
-    when 'board'
-      IssueBoardEntity
     else
       IssueEntity
     end

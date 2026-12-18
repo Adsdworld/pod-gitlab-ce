@@ -33,6 +33,11 @@ export default {
       required: false,
       default: '',
     },
+    jobDescription: {
+      type: String,
+      required: false,
+      default: null,
+    },
   },
   computed: {
     ...mapGetters(['hasForwardDeploymentFailure']),
@@ -75,12 +80,12 @@ export default {
 };
 </script>
 <template>
-  <aside class="build-sidebar">
-    <job-sidebar-details-container />
+  <div class="build-sidebar">
+    <job-sidebar-details-container :job-description="jobDescription" />
 
     <artifacts-block
       v-if="hasArtifact"
-      class="build-sidebar-item"
+      class="gl-detail-layout-sidebar-item"
       :artifact="artifact"
       :reports="reports"
       :help-url="artifactHelpUrl"
@@ -88,17 +93,25 @@ export default {
 
     <external-links-block
       v-if="hasExternalLinks"
-      class="build-sidebar-item"
+      class="gl-detail-layout-sidebar-item"
       :external-links="externalLinks"
     />
 
-    <trigger-block v-if="hasTriggers" class="build-sidebar-item" :trigger="job.trigger" />
+    <trigger-block
+      v-if="hasTriggers"
+      class="gl-detail-layout-sidebar-item"
+      :trigger="job.trigger"
+    />
 
-    <commit-block class="build-sidebar-item" :commit="commit" :merge-request="job.merge_request" />
+    <commit-block
+      class="gl-detail-layout-sidebar-item"
+      :commit="commit"
+      :merge-request="job.merge_request"
+    />
 
     <stages-dropdown
       v-if="job.pipeline"
-      class="build-sidebar-item"
+      class="gl-detail-layout-sidebar-item"
       :pipeline="job.pipeline"
       :selected-stage="selectedStage"
       :stages="stages"
@@ -118,5 +131,5 @@ export default {
       :modal-id="$options.forwardDeploymentFailureModalId"
       :href="job.retry_path"
     />
-  </aside>
+  </div>
 </template>

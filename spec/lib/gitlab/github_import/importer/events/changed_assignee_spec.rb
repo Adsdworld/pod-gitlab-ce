@@ -142,7 +142,9 @@ RSpec.describe Gitlab::GithubImport::Importer::Events::ChangedAssignee, :clean_g
       end
 
       context 'with MergeRequest' do
-        let(:issuable) { create(:merge_request, source_project: project, target_project: project) }
+        let(:issuable) do
+          create(:merge_request, :skip_diff_creation, source_project: project, target_project: project)
+        end
 
         it_behaves_like 'process assigned & unassigned events'
         it_behaves_like 'push a placeholder reference'
@@ -162,7 +164,9 @@ RSpec.describe Gitlab::GithubImport::Importer::Events::ChangedAssignee, :clean_g
         end
 
         context 'with MergeRequest' do
-          let(:issuable) { create(:merge_request, source_project: project, target_project: project) }
+          let(:issuable) do
+            create(:merge_request, :skip_diff_creation, source_project: project, target_project: project)
+          end
 
           it_behaves_like 'process assigned & unassigned events'
           it_behaves_like 'do not push placeholder reference'

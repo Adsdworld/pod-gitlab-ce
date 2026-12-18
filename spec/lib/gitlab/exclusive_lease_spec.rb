@@ -27,7 +27,7 @@ RSpec.describe Gitlab::ExclusiveLease, :request_store,
       subject(:lease_attempt) { lease.try_obtain }
 
       context 'in development/test environment' do
-        it 'raises error within ci db', quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/446120' do
+        it 'raises error within ci db' do
           expect(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception).and_call_original
 
           Ci::Pipeline.transaction do
@@ -35,7 +35,7 @@ RSpec.describe Gitlab::ExclusiveLease, :request_store,
           end
         end
 
-        it 'raises error within main db', quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/446121' do
+        it 'raises error within main db' do
           expect(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception).and_call_original
 
           ApplicationRecord.transaction do
@@ -63,13 +63,13 @@ RSpec.describe Gitlab::ExclusiveLease, :request_store,
           stub_rails_env('production')
         end
 
-        it 'logs error within ci db', quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/446122' do
+        it 'logs error within ci db' do
           expect(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception).and_call_original
 
           Ci::Pipeline.transaction { lease_attempt }
         end
 
-        it 'logs error within main db', quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/446123' do
+        it 'logs error within main db' do
           expect(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception).and_call_original
 
           ApplicationRecord.transaction { lease_attempt }
@@ -301,7 +301,7 @@ RSpec.describe Gitlab::ExclusiveLease, :request_store,
     it 'defaults to a 60min timeout' do
       expect(described_class).to receive(:new).with(anything, hash_including(timeout: 1.hour.to_i)).and_call_original
 
-      described_class.throttle(1) {}
+      described_class.throttle(1) { nil }
     end
 
     it 'allows count to be specified' do
@@ -310,7 +310,7 @@ RSpec.describe Gitlab::ExclusiveLease, :request_store,
               .with(anything, hash_including(timeout: 15.minutes.to_i))
               .and_call_original
 
-      described_class.throttle(1, count: 4) {}
+      described_class.throttle(1, count: 4) { nil }
     end
 
     it 'allows period to be specified' do
@@ -319,7 +319,7 @@ RSpec.describe Gitlab::ExclusiveLease, :request_store,
               .with(anything, hash_including(timeout: 1.day.to_i))
               .and_call_original
 
-      described_class.throttle(1, period: 1.day) {}
+      described_class.throttle(1, period: 1.day) { nil }
     end
 
     it 'allows period and count to be specified' do
@@ -328,7 +328,7 @@ RSpec.describe Gitlab::ExclusiveLease, :request_store,
               .with(anything, hash_including(timeout: 30.minutes.to_i))
               .and_call_original
 
-      described_class.throttle(1, count: 48, period: 1.day) {}
+      described_class.throttle(1, count: 48, period: 1.day) { nil }
     end
   end
 

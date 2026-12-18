@@ -7,29 +7,41 @@ module QA
         include SubMenus::CreateNewMenu
 
         def click_ssh_keys
-          open_access_submenu('SSH keys')
+          open_settings_item('SSH keys', section: 'Access')
         end
 
         def click_account
-          click_element('nav-item-link', submenu_item: 'Account')
+          open_settings_item('Account')
         end
 
         def click_emails
-          click_element('nav-item-link', submenu_item: 'Emails')
+          open_settings_item('Emails')
         end
 
         def click_password_and_authentication
-          open_access_submenu('Password and authentication')
+          open_settings_item('Password and authentication', section: 'Access')
         end
 
         def click_personal_access_tokens
-          open_access_submenu('Personal access tokens')
+          open_settings_item('Personal access tokens', section: 'Access')
         end
 
         private
 
-        def open_access_submenu(sub_menu)
-          open_submenu('Access', sub_menu)
+        # @note With the settings_side_navigation feature flag, all user settings are items of one Settings section
+        # @param item [String] the sidebar item
+        # @param section [String, nil] the section that holds the item without the feature flag
+        # @return [void]
+        def open_settings_item(item, section: nil)
+          wait_for_sidebar_render
+
+          if has_element?('menu-section-button', section_name: 'Settings', wait: 0)
+            open_submenu('Settings', item)
+          elsif section
+            open_submenu(section, item)
+          else
+            click_element('nav-item-link', submenu_item: item)
+          end
         end
       end
     end

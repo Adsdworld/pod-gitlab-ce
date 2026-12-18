@@ -70,13 +70,20 @@ describe('WorkItemMoreActions', () => {
       workItemTypeConfiguration: { supportsRoadmapView: true },
     });
 
-    const link = findViewRoadmapLink();
+    expect(findViewRoadmapLink().text()).toBe('View on a roadmap');
+  });
 
-    expect(link.text()).toBe('View on a roadmap');
+  (IS_EE ? describe : describe.skip)('in EE', () => {
+    it('links to the roadmap page', () => {
+      createComponent({
+        workItemType: 'Epic',
+        workItemTypeConfiguration: { supportsRoadmapView: true },
+      });
 
-    expect(link.attributes('href')).toBe(
-      '/groups/project/group/-/roadmap?epic_iid=2&layout=MONTHS&timeframe_range_type=CURRENT_YEAR',
-    );
+      expect(findViewRoadmapLink().attributes('href')).toBe(
+        '/groups/project/group/-/roadmap?epic_iid=2&layout=MONTHS&timeframe_range_type=CURRENT_YEAR',
+      );
+    });
   });
 
   describe('shows "View on a roadmap" link', () => {

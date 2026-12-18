@@ -35,3 +35,5 @@ module VersionCheckHelper
     end
   end
 end
+
+VersionCheckHelper.prepend_mod

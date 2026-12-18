@@ -17,6 +17,13 @@ export default {
   },
   mixins: [timeagoMixin],
   inject: ['pipelineTestReportUrl'],
+  props: {
+    jobDescription: {
+      type: String,
+      required: false,
+      default: null,
+    },
+  },
   computed: {
     ...mapState(['job', 'testSummary']),
     coverage() {
@@ -53,7 +60,8 @@ export default {
         this.job.queued_duration ||
         this.job.runner ||
         this.job.source ||
-        this.job.coverage,
+        this.job.coverage ||
+        this.jobDescription,
       );
     },
     runnerId() {
@@ -113,15 +121,6 @@ export default {
     },
   },
   i18n: {
-    COVERAGE: __('Coverage'),
-    FINISHED: __('Finished'),
-    ERASED: __('Erased'),
-    QUEUED: __('Queued'),
-    RUNNER: __('Runner'),
-    SOURCE: __('Source'),
-    TAGS: __('Tags'),
-    TEST_SUMMARY: __('Test summary'),
-    TIMEOUT: __('Timeout'),
     // Human-readable values of possible source values found in
     // https://docs.gitlab.com/api/graphql/reference/#cijobsource
     sources: {
@@ -162,33 +161,34 @@ export default {
       v-if="job.finished_at"
       :value="finishedAt"
       data-testid="job-finished"
-      :title="$options.i18n.FINISHED"
+      :title="__('Finished')"
     />
-    <detail-row v-if="job.erased_at" :value="erasedAt" :title="$options.i18n.ERASED" />
-    <detail-row v-if="job.queued_duration" :value="queuedDuration" :title="$options.i18n.QUEUED" />
+    <detail-row v-if="job.erased_at" :value="erasedAt" :title="__('Erased')" />
+    <detail-row v-if="job.queued_duration" :value="queuedDuration" :title="__('Queued')" />
+    <detail-row
+      v-if="jobDescription"
+      :value="jobDescription"
+      :title="__('Description')"
+      data-testid="job-description"
+    />
     <detail-row
       v-if="hasTimeout"
       :help-url="$options.TIMEOUT_HELP_URL"
       :value="timeout"
       data-testid="job-timeout"
-      :title="$options.i18n.TIMEOUT"
+      :title="__('Timeout')"
     />
-    <detail-row
-      v-if="job.runner"
-      :value="runnerId"
-      :title="$options.i18n.RUNNER"
-      :path="runnerAdminPath"
-    />
-    <detail-row v-if="job.source" :value="source" :title="$options.i18n.SOURCE" />
-    <detail-row v-if="showCoverage" :value="coverage" :title="$options.i18n.COVERAGE" />
+    <detail-row v-if="job.runner" :value="runnerId" :title="__('Runner')" :path="runnerAdminPath" />
+    <detail-row v-if="job.source" :value="source" :title="__('Source')" />
+    <detail-row v-if="showCoverage" :value="coverage" :title="__('Coverage')" />
     <detail-row
       v-if="hasTestSummaryDetails"
       :value="testSummaryDescription"
-      :title="$options.i18n.TEST_SUMMARY"
+      :title="__('Test summary')"
       :path="testReportUrlWithJobName"
       data-testid="test-summary"
     />
-    <detail-row v-if="hasTags" :title="$options.i18n.TAGS" data-testid="job-tags">
+    <detail-row v-if="hasTags" :title="__('Tags')" data-testid="job-tags">
       <gl-badge v-for="(tag, i) in job.tags" :key="i" variant="info">{{ tag }}</gl-badge>
     </detail-row>
   </div>

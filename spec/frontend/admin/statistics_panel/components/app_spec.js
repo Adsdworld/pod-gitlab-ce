@@ -19,7 +19,7 @@ describe('Admin statistics app', () => {
 
   const createComponent = () => {
     wrapper = shallowMount(StatisticsPanelApp, {
-      pinia,
+      global: { plugins: [pinia] },
       stubs: {
         CrudComponent,
       },

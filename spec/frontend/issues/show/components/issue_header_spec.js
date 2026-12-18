@@ -47,10 +47,17 @@ describe('IssueHeader component', () => {
       issuableState: 'opened',
       issuableType: 'issue',
       serviceDeskReplyTo: '',
+      showSidebarToggle: true,
       showWorkItemTypeIcon: true,
       statusIcon: 'issue-open-m',
       workspaceType: 'project',
     });
+  });
+
+  it('passes showSidebarToggle to IssuableHeader', () => {
+    mountComponent({ showSidebarToggle: false });
+
+    expect(findIssuableHeader().props('showSidebarToggle')).toBe(false);
   });
 
   describe('status badge slot', () => {

@@ -49,6 +49,12 @@ module Gitlab
           repository.branch_count
         end
 
+        def per_page
+          return params[:per_page] if params[:per_page].blank?
+
+          [params[:per_page].to_i, Gitlab::PaginationDelegate::MAX_PER_PAGE].min
+        end
+
         private
 
         attr_reader :repository, :params, :include_commits
@@ -142,12 +148,6 @@ module Gitlab
           params[:search].to_s.presence
         end
         strong_memoize_attr :search
-
-        def per_page
-          return params[:per_page] if params[:per_page].blank?
-
-          [params[:per_page].to_i, Gitlab::PaginationDelegate::MAX_PER_PAGE].min
-        end
 
         def page_token
           params[:page_token]

@@ -5,15 +5,28 @@ require 'spec_helper'
 RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category: :global_search do
   let_it_be(:user) { create(:user) }
   let_it_be(:user2) { create(:user) }
-  let_it_be_with_refind(:group) { create(:group) }
-  let_it_be_with_reload(:project) do
-    create(:project, :wiki_repo, :public, name: 'awesome project', group: group)
+  let_it_be(:billy) { create(:user, name: 'billy') }
+  let_it_be(:mcp_application) { create(:oauth_application, owner: user) }
+  let_it_be(:shared_pats) do
+    [user, user2, billy].index_with { |u| create(:personal_access_token, user: u) }
   end
 
-  let_it_be_with_refind(:repo_project) { create(:project, :public, :repository, group: group) }
+  let_it_be_with_refind(:group) { create(:group) }
+  let_it_be_with_reload(:project) do
+    create(:project, :wiki_repo, :public, name: 'awesome project', group: group, creator: user2)
+  end
+
+  let_it_be_with_refind(:repo_project) { create(:project, :public, :repository, group: group, creator: user2) }
 
   before do
     allow(Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimits).to receive(:limit_for).and_return(0)
+  end
+
+  def api(path, user = nil, **options)
+    shared_pat = user && options.empty? && shared_pats[user]
+    return super(path, personal_access_token: shared_pat) if shared_pat
+
+    super
   end
 
   shared_examples 'response is correct' do |schema:, size: 1|
@@ -36,18 +49,35 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
     end
   end
 
-  shared_examples 'perform_search event recorded' do |scope:, level:, search: ''|
+  # `value` is the requested page; `zero_result` is the flag from Search::ZeroResultSignal,
+  # 0/1. Callers pass `zero_result` to match whatever `search` actually resolves to against
+  # the fixtures.
+  shared_examples 'perform_search event recorded' do |scope:, level:, search: '', zero_result: 0|
     it 'records scope, search type and search level on the event' do
       expect { get api(endpoint, user), params: { scope: scope, search: search } }
         .to trigger_internal_events('perform_search').with(
           user: user,
           category: described_class.to_s,
-          additional_properties: { label: scope.to_s, search_type: 'basic', search_level: level }
+          additional_properties: {
+            label: scope.to_s, search_type: 'basic', search_level: level, value: 1,
+            filters: 'none', operators: 'none', zero_result: zero_result
+          }
         )
         .and increment_usage_metrics(
           'counts.count_total_perform_search_basic',
           'counts.count_total_perform_search_basic_weekly',
           'counts.count_total_perform_search_basic_monthly'
+        )
+    end
+
+    it 'records the requested page in the value slot' do
+      expect { get api(endpoint, user), params: { scope: scope, search: search, page: 2 } }
+        .to trigger_internal_events('perform_search').with(
+          user: user,
+          category: described_class.to_s,
+          additional_properties: {
+            label: scope.to_s, search_type: 'basic', search_level: level, value: 2, filters: 'none', operators: 'none'
+          }
         )
     end
   end
@@ -79,7 +109,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
   end
 
   shared_examples 'issues orderable by created_at' do
-    before do
+    before_all do
       create_list(:issue, 3, title: 'sortable item', project: project)
     end
 
@@ -87,7 +117,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
   end
 
   shared_examples 'merge_requests orderable by created_at' do
-    before do
+    before_all do
       create_list(:merge_request, 3, :unique_branches, title: 'sortable item', target_project: repo_project,
         source_project: repo_project)
     end
@@ -142,11 +172,15 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
   end
 
   shared_examples 'mcp allowed endpoint' do |tool_name|
-    let_it_be(:mcp_token) { create(:oauth_access_token, user: user, scopes: [:mcp]) }
+    let_it_be(:mcp_token) do
+      create(:oauth_access_token, user: user, application: mcp_application, scopes: [:mcp])
+    end
+
     let(:scope) { 'issues' }
 
     subject(:call_api) do
-      get api(endpoint, oauth_access_token: mcp_token), params: { scope: scope, search: 'awesome' }
+      get api(endpoint, oauth_access_token: mcp_token), params: { scope: scope, search: 'awesome' },
+        env: mcp_tool_dispatch_env
     end
 
     include_examples 'an endpoint with mcp route setting', tool_name
@@ -163,7 +197,9 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
     end
 
     context 'without mcp scope' do
-      let_it_be(:mcp_token) { create(:oauth_access_token, user: user, scopes: [:read_user]) }
+      let_it_be(:mcp_token) do
+        create(:oauth_access_token, user: user, application: mcp_application, scopes: [:read_user])
+      end
 
       it 'denies access' do
         call_api
@@ -186,7 +222,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
 
     describe 'include_archived filter' do
       let_it_be(:archived_project) do
-        create(:project, :public, :archived, name: 'archived project', group: group)
+        create(:project, :public, :archived, name: 'archived project', group: group, creator: user2)
       end
 
       it 'excludes archived projects by default' do
@@ -272,8 +308,13 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
     end
 
     context 'when the requested page is past a lowered advanced search result window' do
-      let_it_be(:deep_page_project_a) { create(:project, :public, name: 'deeppage alpha', group: group) }
-      let_it_be(:deep_page_project_b) { create(:project, :public, name: 'deeppage beta', group: group) }
+      let_it_be(:deep_page_project_a) do
+        create(:project, :public, name: 'deeppage alpha', group: group, creator: user2)
+      end
+
+      let_it_be(:deep_page_project_b) do
+        create(:project, :public, name: 'deeppage beta', group: group, creator: user2)
+      end
 
       let(:deep_page_params) { { scope: 'projects', search: 'deeppage', page: 2, per_page: 1 } }
 
@@ -321,8 +362,95 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
     context 'with correct params' do
       [:projects, :issues, :work_items, :merge_requests, :milestones, :users, :snippet_titles].each do |scope|
         context "with correct params for scope #{scope}" do
-          it_behaves_like 'perform_search event recorded', scope: scope, level: 'global', search: 'foobar'
+          it_behaves_like 'perform_search event recorded', scope: scope, level: 'global', search: 'foobar',
+            zero_result: 1
         end
+      end
+
+      describe 'perform_search zero-result signal' do
+        it 'records 1 when the search returns nothing' do
+          expect { get api(endpoint, user), params: { scope: 'projects', search: 'nothingmatchesthisxyzzy' } }
+            .to trigger_internal_events('perform_search').with(
+              user: user,
+              category: described_class.to_s,
+              additional_properties: {
+                label: 'projects',
+                search_type: 'basic',
+                search_level: 'global',
+                value: 1,
+                filters: 'none',
+                operators: 'none',
+                zero_result: 1
+              }
+            )
+        end
+
+        it 'records 0 when the search returns at least one result' do
+          expect { get api(endpoint, user), params: { scope: 'projects', search: 'awesome' } }
+            .to trigger_internal_events('perform_search').with(
+              user: user,
+              category: described_class.to_s,
+              additional_properties: {
+                label: 'projects',
+                search_type: 'basic',
+                search_level: 'global',
+                value: 1,
+                filters: 'none',
+                operators: 'none',
+                zero_result: 0
+              }
+            )
+        end
+
+        it 'omits the signal past the first page, where an empty page only means exhaustion' do
+          expect { get api(endpoint, user), params: { scope: 'projects', search: 'awesome', page: 2 } }
+            .to trigger_internal_events('perform_search').with(
+              user: user,
+              category: described_class.to_s,
+              additional_properties: {
+                label: 'projects',
+                search_type: 'basic',
+                search_level: 'global',
+                value: 2,
+                filters: 'none',
+                operators: 'none'
+              }
+            )
+        end
+
+        it 'omits the signal when the search was abuse-blocked' do
+          allow_next_instance_of(SearchService) do |service|
+            allow(service).to receive(:abuse_detected?).and_return(true)
+          end
+
+          expect { get api(endpoint, user), params: { scope: 'projects', search: 'nothingmatchesthisxyzzy' } }
+            .to trigger_internal_events('perform_search').with(
+              user: user,
+              category: described_class.to_s,
+              additional_properties: {
+                label: 'projects',
+                search_type: 'basic',
+                search_level: 'global',
+                value: 1,
+                filters: 'none',
+                operators: 'none'
+              }
+            )
+        end
+      end
+
+      it 'records the filters and the operator classes on perform_search' do
+        params = { scope: 'work_items', search: '"foo bar"', state: 'closed', confidential: true }
+
+        expect { get api(endpoint, user), params: params }
+          .to trigger_internal_events('perform_search').with(
+            user: user,
+            category: described_class.to_s,
+            additional_properties: {
+              label: 'work_items', search_type: 'basic', search_level: 'global', value: 1,
+              filters: 'confidential=true,state=closed', operators: 'phrase', zero_result: 1
+            }
+          )
       end
 
       context 'for projects scope' do
@@ -339,9 +467,11 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
 
       context 'for issues scope' do
         context 'without filtering by state' do
-          before do
+          before_all do
             create(:issue, project: project, title: 'awesome issue')
+          end
 
+          before do
             get api(endpoint, user), params: { scope: 'issues', search: 'awesome' }
           end
 
@@ -354,7 +484,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
           it_behaves_like 'issues orderable by created_at'
 
           describe 'pagination' do
-            before do
+            before_all do
               create(:issue, project: project, title: 'another issue')
             end
 
@@ -363,7 +493,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
         end
 
         context 'when filtering by state' do
-          before do
+          before_all do
             create(:issue, project: project, title: 'awesome opened issue')
             create(:issue, :closed, project: project, title: 'awesome closed issue')
           end
@@ -382,7 +512,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
         end
 
         context 'when filtering by confidentiality' do
-          before do
+          before_all do
             create(:issue, project: project, author: user, title: 'awesome non-confidential issue')
             create(:issue, :confidential, project: project, author: user, title: 'awesome confidential issue')
           end
@@ -403,9 +533,11 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
 
       context 'for work_items scope' do
         context 'without filtering by type' do
-          before do
+          before_all do
             create(:work_item, :issue, project: project, title: 'awesome work item')
+          end
 
+          before do
             get api(endpoint, user), params: { scope: 'work_items', search: 'awesome' }
           end
 
@@ -414,7 +546,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
           it_behaves_like 'apdex recorded', scope: 'work_items', level: 'global'
 
           describe 'pagination' do
-            before do
+            before_all do
               create(:work_item, :task, project: project, title: 'another work item')
             end
 
@@ -423,7 +555,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
         end
 
         context 'when filtering by type' do
-          before do
+          before_all do
             create(:work_item, :issue, project: project, title: 'awesome issue work item')
             create(:work_item, :task, project: project, title: 'awesome task work item')
           end
@@ -482,7 +614,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
         end
 
         context 'when filtering by state' do
-          before do
+          before_all do
             create(:work_item, :issue, project: project, title: 'awesome opened work item')
             create(:work_item, :issue, :closed, project: project, title: 'awesome closed work item')
           end
@@ -501,7 +633,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
         end
 
         context 'when filtering by confidentiality' do
-          before do
+          before_all do
             create(:work_item, :issue, project: project, author: user, title: 'awesome non-confidential work item')
             create(:work_item, :issue, :confidential, project: project, author: user,
               title: 'awesome confidential work item')
@@ -523,9 +655,11 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
 
       context 'for merge_requests scope' do
         context 'without filtering by state' do
-          before do
+          before_all do
             create(:merge_request, source_project: repo_project, title: 'awesome mr')
+          end
 
+          before do
             get api(endpoint, user), params: { scope: 'merge_requests', search: 'awesome' }
           end
 
@@ -536,7 +670,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
           it_behaves_like 'merge_requests orderable by created_at'
 
           describe 'pagination' do
-            before do
+            before_all do
               create(:merge_request, source_project: repo_project, title: 'another mr', target_branch: 'another_branch')
             end
 
@@ -545,9 +679,9 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
         end
 
         context 'when filtering by state' do
-          before do
+          before_all do
             create(:merge_request, source_project: project, title: 'awesome opened mr')
-            create(:merge_request, :closed, project: project, title: 'awesome closed mr')
+            create(:merge_request, :closed, source_project: project, title: 'awesome closed mr')
           end
 
           context 'for state: opened' do
@@ -565,7 +699,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
       end
 
       context 'for milestones scope' do
-        before do
+        before_all do
           create(:milestone, project: project, title: 'awesome milestone')
         end
 
@@ -579,7 +713,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
           it_behaves_like 'apdex recorded', scope: 'milestones', level: 'global'
 
           describe 'pagination' do
-            before do
+            before_all do
               create(:milestone, project: project, title: 'another milestone')
             end
 
@@ -605,8 +739,6 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
 
       context 'for users scope' do
         before do
-          create(:user, name: 'billy')
-
           get api(endpoint, user), params: { scope: 'users', search: 'billy' }
         end
 
@@ -618,9 +750,11 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
       end
 
       context 'for snippet_titles scope' do
-        before do
-          create(:personal_snippet, :public, title: 'awesome snippet', content: 'snippet content')
+        before_all do
+          create(:personal_snippet, :public, title: 'awesome snippet', content: 'snippet content', author: user2)
+        end
 
+        before do
           get api(endpoint, user), params: { scope: 'snippet_titles', search: 'awesome' }
         end
 
@@ -638,8 +772,8 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
         end
 
         describe 'pagination' do
-          before do
-            create(:personal_snippet, :public, title: 'another snippet', content: 'snippet content')
+          before_all do
+            create(:personal_snippet, :public, title: 'another snippet', content: 'snippet content', author: user2)
           end
 
           include_examples 'pagination', scope: :snippet_titles
@@ -647,7 +781,9 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
       end
 
       context 'for ai_workflows scope' do
-        let(:oauth_token) { create(:oauth_access_token, user: user, scopes: [:ai_workflows]) }
+        let(:oauth_token) do
+          create(:oauth_access_token, user: user, application: mcp_application, scopes: [:ai_workflows])
+        end
 
         it 'is successful' do
           get api(endpoint, oauth_access_token: oauth_token), params: { scope: 'milestones', search: 'awesome' }
@@ -900,9 +1036,11 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
       end
 
       context 'for issues scope' do
-        before do
+        before_all do
           create(:issue, project: project, title: 'awesome issue')
+        end
 
+        before do
           get api(endpoint, user), params: { scope: 'issues', search: 'awesome' }
         end
 
@@ -915,7 +1053,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
         it_behaves_like 'issues orderable by created_at'
 
         describe 'pagination' do
-          before do
+          before_all do
             create(:issue, project: project, title: 'another issue')
           end
 
@@ -924,9 +1062,11 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
       end
 
       context 'for merge_requests scope' do
-        before do
+        before_all do
           create(:merge_request, source_project: repo_project, title: 'awesome mr')
+        end
 
+        before do
           get api(endpoint, user), params: { scope: 'merge_requests', search: 'awesome' }
         end
 
@@ -937,7 +1077,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
         it_behaves_like 'merge_requests orderable by created_at'
 
         describe 'pagination' do
-          before do
+          before_all do
             create(:merge_request, source_project: repo_project, title: 'another mr', target_branch: 'another_branch')
           end
 
@@ -946,9 +1086,11 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
       end
 
       context 'for milestones scope' do
-        before do
+        before_all do
           create(:milestone, project: project, title: 'awesome milestone')
+        end
 
+        before do
           get api(endpoint, user), params: { scope: 'milestones', search: 'awesome' }
         end
 
@@ -957,7 +1099,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
         it_behaves_like 'apdex recorded', scope: 'milestones', level: 'group'
 
         describe 'pagination' do
-          before do
+          before_all do
             create(:milestone, project: project, title: 'another milestone')
           end
 
@@ -966,11 +1108,13 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
       end
 
       context 'for milestones scope with group path as id' do
-        before do
+        before_all do
           another_project = create(:project, :public)
           create(:milestone, project: project, title: 'awesome milestone')
           create(:milestone, project: another_project, title: 'awesome milestone other project')
+        end
 
+        before do
           get api("/groups/#{CGI.escape(group.full_path)}/search", user),
             params: { scope: 'milestones', search: 'awesome' }
         end
@@ -979,11 +1123,12 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
       end
 
       context 'for users scope' do
-        before do
-          user = create(:user, name: 'billy')
-          create(:group_member, :developer, user: user, group: group)
+        before_all do
+          create(:group_member, :developer, user: billy, group: group)
+        end
 
-          get api(endpoint, user), params: { scope: 'users', search: 'billy' }
+        before do
+          get api(endpoint, billy), params: { scope: 'users', search: 'billy' }
         end
 
         it_behaves_like 'response is correct', schema: 'public_api/v4/user/basics'
@@ -991,8 +1136,8 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
         it_behaves_like 'apdex recorded', scope: 'users', level: 'group'
 
         describe 'pagination' do
-          before do
-            create(:group_member, :developer, group: group)
+          before_all do
+            create(:group_member, :developer, user: user2, group: group)
           end
 
           include_examples 'pagination', scope: :users
@@ -1000,10 +1145,11 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
       end
 
       context 'for users scope with group path as id' do
-        before do
-          user1 = create(:user, name: 'billy')
-          create(:group_member, :developer, user: user1, group: group)
+        before_all do
+          create(:group_member, :developer, user: billy, group: group)
+        end
 
+        before do
           get api("/groups/#{CGI.escape(group.full_path)}/search", user), params: { scope: 'users', search: 'billy' }
         end
 
@@ -1114,9 +1260,11 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
 
     context 'with correct params' do
       context 'for issues scope' do
-        before do
+        before_all do
           create(:issue, project: project, title: 'awesome issue')
+        end
 
+        before do
           get api(endpoint, user), params: { scope: 'issues', search: 'awesome' }
         end
 
@@ -1129,7 +1277,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
         it_behaves_like 'perform_search event recorded', scope: 'issues', level: 'project'
 
         describe 'pagination' do
-          before do
+          before_all do
             create(:issue, project: project, title: 'another issue')
           end
 
@@ -1148,9 +1296,11 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
       context 'for merge_requests scope' do
         let(:endpoint) { "/projects/#{repo_project.id}/search" }
 
-        before do
+        before_all do
           create(:merge_request, source_project: repo_project, title: 'awesome mr')
+        end
 
+        before do
           get api(endpoint, user), params: { scope: 'merge_requests', search: 'awesome' }
         end
 
@@ -1161,7 +1311,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
         it_behaves_like 'apdex recorded', scope: 'merge_requests', level: 'project'
 
         describe 'pagination' do
-          before do
+          before_all do
             create(:merge_request, source_project: repo_project, title: 'another mr', target_branch: 'another_branch')
           end
 
@@ -1170,7 +1320,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
       end
 
       context 'for milestones scope' do
-        before do
+        before_all do
           create(:milestone, project: project, title: 'awesome milestone')
         end
 
@@ -1184,7 +1334,7 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
           it_behaves_like 'apdex recorded', scope: 'milestones', level: 'project'
 
           describe 'pagination' do
-            before do
+            before_all do
               create(:milestone, project: project, title: 'another milestone')
             end
 
@@ -1209,10 +1359,11 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
       end
 
       context 'for users scope' do
-        before do
-          user1 = create(:user, name: 'billy')
-          create(:project_member, :developer, user: user1, project: project)
+        before_all do
+          create(:project_member, :developer, user: billy, project: project)
+        end
 
+        before do
           get api(endpoint, user), params: { scope: 'users', search: 'billy' }
         end
 
@@ -1221,8 +1372,8 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
         it_behaves_like 'apdex recorded', scope: 'users', level: 'project'
 
         describe 'pagination' do
-          before do
-            create(:project_member, :developer, project: project)
+          before_all do
+            create(:project_member, :developer, user: user2, project: project)
           end
 
           include_examples 'pagination', scope: :users
@@ -1230,9 +1381,11 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
       end
 
       context 'for notes scope' do
-        before do
+        before_all do
           create(:note_on_merge_request, project: project, note: 'awesome note')
+        end
 
+        before do
           get api(endpoint, user), params: { scope: 'notes', search: 'awesome' }
         end
 
@@ -1241,17 +1394,27 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
         it_behaves_like 'apdex recorded', scope: 'notes', level: 'project'
 
         describe 'pagination' do
-          before do
+          before_all do
             mr = create(:merge_request, source_project: project, target_branch: 'another_branch')
             create(:note, project: project, noteable: mr, note: 'another note')
           end
 
           include_examples 'pagination', scope: :notes
         end
+
+        it 'avoids N+1 queries' do
+          create(:note_on_issue, project: project, note: 'awesome note')
+
+          control = ActiveRecord::QueryRecorder.new { get api(endpoint, user), params: { scope: 'notes', search: 'awesome' } }
+          create_list(:note_on_issue, 3, project: project, note: 'awesome note')
+
+          expect { get api(endpoint, user), params: { scope: 'notes', search: 'awesome' } }
+            .not_to exceed_query_limit(control)
+        end
       end
 
       context 'for wiki_blobs scope' do
-        let(:wiki) { create(:project_wiki, project: project) }
+        let(:wiki) { create(:project_wiki, project: project, user: user2) }
 
         before do
           create(:wiki_page, wiki: wiki, title: 'home', content: "Awesome page")
@@ -1306,13 +1469,13 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
 
           let(:request) { get api(endpoint, user), params: { scope: 'commits', search: repo_project.commit.sha } }
 
-          before do
+          before_all do
             create(:ci_pipeline, :success, project: repo_project, sha: repo_project.commit.sha)
           end
 
           context 'with non public pipeline' do
-            let_it_be_with_refind(:repo_project) do
-              create(:project, :public, :repository, public_builds: false, group: group)
+            before_all do
+              repo_project.update!(public_builds: false)
             end
 
             context 'when user is project member with reporter role or above' do
@@ -1332,17 +1495,11 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
             end
 
             context 'when user is not project member' do
-              let_it_be(:user) { create(:user) }
-
               it_behaves_like 'pipeline information not visible'
             end
           end
 
           context 'with public pipeline' do
-            let_it_be_with_refind(:repo_project) do
-              create(:project, :public, :repository, public_builds: true, group: group)
-            end
-
             context 'when user is project member with reporter role or above' do
               before_all do
                 repo_project.add_reporter(user)
@@ -1360,8 +1517,6 @@ RSpec.describe API::Search, :clean_gitlab_redis_rate_limiting, feature_category:
             end
 
             context 'when user is not project member' do
-              let_it_be(:user) { create(:user) }
-
               it_behaves_like 'pipeline information visible'
 
               context 'when CI/CD is set to only project members' do

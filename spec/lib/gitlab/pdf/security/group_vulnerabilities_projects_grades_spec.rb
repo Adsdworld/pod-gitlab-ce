@@ -108,6 +108,45 @@ RSpec.describe Gitlab::PDF::Security::GroupVulnerabilitiesProjectsGrades, featur
       expect(pdf).to have_received(:svg).with(%r{<svg.*</svg>}m, any_args).at_least(:once)
     end
 
+    context 'when the grade count contains markup' do
+      before do
+        data[:vulnerability_grades][0][:count] = '1<use href="#a"/>'
+      end
+
+      it 'renders the count as an integer' do
+        render_grades
+
+        expect(pdf).to have_received(:svg) do |svg, _options|
+          expect(svg).not_to include('<use')
+          expect(svg).to include('<text x="50" y="25" class="project-count">0 projects</text>')
+        end
+      end
+    end
+
+    context 'when a severity count contains markup' do
+      before do
+        data[:vulnerability_grades] = [{
+          grade: 'F',
+          count: 1,
+          projects: {
+            nodes: [{
+              nameWithNamespace: 'Group / Project',
+              securityDashboardPath: '/group/project/-/security/dashboard',
+              vulnerabilitySeveritiesCount: severities_data(critical: '1</text><use href="#a"/><text>')
+            }]
+          }
+        }]
+      end
+
+      it 'does not render the markup' do
+        render_grades
+
+        expect(pdf).to have_received(:svg) do |svg, _options|
+          expect(svg).not_to include('<use')
+        end
+      end
+    end
+
     context 'when data is nil' do
       let(:data) { nil }
 

@@ -168,6 +168,29 @@ RSpec.describe Packages::Nuget::CreateOrUpdatePackageService, feature_category: 
             expect(existing_package.package_files.order(:id).last.file_name).to eq('mypackage.1.0-rc.1.nupkg')
           end
         end
+
+        context 'with a prerelease version that adds or drops build metadata' do
+          using RSpec::Parameterized::TableSyntax
+
+          where(:existing_version, :package_version) do
+            '2.0.0-alpha'   | '2.0.0-alpha+build'
+            '2.0.0-alpha+b' | '2.0.0-alpha'
+          end
+
+          with_them do
+            let!(:existing_package) do
+              create(:nuget_package, :with_metadatum, project: project, name: 'MyPackage', version: existing_version)
+            end
+
+            it 'adds the package file to the existing package, named after its version', :aggregate_failures do
+              expect { execute_service }.not_to change { ::Packages::Nuget::Package.count }
+
+              expect(execute_service[:package]).to eq(existing_package)
+              expect(existing_package.package_files.order(:id).last.file_name)
+                .to eq("mypackage.#{existing_version}.nupkg")
+            end
+          end
+        end
       end
 
       context 'when duplicates are not allowed' do
@@ -180,6 +203,17 @@ RSpec.describe Packages::Nuget::CreateOrUpdatePackageService, feature_category: 
 
         it 'does not create a package' do
           expect { execute_service }.not_to change { ::Packages::Package.count }
+        end
+
+        context 'with a prerelease version that adds build metadata' do
+          let(:package_version) { '2.0.0-alpha+build' }
+
+          let!(:existing_package) do
+            create(:nuget_package, :with_metadatum, project: project, name: 'MyPackage', version: '2.0.0-alpha')
+          end
+
+          it_behaves_like 'returning an error service response',
+            message: 'A package with the same name and version already exists'
         end
       end
     end
@@ -222,11 +256,20 @@ RSpec.describe Packages::Nuget::CreateOrUpdatePackageService, feature_category: 
       end
 
       context 'when a push of an equivalent version holds the lease' do
-        where(package_version: ['1.0.0.0', '1.0', '1.0.0+build.5'])
+        using RSpec::Parameterized::TableSyntax
+
+        where(:package_version, :held_version) do
+          '1.0.0.0'             | '1.0.0'
+          '1.0'                 | '1.0.0'
+          '1.0.0+build.5'       | '1.0.0'
+          '2.0.0-alpha+build.5' | '2.0.0-alpha'
+        end
 
         with_them do
+          let(:held_key) { "#{described_class.name.underscore}:#{project.id}_#{package_name}_#{held_version}" }
+
           before do
-            stub_exclusive_lease_taken("#{described_class.name.underscore}:#{project.id}_#{package_name}_1.0.0")
+            stub_exclusive_lease_taken(held_key)
           end
 
           it_behaves_like 'returning an error service response', message: 'Failed to obtain a lock. Please try again.'

@@ -152,7 +152,7 @@ export default {
     data-testid="detailed-metric-content"
   >
     <gl-button
-      v-gl-tooltip.viewport
+      v-gl-tooltip
       v-gl-modal="modalId"
       class="gl-mr-2 !gl-text-neutral-0"
       :title="header"

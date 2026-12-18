@@ -13,23 +13,17 @@ const optionCases = [
 
 describe('plugin_install_state', () => {
   describe('assertPluginsInstalled', () => {
-    it.each(optionCases)(
-      'throws when %s is passed and the app has no %s mixin',
-      (option, plugin) => {
-        expect(() => assertPluginsInstalled({ [option]: {} }, () => [{}], 'MyAppRoot')).toThrow(
-          `MyAppRoot was given an option that needs Vue.use(${plugin})`,
-        );
-      },
-    );
+    it.each(optionCases)('throws for %s on an app without the %s mixin', (option, plugin) => {
+      expect(() => assertPluginsInstalled({ [option]: {} }, () => [{}], 'MyAppRoot')).toThrow(
+        `MyAppRoot was given an option that needs Vue.use(${plugin})`,
+      );
+    });
 
-    it.each(optionCases)(
-      'does not throw when %s is passed and the app has the %s mixin',
-      (option, plugin) => {
-        expect(() =>
-          assertPluginsInstalled({ [option]: {} }, () => [mixinFor(plugin)], 'MyAppRoot'),
-        ).not.toThrow();
-      },
-    );
+    it.each(optionCases)('does not throw for %s on an app with the %s mixin', (option, plugin) => {
+      expect(() =>
+        assertPluginsInstalled({ [option]: {} }, () => [mixinFor(plugin)], 'MyAppRoot'),
+      ).not.toThrow();
+    });
 
     it('names every missing plugin', () => {
       expect(() =>
@@ -58,7 +52,7 @@ describe('plugin_install_state', () => {
     const componentCases = [['apollo', 'VueApollo'], ...optionCases];
 
     it.each(componentCases)(
-      'throws for a %s option when the app has no %s mixin',
+      'throws for a %s option on an app without the %s mixin',
       (option, plugin) => {
         expect(() => assertComponentPluginsInstalled(createVm({ [option]: {} }))).toThrow(
           `MyComponent uses a plugin that is not installed: Vue.use(${plugin}) did not run`,
@@ -67,7 +61,7 @@ describe('plugin_install_state', () => {
     );
 
     it.each(componentCases)(
-      'does not throw for a %s option when the app has the %s mixin',
+      'does not throw for a %s option on an app with the %s mixin',
       (option, plugin) => {
         expect(() =>
           assertComponentPluginsInstalled(createVm({ [option]: {} }, [mixinFor(plugin)])),
@@ -86,8 +80,8 @@ describe('plugin_install_state', () => {
     });
   });
 
-  // On Vue 3 lanes `vue`, `vue-apollo`, `vue-router` and `vuex` resolve to the compat adapters.
-  (process.env.VUE_VERSION === '3' ? describe : describe.skip)('with the compat adapters', () => {
+  // `vue`, `vue-apollo`, `vue-router` and `vuex` resolve to the compat adapters.
+  describe('with the compat adapters', () => {
     const load = async () => {
       jest.resetModules();
       const { default: Vue } = await import('vue');

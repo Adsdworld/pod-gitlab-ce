@@ -1,6 +1,6 @@
 import {
-  flowTriggerEventForCommand,
-  isRemovalCommand,
+  isAgentSessionAction,
+  noteAgentSession,
   parseAgentPresence,
   userIsAgent,
   userHasFlowTriggerEvent,
@@ -11,7 +11,7 @@ import {
 import { FLOW_TRIGGER_EVENTS } from '~/vue_shared/constants';
 
 describe('Agents utils', () => {
-  const noTriggersForThisEventMessage = 'No triggers for this event';
+  const noAutomationsForThisEventMessage = 'No automations for this event';
   const cannotBeAssignedMessage = 'Cannot be assigned';
 
   // non-agent users
@@ -156,17 +156,17 @@ describe('Agents utils', () => {
       [
         agentWithDuoStatusAndAssignTrigger,
         FLOW_TRIGGER_EVENTS.MENTION,
-        noTriggersForThisEventMessage,
+        noAutomationsForThisEventMessage,
       ],
       [
         agentWithCamelCaseAndAssignTrigger,
         FLOW_TRIGGER_EVENTS.MENTION,
-        noTriggersForThisEventMessage,
+        noAutomationsForThisEventMessage,
       ],
       [
         agentWithSnakeCaseAndAssignTrigger,
         FLOW_TRIGGER_EVENTS.MENTION,
-        noTriggersForThisEventMessage,
+        noAutomationsForThisEventMessage,
       ],
       [
         disabledAgentWithDuoStatusAndReason,
@@ -259,55 +259,20 @@ describe('Agents utils', () => {
       [
         agentWithDuoStatusAndAssignTrigger,
         FLOW_TRIGGER_EVENTS.MENTION,
-        { ...disabled, disabledReason: noTriggersForThisEventMessage },
+        { ...disabled, disabledReason: noAutomationsForThisEventMessage },
       ],
       [
         agentWithCamelCaseAndAssignTrigger,
         FLOW_TRIGGER_EVENTS.MENTION,
-        { ...disabled, disabledReason: noTriggersForThisEventMessage },
+        { ...disabled, disabledReason: noAutomationsForThisEventMessage },
       ],
       [
         agentWithSnakeCaseAndAssignTrigger,
         FLOW_TRIGGER_EVENTS.MENTION,
-        { ...disabled, disabledReason: noTriggersForThisEventMessage },
+        { ...disabled, disabledReason: noAutomationsForThisEventMessage },
       ],
     ])('with %s returns %s', (user, trigger, expected) => {
       expect(userDisabledAttributes(user, trigger)).toEqual(expected);
-    });
-  });
-
-  describe('flowTriggerEventForCommand', () => {
-    it.each`
-      command                 | expected
-      ${'/assign'}            | ${FLOW_TRIGGER_EVENTS.ASSIGN}
-      ${'/reassign'}          | ${FLOW_TRIGGER_EVENTS.ASSIGN}
-      ${'/assign_reviewer'}   | ${FLOW_TRIGGER_EVENTS.ASSIGN_REVIEWER}
-      ${'/reviewer'}          | ${FLOW_TRIGGER_EVENTS.ASSIGN_REVIEWER}
-      ${'/request_review'}    | ${FLOW_TRIGGER_EVENTS.ASSIGN_REVIEWER}
-      ${'/reassign_reviewer'} | ${FLOW_TRIGGER_EVENTS.ASSIGN_REVIEWER}
-      ${'/unassign'}          | ${undefined}
-      ${'/unassign_reviewer'} | ${undefined}
-      ${'/remove_reviewer'}   | ${undefined}
-      ${'/label'}             | ${undefined}
-      ${undefined}            | ${undefined}
-    `('returns $expected for $command', ({ command, expected }) => {
-      expect(flowTriggerEventForCommand(command)).toBe(expected);
-    });
-  });
-
-  describe('isRemovalCommand', () => {
-    it.each`
-      command                 | expected
-      ${'/unassign'}          | ${true}
-      ${'/unassign_reviewer'} | ${true}
-      ${'/remove_reviewer'}   | ${true}
-      ${'/assign'}            | ${false}
-      ${'/reassign'}          | ${false}
-      ${'/assign_reviewer'}   | ${false}
-      ${'/reassign_reviewer'} | ${false}
-      ${undefined}            | ${false}
-    `('returns $expected for $command', ({ command, expected }) => {
-      expect(isRemovalCommand(command)).toBe(expected);
     });
   });
 
@@ -315,7 +280,9 @@ describe('Agents utils', () => {
     const graphqlPresence = {
       sessionId: 'gid://gitlab/Ai::DuoWorkflows::Workflow/42',
       agentName: 'Developer Agent',
-      initiator: { label: '@root', webPath: '/root' },
+      triggerSource: 'HUMAN',
+      sourceLink: null,
+      user: { id: 'gid://gitlab/User/7', username: 'root', webPath: '/root' },
       userPermissions: { readDuoWorkflow: true },
     };
 
@@ -328,7 +295,9 @@ describe('Agents utils', () => {
         parseAgentPresence({
           session_id: 'gid://gitlab/Ai::DuoWorkflows::Workflow/42',
           agent_name: 'Developer Agent',
-          initiator: { label: '@root', web_path: '/root' },
+          trigger_source: 'HUMAN',
+          source_link: null,
+          user: { id: 'gid://gitlab/User/7', username: 'root', web_path: '/root' },
           user_permissions: { read_duo_workflow: true },
         }),
       ).toEqual(graphqlPresence);
@@ -344,6 +313,117 @@ describe('Agents utils', () => {
       it('returns null', () => {
         expect(parseAgentPresence(presence)).toBeNull();
       });
+    });
+  });
+
+  describe('noteAgentSession', () => {
+    const glFeatures = { agentPresenceConsolidation: true };
+    const presence = {
+      agent_name: 'Developer Agent',
+      agent_catalog_web_path: '/-/ai/catalog/agents/3',
+      session_id: 'gid://gitlab/Ai::DuoWorkflows::Workflow/42',
+      trigger_source: 'HUMAN',
+      user: { id: 'gid://gitlab/User/7', username: 'nokafor', web_path: '/nokafor' },
+      user_permissions: { read_duo_workflow: true },
+    };
+    const note = { presence, action: 'FAILED', failureReason: 'dropped' };
+    let session;
+
+    describe('when agentPresenceConsolidation is enabled', () => {
+      describe('when a session posted the note', () => {
+        beforeEach(() => {
+          session = noteAgentSession(glFeatures, note);
+        });
+
+        it('returns the lowercased session action and the actor line props', () => {
+          expect(session).toEqual({
+            sessionAction: 'failed',
+            actorLineProps: {
+              agentName: 'Developer Agent',
+              agentCatalogPath: '/-/ai/catalog/agents/3',
+              sessionId: 'gid://gitlab/Ai::DuoWorkflows::Workflow/42',
+              triggerSource: 'HUMAN',
+              user: { id: 'gid://gitlab/User/7', username: 'nokafor', webPath: '/nokafor' },
+              canViewSession: true,
+              sessionAction: 'failed',
+              sessionFailureReason: 'dropped',
+            },
+          });
+        });
+      });
+
+      describe('when no session posted the note', () => {
+        beforeEach(() => {
+          session = noteAgentSession(glFeatures, { ...note, presence: null });
+        });
+
+        it('returns null', () => {
+          expect(session).toBeNull();
+        });
+      });
+
+      describe.each`
+        description                       | userPermissions
+        ${'cannot read the session'}      | ${{ read_duo_workflow: false }}
+        ${'has no permissions available'} | ${null}
+      `('when the viewer $description', ({ userPermissions }) => {
+        beforeEach(() => {
+          session = noteAgentSession(glFeatures, {
+            ...note,
+            presence: { ...presence, user_permissions: userPermissions },
+          });
+        });
+
+        it('marks the session as not openable', () => {
+          expect(session.actorLineProps.canViewSession).toBe(false);
+        });
+      });
+
+      describe.each`
+        description              | action       | expected
+        ${'a lowercase action'}  | ${'failed'}  | ${'failed'}
+        ${'an uppercase action'} | ${'FAILED'}  | ${'failed'}
+        ${'an unknown action'}   | ${'unknown'} | ${''}
+        ${'no action'}           | ${null}      | ${''}
+      `('when the note has $description', ({ action, expected }) => {
+        beforeEach(() => {
+          session = noteAgentSession(glFeatures, { ...note, action });
+        });
+
+        it('returns it lowercased, or empty when it is not a session action', () => {
+          expect(session.sessionAction).toBe(expected);
+        });
+      });
+    });
+
+    describe.each`
+      description                 | flags
+      ${'the flag is disabled'}   | ${{ agentPresenceConsolidation: false }}
+      ${'no flags are available'} | ${undefined}
+    `('when $description', ({ flags }) => {
+      beforeEach(() => {
+        session = noteAgentSession(flags, note);
+      });
+
+      it('returns null', () => {
+        expect(session).toBeNull();
+      });
+    });
+  });
+
+  describe('isAgentSessionAction', () => {
+    it.each`
+      action         | expected
+      ${'started'}   | ${true}
+      ${'completed'} | ${true}
+      ${'failed'}    | ${true}
+      ${'stopped'}   | ${true}
+      ${'STARTED'}   | ${false}
+      ${'unknown'}   | ${false}
+      ${''}          | ${false}
+      ${null}        | ${false}
+    `('returns $expected for $action', ({ action, expected }) => {
+      expect(isAgentSessionAction(action)).toBe(expected);
     });
   });
 });

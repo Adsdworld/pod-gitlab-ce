@@ -1,10 +1,13 @@
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import { trimText } from 'helpers/text_helper';
 import PipelineLabelsComponent from '~/ci/pipelines_page/components/pipeline_labels.vue';
-import { mockPipeline } from 'jest/ci/pipeline_details/mock_data';
 import { SCHEDULE_ORIGIN, API_ORIGIN, AGENT_SESSION_ORIGIN } from '~/ci/pipelines_page/constants';
 
-const projectPath = 'test/test';
+const defaultPipeline = {
+  id: 'gid://gitlab/Ci::Pipeline/1',
+  source: 'merge_request_event',
+  project: { id: 'gid://gitlab/Project/1', fullPath: 'test/test', isForked: false },
+};
 
 describe('Pipeline label component', () => {
   let wrapper;
@@ -26,135 +29,125 @@ describe('Pipeline label component', () => {
   const findApiTag = () => wrapper.findByTestId('pipeline-api-badge');
   const findAgentSessionTag = () => wrapper.findByTestId('pipeline-agent-session-badge');
 
-  const defaultProps = mockPipeline(projectPath);
-
-  const createComponent = (props, provide = {}) => {
+  const createComponent = (pipeline = {}) => {
     wrapper = shallowMountExtended(PipelineLabelsComponent, {
-      propsData: { ...defaultProps, ...props },
+      propsData: { pipeline: { ...defaultPipeline, ...pipeline } },
       provide: {
         pipelineSchedulesPath: 'group/project/-/schedules',
-        ...provide,
       },
     });
   };
 
-  it('should not render tags when flags are not set', () => {
-    createComponent();
-
-    expect(findStuckTag().exists()).toBe(false);
-    expect(findLatestTag().exists()).toBe(false);
-    expect(findYamlTag().exists()).toBe(false);
-    expect(findAutoDevopsTag().exists()).toBe(false);
-    expect(findFailureTag().exists()).toBe(false);
-    expect(findScheduledTag().exists()).toBe(false);
-    expect(findTriggeredTag().exists()).toBe(false);
-    expect(findForkTag().exists()).toBe(false);
-    expect(findTrainTag().exists()).toBe(false);
-    expect(findMergedResultsTag().exists()).toBe(false);
-    expect(findBranchTag().exists()).toBe(false);
-    expect(findTagTag().exists()).toBe(false);
-  });
-
-  it('should render the stuck tag when flag is provided', () => {
-    const stuckPipeline = defaultProps.pipeline;
-    stuckPipeline.flags.stuck = true;
-
-    createComponent({
-      ...stuckPipeline.pipeline,
+  describe('when flags are not set', () => {
+    beforeEach(() => {
+      createComponent();
     });
 
-    expect(findStuckTag().text()).toContain('stuck');
-  });
-
-  it('should render latest tag when flag is provided', () => {
-    const latestPipeline = defaultProps.pipeline;
-    latestPipeline.flags.latest = true;
-
-    createComponent({
-      ...latestPipeline,
-    });
-
-    expect(findLatestTag().text()).toContain('latest');
-  });
-
-  it('should render a yaml badge with a generic tooltip when the configuration is invalid', () => {
-    const yamlPipeline = defaultProps.pipeline;
-    yamlPipeline.flags.yaml_errors = true;
-
-    createComponent({
-      ...yamlPipeline,
-    });
-
-    expect(findYamlTag().text()).toContain('yaml invalid');
-    expect(findYamlTag().attributes('title')).toBe(
-      'Pipeline could not be created due to CI/CD configuration problems. Validate the configuration on pipeline editor page for the full list of issues.',
-    );
-  });
-
-  it('should render an autodevops badge when flag is provided', () => {
-    const autoDevopsPipeline = defaultProps.pipeline;
-    autoDevopsPipeline.flags.auto_devops = true;
-
-    createComponent({
-      ...autoDevopsPipeline,
-    });
-
-    expect(trimText(findAutoDevopsTag().text())).toBe('Auto DevOps');
-
-    expect(findAutoDevopsTagLink().attributes()).toMatchObject({
-      href: '/help/topics/autodevops/_index.md',
-      target: '_blank',
+    it('should not render tags', () => {
+      expect(findStuckTag().exists()).toBe(false);
+      expect(findLatestTag().exists()).toBe(false);
+      expect(findYamlTag().exists()).toBe(false);
+      expect(findAutoDevopsTag().exists()).toBe(false);
+      expect(findFailureTag().exists()).toBe(false);
+      expect(findScheduledTag().exists()).toBe(false);
+      expect(findTriggeredTag().exists()).toBe(false);
+      expect(findForkTag().exists()).toBe(false);
+      expect(findTrainTag().exists()).toBe(false);
+      expect(findMergedResultsTag().exists()).toBe(false);
+      expect(findBranchTag().exists()).toBe(false);
+      expect(findTagTag().exists()).toBe(false);
     });
   });
 
-  it('should render a detached badge when flag is provided', () => {
-    const detachedMRPipeline = defaultProps.pipeline;
-    detachedMRPipeline.flags.detached_merge_request_pipeline = true;
-
-    createComponent({
-      ...detachedMRPipeline,
+  describe('when the pipeline is stuck', () => {
+    beforeEach(() => {
+      createComponent({ stuck: true });
     });
 
-    expect(findDetachedTag().text()).toBe('merge request');
+    it('should render the stuck tag', () => {
+      expect(findStuckTag().text()).toContain('stuck');
+    });
   });
 
-  it('should render error badge when pipeline has a failure reason set', () => {
-    const failedPipeline = defaultProps.pipeline;
-    failedPipeline.flags.failure_reason = true;
-    failedPipeline.failure_reason = 'some reason';
-
-    createComponent({
-      ...failedPipeline,
+  describe('when the pipeline is the latest', () => {
+    beforeEach(() => {
+      createComponent({ latest: true });
     });
 
-    expect(findFailureTag().text()).toContain('error');
-    expect(findFailureTag().attributes('title')).toContain('some reason');
+    it('should render latest tag', () => {
+      expect(findLatestTag().text()).toContain('latest');
+    });
   });
 
-  it('should render scheduled badge when pipeline was triggered by a schedule', () => {
-    const scheduledPipeline = defaultProps.pipeline;
-    scheduledPipeline.source = SCHEDULE_ORIGIN;
-
-    createComponent({
-      ...scheduledPipeline,
+  describe('when the configuration is invalid', () => {
+    beforeEach(() => {
+      createComponent({ yamlErrors: true });
     });
 
-    expect(findScheduledTag().exists()).toBe(true);
-    expect(findScheduledTag().text()).toContain('scheduled');
+    it('should render a yaml badge with a generic tooltip', () => {
+      expect(findYamlTag().text()).toContain('yaml invalid');
+      expect(findYamlTag().attributes('title')).toBe(
+        'Pipeline could not be created due to CI/CD configuration problems. Validate the configuration on pipeline editor page for the full list of issues.',
+      );
+    });
   });
 
-  it('should render triggered badge when pipeline was triggered by a trigger', () => {
-    const triggeredPipeline = {
-      ...defaultProps.pipeline,
-      source: 'trigger',
-    };
-
-    createComponent({
-      pipeline: triggeredPipeline,
+  describe('when the config source is Auto DevOps', () => {
+    beforeEach(() => {
+      createComponent({ configSource: 'AUTO_DEVOPS_SOURCE' });
     });
 
-    expect(findTriggeredTag().exists()).toBe(true);
-    expect(findTriggeredTag().text()).toBe('trigger token');
+    it('should render an autodevops badge', () => {
+      expect(trimText(findAutoDevopsTag().text())).toBe('Auto DevOps');
+
+      expect(findAutoDevopsTagLink().attributes()).toMatchObject({
+        href: '/help/topics/autodevops/_index.md',
+        target: '_blank',
+      });
+    });
+  });
+
+  describe('when the pipeline is a detached pipeline', () => {
+    beforeEach(() => {
+      createComponent({ mergeRequestEventType: 'DETACHED' });
+    });
+
+    it('should render a detached badge', () => {
+      expect(findDetachedTag().text()).toBe('merge request');
+    });
+  });
+
+  describe('when pipeline has a failure reason set', () => {
+    beforeEach(() => {
+      createComponent({ failureReason: 'some reason' });
+    });
+
+    it('should render error badge', () => {
+      expect(findFailureTag().text()).toContain('error');
+      expect(findFailureTag().attributes('title')).toContain('some reason');
+    });
+  });
+
+  describe('when pipeline was triggered by a schedule', () => {
+    beforeEach(() => {
+      createComponent({ source: SCHEDULE_ORIGIN });
+    });
+
+    it('should render scheduled badge', () => {
+      expect(findScheduledTag().exists()).toBe(true);
+      expect(findScheduledTag().text()).toContain('scheduled');
+    });
+  });
+
+  describe('when pipeline was triggered by a trigger', () => {
+    beforeEach(() => {
+      createComponent({ source: 'trigger' });
+    });
+
+    it('should render triggered badge', () => {
+      expect(findTriggeredTag().exists()).toBe(true);
+      expect(findTriggeredTag().text()).toBe('trigger token');
+    });
   });
 
   describe('fork badge', () => {
@@ -168,156 +161,114 @@ describe('Pipeline label component', () => {
       });
     });
 
-    describe.each`
-      source       | project
-      ${'REST'}    | ${{ forked: true }}
-      ${'GraphQL'} | ${{ isForked: true }}
-    `('when the project is a fork in the $source response', ({ project }) => {
+    describe('when the project is a fork', () => {
       beforeEach(() => {
-        createComponent({ pipeline: { ...defaultProps.pipeline, project } });
+        createComponent({ project: { ...defaultPipeline.project, isForked: true } });
       });
 
       it('renders the badge', () => {
-        expect(findForkTag().exists()).toBe(true);
         expect(findForkTag().text()).toBe('fork');
       });
     });
   });
 
-  it('should render the merged results badge when the pipeline is a merged results pipeline', () => {
-    const mergedResultsPipeline = defaultProps.pipeline;
-    mergedResultsPipeline.flags.merged_result_pipeline = true;
-
-    createComponent({
-      ...mergedResultsPipeline,
+  describe('when the pipeline is a merged results pipeline', () => {
+    beforeEach(() => {
+      createComponent({ mergeRequestEventType: 'MERGED_RESULT' });
     });
 
-    expect(findMergedResultsTag().text()).toBe('merged results');
+    it('should render the merged results badge', () => {
+      expect(findMergedResultsTag().text()).toBe('merged results');
+    });
   });
 
-  it('should not render the merged results badge when the pipeline is not a merged results pipeline', () => {
-    const mergedResultsPipeline = defaultProps.pipeline;
-    mergedResultsPipeline.flags.merged_result_pipeline = false;
-
-    createComponent({
-      ...mergedResultsPipeline,
+  describe('when the pipeline is not a merged results pipeline', () => {
+    beforeEach(() => {
+      createComponent({ mergeRequestEventType: 'DETACHED' });
     });
 
-    expect(findMergedResultsTag().exists()).toBe(false);
+    it('should not render the merged results badge', () => {
+      expect(findMergedResultsTag().exists()).toBe(false);
+    });
   });
 
-  it('should render the branch badge when the pipeline is a branch pipeline', () => {
-    const branchPipeline = defaultProps.pipeline;
-    branchPipeline.flags.type = 'branch';
-
-    createComponent({
-      ...branchPipeline,
+  describe('when the pipeline is a branch pipeline', () => {
+    beforeEach(() => {
+      createComponent({ type: 'branch' });
     });
 
-    expect(findBranchTag().text()).toBe('branch');
-  });
-
-  it('should not render the branch badge when the pipeline is a tag pipeline', () => {
-    const tagPipeline = defaultProps.pipeline;
-    tagPipeline.flags.type = 'tag';
-
-    createComponent({
-      ...tagPipeline,
+    it('should render the branch badge', () => {
+      expect(findBranchTag().text()).toBe('branch');
     });
 
-    expect(findBranchTag().exists()).toBe(false);
+    it('should not render the tag badge', () => {
+      expect(findTagTag().exists()).toBe(false);
+    });
   });
 
-  it('should render the tag badge when the pipeline is a tag pipeline', () => {
-    const tagPipeline = defaultProps.pipeline;
-    tagPipeline.flags.type = 'tag';
-
-    createComponent({
-      ...tagPipeline,
+  describe('when the pipeline is a tag pipeline', () => {
+    beforeEach(() => {
+      createComponent({ type: 'tag' });
     });
 
-    expect(findTagTag().text()).toBe('tag');
-  });
-
-  it('should not render the tag badge when the pipeline is a branch pipeline', () => {
-    const branchPipeline = defaultProps.pipeline;
-    branchPipeline.flags.type = 'branch';
-
-    createComponent({
-      ...branchPipeline,
+    it('should not render the branch badge', () => {
+      expect(findBranchTag().exists()).toBe(false);
     });
 
-    expect(findTagTag().exists()).toBe(false);
+    it('should render the tag badge', () => {
+      expect(findTagTag().text()).toBe('tag');
+    });
   });
 
-  it('should render the train badge when the pipeline is a merge train pipeline', () => {
-    const mergeTrainPipeline = defaultProps.pipeline;
-    mergeTrainPipeline.flags.merge_train_pipeline = true;
-    // a merge train pipeline is also a merged results pipeline
-    mergeTrainPipeline.flags.merged_result_pipeline = true;
-
-    createComponent({
-      ...mergeTrainPipeline,
+  describe('when the pipeline is a merge train pipeline', () => {
+    beforeEach(() => {
+      createComponent({ mergeRequestEventType: 'MERGE_TRAIN' });
     });
 
-    expect(findTrainTag().text()).toBe('merge train');
-  });
-
-  it('should not render the train badge when the pipeline is not a merge train pipeline', () => {
-    const mergeTrainPipeline = defaultProps.pipeline;
-    mergeTrainPipeline.flags.merge_train_pipeline = false;
-
-    createComponent({
-      ...mergeTrainPipeline,
+    it('should render the train badge', () => {
+      expect(findTrainTag().text()).toBe('merge train');
     });
 
-    expect(findTrainTag().exists()).toBe(false);
+    it('should not render the merged results badge', () => {
+      expect(findMergedResultsTag().exists()).toBe(false);
+    });
   });
 
-  it('should not render the merged results badge when the pipeline is a merge train pipeline', () => {
-    const mergeTrainPipeline = defaultProps.pipeline;
-    mergeTrainPipeline.flags.merge_train_pipeline = true;
-    // a merge train pipeline is also a merged results pipeline
-    mergeTrainPipeline.flags.merged_result_pipeline = true;
-
-    createComponent({
-      ...mergeTrainPipeline,
+  describe('when the pipeline is not a merge train pipeline', () => {
+    beforeEach(() => {
+      createComponent({ mergeRequestEventType: 'MERGED_RESULT' });
     });
 
-    expect(findMergedResultsTag().exists()).toBe(false);
+    it('should not render the train badge', () => {
+      expect(findTrainTag().exists()).toBe(false);
+    });
   });
 
-  it.each`
+  describe.each`
     display  | source
     ${true}  | ${API_ORIGIN}
     ${false} | ${SCHEDULE_ORIGIN}
-  `(
-    'should display the api badge: $display, when the pipeline has a source of $source',
-    ({ display, source }) => {
-      const apiPipeline = defaultProps.pipeline;
-      apiPipeline.source = source;
+  `('when the pipeline has a source of $source', ({ display, source }) => {
+    beforeEach(() => {
+      createComponent({ source });
+    });
 
-      createComponent({
-        ...apiPipeline,
-      });
-
+    it(`should display the api badge: ${display}`, () => {
       if (display) {
         expect(findApiTag().text()).toBe(API_ORIGIN);
       } else {
         expect(findApiTag().exists()).toBe(false);
       }
-    },
-  );
+    });
+  });
 
-  it('should render the agent session badge when the pipeline is run from agent', () => {
-    const agentSessionPipeline = defaultProps.pipeline;
-
-    agentSessionPipeline.source = AGENT_SESSION_ORIGIN;
-
-    createComponent({
-      ...agentSessionPipeline,
+  describe('when the pipeline is run from agent', () => {
+    beforeEach(() => {
+      createComponent({ source: AGENT_SESSION_ORIGIN });
     });
 
-    expect(findAgentSessionTag().text()).toBe('agent session');
+    it('should render the agent session badge', () => {
+      expect(findAgentSessionTag().text()).toBe('agent session');
+    });
   });
 });

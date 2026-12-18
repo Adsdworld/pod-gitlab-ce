@@ -63,6 +63,33 @@ RSpec.describe Gitlab::RackAttack::Request, feature_category: :rate_limiting do
       end
     end
 
+    context 'with a runner token' do
+      let(:path) { '/api/v4/jobs/request' }
+      let(:env) { { 'REQUEST_METHOD' => 'POST', 'HTTP_RUNNER_TOKEN' => create(:ci_runner).token } }
+
+      it { is_expected.to be(false) }
+    end
+
+    context 'with a job-scoped runner token' do
+      let_it_be(:runner_job) { create(:ci_build, :running, runner_manager: create(:ci_runner_machine)) }
+
+      let(:env) do
+        { 'REQUEST_METHOD' => 'PUT', ::Ci::JobScopedRunnerToken::HEADER => ::Ci::JobScopedRunnerToken.encode(runner_job) }
+      end
+
+      where(:path_suffix, :unauthenticated) do
+        ''           | false
+        '/trace'     | false
+        '/artifacts' | true
+      end
+
+      with_them do
+        let(:path) { "/api/v4/jobs/#{runner_job.id}#{path_suffix}" }
+
+        it { is_expected.to be(unauthenticated) }
+      end
+    end
+
     context 'with a token user and a different session user' do
       let(:token) { create(:personal_access_token) }
       let(:env) { { 'REQUEST_METHOD' => 'POST', 'warden' => warden, 'HTTP_PRIVATE_TOKEN' => token.token } }
@@ -1142,6 +1169,24 @@ RSpec.describe Gitlab::RackAttack::Request, feature_category: :rate_limiting do
         let(:path) { "/api/v4/jobs/#{job.id}/artifacts" }
 
         it { is_expected.to be_truthy }
+      end
+    end
+
+    context 'when there is a job-scoped runner token present' do
+      let_it_be(:runner_job) { create(:ci_build, :running, runner_manager: create(:ci_runner_machine)) }
+
+      let(:env) { { ::Ci::JobScopedRunnerToken::HEADER => ::Ci::JobScopedRunnerToken.encode(runner_job) } }
+
+      context 'for job trace request' do
+        let(:path) { "/api/v4/jobs/#{runner_job.id}/trace" }
+
+        it { is_expected.to be_truthy }
+      end
+
+      context 'for job artifacts request' do
+        let(:path) { "/api/v4/jobs/#{runner_job.id}/artifacts" }
+
+        it { is_expected.to be_falsey }
       end
     end
   end

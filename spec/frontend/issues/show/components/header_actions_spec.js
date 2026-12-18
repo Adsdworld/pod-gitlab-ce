@@ -1,6 +1,7 @@
 import Vue, { nextTick } from 'vue';
 import {
   GlDisclosureDropdown,
+  GlDisclosureDropdownGroup,
   GlDisclosureDropdownItem,
   GlLink,
   GlModal,
@@ -28,6 +29,7 @@ import {
 import DeleteIssueModal from '~/issues/show/components/delete_issue_modal.vue';
 import AbuseCategorySelector from '~/abuse_reports/components/abuse_category_selector.vue';
 import HeaderActions from '~/issues/show/components/header_actions.vue';
+import MoveWorkItemModal from '~/work_items/components/move_work_item_modal.vue';
 import { ISSUE_STATE_EVENT_CLOSE, ISSUE_STATE_EVENT_REOPEN } from '~/issues/show/constants';
 import issuesEventHub from '~/issues/show/event_hub';
 import promoteToEpicMutation from '~/issues/show/queries/promote_to_epic.mutation.graphql';
@@ -58,6 +60,7 @@ describe('HeaderActions component', () => {
   const defaultProps = {
     canCreateIssue: true,
     canDestroyIssue: true,
+    canMoveIssue: true,
     canPromoteToEpic: true,
     canReopenIssue: true,
     canReportSpam: true,
@@ -74,6 +77,8 @@ describe('HeaderActions component', () => {
     submitAsSpamPath: 'gitlab-org/gitlab-test/-/issues/32/submit_as_spam',
     issuableEmailAddress: null,
     fullPath: 'full-path',
+    issuableId: 511,
+    projectId: 7,
   };
 
   const updateIssueMutationResponse = {
@@ -160,6 +165,7 @@ describe('HeaderActions component', () => {
   const mountComponent = ({
     isLoggedIn = true,
     props = {},
+    propsData = {},
     issueState = STATUS_OPEN,
     blockedByIssues = [],
     promoteToEpicHandler = promoteToEpicMutationSuccessResponseHandler,
@@ -182,8 +188,9 @@ describe('HeaderActions component', () => {
     }
 
     return shallowMountExtended(HeaderActions, {
+      propsData,
       apolloProvider: createMockApollo(handlers),
-      pinia,
+      global: { plugins: [pinia] },
       directives: {
         GlTooltip: createMockDirective('gl-tooltip'),
       },
@@ -233,7 +240,7 @@ describe('HeaderActions component', () => {
         });
 
         it(`has text "${buttonText}"`, () => {
-          expect(findToggleIssueStateButton().text()).toBe(buttonText);
+          expect(findToggleIssueStateButton().props('item').text).toBe(buttonText);
         });
 
         it('calls apollo mutation', () => {
@@ -316,10 +323,82 @@ describe('HeaderActions component', () => {
       );
     });
 
+    describe('dropdown groups', () => {
+      const findMobileGroups = () =>
+        findMobileDropdown().findAllComponents(GlDisclosureDropdownGroup);
+      const findDesktopGroups = () =>
+        findDesktopDropdown().findAllComponents(GlDisclosureDropdownGroup);
+
+      describe('mobile dropdown', () => {
+        it.each`
+          canDestroyIssue | isIssueAuthor | bordered
+          ${true}         | ${true}       | ${true}
+          ${true}         | ${false}      | ${true}
+          ${false}        | ${false}      | ${false}
+        `(
+          'renders a group with bordered=$bordered when canDestroyIssue=$canDestroyIssue and isIssueAuthor=$isIssueAuthor',
+          ({ canDestroyIssue, isIssueAuthor, bordered }) => {
+            wrapper = mountComponent({ props: { canDestroyIssue, isIssueAuthor, issueType } });
+
+            expect(findMobileGroups()).toHaveLength(1);
+            expect(findMobileGroups().at(0).props('bordered')).toBe(bordered);
+          },
+        );
+
+        it('does not render the group when the user can neither delete nor report abuse', () => {
+          wrapper = mountComponent({
+            props: { canDestroyIssue: false, isIssueAuthor: true, issueType },
+          });
+
+          expect(findMobileGroups()).toHaveLength(0);
+        });
+      });
+
+      describe('desktop dropdown', () => {
+        it.each`
+          canDestroyIssue | canReportSpam | isIssueAuthor | isRendered
+          ${true}         | ${false}      | ${true}       | ${true}
+          ${false}        | ${true}       | ${true}       | ${true}
+          ${false}        | ${false}      | ${false}      | ${true}
+          ${false}        | ${false}      | ${true}       | ${false}
+        `(
+          'group rendered is $isRendered when canDestroyIssue=$canDestroyIssue, canReportSpam=$canReportSpam and isIssueAuthor=$isIssueAuthor',
+          ({ canDestroyIssue, canReportSpam, isIssueAuthor, isRendered }) => {
+            wrapper = mountComponent({
+              props: { canDestroyIssue, canReportSpam, isIssueAuthor, issueType },
+            });
+
+            expect(findDesktopGroups()).toHaveLength(isRendered ? 1 : 0);
+
+            if (isRendered) {
+              expect(findDesktopGroups().at(0).props('bordered')).toBe(true);
+            }
+          },
+        );
+
+        it('does not render the group for a signed-out user without other actions', () => {
+          wrapper = mountComponent({
+            isLoggedIn: false,
+            props: {
+              canDestroyIssue: false,
+              canReportSpam: false,
+              isIssueAuthor: false,
+              issueType,
+            },
+          });
+
+          expect(findDesktopGroups()).toHaveLength(0);
+        });
+      });
+    });
+
     it('renders tooltip on desktop dropdown', () => {
       wrapper = mountComponent();
 
-      expect(findDesktopDropdownTooltip().value).toBe('Issue actions');
+      expect(findDesktopDropdownTooltip().value).toEqual({
+        title: 'Issue actions',
+        placement: 'top',
+      });
     });
 
     describe(`show edit button ${issueType}`, () => {
@@ -344,6 +423,96 @@ describe('HeaderActions component', () => {
         await findEditButton().vm.$emit('click');
         expect(issuesEventHub.$emit).toHaveBeenCalledWith('open-form');
       });
+    });
+  });
+
+  describe('Move item', () => {
+    it('is not rendered outside the panel header', () => {
+      wrapper = mountComponent();
+
+      expect(wrapper.findComponentByTestId('move-action').exists()).toBe(false);
+      expect(wrapper.findComponent(MoveWorkItemModal).exists()).toBe(false);
+    });
+
+    it('is not rendered when the user cannot move the issue', () => {
+      wrapper = mountComponent({
+        propsData: { inPanelHeader: true },
+        props: { canMoveIssue: false },
+      });
+
+      expect(wrapper.findComponentByTestId('move-action').exists()).toBe(false);
+    });
+  });
+
+  describe('when rendered in the panel header', () => {
+    beforeEach(() => {
+      wrapper = mountComponent({ propsData: { inPanelHeader: true } });
+    });
+
+    it('does not render the mobile dropdown', () => {
+      expect(findMobileDropdown().exists()).toBe(false);
+    });
+
+    it('renders a small tertiary edit button visible at every width', () => {
+      expect(findEditButton().props()).toMatchObject({ size: 'small', category: 'tertiary' });
+      expect(findEditButton().classes()).not.toContain('!gl-hidden');
+    });
+
+    it('renders a small horizontal ellipsis dropdown visible at every width', () => {
+      expect(findDesktopDropdown().props()).toMatchObject({ size: 'small', icon: 'ellipsis_h' });
+      expect(findDesktopDropdown().classes()).not.toContain('gl-hidden');
+    });
+
+    it('renders a Move item that opens the move modal', async () => {
+      const findMoveModal = () => wrapper.findComponent(MoveWorkItemModal);
+
+      expect(findMoveModal().props()).toMatchObject({
+        visible: false,
+        workItemId: 'gid://gitlab/WorkItem/511',
+        workItemIid: '32',
+        fullPath: 'full-path',
+        projectId: 'gid://gitlab/Project/7',
+      });
+
+      await wrapper.findComponentByTestId('move-action').vm.$emit('action');
+
+      expect(findMoveModal().props('visible')).toBe(true);
+    });
+
+    it('hides the edit button when hideEditButton is true', () => {
+      wrapper = mountComponent({ propsData: { inPanelHeader: true, hideEditButton: true } });
+
+      expect(findEditButton().exists()).toBe(false);
+    });
+
+    it('hides the move modal when it emits hide-modal', async () => {
+      const findMoveModal = () => wrapper.findComponent(MoveWorkItemModal);
+      await wrapper.findComponentByTestId('move-action').vm.$emit('action');
+
+      await findMoveModal().vm.$emit('hide-modal');
+
+      expect(findMoveModal().props('visible')).toBe(false);
+    });
+
+    it('renders dropdown items with icons', () => {
+      expect(wrapper.findComponentByTestId('move-action').props('icon')).toBe('long-arrow');
+      expect(findCopyReferenceDropdownItem().props('item').icon).toBe('copy-to-clipboard');
+      expect(wrapper.findComponentByTestId('delete-issue-button').props()).toMatchObject({
+        item: { text: 'Delete issue', icon: 'remove' },
+        variant: 'danger',
+      });
+    });
+
+    it('labels the dropdown "More actions"', () => {
+      expect(findDesktopDropdown().props('toggleText')).toBe('More actions');
+      expect(findDesktopDropdownTooltip().value.title).toBe('More actions');
+    });
+
+    it('places tooltips below the actions', () => {
+      expect(getBinding(findEditButton().element, 'gl-tooltip').value).toEqual({
+        placement: 'bottom',
+      });
+      expect(findDesktopDropdownTooltip().value.placement).toBe('bottom');
     });
   });
 
@@ -466,7 +635,7 @@ describe('HeaderActions component', () => {
 
       it('shows an error message', () => {
         expect(createAlert).toHaveBeenCalledWith({
-          message: HeaderActions.i18n.promoteErrorMessage,
+          message: 'Something went wrong while promoting the issue to an epic. Please try again.',
         });
       });
     });
@@ -679,7 +848,7 @@ describe('HeaderActions component', () => {
       expect(wrapper.findComponent(GlDisclosureDropdown).props('toggleText')).toBe(
         `${capitalizeFirstCharacter(expectedText)} actions`,
       );
-      expect(findDropdownBy('copy-email').text()).toBe(`Copy ${expectedText} email address`);
+      expect(findCopyEmailItem().props('item').text).toBe(`Copy ${expectedText} email address`);
       expect(findDesktopDropdownItems().at(1).props('item').text).toBe(`New related item`);
     });
   });

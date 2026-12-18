@@ -206,18 +206,6 @@ RSpec.describe 'Toggling an AwardEmoji', feature_category: :shared do
           expect(mutation_response['toggledOn']).to be(true)
           expect(mutation_response['errors']).to be_empty
         end
-
-        context 'when the emoji_skin_tone_preference feature flag is disabled' do
-          before do
-            stub_feature_flags(emoji_skin_tone_preference: false)
-          end
-
-          it 'adds the new tone next to the existing one' do
-            expect do
-              post_graphql_mutation(mutation, current_user: current_user)
-            end.to change { AwardEmoji.count }.by(1)
-          end
-        end
       end
     end
   end

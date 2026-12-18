@@ -11,6 +11,7 @@ RSpec.describe Gitlab::Sessions::Expiry, :freeze_time, feature_category: :system
   let(:last_write_at) { Time.current.utc.to_i }
   let(:signed_in_at) { Time.current.utc.to_i }
   let(:saml_enabled) { true }
+  let_it_be(:user) { create(:user) }
   let(:session) do
     {
       'warden.user.user.session' => {
@@ -31,22 +32,29 @@ RSpec.describe Gitlab::Sessions::Expiry, :freeze_time, feature_category: :system
     # group SAML on its own must not open the gate, that is the gitlab.com case
     providers = saml_enabled ? [{ name: 'saml', args: {} }] : [{ name: 'group_saml' }]
     stub_omniauth_config(providers: providers)
+
+    stub_feature_flags(session_expire_modal_on_inactivity: false)
   end
 
   describe '.reported?' do
-    subject { described_class.reported? }
+    subject { described_class.reported?(user) }
 
-    where(:case_name, :session_expire_from_init, :saml_enabled, :flag_enabled, :reported) do
-      'expiry from sign-in'     | true  | false | false | true
-      'activity expiry on SAML' | false | true  | true  | true
-      'flag disabled'           | false | true  | false | false
-      'SAML not configured'     | false | false | true  | false
+    where(:case_name, :session_expire_from_init, :saml_enabled, :flag_enabled, :user_flag_enabled, :reported) do
+      'expiry from sign-in'            | true  | false | false | false | true
+      'activity expiry on SAML'        | false | true  | true  | false | true
+      'flag disabled'                  | false | true  | false | false | false
+      'activity expiry for the user'   | false | false | false | true  | true
+      'user flag on a SAML instance'   | false | true  | false | true  | false
+      'SAML flag without SAML'         | false | false | true  | false | false
     end
 
     with_them do
       before do
         stub_application_setting(session_expire_from_init: session_expire_from_init)
-        stub_feature_flags(session_expire_modal_on_saml_instances: flag_enabled)
+        stub_feature_flags(
+          session_expire_modal_on_saml_instances: flag_enabled,
+          session_expire_modal_on_inactivity: user_flag_enabled && user
+        )
       end
 
       it { is_expected.to eq(reported) }
@@ -54,7 +62,7 @@ RSpec.describe Gitlab::Sessions::Expiry, :freeze_time, feature_category: :system
   end
 
   describe '.expires_at' do
-    subject(:expires_at) { described_class.expires_at(session, last_write_at: last_write_at) }
+    subject(:expires_at) { described_class.expires_at(session, last_write_at: last_write_at, user: user) }
 
     context 'when SAML is configured' do
       it 'returns the deadline measured from the last recorded activity' do
@@ -73,6 +81,16 @@ RSpec.describe Gitlab::Sessions::Expiry, :freeze_time, feature_category: :system
         end
 
         it { is_expected.to be_nil }
+
+        context 'when session_expire_modal_on_inactivity is enabled for the user' do
+          before do
+            stub_feature_flags(session_expire_modal_on_inactivity: user)
+          end
+
+          it 'returns nil, since SAML instances follow only their own flag' do
+            expect(expires_at).to be_nil
+          end
+        end
       end
     end
 
@@ -80,6 +98,24 @@ RSpec.describe Gitlab::Sessions::Expiry, :freeze_time, feature_category: :system
       let(:saml_enabled) { false }
 
       it { is_expected.to be_nil }
+
+      context 'when session_expire_modal_on_inactivity is enabled for the user' do
+        before do
+          stub_feature_flags(session_expire_modal_on_inactivity: user)
+        end
+
+        it 'returns the deadline measured from the last recorded activity' do
+          expect(expires_at).to eq(last_write_at + (boot_session_expire_delay * 60))
+        end
+      end
+
+      context 'when session_expire_modal_on_inactivity is enabled for another user' do
+        before do
+          stub_feature_flags(session_expire_modal_on_inactivity: create(:user))
+        end
+
+        it { is_expected.to be_nil }
+      end
     end
 
     context 'when sessions expire from the time of sign-in' do

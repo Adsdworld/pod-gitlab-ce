@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 class Ability
+  COMPOSITE_IDENTITY_DEBUG_BANNER = '######## Ability composite identity check ########'
+  COMPOSITE_IDENTITY_DEBUG_FOOTER = '######## end Ability composite identity check ########'
+
   class << self
     # Given a list of users and a project this method returns the users that can
     # read the given project.
@@ -119,6 +122,14 @@ class Ability
       ::Gitlab::Instrumentation::Authz.measure { check_allowed?(user, ability, subject, **opts) }
     end
 
+    def any_allowed?(user, permissions, subject = :global, **opts)
+      permissions.any? { |permission| allowed?(user, permission, subject, **opts) }
+    end
+
+    def all_allowed?(user, permissions, subject = :global, **opts)
+      permissions.all? { |permission| allowed?(user, permission, subject, **opts) }
+    end
+
     # Hook call right before ability check.
     def before_check(policy, ability, user, subject, opts)
       # See Support::AbilityCheck and Support::PermissionsCheck.
@@ -132,6 +143,39 @@ class Ability
       policy_cache = cache ? ::Gitlab::SafeRequestStore.storage : {}
 
       DeclarativePolicy.policy_for(user, subject, cache: policy_cache)
+    end
+
+    # @note The composite identity check runs outside DeclarativePolicy, so it is traced
+    #   in its own section after the policy trace.
+    # @param user [User, nil]
+    # @param ability [Symbol]
+    # @param subject [Object, Symbol] the policy subject, or `:global`
+    # @param out [#<<] where to write the trace
+    # @param opts [Hash] the `allowed?` options; `cache` defaults to `false` here
+    # @return [Boolean] what `allowed?` would return
+    def debug(user, ability, subject = :global, out: $stderr, **opts)
+      if subject.is_a?(Hash)
+        opts = subject
+        subject = :global
+      end
+
+      context = DebugContext.current
+      out << context.banner if context
+
+      result = debug_policy(user, ability, subject, out, **opts)
+
+      return result if opts[:composite_identity_check] == false
+
+      composite_result = debug_composite_identity_check(user, ability, subject, result, out, **opts)
+
+      result && composite_result
+    end
+
+    # @note Only available in a Rails console. Contexts cannot be nested.
+    # @param opts [Hash] options for {Ability::DebugContext.run}
+    # @return [Object] the value of the block
+    def debug_context(**opts, &block)
+      DebugContext.run(**opts, &block)
     end
 
     # This method is something of a band-aid over the problem. The problem is
@@ -171,24 +215,13 @@ class Ability
         subject = :global
       end
 
-      policy = policy_for(user, subject, **opts.slice(:cache))
+      policy = policy_for(user, subject, cache: opts.fetch(:cache, true))
 
       before_check(policy, ability.to_sym, user, subject, opts)
 
-      result = case opts[:scope]
-               when :user
-                 DeclarativePolicy.user_scope { policy.allowed?(ability) }
-               when :subject
-                 DeclarativePolicy.subject_scope { policy.allowed?(ability) }
-               else
-                 policy.allowed?(ability)
-               end
+      result = with_policy_scope(opts[:scope]) { policy.allowed?(ability) }
 
-      if opts[:composite_identity_check] == false ||
-          !user.respond_to?(:composite_identity_enforced?) ||
-          !user.composite_identity_enforced?
-        return result
-      end
+      return result unless composite_identity_check_required?(user, opts)
 
       result && with_composite_identity_check(user, ability, subject, **opts)
     end
@@ -232,6 +265,121 @@ class Ability
         subject,
         **opts.merge(composite_identity_check: false)
       )
+    end
+
+    def with_policy_scope(scope, &block)
+      case scope
+      when :user
+        DeclarativePolicy.user_scope(&block)
+      when :subject
+        DeclarativePolicy.subject_scope(&block)
+      else
+        yield
+      end
+    end
+
+    def composite_identity_check_required?(user, opts)
+      opts[:composite_identity_check] != false &&
+        user.respond_to?(:composite_identity_enforced?) &&
+        user.composite_identity_enforced?
+    end
+
+    def debug_policy(user, ability, subject, out, **opts)
+      context = DebugContext.current
+      context&.apply(user)
+
+      policy = policy_for(user, subject, cache: opts.fetch(:cache, false))
+
+      out << "DeclarativePolicy: #{ability} (#{debug_label(user)} : #{debug_label(subject)})\n"
+
+      result = with_policy_scope(opts[:scope]) do
+        policy.debug(ability.to_sym, out)
+        policy.allowed?(ability)
+      end
+
+      out << "=> #{result ? 'allowed' : 'denied'}\n"
+      result
+    end
+
+    def debug_composite_identity_check(user, ability, subject, policy_result, out, **opts)
+      out << "\n#{COMPOSITE_IDENTITY_DEBUG_BANNER}\n"
+
+      result = if composite_identity_check_required?(user, opts)
+                 debug_line(out, nil, 'note', 'policy denied: allowed? stops before this check') unless policy_result
+                 debug_line(out, true, 'enforced', "composite_identity_enforced? (#{debug_label(user)})")
+                 debug_composite_identity_policy(user, ability, subject, out, **opts)
+               else
+                 debug_line(out, nil, 'skipped', composite_identity_skip_reason(user))
+                 true
+               end
+
+      out << "#{COMPOSITE_IDENTITY_DEBUG_FOOTER}\n"
+      result
+    end
+
+    def debug_composite_identity_policy(user, ability, subject, out, **opts)
+      unless ::Gitlab::SafeRequestStore.active?
+        debug_line(out, false, 'error',
+          'RequestStore is not active: composite identity links are not kept. Wrap the call in Ability.debug_context')
+        return false
+      end
+
+      check_user = debug_composite_identity_user(user, out)
+      result = check_user.present? &&
+        debug_policy(check_user, ability, subject, out, **opts.merge(composite_identity_check: false))
+
+      debug_line(out, result, 'result', "composite identity check #{result ? 'passed' : 'failed'}")
+      result
+    end
+
+    # @note The user comes from `find_user_for_composite_identity_check`, as in
+    #   `with_composite_identity_check`, so the trace cannot disagree with `allowed?`.
+    # @param user [User]
+    # @param out [#<<]
+    # @return [User, nil] the user to check as
+    def debug_composite_identity_user(user, out)
+      if user.service_account?
+        identity = ::Gitlab::Auth::Identity.fabricate(user)
+
+        debug_line(out, nil, 'identity', "#{debug_label(user)} is a service account: finding its scoped user")
+        debug_line(out, identity.linked?, 'linked', 'identity link found in the request store')
+        debug_line(out, identity.valid?, 'valid', 'linked, and the scoped user is not itself composite')
+      else
+        debug_line(out, nil, 'identity', "#{debug_label(user)} is not a service account: finding its primary user")
+      end
+
+      check_user = find_user_for_composite_identity_check(user)
+      resolved = check_user ? "checking as #{debug_label(check_user)}" : 'no user to check as'
+
+      debug_line(out, check_user.present?, 'resolved', resolved)
+      check_user
+    end
+
+    def composite_identity_skip_reason(user)
+      unless user.respond_to?(:composite_identity_enforced?)
+        return "#{debug_label(user)} does not support composite identity"
+      end
+
+      "composite_identity_enforced? is false for #{debug_label(user)}"
+    end
+
+    def debug_line(out, passed, tag, text)
+      symbol = case passed
+               when true then '+'
+               when false then '-'
+               else ' '
+               end
+
+      out << "#{symbol} {#{tag}} #{text}\n"
+    end
+
+    def debug_label(object)
+      case object
+      when nil then 'anonymous'
+      when ::User then "@#{object.username}"
+      when Symbol then object.inspect
+      else "#{object.class.name}/#{object.try(:id)}"
+      end
     end
   end
 end

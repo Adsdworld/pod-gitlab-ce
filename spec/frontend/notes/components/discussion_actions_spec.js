@@ -1,5 +1,5 @@
 import { shallowMount, mount } from '@vue/test-utils';
-import { GlDisclosureDropdown } from '@gitlab/ui';
+import { GlButtonGroup, GlDisclosureDropdown } from '@gitlab/ui';
 import DiscussionActions from '~/notes/components/discussion_actions.vue';
 import DiscussionReplyPlaceholder from '~/notes/components/discussion_reply_placeholder.vue';
 import ResolveDiscussionButton from '~/notes/components/resolve_discussion_button.vue';
@@ -46,6 +46,7 @@ describe('DiscussionActions', () => {
       createComponent();
 
       expect(wrapper.findComponent(DiscussionReplyPlaceholder).exists()).toBe(true);
+      expect(wrapper.findComponent(GlButtonGroup).exists()).toBe(true);
       expect(wrapper.findComponent(ResolveDiscussionButton).exists()).toBe(true);
       expect(wrapper.findComponent(ResolveWithIssueButton).exists()).toBe(true);
     });
@@ -80,6 +81,7 @@ describe('DiscussionActions', () => {
       });
 
       it(`${shouldRender ? 'renders' : 'does not render'} resolve buttons`, () => {
+        expect(wrapper.findComponent(GlButtonGroup).exists()).toBe(shouldRender);
         expect(wrapper.findComponent(ResolveDiscussionButton).exists()).toBe(shouldRender);
         expect(wrapper.findComponent(ResolveWithIssueButton).exists()).toBe(shouldRender);
       });

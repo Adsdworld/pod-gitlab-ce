@@ -32,6 +32,9 @@ export default {
     <slot></slot>
 
     <div class="panel-header-inner-actions-portal-target js-panel-actions-portal-target"></div>
+    <div
+      class="panel-header-inner-actions-portal-target js-panel-actions-trailing-portal-target"
+    ></div>
 
     <div class="panel-header-controls">
       <template v-if="glSlots()['panel-controls']">

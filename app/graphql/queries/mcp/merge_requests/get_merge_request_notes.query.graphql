@@ -40,6 +40,13 @@ query getMergeRequestNotes(
             newLine
             oldLine
           }
+          suggestions(first: 20) {
+            nodes {
+              id
+              toContent
+              applied
+            }
+          }
           discussion {
             id
             resolvable

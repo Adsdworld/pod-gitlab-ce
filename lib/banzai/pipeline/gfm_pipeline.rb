@@ -25,7 +25,6 @@ module Banzai
           Filter::KrokiFilter,
           Filter::GollumTagsFilter,
           Filter::WikiLinkGollumFilter,
-          Filter::AttributesFilter,
           Filter::IframeLinkFilter, # keep before <img> handling filters
           Filter::AssetProxyFilter,
           Filter::MathFilter,

@@ -365,7 +365,7 @@ export default {
         :value="scheduleRef"
         :use-symbolic-ref-names="true"
         :translations="dropdownTranslations"
-        class="gl-w-full"
+        wrapper-class="gl-w-full"
       />
     </gl-form-group>
     <!--Pipeline inputs-->

@@ -103,7 +103,7 @@ export default {
     },
     logCountTooltip() {
       return sprintf(
-        n__('%{count} event has ocurred', '%{count} events have ocurred', this.logCount),
+        n__('%{count} event has occurred', '%{count} events have occurred', this.logCount),
         {
           count: this.logCount,
         },

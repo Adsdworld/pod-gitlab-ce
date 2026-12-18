@@ -58,7 +58,7 @@ RSpec.describe Integrations::Datadog, feature_category: :continuous_integration 
 
   it_behaves_like Integrations::HasWebHook do
     let(:integration) { instance }
-    let(:hook_url) { "#{described_class::URL_TEMPLATE % { datadog_domain: dd_site }}?dd-api-key={api_key}&env=#{dd_env}&service=#{dd_service}" }
+    let(:hook_url) { "#{format(described_class::URL_TEMPLATE, datadog_domain: dd_site)}?dd-api-key={api_key}&env=#{dd_env}&service=#{dd_service}" }
   end
 
   it_behaves_like Integrations::HasAvatar
@@ -170,6 +170,17 @@ RSpec.describe Integrations::Datadog, feature_category: :continuous_integration 
   describe '.help' do
     it 'links to the help page correctly' do
       expect(described_class.help).to include('help/integration/datadog.md', 'How do I set up this integration?')
+    end
+  end
+
+  describe 'datadog_exclude_pipeline_variables field' do
+    it 'is an opt-in checkbox in the CI Visibility section', :aggregate_failures do
+      field = instance.form_fields.find { |form_field| form_field[:name] == 'datadog_exclude_pipeline_variables' }
+
+      expect(field.type).to eq(:checkbox)
+      expect(field.section).to eq(described_class::SECTION_TYPE_CONFIGURATION)
+      expect([field.title, field.checkbox_label, field.help]).to all(be_present)
+      expect(instance.datadog_exclude_pipeline_variables).to be_falsey
     end
   end
 
@@ -376,11 +387,46 @@ RSpec.describe Integrations::Datadog, feature_category: :continuous_integration 
     end
 
     context 'with pipeline data' do
-      let(:data) { pipeline_data }
+      let(:data) { Gitlab::DataBuilder::Pipeline.build(Ci::Pipeline.find(pipeline.id)) }
       let(:expected_headers) { { ::Gitlab::WebHooks::GITLAB_EVENT_HEADER => 'Pipeline Hook' } }
       let(:expected_body) { data.with_retried_builds.to_json }
 
+      def sent_payload
+        body = nil
+        expect(a_request(:post, expected_hook_url).with { |req| body = req.body }).to have_been_made
+
+        Gitlab::Json::SafeParser.parse(body)
+      end
+
+      before_all do
+        create(:ci_pipeline_variable, pipeline: pipeline, key: 'FORWARDED', value: 'secret-value')
+      end
+
       it { expect(a_request(:post, expected_hook_url).with(headers: expected_headers, body: expected_body)).to have_been_made }
+
+      it 'sends pipeline variables' do
+        expect(sent_payload.dig('object_attributes', 'variables')).to eq([{ 'key' => 'FORWARDED', 'value' => 'secret-value' }])
+      end
+
+      context 'when pipeline variables are excluded' do
+        let(:instance) { super().tap { |integration| integration.datadog_exclude_pipeline_variables = true } }
+
+        shared_examples 'sends the pipeline without variables' do
+          it 'sends empty variables and keeps the rest of the payload', :aggregate_failures do
+            expect(sent_payload.dig('object_attributes', 'variables')).to eq([])
+            expect(sent_payload['builds']).not_to be_empty
+            expect(a_request(:post, expected_hook_url).with { |req| req.body.include?('secret-value') }).not_to have_been_made
+          end
+        end
+
+        it_behaves_like 'sends the pipeline without variables'
+
+        context 'when the payload went through the Sidekiq round trip' do
+          let(:data) { Gitlab::WebHooks.prepare_data(Gitlab::Json::SafeParser.parse(super().to_json)) }
+
+          it_behaves_like 'sends the pipeline without variables'
+        end
+      end
     end
 
     context 'with job data' do
@@ -389,6 +435,14 @@ RSpec.describe Integrations::Datadog, feature_category: :continuous_integration 
       let(:expected_body) { data.to_json }
 
       it { expect(a_request(:post, expected_hook_url).with(headers: expected_headers, body: expected_body)).to have_been_made }
+
+      context 'when pipeline variables are excluded' do
+        let(:instance) { super().tap { |integration| integration.datadog_exclude_pipeline_variables = true } }
+
+        it 'sends the payload unchanged' do
+          expect(a_request(:post, expected_hook_url).with(headers: expected_headers, body: expected_body)).to have_been_made
+        end
+      end
     end
 
     context 'with archive trace data' do

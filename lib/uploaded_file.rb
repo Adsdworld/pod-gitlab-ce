@@ -61,7 +61,7 @@ class UploadedFile
     elsif path.present?
       file_path = File.realpath(path)
 
-      unless self.allowed_path?(file_path, Array(upload_paths).compact)
+      unless allowed_path?(file_path, Array(upload_paths).compact)
         raise InvalidPathError, "insecure path used '#{file_path}'"
       end
     end

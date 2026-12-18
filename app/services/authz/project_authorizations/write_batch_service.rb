@@ -12,18 +12,19 @@ module Authz
     # A user writer locks its user exclusively. A project writer locks its project exclusively and its users
     # shared, so project writers on different projects that share a user run in parallel, while a user writer
     # still conflicts with any project writer holding its user. Project locks are always taken before user
-    # locks, and each kind in ID order, so writers and waits can't deadlock.
+    # locks, and each kind in key order, so writers and waits can't deadlock.
     class WriteBatchService
       # Larger chunks hold locks longer but need far fewer transactions, locks and calculations. At this size one
       # user's rows on 1,000 projects delete in ~35 ms warm, and a 63k-user project's chunks hold locks ~0.4 s warm.
       BATCH_SIZE = 1_000
 
-      # Advisory locks are shared by the whole database, so ours are taken as (namespace, ID) to keep them apart
+      # Advisory locks are shared by the whole database, so ours are taken as (namespace, key) to keep them apart
       # from other code's locks. The numbers are arbitrary, but nothing else in GitLab may use them.
       USER_LOCK_NAMESPACE = 1_635_017_066
       PROJECT_LOCK_NAMESPACE = 1_635_017_067
-      # The two-key lock functions take int4 keys.
-      MAX_LOCK_KEY = (2**31) - 1
+      # The two-key lock functions take int4 keys, so an ID locks on its low 31 bits. The same ID always gets the
+      # same key, so writers of a pair still conflict; IDs that share a key only wait for each other.
+      LOCK_KEY_MASK = (2**31) - 1
       LOCK_TIMEOUT = '5s'
       LOCK_ATTEMPTS = 3
 
@@ -50,28 +51,48 @@ module Authz
       def self.wait_for_user_writers(user_id)
         ensure_outside_transaction!
 
-        wait(lock_sql(USER_LOCK_NAMESPACE, [user_id]))
+        wait([lock_sql(USER_LOCK_NAMESPACE, [user_id])])
       end
 
       # Waits until no writer holds the project's lock or any of the users' locks, without keeping them, so a
-      # comparison after it sees every earlier write. The project lock is waited for alone, before any user lock
-      # is held, and the users at most BATCH_SIZE per transaction to bound the lock table.
+      # comparison after it sees every earlier write. The project lock comes first, as writers take it, and the
+      # users at most BATCH_SIZE per transaction to bound the lock table.
       #
       # @param project_id [Integer]
       # @param user_ids [Array<Integer>]
-      def self.wait_for_project_writers(project_id, user_ids)
+      # @yield in the last transaction once every lock is granted, so its reads see every earlier write; keep it short
+      # @return the block's value
+      def self.wait_for_project_writers(project_id, user_ids, &after_locks)
         ensure_outside_transaction!
 
-        wait(lock_sql(PROJECT_LOCK_NAMESPACE, [project_id], shared: true))
-        user_ids.uniq.each_slice(BATCH_SIZE) do |batch|
-          wait(lock_sql(USER_LOCK_NAMESPACE, batch, shared: true))
+        transactions = user_ids.uniq.each_slice(BATCH_SIZE).map do |batch|
+          [lock_sql(USER_LOCK_NAMESPACE, batch, shared: true)]
         end
+        transactions = [[]] if transactions.empty?
+        transactions.first.unshift(lock_sql(PROJECT_LOCK_NAMESPACE, [project_id], shared: true))
+
+        transactions.each_with_index.map do |statements, index|
+          wait(statements, &(after_locks if index == transactions.size - 1))
+        end.last
       end
 
-      def self.wait(sql)
+      # Runs the block's reads in one transaction when they would go to the primary anyway, so they wait for a
+      # PgBouncer connection once rather than once each. Otherwise they stay on the replicas.
+      #
+      # @yield reads only, as the transaction holds a connection until it returns; joins an open transaction
+      # @return the block's value
+      def self.read_together(&)
+        session = ::Gitlab::Database::LoadBalancing::SessionMap.current(::ProjectAuthorization.load_balancer)
+        return yield unless session.use_primary? || ::ProjectAuthorization.load_balancer.primary_only?
+
+        ::ProjectAuthorization.transaction(&)
+      end
+
+      def self.wait(statements)
         ::ProjectAuthorization.transaction do
           ::ProjectAuthorization.connection.execute("SET LOCAL lock_timeout = '#{LOCK_TIMEOUT}'")
-          ::ProjectAuthorization.connection.execute(sql)
+          statements.each { |sql| ::ProjectAuthorization.connection.execute(sql) }
+          yield if block_given?
         end
       end
       private_class_method :wait
@@ -84,10 +105,9 @@ module Authz
         raise 'call this outside a transaction' if ::ProjectAuthorization.inside_transaction?
       end
 
-      # One statement, in ID order, so writers locking overlapping IDs can't deadlock.
+      # One statement, in key order, so writers locking overlapping keys can't deadlock.
       def self.lock_sql(namespace, ids, shared: false)
-        keys = ids.map { |id| Integer(id) }.uniq.sort
-        raise ArgumentError, "ID #{keys.last} is too large for an advisory lock key" if keys.last > MAX_LOCK_KEY
+        keys = ids.map { |id| Integer(id) & LOCK_KEY_MASK }.uniq.sort
 
         function = shared ? 'pg_advisory_xact_lock_shared' : 'pg_advisory_xact_lock'
 
@@ -157,11 +177,22 @@ module Authz
 
           ::ApplicationRecord.uncached do
             scope = user_id ? ::User.find_by_id(user_id) : ::Project.find_by_id(project_id)
+            next [nil, Result.new(0, delete_rows(ids))] if pending_deletion?(scope)
             next unless scope
 
             apply(scope, ids, calculate.call(ids), stored_levels(ids))
           end
         end
+      end
+
+      # @note A user being deleted has no access, so their rows go without calculating or notifying subscribers.
+      def pending_deletion?(scope)
+        return false unless user_id.present?
+        # Already deleted, but loose foreign key cleanup hasn't removed their rows.
+        return true if scope.nil?
+
+        # Blocked too, because deletion_started_at stays set on a user unblocked after a failed deletion.
+        scope.blocked? && BlockedUserRefreshSkip.deletion_started?(scope)
       end
 
       def stored_levels(ids)

@@ -28,6 +28,9 @@ export default {
         );
       },
       debounce: DEBOUNCE_DELAY,
+      watchLoading(isLoading) {
+        this.$emit('on-loading', isLoading);
+      },
     },
   },
   props: {
@@ -47,7 +50,7 @@ export default {
       default: null,
     },
   },
-  emits: ['on-validation'],
+  emits: ['on-validation', 'on-loading'],
   data() {
     return {
       namespace: [],

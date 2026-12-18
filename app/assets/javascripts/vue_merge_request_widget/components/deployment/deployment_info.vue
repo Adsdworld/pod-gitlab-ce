@@ -64,6 +64,7 @@ export default {
       >
         <gl-truncate
           class="js-deploy-env-name"
+          data-testid="deployment-environment-name"
           :text="deployment.name"
           position="middle"
           with-tooltip

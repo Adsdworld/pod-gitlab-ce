@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe GitlabSchema.types['Issue'], feature_category: :team_planning do
+  using RSpec::Parameterized::TableSyntax
+
   let_it_be_with_reload(:project) { create(:project, :public) }
   let_it_be(:user) { create(:user) }
 
@@ -19,7 +21,7 @@ RSpec.describe GitlabSchema.types['Issue'], feature_category: :team_planning do
   specify { expect(described_class.interfaces).to include(Types::CurrentUserTodos) }
 
   it 'has specific fields' do
-    fields = %i[id iid title description state reference author assignees updated_by participants labels milestone due_date start_date
+    fields = %i[id iid title lock_version description state reference author assignees updated_by participants labels milestone due_date start_date
       confidential hidden discussion_locked upvotes downvotes merge_requests_count user_notes_count user_discussions_count web_path web_url relative_position
       emails_disabled emails_enabled subscribed time_estimate total_time_spent human_time_estimate human_total_time_spent closed_at created_at updated_at task_completion_status
       design_collection alert_management_alert alert_management_alerts severity current_user_todos moved moved_to
@@ -238,6 +240,44 @@ RSpec.describe GitlabSchema.types['Issue'], feature_category: :team_planning do
         let!(:escalation_status) { create(:incident_management_issuable_escalation_status, issue: issue) }
 
         it { is_expected.to eq(escalation_status.status_name.to_s.upcase) }
+      end
+    end
+  end
+
+  describe 'relative_position' do
+    let_it_be(:issue) { create(:issue, project: project, relative_position: 100) }
+
+    let(:query) do
+      %(
+        query {
+          project(fullPath: "#{project.full_path}") {
+            issue(iid: "#{issue.iid}") {
+              relativePosition
+            }
+          }
+        }
+      )
+    end
+
+    subject(:result) { GitlabSchema.execute(query, context: { current_user: user }).as_json }
+
+    where(:position, :expected) do
+      nil                            | nil
+      100                            | 100
+      GraphQL::Types::Int::MAX       | GraphQL::Types::Int::MAX
+      GraphQL::Types::Int::MIN       | GraphQL::Types::Int::MIN
+      (GraphQL::Types::Int::MAX + 1) | nil
+      (GraphQL::Types::Int::MIN - 1) | nil
+    end
+
+    with_them do
+      before do
+        WorkItems::Position.where(work_item_id: issue.id).update_all(relative_position: position)
+      end
+
+      it 'returns the position when it fits in an Int, otherwise nil without failing the query' do
+        expect(result['errors']).to be_nil
+        expect(result.dig('data', 'project', 'issue', 'relativePosition')).to eq(expected)
       end
     end
   end

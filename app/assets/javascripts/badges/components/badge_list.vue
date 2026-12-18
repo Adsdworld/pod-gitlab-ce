@@ -31,8 +31,6 @@ export default {
   i18n: {
     edit: __('Edit'),
     delete: __('Delete'),
-    emptyGroupMessage: s__('Badges|This group has no badges. Add an existing badge or create one.'),
-    emptyProjectMessage: s__('Badges|This project has no badges. Start by adding a new badge.'),
   },
   computed: {
     ...mapState(useBadgeSettings, ['badges', 'pagination', 'isLoading', 'kind']),
@@ -44,8 +42,8 @@ export default {
     },
     emptyMessage() {
       return this.isGroupBadge
-        ? this.$options.i18n.emptyGroupMessage
-        : this.$options.i18n.emptyProjectMessage;
+        ? s__('Badges|This group has no badges. Add an existing badge or create one.')
+        : s__('Badges|This project has no badges. Start by adding a new badge.');
     },
     fields() {
       return [

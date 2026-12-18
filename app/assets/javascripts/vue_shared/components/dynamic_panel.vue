@@ -59,7 +59,7 @@ export default {
     this.$nextTick(this.syncPanelContentHeight);
     window.addEventListener('resize', this.syncPanelContentHeight);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('resize', this.syncPanelContentHeight);
   },
   methods: {

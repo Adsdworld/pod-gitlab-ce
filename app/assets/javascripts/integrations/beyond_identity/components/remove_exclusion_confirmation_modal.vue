@@ -27,14 +27,8 @@ export default {
   },
   computed: {
     modalTitle() {
-      return sprintf(this.$options.i18n.title, { type: this.type });
+      return sprintf(s__('Integrations|Confirm %{type} exclusion removal'), { type: this.type });
     },
-  },
-  i18n: {
-    body: s__(
-      "Integrations|You're removing an exclusion for %{name}. Are you sure you want to continue?",
-    ),
-    title: s__('Integrations|Confirm %{type} exclusion removal'),
   },
   modalOptions: {
     actionPrimary: {
@@ -56,7 +50,13 @@ export default {
     :visible="visible"
     v-on="glListeners()"
   >
-    <gl-sprintf :message="$options.i18n.body">
+    <gl-sprintf
+      :message="
+        s__(
+          'Integrations|You\'re removing an exclusion for %{name}. Are you sure you want to continue?',
+        )
+      "
+    >
       <template #name>
         <strong>{{ name }}</strong>
       </template>

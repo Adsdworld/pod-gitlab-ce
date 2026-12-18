@@ -2,6 +2,7 @@ import {
   classifyGlqlError,
   GLQL_ERROR_GENERIC,
   GLQL_ERROR_INVALID_QUERY,
+  GLQL_ERROR_LIMIT_EXCEEDED,
   GLQL_ERROR_NO_ACCESS,
   GLQL_ERROR_NOT_CONFIGURED,
   GLQL_ERROR_QUERY_PAUSED,
@@ -15,17 +16,19 @@ describe('classifyGlqlError', () => {
   const withCode = (code) => ({ graphQLErrors: [{ message: 'failed', extensions: { code } }] });
 
   it.each`
-    description                             | error                                      | category
-    ${'no error'}                           | ${undefined}                               | ${GLQL_ERROR_GENERIC}
-    ${'a plain Error (parse/transform)'}    | ${new Error('boom')}                       | ${GLQL_ERROR_INVALID_QUERY}
-    ${'a TypeError from our own code'}      | ${new TypeError('boom')}                   | ${GLQL_ERROR_GENERIC}
-    ${'an unknown extension code'}          | ${withCode('SOMETHING_ELSE')}              | ${GLQL_ERROR_GENERIC}
-    ${'the aggregation authorization code'} | ${withCode('AGGREGATION_NOT_AUTHORIZED')}  | ${GLQL_ERROR_NO_ACCESS}
-    ${'the Siphon unavailable code'}        | ${withCode('SIPHON_REPLICATION_DISABLED')} | ${GLQL_ERROR_UNAVAILABLE}
-    ${'the ClickHouse configuration code'}  | ${withCode('CLICKHOUSE_NOT_CONFIGURED')}   | ${GLQL_ERROR_NOT_CONFIGURED}
-    ${'an HTTP 503 (query timeout)'}        | ${{ networkError: { statusCode: 503 } }}   | ${GLQL_ERROR_TIMEOUT}
-    ${'an HTTP 429 (rate limited)'}         | ${{ networkError: { statusCode: 429 } }}   | ${GLQL_ERROR_RATE_LIMITED}
-    ${'an HTTP 500'}                        | ${{ networkError: { statusCode: 500 } }}   | ${GLQL_ERROR_GENERIC}
+    description                                | error                                                                                  | category
+    ${'no error'}                              | ${undefined}                                                                           | ${GLQL_ERROR_GENERIC}
+    ${'a plain Error (parse/transform)'}       | ${new Error('boom')}                                                                   | ${GLQL_ERROR_INVALID_QUERY}
+    ${'a TypeError from our own code'}         | ${new TypeError('boom')}                                                               | ${GLQL_ERROR_GENERIC}
+    ${'an unknown extension code'}             | ${withCode('SOMETHING_ELSE')}                                                          | ${GLQL_ERROR_GENERIC}
+    ${'the aggregation authorization code'}    | ${withCode('AGGREGATION_NOT_AUTHORIZED')}                                              | ${GLQL_ERROR_NO_ACCESS}
+    ${'the Siphon unavailable code'}           | ${withCode('SIPHON_REPLICATION_DISABLED')}                                             | ${GLQL_ERROR_UNAVAILABLE}
+    ${'the ClickHouse configuration code'}     | ${withCode('CLICKHOUSE_NOT_CONFIGURED')}                                               | ${GLQL_ERROR_NOT_CONFIGURED}
+    ${'the workforce unit user limit code'}    | ${withCode('WORKFORCE_UNIT_USER_LIMIT_EXCEEDED')}                                      | ${GLQL_ERROR_LIMIT_EXCEEDED}
+    ${'a bare error with the user limit code'} | ${{ message: 'too many', extensions: { code: 'WORKFORCE_UNIT_USER_LIMIT_EXCEEDED' } }} | ${GLQL_ERROR_LIMIT_EXCEEDED}
+    ${'an HTTP 503 (query timeout)'}           | ${{ networkError: { statusCode: 503 } }}                                               | ${GLQL_ERROR_TIMEOUT}
+    ${'an HTTP 429 (rate limited)'}            | ${{ networkError: { statusCode: 429 } }}                                               | ${GLQL_ERROR_RATE_LIMITED}
+    ${'an HTTP 500'}                           | ${{ networkError: { statusCode: 500 } }}                                               | ${GLQL_ERROR_GENERIC}
   `('classifies $description as $category', ({ error, category }) => {
     expect(classifyGlqlError(error)).toBe(category);
   });

@@ -104,5 +104,46 @@ RSpec.shared_examples Gitlab::BitbucketServerImport::StageMethods do
         expect { worker.perform(project.id) }.to raise_error(exception)
       end
     end
+
+    context 'when a BlockedUrlError is raised' do
+      let(:blocked_url_message) { 'Requests to localhost are not allowed' }
+
+      let(:exception) do
+        Gitlab::HTTP_V2::UrlBlocker::BlockedUrlError.new(blocked_url_message)
+      end
+
+      before do
+        allow(worker).to receive(:import).and_raise(exception)
+      end
+
+      it 'fails the import immediately without re-raising' do
+        expected_message = "Blocked import URL: #{blocked_url_message}"
+
+        expect(Gitlab::Import::ImportFailureService)
+          .to receive(:track).with(
+            project_id: project.id,
+            exception: an_instance_of(StandardError).and(having_attributes(message: expected_message)),
+            error_source: described_class.name,
+            fail_import: true
+          ).and_call_original
+
+        expect { worker.perform(project.id) }.not_to raise_error
+
+        expect(project.import_state.reload.status).to eq('failed')
+        expect(project.import_state.last_error).to include(expected_message)
+      end
+
+      it 'logs a warning' do
+        expect(Gitlab::BitbucketServerImport::Logger).to receive(:warn).with(
+          hash_including(
+            message: 'Blocked import URL, failing import',
+            error: blocked_url_message,
+            Labkit::Fields::GL_ORGANIZATION_ID => project.organization_id
+          )
+        )
+
+        worker.perform(project.id)
+      end
+    end
   end
 end

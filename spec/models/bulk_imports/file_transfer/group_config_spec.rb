@@ -43,11 +43,19 @@ RSpec.describe BulkImports::FileTransfer::GroupConfig, feature_category: :import
       expect(subject.portable_relations).not_to include('members')
     end
 
+    it 'excludes wiki for direct transfer' do
+      expect(subject.portable_relations).not_to include('wiki')
+    end
+
     context 'when exporting for offline transfer' do
       let(:offline) { true }
 
       it 'includes members' do
         expect(subject.portable_relations).to include('members')
+      end
+
+      it 'excludes wiki without a licensed group wikis feature' do
+        expect(subject.portable_relations).not_to include('wiki')
       end
     end
   end

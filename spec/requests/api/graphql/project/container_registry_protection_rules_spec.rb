@@ -67,4 +67,35 @@ RSpec.describe 'getting the containers protection rules linked to a project', :a
       expect(protection_rules).to be_empty
     end
   end
+
+  context 'with a fine-grained personal access token' do
+    let_it_be(:container_protection_rule) { create(:container_registry_protection_rule, project: project) }
+
+    let(:boundary_object) { project }
+    let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL',
+      [:read_project, :read_container_repository_protection_rule]
+
+    it_behaves_like 'denying a granular token that only authorizes the parent of a field', :read_project do
+      let(:parent_data_path) { %i[project] }
+      let(:field_data_path) { %i[project containerProtectionRepositoryRules] }
+    end
+
+    context 'when the token can read the protection rules' do
+      let(:pat) do
+        create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(project),
+          permissions: %w[read_project read_container_repository_protection_rule])
+      end
+
+      it 'returns the protection rules' do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(protection_rules).to contain_exactly(
+          hash_including('repositoryPathPattern' => container_protection_rule.repository_path_pattern)
+        )
+      end
+    end
+  end
 end

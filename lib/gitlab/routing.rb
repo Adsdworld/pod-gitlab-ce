@@ -44,7 +44,7 @@ module Gitlab
     end
 
     def self.includes_helpers(klass)
-      self._includers << klass
+      _includers << klass
     end
 
     # Returns the URL helpers Module.

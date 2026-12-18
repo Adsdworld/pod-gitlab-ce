@@ -48,6 +48,7 @@ RSpec.describe ::Ml::CandidateDetailsPresenter, feature_category: :mlops do
   let(:can_write_model_registry) { true }
 
   before do
+    stub_feature_flags(ml_candidate_metrics_pagination: false)
     allow(candidate).to receive(:params).and_return(params)
     allow(::Ml::CandidateMetric).to receive(:most_recent_for_candidate)
       .with(candidate.id, described_class::MAX_EMBEDDED_METRICS + 1)
@@ -133,6 +134,20 @@ RSpec.describe ::Ml::CandidateDetailsPresenter, feature_category: :mlops do
         expect(presented[:metrics]).to eq(metrics.last(2))
         expect(presented[:metrics_truncated]).to be(true)
       end
+    end
+  end
+
+  context 'when the ml_candidate_metrics_pagination feature flag is enabled' do
+    subject(:presented) { described_class.new(candidate, user).present[:candidate] }
+
+    before do
+      stub_feature_flags(ml_candidate_metrics_pagination: project)
+    end
+
+    it 'does not embed the metrics', :aggregate_failures do
+      expect(::Ml::CandidateMetric).not_to receive(:most_recent_for_candidate)
+      expect(presented[:metrics]).to be_nil
+      expect(presented[:metrics_truncated]).to be_nil
     end
   end
 

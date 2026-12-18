@@ -40,6 +40,16 @@ RSpec.describe 'New project', :js, feature_category: :groups_and_projects do
 
     it_behaves_like 'shows correct navigation'
 
+    it 'returns to the project types from the "New project" breadcrumb' do
+      visit new_project_path
+      click_link 'Create blank project'
+      expect(page).to have_field('Project name')
+
+      click_link 'New project'
+
+      expect(page).to have_link('Create from template')
+    end
+
     it 'shows the project description field when it should' do
       description_label = 'Project description (optional)'
 
@@ -329,6 +339,20 @@ RSpec.describe 'New project', :js, feature_category: :groups_and_projects do
         end
       end
 
+      context 'with group with DEVELOPER_PROJECT_ACCESS project_creation_level' do
+        let(:group) { create(:group, project_creation_level: ::Gitlab::Access::DEVELOPER_PROJECT_ACCESS) }
+
+        before do
+          group.add_developer(user)
+          visit new_project_path(namespace_id: group.id)
+          click_link 'Create blank project'
+        end
+
+        it 'selects the group namespace' do
+          expect(page).to have_button group.full_path
+        end
+      end
+
       context 'when changing namespaces dynamically', :js do
         let(:public_group) { create(:group, :public) }
         let(:internal_group) { create(:group, :internal) }
@@ -489,22 +513,6 @@ RSpec.describe 'New project', :js, feature_category: :groups_and_projects do
         it 'shows import instructions' do
           expect(page).to have_content('Manifest file import')
           expect(page).to have_current_path new_import_manifest_path, ignore_query: true
-        end
-      end
-    end
-
-    context 'Namespace selector' do
-      context 'with group with DEVELOPER_PROJECT_ACCESS project_creation_level' do
-        let(:group) { create(:group, project_creation_level: ::Gitlab::Access::DEVELOPER_PROJECT_ACCESS) }
-
-        before do
-          group.add_developer(user)
-          visit new_project_path(namespace_id: group.id)
-          click_link 'Create blank project'
-        end
-
-        it 'selects the group namespace' do
-          expect(page).to have_button group.full_path
         end
       end
     end

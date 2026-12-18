@@ -2,18 +2,13 @@
 
 require 'spec_helper'
 
-RSpec.describe API::ErrorTracking::ClientKeys, feature_category: :observability do
-  let_it_be(:guest) { create(:user) }
-  let_it_be(:maintainer) { create(:user) }
+RSpec.describe API::ErrorTracking::ClientKeys, feature_category: :incident_management do
   let_it_be(:setting) { create(:project_error_tracking_setting) }
   let_it_be(:project) { setting.project }
+  let_it_be(:guest) { create(:user, guest_of: project) }
+  let_it_be(:maintainer) { create(:user, maintainer_of: project) }
 
   let!(:client_key) { create(:error_tracking_client_key, project: project) }
-
-  before do
-    project.add_guest(guest)
-    project.add_maintainer(maintainer)
-  end
 
   shared_examples 'endpoint with authorization' do
     context 'when unauthenticated' do

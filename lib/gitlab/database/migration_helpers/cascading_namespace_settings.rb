@@ -45,7 +45,10 @@ module Gitlab
           remove_column(:namespace_settings, lock_column_name) if column_exists?(:namespace_settings, lock_column_name)
 
           remove_column(:application_settings, setting_name) if column_exists?(:application_settings, setting_name)
-          remove_column(:application_settings, lock_column_name) if column_exists?(:application_settings, lock_column_name)
+
+          return unless column_exists?(:application_settings, lock_column_name)
+
+          remove_column(:application_settings, lock_column_name)
         end
 
         private

@@ -27,12 +27,13 @@ module Tasks
           end
 
           # Skipped types that declare no permissions, although a field on a type with its own
-          # token check returns them.
+          # token check returns them. A field with its own directive checks that directive instead,
+          # so it does not need a declared permission.
           #
           # @return [Hash{String => Class}]
           def undeclared_types
             parent_authorizes_types.select do |name, type|
-              declared_permissions(type).empty? && incoming_edges[name].any? { |edge| checked?(edge.owner) }
+              declared_permissions(type).empty? && incoming_edges[name].any? { |edge| runtime_checked_edge?(edge) }
             end
           end
 
@@ -169,6 +170,10 @@ module Tasks
                 assignable.permissions.intersect?(owner_permissions.to_a)
               end
             end
+          end
+
+          def runtime_checked_edge?(edge)
+            checked?(edge.owner) && granular_directives(edge.field).empty?
           end
 
           def checked?(type)

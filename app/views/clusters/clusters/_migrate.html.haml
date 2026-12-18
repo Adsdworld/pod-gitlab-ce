@@ -105,5 +105,5 @@
           = s_('ClusterIntegration|To track migration progress, create an issue and enter the issue URL.')
 
       - tooltip_title = agent.present? ? nil : s_('ClusterIntegration|You must connect the agent before you can save a migration issue.')
-      .gl-inline-block{ data: { toggle: 'tooltip', placement: 'top', container: 'body', title: tooltip_title } }
+      .gl-inline-block{ data: { toggle: 'tooltip', placement: 'top', title: tooltip_title } }
         = f.submit s_('ClusterIntegration|Save migration issue'), pajamas_button: true, disabled: !agent.present?

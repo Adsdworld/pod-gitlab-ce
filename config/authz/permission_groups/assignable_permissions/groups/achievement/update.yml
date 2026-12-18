@@ -8,5 +8,6 @@ boundaries:
 available_for:
   - granular_access_token
 permissions:
+  - reorder_achievement
   - update_achievement
   - update_user_achievement

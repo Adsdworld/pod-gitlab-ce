@@ -3,11 +3,6 @@
 require "spec_helper"
 
 RSpec.describe "User views work items", feature_category: :planning_views do
-  let!(:closed_issue) { create(:closed_issue, project: project) }
-  let!(:open_issue1) { create(:issue, project: project) }
-  let!(:open_issue2) { create(:issue, project: project) }
-  let!(:moved_open_issue) { create(:issue, project: project, moved_to: create(:issue)) }
-
   let_it_be(:user) { create(:user) }
 
   shared_examples "opens issue from list" do
@@ -99,7 +94,11 @@ RSpec.describe "User views work items", feature_category: :planning_views do
   %w[internal public].each do |visibility|
     shared_examples "#{visibility} project" do
       context "when project is #{visibility}" do
-        let(:project) { create(:project_empty_repo, :"#{visibility}") }
+        let_it_be(:project) { create(:project, :"#{visibility}") }
+        let_it_be(:closed_issue) { create(:closed_issue, project: project) }
+        let_it_be_with_reload(:open_issue1) { create(:issue, project: project) }
+        let_it_be(:open_issue2) { create(:issue, project: project) }
+        let_it_be(:moved_open_issue) { create(:issue, project: project, moved_to: create(:issue)) }
 
         include_examples "open issues"
         include_examples "closed issues"

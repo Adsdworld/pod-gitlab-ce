@@ -40,6 +40,40 @@ RSpec.describe 'Update of an existing merge request', feature_category: :code_re
       let(:mutation_name) { 'mergeRequestUpdate' }
     end
 
+    it_behaves_like 'an update mutation checking lockVersion' do
+      let(:issuable) { merge_request }
+      let(:mutation_name) { :merge_request_update }
+      let(:object_field) { 'mergeRequest' }
+      let(:base_input) { input }
+      let(:update_service_class) { MergeRequests::UpdateService }
+      let(:conflict_message) do
+        'Someone edited this merge request at the same time you did. Read it again and reapply your changes.'
+      end
+
+      def description_input(description)
+        { 'description' => description }
+      end
+    end
+
+    context 'when a description quick action adds labels past the merge request labels limit' do
+      let(:extra_params) { { description: "/label ~one ~two" } }
+      let(:mutation) { graphql_mutation(:merge_request_update, input_params, 'mergeRequest { id } errors') }
+
+      before do
+        stub_const('Issuable::MAX_NUMBER_OF_LABELS', 1)
+        create(:label, project: project, title: 'one')
+        create(:label, project: project, title: 'two')
+      end
+
+      it 'returns the error in the mutation errors without adding the labels', :aggregate_failures do
+        post_graphql_mutation(mutation, current_user: current_user)
+
+        expect(graphql_errors).to be_nil
+        expect(mutation_response['errors']).to eq(['Cannot add more than 1 labels to a merge request.'])
+        expect(merge_request.reload.labels).to be_empty
+      end
+    end
+
     context 'when clearing merge schedule fields', :freeze_time do
       let(:scheduled_start) { 1.day.from_now }
       let(:scheduled_end) { scheduled_start + 1.hour }

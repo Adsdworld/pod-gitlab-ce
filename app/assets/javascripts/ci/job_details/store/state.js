@@ -25,6 +25,7 @@ export default () => ({
   jobLog: [],
   jobLogSections: {},
   isJobLogComplete: false,
+  isJobLogArchived: false,
   jobLogSize: 0,
   isJobLogSizeVisible: false,
   jobLogTimeout: 0,

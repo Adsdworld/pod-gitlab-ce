@@ -26,7 +26,7 @@ describe('DiscussionCounter component', () => {
 
   const createComponent = (propsData, { store } = {}) => {
     wrapper = mount(DiscussionCounter, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         canResolveDiscussion: true,
         ...propsData,

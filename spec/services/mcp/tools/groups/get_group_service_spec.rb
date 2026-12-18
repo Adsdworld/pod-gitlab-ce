@@ -105,4 +105,12 @@ RSpec.describe Mcp::Tools::Groups::GetGroupService, feature_category: :mcp_serve
       end
     end
   end
+
+  describe '#governed_containers' do
+    it 'governs by the group the tool reads' do
+      arguments = { group_id: group.full_path }.with_indifferent_access
+
+      expect(service.governed_containers(arguments).containers).to contain_exactly(group)
+    end
+  end
 end

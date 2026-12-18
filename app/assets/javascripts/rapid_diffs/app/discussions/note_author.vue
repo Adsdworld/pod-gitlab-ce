@@ -29,7 +29,7 @@ export default {
 
 <template>
   <a
-    :href="author.path || author.webUrl"
+    :href="author.path"
     class="js-user-link gl-overflow-hidden gl-text-default hover:gl-text-link focus-visible:gl-focus"
     :class="truncate ? 'gl-truncate' : 'gl-break-words'"
     :data-user-id="authorId"

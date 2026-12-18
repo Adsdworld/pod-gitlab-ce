@@ -163,6 +163,28 @@ RSpec.describe CacheableAttributes do
         expect(ApplicationSetting.cache_backend.exist?(ApplicationSetting.cache_key)).to be(false)
       end
 
+      context 'when the class caches the absence of a record' do
+        it 'caches the absence and stops querying the table' do
+          expect(Appearance.current).to be_nil
+          expect(Appearance.cache_backend.read(Appearance.cache_key)).to eq(described_class::NO_RECORD)
+
+          expect(ActiveRecord::QueryRecorder.new { Appearance.current }.count).to eq(0)
+          expect(Appearance.current).to be_nil
+        end
+
+        it 'caches a marker that an older process reads as a cache miss' do
+          expect(described_class::NO_RECORD).to be_blank
+        end
+
+        it 'returns the record once one is created' do
+          Appearance.current
+
+          appearance = create(:appearance)
+
+          expect(Appearance.current).to eq(appearance)
+        end
+      end
+
       it 'caches non-nil object' do
         create(:application_setting)
 
@@ -172,7 +194,9 @@ RSpec.describe CacheableAttributes do
         # subsequent calls retrieve the record from the cache
         last_record = ApplicationSetting.last
         expect(ApplicationSetting).not_to receive(:current_without_cache)
-        expect(ApplicationSetting.current.attributes).to eq(last_record.attributes)
+        # The cache stores database values, which a serialized attribute without a column
+        # deserializes to its empty object rather than nil
+        expect(ApplicationSetting.current.attributes_for_database).to eq(last_record.attributes_for_database)
       end
     end
 

@@ -70,7 +70,7 @@ RSpec.describe 'Namespace Pages Deployments query', feature_category: :pages do
     }
   end
 
-  def match_deployment_node_for(deployment, project = nil)
+  def expect_deployment_node_for(deployment, project = nil)
     expect(deployments_response.first).to match({
       'cursor' => instance_of(String),
       'node' => fields_for_deployment(deployment, project)
@@ -92,7 +92,7 @@ RSpec.describe 'Namespace Pages Deployments query', feature_category: :pages do
 
       describe 'response' do
         it 'returns a deployment with all of the expected fields' do
-          match_deployment_node_for(expected_deployment, expected_project)
+          expect_deployment_node_for(expected_deployment, expected_project)
         end
       end
 
@@ -124,7 +124,7 @@ RSpec.describe 'Namespace Pages Deployments query', feature_category: :pages do
         let(:expected_deployment) { pages_deployments[pages_deployments.length - 1] }
 
         it 'returns the expected deployment' do
-          match_deployment_node_for(expected_deployment)
+          expect_deployment_node_for(expected_deployment)
         end
       end
 
@@ -202,7 +202,7 @@ RSpec.describe 'Namespace Pages Deployments query', feature_category: :pages do
 
     describe 'user has a pages deployment' do
       it 'returns the expected result' do
-        match_deployment_node_for(expected_deployment, expected_project)
+        expect_deployment_node_for(expected_deployment, expected_project)
       end
     end
   end

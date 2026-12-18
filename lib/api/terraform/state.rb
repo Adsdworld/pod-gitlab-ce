@@ -158,7 +158,7 @@ module API
           route_setting :authentication, basic_auth_personal_access_token: true, job_token_allowed: :basic_auth
           route_setting :authorization, permissions: :create_terraform_state, boundary_type: :project, job_token_policies: :admin_terraform_state
           post do
-            authorize! :admin_terraform_state, user_project
+            authorize! :create_terraform_state, user_project
             check_terraform_state_protection!
 
             # Read the path from the Workhorse-verified UploadedFile, not the raw
@@ -202,7 +202,7 @@ module API
           route_setting :authentication, basic_auth_personal_access_token: true, job_token_allowed: :basic_auth
           route_setting :authorization, permissions: :delete_terraform_state, boundary_type: :project, job_token_policies: :admin_terraform_state
           delete do
-            authorize! :admin_terraform_state, user_project
+            authorize! :delete_terraform_state, user_project
             check_terraform_state_protection!
 
             remote_state_handler.find_with_lock do |state|
@@ -236,7 +236,7 @@ module API
             requires :Path, type: String, desc: 'Terraform path'
           end
           post '/lock' do
-            authorize! :admin_terraform_state, user_project
+            authorize! :lock_terraform_state, user_project
             check_terraform_state_protection!
 
             status_code = :ok
@@ -281,7 +281,7 @@ module API
             optional :ID, type: String, limit: 255, desc: 'Terraform state lock ID.'
           end
           delete '/lock' do
-            authorize! :admin_terraform_state, user_project
+            authorize! :unlock_terraform_state, user_project
             check_terraform_state_protection!
 
             remote_state_handler.unlock!

@@ -75,7 +75,7 @@ describe('issue_note', () => {
     const noteCopy = clone(props.note || note);
 
     wrapper = mountExtended(issueNote, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         note: noteCopy,
         ...props,
@@ -88,7 +88,7 @@ describe('issue_note', () => {
         MultilineCommentForm: true,
         NoteSessionBar: {
           name: 'NoteSessionBar',
-          props: ['agentName', 'sessionId', 'status', 'isReply'],
+          props: ['sessionId', 'status'],
           template: '<div></div>',
         },
         DuoCodeReviewFindingRow: {
@@ -98,7 +98,7 @@ describe('issue_note', () => {
         },
         DuoCodeReviewSummaryCard: {
           name: 'DuoCodeReviewSummaryCard',
-          props: ['noteId', 'findingNoteIds', 'depth'],
+          props: ['noteId', 'findingNoteIds', 'level'],
           template: '<div></div>',
         },
         NoteAgentActorLine: {
@@ -369,6 +369,12 @@ describe('issue_note', () => {
       it('passes the session id to the note actions', () => {
         expect(wrapper.findComponent(NoteActions).props('duoSessionId')).toBe(42);
       });
+    });
+
+    it('passes the posting user id to the note actions', () => {
+      createWrapper({ note: { ...note, posting_user_id: 99 } });
+
+      expect(wrapper.findComponent(NoteActions).props('reportedUserId')).toBe(99);
     });
 
     it('should render issue body', () => {
@@ -821,14 +827,14 @@ describe('issue_note', () => {
         note: {
           ...note,
           duo_code_review_finding_note_ids: ['11', '12'],
-          duo_code_review_depth: 'standard',
+          duo_code_review_level: 'standard',
         },
       });
 
       expect(findDuoCodeReviewSummaryCard().props()).toEqual({
         noteId: note.id,
         findingNoteIds: ['11', '12'],
-        depth: 'standard',
+        level: 'standard',
       });
     });
 
@@ -839,25 +845,25 @@ describe('issue_note', () => {
     });
   });
 
-  describe('Duo Code Review depth badge', () => {
-    const findDepthProp = () => wrapper.findComponent(NoteActions).props('duoCodeReviewDepth');
+  describe('Duo Code Review level badge', () => {
+    const findLevelProp = () => wrapper.findComponent(NoteActions).props('duoCodeReviewLevel');
 
-    it('passes the depth of a review that posted no findings to the note actions', () => {
-      createWrapper({ note: { ...note, duo_code_review_depth: 'standard' } });
+    it('passes the level of a review that posted no findings to the note actions', () => {
+      createWrapper({ note: { ...note, duo_code_review_level: 'standard' } });
 
-      expect(findDepthProp()).toBe('standard');
+      expect(findLevelProp()).toBe('standard');
     });
 
-    it('leaves the depth to the summary card when the review has findings', () => {
+    it('leaves the level to the summary card when the review has findings', () => {
       createWrapper({
         note: {
           ...note,
           duo_code_review_finding_note_ids: ['11'],
-          duo_code_review_depth: 'standard',
+          duo_code_review_level: 'standard',
         },
       });
 
-      expect(findDepthProp()).toBeNull();
+      expect(findLevelProp()).toBeNull();
     });
   });
 
@@ -905,7 +911,6 @@ describe('issue_note', () => {
 
       it('passes correct props', () => {
         expect(findNoteSessionBar().props()).toMatchObject({
-          agentName: AGENT_NAME,
           sessionId: SESSION_ID,
           status: 'running',
         });
@@ -927,8 +932,8 @@ describe('issue_note', () => {
         createSessionWrapper({ discussionRoot: true });
       });
 
-      it('passes isReply as false', () => {
-        expect(findNoteSessionBar().props('isReply')).toBe(false);
+      it('adds the discussion root spacing', () => {
+        expect(findNoteSessionBar().classes()).toEqual(['gl-mb-3', 'gl-ml-3', 'gl-mt-1']);
       });
     });
 
@@ -937,8 +942,8 @@ describe('issue_note', () => {
         createSessionWrapper({ discussionRoot: false });
       });
 
-      it('passes isReply as true', () => {
-        expect(findNoteSessionBar().props('isReply')).toBe(true);
+      it('adds the reply spacing', () => {
+        expect(findNoteSessionBar().classes()).toEqual(['gl-mx-3', 'gl-mb-1', 'gl-mt-2']);
       });
     });
   });

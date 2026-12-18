@@ -1,23 +1,20 @@
 # frozen_string_literal: true
 
 RSpec.shared_examples 'group archiving abilities' do
+  subject(:policy) { described_class.new(current_user, group) }
+
   let(:group) { create(:group, :public) }
-  let(:policy) { described_class.new(current_user, group) }
   let(:current_user) { owner }
 
   shared_examples 'prevents archived abilities' do
     it 'prevents abilities defined in archived_abilities' do
-      archived_abilities.each do |ability|
-        expect(policy).not_to be_allowed(ability)
-      end
+      expect_disallowed(*archived_abilities)
     end
   end
 
   shared_examples 'prevents destroy actions' do
     it 'prevents destroy actions on archived features' do
-      destroy_abilities.each do |feature|
-        expect(policy).not_to be_allowed(feature)
-      end
+      expect_disallowed(*destroy_abilities)
     end
   end
 

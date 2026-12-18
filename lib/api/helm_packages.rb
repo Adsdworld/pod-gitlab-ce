@@ -160,7 +160,10 @@ module API
         route_setting :authorization, permissions: :upload_helm_chart, boundary_type: :project
         post "api/:channel/charts" do
           authorize_upload!(authorized_user_project)
-          bad_request!('File is too large') if authorized_user_project.actual_limits.exceeded?(:helm_max_file_size, params[:chart].size)
+
+          if authorized_user_project.actual_limits.exceeded?(:helm_max_file_size, params[:chart].size)
+            bad_request!('File is too large')
+          end
 
           package = ::Packages::CreateTemporaryPackageService.new(
             authorized_user_project, current_user, declared_params.merge(build: current_authenticated_job)

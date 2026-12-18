@@ -54,19 +54,27 @@ describe('PanelBreakpointManager', () => {
   });
 
   describe('availableWidth', () => {
-    it('returns the main container width when available', () => {
-      setHTMLFixturePanel();
-      setPanelWidth(800);
-      panelBreakpointManager = new PanelBreakpointManager();
+    describe('when the main container is available', () => {
+      beforeEach(() => {
+        setHTMLFixturePanel();
+        setPanelWidth(800);
+        panelBreakpointManager = new PanelBreakpointManager();
+      });
 
-      expect(panelBreakpointManager.availableWidth()).toBe(800);
+      it('returns the main container width', () => {
+        expect(panelBreakpointManager.availableWidth()).toBe(800);
+      });
     });
 
-    it('falls back to window width when main container is not available', () => {
-      window.innerWidth = 1024;
-      panelBreakpointManager = new PanelBreakpointManager();
+    describe('when the main container is not available', () => {
+      beforeEach(() => {
+        window.innerWidth = 1024;
+        panelBreakpointManager = new PanelBreakpointManager();
+      });
 
-      expect(panelBreakpointManager.availableWidth()).toBe(1024);
+      it('falls back to window width', () => {
+        expect(panelBreakpointManager.availableWidth()).toBe(1024);
+      });
     });
   });
 
@@ -129,16 +137,16 @@ describe('PanelBreakpointManager', () => {
       panelBreakpointManager = new PanelBreakpointManager();
     });
 
-    it('returns true when current breakpoint is greater than target', () => {
+    it('returns true for a target below the current breakpoint', () => {
       expect(panelBreakpointManager.isBreakpointUp('sm')).toBe(true);
       expect(panelBreakpointManager.isBreakpointUp('xs')).toBe(true);
     });
 
-    it('returns true when current breakpoint equals target', () => {
+    it('returns true for a target equal to the current breakpoint', () => {
       expect(panelBreakpointManager.isBreakpointUp('md')).toBe(true);
     });
 
-    it('returns false when current breakpoint is less than target', () => {
+    it('returns false for a target above the current breakpoint', () => {
       expect(panelBreakpointManager.isBreakpointUp('lg')).toBe(false);
       expect(panelBreakpointManager.isBreakpointUp('xl')).toBe(false);
     });
@@ -151,36 +159,41 @@ describe('PanelBreakpointManager', () => {
       panelBreakpointManager = new PanelBreakpointManager();
     });
 
-    it('returns true when current breakpoint is less than target', () => {
+    it('returns true for a target above the current breakpoint', () => {
       expect(panelBreakpointManager.isBreakpointDown('lg')).toBe(true);
       expect(panelBreakpointManager.isBreakpointDown('xl')).toBe(true);
     });
 
-    it('returns true when current breakpoint equals target', () => {
+    it('returns true for a target equal to the current breakpoint', () => {
       expect(panelBreakpointManager.isBreakpointDown('md')).toBe(true);
     });
 
-    it('returns false when current breakpoint is greater than target', () => {
+    it('returns false for a target below the current breakpoint', () => {
       expect(panelBreakpointManager.isBreakpointDown('sm')).toBe(false);
       expect(panelBreakpointManager.isBreakpointDown('xs')).toBe(false);
     });
   });
 
   describe('resize listener', () => {
-    it('calls handler when panel is resized', () => {
-      setHTMLFixturePanel();
-      setPanelWidth(1000);
-      panelBreakpointManager = new PanelBreakpointManager();
+    describe('when the panel is resized', () => {
+      let handler;
 
-      const handler = jest.fn();
-      panelBreakpointManager.addResizeListener(handler);
+      beforeEach(() => {
+        setHTMLFixturePanel();
+        setPanelWidth(1000);
+        panelBreakpointManager = new PanelBreakpointManager();
 
-      expect(global.ResizeObserver).toHaveBeenCalled();
-      expect(mockObserver.observe).toHaveBeenCalled();
+        handler = jest.fn();
+        panelBreakpointManager.addResizeListener(handler);
 
-      mockResizePanel(1100);
+        mockResizePanel(1100);
+      });
 
-      expect(handler).toHaveBeenCalledWith(1100, 1000);
+      it('calls handler', () => {
+        expect(global.ResizeObserver).toHaveBeenCalled();
+        expect(mockObserver.observe).toHaveBeenCalled();
+        expect(handler).toHaveBeenCalledWith(1100, 1000);
+      });
     });
 
     it('calls multiple handlers on resize', () => {
@@ -231,20 +244,25 @@ describe('PanelBreakpointManager', () => {
   });
 
   describe('breakpoint listener', () => {
-    it('calls handler when breakpoint changes', () => {
-      setHTMLFixturePanel();
-      setPanelWidth(1000);
-      panelBreakpointManager = new PanelBreakpointManager();
+    describe('when the breakpoint changes', () => {
+      let handler;
 
-      const handler = jest.fn();
-      panelBreakpointManager.addBreakpointListener(handler);
+      beforeEach(() => {
+        setHTMLFixturePanel();
+        setPanelWidth(1000);
+        panelBreakpointManager = new PanelBreakpointManager();
 
-      expect(global.ResizeObserver).toHaveBeenCalled();
-      expect(mockObserver.observe).toHaveBeenCalled();
+        handler = jest.fn();
+        panelBreakpointManager.addBreakpointListener(handler);
 
-      mockResizePanel(1200);
+        mockResizePanel(1200);
+      });
 
-      expect(handler).toHaveBeenCalledWith('xl', 'lg');
+      it('calls handler', () => {
+        expect(global.ResizeObserver).toHaveBeenCalled();
+        expect(mockObserver.observe).toHaveBeenCalled();
+        expect(handler).toHaveBeenCalledWith('xl', 'lg');
+      });
     });
 
     it('calls multiple handlers on resize', () => {

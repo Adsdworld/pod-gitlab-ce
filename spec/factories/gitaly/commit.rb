@@ -13,7 +13,7 @@ FactoryBot.define do
     end
     subject { "My commit" }
 
-    body { subject + "\nMy body" }
+    body { "#{subject}\nMy body" }
     author { association(:gitaly_commit_author) }
     committer { association(:gitaly_commit_author) }
 

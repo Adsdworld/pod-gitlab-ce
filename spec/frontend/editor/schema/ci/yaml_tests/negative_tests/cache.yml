@@ -76,6 +76,14 @@ cache-path-not-an-array:
     key: binaries-cache
     paths: binaries/*.apk
 
+cache-list-with-bare-string:
+  script: echo "This job uses a cache."
+  cache:
+    - key: binaries-cache
+      paths:
+        - binaries/
+    - vendor/
+
 cache-untracked-string:
   script: echo "This job uses a cache."
   cache:

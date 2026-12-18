@@ -1,3 +1,4 @@
+# @feature_category: pipeline_composition
 query getLatestCommitSha($projectPath: ID!, $ref: String) {
   project(fullPath: $projectPath) {
     id

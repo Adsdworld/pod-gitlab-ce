@@ -9,7 +9,7 @@ GitLab integrates with multiple Jira deployment types. When testing Jira integra
 you might need to replicate these environments locally:
 
 - [Jira Cloud](https://developer.atlassian.com/cloud/jira/platform/) - The Atlassian SaaS solution
-- [Jira Data Center](https://www.atlassian.com/enterprise/data-center/jira) - Self-hosted solution 
+- [Jira Data Center](https://www.atlassian.com/enterprise/data-center/jira) - Self-hosted solution
 ([end of support in 2029](https://www.atlassian.com/licensing/data-center-end-of-life#data-center-eol-general-questions))
 - [Jira Server](https://www.atlassian.com/licensing/server-end-of-support) - End of support reached
 on February 15, 2024. Testing is not recommended.

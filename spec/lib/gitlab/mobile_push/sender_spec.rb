@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::MobilePush::Sender, feature_category: :notifications do
+RSpec.describe Gitlab::MobilePush::Sender, feature_category: :mobile do
   let_it_be(:user) { create(:user) }
 
   let(:client) { instance_double(::Gitlab::MobilePush::ApnsClient, close: nil) }

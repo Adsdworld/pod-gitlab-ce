@@ -2,8 +2,6 @@
 
 module Pages
   class UpdateService < BaseService
-    include Gitlab::Allowable
-
     def execute
       unless can_update_page_settings?
         return ServiceResponse.error(message: _('The current user is not authorized to update the page settings'),
@@ -39,7 +37,7 @@ module Pages
     end
 
     def can_update_page_settings?
-      can?(current_user, :update_pages, project)
+      Ability.allowed?(current_user, :update_pages, project)
     end
   end
 end

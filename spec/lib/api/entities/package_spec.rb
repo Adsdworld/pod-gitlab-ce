@@ -5,16 +5,16 @@ require 'spec_helper'
 RSpec.describe API::Entities::Package, feature_category: :package_registry do
   let(:package) { create(:generic_package) }
 
-  subject { described_class.new(package).as_json(namespace: package.project.namespace) }
+  subject(:entity) { described_class.new(package).as_json(namespace: package.project.namespace) }
 
   shared_examples 'expose correct web_path in _links' do
     it 'exposes correct web_path in _links' do
-      expect(subject[:_links][:web_path]).to match('/packages/')
+      expect(entity[:_links][:web_path]).to match('/packages/')
     end
   end
 
   it 'exposes correct attributes' do
-    expect(subject).to include(
+    expect(entity).to include(
       :id,
       :name,
       :version,
@@ -30,10 +30,10 @@ RSpec.describe API::Entities::Package, feature_category: :package_registry do
   it_behaves_like 'expose correct web_path in _links'
 
   context 'with a terraform_module' do
-    let(:package) { create(:terraform_module_package) }
+    let(:package) { create(:terraform_module_package, without_package_files: true) }
 
     it 'exposes correct web_path in _links' do
-      expect(subject[:_links][:web_path]).to match('/terraform_module_registry/')
+      expect(entity[:_links][:web_path]).to match('/terraform_module_registry/')
     end
   end
 
@@ -47,13 +47,13 @@ RSpec.describe API::Entities::Package, feature_category: :package_registry do
     let(:package) { create(:generic_package, :error) }
 
     it 'does not expose web_path in _links' do
-      expect(subject[:_links]).not_to have_key(:web_path)
+      expect(entity[:_links]).not_to have_key(:web_path)
     end
   end
 
   context 'without build info' do
     it 'does not include pipeline attributes' do
-      expect(subject).not_to include(
+      expect(entity).not_to include(
         :pipeline,
         :pipelines
       )

@@ -81,9 +81,7 @@ module Gitlab
         cross_reference = build_cross_reference(referable, target_parent)
         return reference if reference == cross_reference
 
-        if cross_reference.nil?
-          raise RewriteError, "Unspecified reference detected for #{referable.class.name}"
-        end
+        raise RewriteError, "Unspecified reference detected for #{referable.class.name}" if cross_reference.nil?
 
         cross_reference += format
         new_text = before + cross_reference + after
@@ -103,7 +101,7 @@ module Gitlab
         return referable.to_reference(@source_parent, target_container: target_parent) if referable.is_a?(GroupLabel)
         return referable.to_reference(target_parent, full: true, absolute_path: true) if referable.is_a?(Milestone)
 
-        full = @source_parent.is_a?(Group) ? true : false
+        full = @source_parent.is_a?(Group)
         referable.to_reference(target_parent, full: full)
       end
 

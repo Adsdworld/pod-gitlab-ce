@@ -27,9 +27,7 @@ RSpec.describe Gitlab::RackAttack::UserAllowlist, feature_category: :rate_limiti
     end
 
     it 'implements include?' do
-      unless elements.empty?
-        expect(subject).to include(elements.first)
-      end
+      expect(subject).to include(elements.first) unless elements.empty?
     end
   end
 end

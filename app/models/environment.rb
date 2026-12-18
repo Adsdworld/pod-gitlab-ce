@@ -278,9 +278,7 @@ class Environment < ApplicationRecord
       ::Projects::EnvironmentAgent.environment_stopped(environment)
     end
 
-    after_transition do |environment|
-      environment.expire_etag_cache
-    end
+    after_transition :expire_etag_cache
   end
 
   def self.for_id_and_slug(id, slug)
@@ -307,7 +305,7 @@ class Environment < ApplicationRecord
   end
 
   def self.valid_states
-    self.state_machine.states.map(&:name)
+    state_machine.states.map(&:name)
   end
 
   def self.schedule_to_delete(at_time = 1.week.from_now)
@@ -390,7 +388,7 @@ class Environment < ApplicationRecord
   end
 
   def long_stopping?
-    stopping? && self.updated_at < LONG_STOP.ago
+    stopping? && updated_at < LONG_STOP.ago
   end
 
   def ref_path
@@ -425,9 +423,7 @@ class Environment < ApplicationRecord
   def stop_with_actions!
     return unless available?
 
-    if stop_actions.any? || auto_stop_setting_always?
-      stop!
-    end
+    stop! if stop_actions.any? || auto_stop_setting_always?
 
     # The current_user stopping the environment may not be the same actor that we use
     # to run the stop action jobs. We need to ensure that if any of the actors require
@@ -500,7 +496,7 @@ class Environment < ApplicationRecord
   end
 
   def external_url_for(path, commit_sha)
-    return unless self.external_url
+    return unless external_url
 
     public_path = project.public_path_for_source_path(path, commit_sha)
     return unless public_path
@@ -530,7 +526,7 @@ class Environment < ApplicationRecord
   end
 
   def folder_name
-    self.environment_type || self.name
+    environment_type || name
   end
 
   def name_without_type
@@ -539,7 +535,7 @@ class Environment < ApplicationRecord
 
   def deployment_platform
     strong_memoize(:deployment_platform) do
-      project.deployment_platform(environment: self.name)
+      project.deployment_platform(environment: name)
     end
   end
 
@@ -560,7 +556,7 @@ class Environment < ApplicationRecord
 
     self.auto_stop_at = parser.seconds_from_now
   rescue ChronicDuration::DurationParseError => ex
-    Gitlab::ErrorTracking.track_exception(ex, project_id: self.project_id, environment_id: self.id)
+    Gitlab::ErrorTracking.track_exception(ex, project_id: project_id, environment_id: id)
     raise ex
   end
 
@@ -635,9 +631,7 @@ class Environment < ApplicationRecord
     relations = []
 
     deployment_shas = recent_deployment_shas
-    if deployment_shas.any?
-      relations << project.merge_requests.by_merged_or_merge_or_squash_commit_sha(deployment_shas)
-    end
+    relations << project.merge_requests.by_merged_or_merge_or_squash_commit_sha(deployment_shas) if deployment_shas.any?
 
     # An environment created by a merge request pipeline is linked directly to
     # the single merge request that created it.
@@ -670,9 +664,9 @@ class Environment < ApplicationRecord
   # in GitLab internally, thus we sanitize the URL before the persistence to make sure the rendered link is XSS safe.
   # See https://gitlab.com/gitlab-org/gitlab/-/issues/337417
   def safe_external_url
-    return unless self.external_url.present?
+    return unless external_url.present?
 
-    new_external_url = Addressable::URI.parse(self.external_url)
+    new_external_url = Addressable::URI.parse(external_url)
 
     if Gitlab::Utils::SanitizeNodeLink::UNSAFE_PROTOCOLS.include?(new_external_url.normalized_scheme)
       errors.add(:external_url, "#{new_external_url.normalized_scheme} scheme is not allowed")
@@ -696,9 +690,7 @@ class Environment < ApplicationRecord
   end
 
   def merge_request_not_changed
-    if merge_request_id_changed? && persisted?
-      errors.add(:merge_request, 'merge_request cannot be changed')
-    end
+    errors.add(:merge_request, 'merge_request cannot be changed') if merge_request_id_changed? && persisted?
   end
 
   # Guessing the tier of the environment if it's not explicitly specified by users.

@@ -286,4 +286,16 @@ describe('TwoDimensionsColumnChart', () => {
       expect(findChart().attributes('accessible-title')).toBe('');
     });
   });
+
+  describe('chart height', () => {
+    it('fits the tile inside a dashboard panel', () => {
+      createComponent({}, { fitChartToPanel: true });
+
+      expect(findChart().props('height')).toBe('auto');
+    });
+
+    it('keeps the default height outside a dashboard panel', () => {
+      expect(findChart().props('height')).toBeNull();
+    });
+  });
 });

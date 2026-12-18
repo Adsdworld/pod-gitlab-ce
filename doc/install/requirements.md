@@ -84,14 +84,36 @@ Kubernetes platform-specific behavior such as networking, storage classes, and a
 HA deployments have specific network requirements:
 
 - Latency between nodes must be lower than 5 ms to support synchronous replication.
-- Deploying across availability zones is recommended for resilience. Use an odd number of zones to satisfy quorum requirements.
-- Deploying across multiple data centers requires synchronous-capable latency, redundant network links, and an odd number of centers in the same geographic region.
+- Deploy all nodes in a single data center, or across availability zones in a single cloud provider region.
+  Use an odd number of zones, as Consul and Redis Sentinel use an odd number of nodes for quorum voting.
 
-> [!warning]
-> A single GitLab instance must not span multiple geographic regions. For multi-region
-> deployments, use [GitLab Geo](../administration/geo/_index.md), which is designed for
-> geographically distributed installations.
-> Infrastructure-related issues in multi-data-center deployments might be outside the scope of GitLab Support.
+#### Multiple data centers
+
+GitLab strongly recommends against deploying a single instance across multiple data centers. These setups are not tested
+or validated, and the Linux package does not provide the HA needed for an instance to survive the loss of a data center.
+
+At a minimum, data centers must meet the following requirements, which mirror how availability zones work in a cloud provider region:
+
+- All data centers are in the same geographic region.
+- Latency between data centers is lower than 5 ms.
+- Network links between data centers are redundant.
+- Nodes are spread across an odd number of data centers, at least three. With two, losing the site that holds
+  the majority of Consul or Redis Sentinel nodes stops failover and can take the database offline for the whole instance.
+
+Even when these requirements are met:
+
+- A failure or degraded link between sites can cause split-brain, failed failovers, or data loss.
+- Components without their own HA, such as the Praefect PostgreSQL database, load balancers, and object storage,
+  tie the instance to the data center they run in.
+- Asynchronous replication can lose recent writes on failover.
+- No multi-data center layout has been tested, including layouts with a third site that runs only quorum nodes.
+
+GitLab Support assistance with issues related to these setups is best effort.
+
+#### Multiple regions
+
+Deploying a single instance across multiple regions is not supported. For multiple data centers or regions,
+use [GitLab Geo](../administration/geo/_index.md).
 
 ## Component requirements
 
@@ -104,6 +126,12 @@ HA deployments have specific network requirements:
   - A [managed cloud provider service](cloud-services.md#use-managed-cloud-postgresql).
   - The [CloudNativePG operator](https://cloudnative-pg.io/).
   - A [non-packaged PostgreSQL server](https://docs.gitlab.com/omnibus/settings/database/#using-a-non-packaged-postgresql-database-management-server).
+
+PostgreSQL variants that change the behavior of the database engine are incompatible, even when they run as a full database server.
+For example, [EDB Postgres Advanced Server](https://www.enterprisedb.com/docs/epas/latest/) reserves `partition` as a keyword, while community PostgreSQL allows it as a column name.
+GitLab uses `partition` as a column name, so database migrations fail on EDB Postgres Advanced Server.
+Use community PostgreSQL instead.
+For more information, see [issue 356226](https://gitlab.com/gitlab-org/gitlab/-/issues/356226).
 
 For external instances, see:
 

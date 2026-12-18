@@ -1,5 +1,7 @@
 - default_branch_name = @project.default_branch_or_main
 - escaped_default_branch_name = default_branch_name.shellescape
+-# A rejected first push leaves a repository with no project_repository record
+- object_format = @project.repository_object_format || @project.repository.object_format
 
 - git_push_target = ''
 - if protocol == 'ssh'
@@ -31,7 +33,7 @@
 %h5= _('Configure the Git repository')
 %pre.code.js-syntax-highlight
   :preserve
-    git init --initial-branch=#{h escaped_default_branch_name} --object-format=#{h @project.repository_object_format}
+    git init --initial-branch=#{h escaped_default_branch_name} --object-format=#{h object_format}
     git remote add origin #{git_push_target}
     git add .
     git commit -m "Initial commit"

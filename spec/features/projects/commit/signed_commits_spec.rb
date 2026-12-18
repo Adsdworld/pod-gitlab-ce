@@ -15,7 +15,7 @@ RSpec.describe 'GPG signed commits', :js, feature_category: :source_code_managem
 
     visit project_commit_path(project, ref)
 
-    expect(page).to have_selector('.gl-badge', text: 'Unverified')
+    expect(page).to have_css('.gl-badge', text: 'Unverified')
 
     # user changes their email which makes the gpg key verified
     user.skip_reconfirmation!
@@ -23,7 +23,7 @@ RSpec.describe 'GPG signed commits', :js, feature_category: :source_code_managem
 
     visit project_commit_path(project, ref)
 
-    expect(page).to have_selector('.gl-badge', text: 'Verified')
+    expect(page).to have_css('.gl-badge', text: 'Verified')
   end
 
   it 'changes from unverified to verified when the user adds the missing gpg key', :sidekiq_might_not_need_inline do
@@ -32,14 +32,14 @@ RSpec.describe 'GPG signed commits', :js, feature_category: :source_code_managem
 
     visit project_commit_path(project, ref)
 
-    expect(page).to have_selector('.gl-badge', text: 'Unverified')
+    expect(page).to have_css('.gl-badge', text: 'Unverified')
 
     # user adds the gpg key which makes the signature valid
     create :gpg_key, key: GpgHelpers::User1.public_key, user: user
 
     visit project_commit_path(project, ref)
 
-    expect(page).to have_selector('.gl-badge', text: 'Verified')
+    expect(page).to have_css('.gl-badge', text: 'Verified')
   end
 
   context 'when shows popover badges' do
@@ -67,44 +67,21 @@ RSpec.describe 'GPG signed commits', :js, feature_category: :source_code_managem
       create :gpg_key, key: GpgHelpers::User2.public_key, user: user_2
     end
 
-    it 'unverified signature', quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/16790' do
-      visit project_commit_path(project, GpgHelpers::SIGNED_COMMIT_SHA)
-      wait_for_all_requests
-
-      page.find('.gl-badge', text: 'Unverified').click
-
-      within '.popover' do
-        expect(page).to have_content 'This commit was signed with an unverified signature.'
-        expect(page).to have_content "GPG Key ID: #{GpgHelpers::User2.primary_keyid}"
-      end
-    end
-
-    it 'unverified signature: gpg key email does not match the committer_email but is the same user when the committer_email belongs to the user as a confirmed secondary email', quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/16791' do
-      user_2_key
-      user_2.emails.find_by(email: 'mail@koffeinfrei.org').confirm
-
-      visit project_commit_path(project, GpgHelpers::SIGNED_COMMIT_SHA)
-      wait_for_all_requests
-
-      page.find('.gl-badge', text: 'Unverified').click
-
-      within '.popover' do
-        expect(page).to have_content 'This commit was signed with a verified signature, but the committer email is not associated with the GPG Key.'
-        expect(page).to have_content "GPG Key ID: #{GpgHelpers::User2.primary_keyid}"
-      end
+    def expect_popovers_ready
+      expect(page).to have_css('body.page-initialised')
     end
 
     it 'unverified signature: gpg key email does not match the committer_email when the committer_email belongs to the user as a unconfirmed secondary email' do
       user_2_key
 
       visit project_commit_path(project, GpgHelpers::SIGNED_COMMIT_SHA)
-      wait_for_all_requests
+      expect_popovers_ready
 
       page.find('.gl-badge', text: 'Unverified').click
 
-      within '.popover' do
-        expect(page).to have_content "This commit was signed with a different user's verified signature."
-        expect(page).to have_content "GPG Key ID: #{GpgHelpers::User2.primary_keyid}"
+      within '.gl-popover' do
+        expect(page).to have_text "This commit was signed with a different user's verified signature."
+        expect(page).to have_text "GPG Key ID: #{GpgHelpers::User2.primary_keyid}"
       end
     end
 
@@ -112,12 +89,12 @@ RSpec.describe 'GPG signed commits', :js, feature_category: :source_code_managem
       user_1_key
 
       visit project_commit_path(project, GpgHelpers::MULTIPLE_SIGNATURES_SHA)
-      wait_for_all_requests
+      expect_popovers_ready
 
       page.find('.gl-badge', text: 'Unverified').click
 
-      within '.popover' do
-        expect(page).to have_content "This commit was signed with multiple signatures."
+      within '.gl-popover' do
+        expect(page).to have_text "This commit was signed with multiple signatures."
       end
     end
 
@@ -125,13 +102,13 @@ RSpec.describe 'GPG signed commits', :js, feature_category: :source_code_managem
       user_1_key
 
       visit project_commit_path(project, GpgHelpers::SIGNED_AND_AUTHORED_SHA)
-      wait_for_all_requests
+      expect_popovers_ready
 
       page.find('.gl-badge', text: 'Verified').click
 
-      within '.popover' do
-        expect(page).to have_content 'This commit was signed with a verified signature and the committer email was verified to belong to the same user.'
-        expect(page).to have_content "GPG Key ID: #{GpgHelpers::User1.primary_keyid}"
+      within '.gl-popover' do
+        expect(page).to have_text 'This commit was signed with a verified signature and the committer email was verified to belong to the same user.'
+        expect(page).to have_text "GPG Key ID: #{GpgHelpers::User1.primary_keyid}"
       end
     end
 
@@ -139,21 +116,20 @@ RSpec.describe 'GPG signed commits', :js, feature_category: :source_code_managem
       user_1_key
 
       visit project_commit_path(project, GpgHelpers::SIGNED_AND_AUTHORED_SHA)
-      wait_for_all_requests
 
       # wait for the signature to get generated
-      expect(page).to have_selector('.gl-badge', text: 'Verified')
+      expect(page).to have_css('.gl-badge', text: 'Verified')
 
       user_1.destroy!
 
       refresh
-      wait_for_all_requests
+      expect_popovers_ready
 
       page.find('.gl-badge', text: 'Verified').click
 
-      within '.popover' do
-        expect(page).to have_content 'This commit was signed with a verified signature and the committer email was verified to belong to the same user.'
-        expect(page).to have_content "GPG Key ID: #{GpgHelpers::User1.primary_keyid}"
+      within '.gl-popover' do
+        expect(page).to have_text 'This commit was signed with a verified signature and the committer email was verified to belong to the same user.'
+        expect(page).to have_text "GPG Key ID: #{GpgHelpers::User1.primary_keyid}"
       end
     end
 
@@ -162,13 +138,13 @@ RSpec.describe 'GPG signed commits', :js, feature_category: :source_code_managem
     describe 'the effect of mailmapping' do
       def expect_to_have_label_content(ref, message, fingerprint_message)
         visit project_commit_path(project, ref)
-        wait_for_all_requests
+        expect_popovers_ready
 
         page.find('.gl-badge', text: 'Verified').click
 
-        within '.popover' do
-          expect(page).to have_content message
-          expect(page).to have_content fingerprint_message
+        within '.gl-popover' do
+          expect(page).to have_text message
+          expect(page).to have_text fingerprint_message
         end
       end
 
@@ -273,16 +249,15 @@ RSpec.describe 'GPG signed commits', :js, feature_category: :source_code_managem
     shared_examples 'a commit with a signature' do
       before do
         visit project_tree_path(project, 'signed-commits')
-        wait_for_all_requests
       end
 
       it 'displays commit signature' do
-        expect(page).to have_selector('.gl-badge', text: 'Unverified')
+        expect(page).to have_css('.gl-badge', text: 'Unverified')
 
         page.find('.gl-badge', text: 'Unverified').click
 
-        within '.popover' do
-          expect(page).to have_content 'This commit was signed with multiple signatures.'
+        within '.gl-popover' do
+          expect(page).to have_text 'This commit was signed with multiple signatures.'
         end
       end
     end

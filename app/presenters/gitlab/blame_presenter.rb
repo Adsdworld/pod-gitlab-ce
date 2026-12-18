@@ -76,7 +76,7 @@ module Gitlab
         title: _('View blame prior to this change'),
         aria: { label: _('View blame prior to this change') },
         class: 'version-link',
-        data: { toggle: 'tooltip', placement: 'right', container: 'body' } do
+        data: { toggle: 'tooltip', placement: 'right' } do
           '&nbsp;'.html_safe
         end
     end

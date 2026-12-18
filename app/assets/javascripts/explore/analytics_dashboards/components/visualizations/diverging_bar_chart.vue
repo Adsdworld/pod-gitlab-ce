@@ -1,16 +1,18 @@
 <script>
 import { GlResizeObserverDirective } from '@gitlab/ui';
 import { GlChart } from '@gitlab/ui/src/charts';
-import { colorFromDefaultPalette } from '@gitlab/ui/src/utils/charts/theme';
 import { merge } from 'lodash-es';
 import { formatCountCompact } from '~/glql/utils/value_format';
+import { CHART_STYLER_INJECT } from './chart_styles';
 
 const SERIES_COUNT = 2;
 
 // Compact because the gutter is a fixed width; lowercase `k` matches the bar list.
 const formatValue = (value) => formatCountCompact(value, { lowercaseThousands: true });
 
-const BAR_HEIGHT = 7;
+// Rounded at the data end, square at the centre line each half grows from.
+const radiusFor = (series, r) => (series === 0 ? [r, 0, 0, r] : [0, r, r, 0]);
+
 const ROW_HEIGHT = 32;
 const GRID_VERTICAL_PADDING = 8;
 const CATEGORY_LABEL_SIZE = 13;
@@ -37,9 +39,7 @@ const DEFAULT_DIVERGING_BAR_CHART_OPTIONS = {
   yAxis: { type: 'category', axisTick: { show: false }, z: LABEL_Z },
   series: {
     type: 'bar',
-    barWidth: BAR_HEIGHT,
     showBackground: true,
-    backgroundStyle: { color: 'var(--gl-background-color-subtle)' },
   },
   legend: {
     bottom: 0,
@@ -58,6 +58,9 @@ export default {
   },
   directives: {
     GlResizeObserver: GlResizeObserverDirective,
+  },
+  inject: {
+    styler: CHART_STYLER_INJECT,
   },
   props: {
     /**
@@ -133,8 +136,12 @@ export default {
     },
     fullOptions() {
       const { grid, xAxis, series, legend } = DEFAULT_DIVERGING_BAR_CHART_OPTIONS;
+      const { height, radius, fillFor } = this.styler.diverging;
+      const stagger = this.styler.stagger();
+      const track = { color: 'var(--gl-background-color-subtle)' };
 
       const base = {
+        ...this.styler.animation(),
         grid: [
           { ...grid, left: VALUE_COLUMN_WIDTH, right: '50%' },
           { ...grid, left: '50%', right: VALUE_COLUMN_WIDTH },
@@ -157,7 +164,15 @@ export default {
           xAxisIndex: index,
           yAxisIndex: index + 1,
           data: values,
-          itemStyle: { color: colorFromDefaultPalette(index) },
+          barWidth: height,
+          backgroundStyle: { ...track, borderRadius: radiusFor(index, radius) },
+          itemStyle: {
+            color: fillFor(index, { leftward: index === 0 }),
+            borderRadius: radiusFor(index, radius),
+            decal: this.styler.decal(index),
+          },
+          animationDelay: stagger,
+          emphasis: this.styler.emphasis,
         })),
         legend,
       };

@@ -31,3 +31,8 @@ columns:
   default_kind: DEFAULT
   default_expression: now64(6, 'UTC')
   compression_codec: CODEC(Delta(8), ZSTD(1))
+- name: ingested_at
+  type: DateTime64(6, 'UTC')
+  default_kind: DEFAULT
+  default_expression: updated_at
+  compression_codec: CODEC(Delta(8), ZSTD(1))

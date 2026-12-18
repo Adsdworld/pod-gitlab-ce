@@ -56,15 +56,14 @@ module UseSqlFunctionForPrimaryKeyLookups
 
       return unless verification_arel.ast == arel.ast
 
-      # rubocop:disable Gitlab/AvoidCurrentOrganization -- We check if it is set
       function_call = if Gitlab::Organizations::Isolation.enabled?
                         Arel::Nodes::NamedFunction.new(
-                          "find_#{table_name}_by_id_and_organization_id", [pk_value_attribute, Current.organization.id]
+                          "find_#{table_name}_by_id_and_organization_id",
+                          [pk_value_attribute, Gitlab::Organizations::Isolation.isolated_organization.id]
                         )
                       else
                         Arel::Nodes::NamedFunction.new("find_#{table_name}_by_id", [pk_value_attribute])
                       end
-      # rubocop:enable Gitlab/AvoidCurrentOrganization
 
       filter_empty_row = "#{quoted_table_name}.#{adapter_class.quote_column_name(primary_key)} IS NOT NULL"
 

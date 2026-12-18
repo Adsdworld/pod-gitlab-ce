@@ -278,7 +278,7 @@ The response is:
 This resource has been moved permanently to https://gitlab.example.com/api/v4/projects/81
 ```
 
-The API redirects only `GET` requests. If you send a `POST`, `PUT`, `PATCH`, or `DELETE` request
+The API redirects only `GET` and `HEAD` requests. If you send a `POST`, `PUT`, `PATCH`, or `DELETE` request
 that uses the old path of a moved project, most endpoints return `405 Method Not Allowed`:
 
 ```json
@@ -471,6 +471,7 @@ options:
 | Resource                                                                       | Options                                                                                                                                                                               | Availability |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
 | [Group audit events](../audit_events.md#list-all-group-audit-events)       | `order_by=id`, `sort=desc` only                                                                                                                                                       | Authenticated users only. |
+| [Group projects](../groups.md#list-projects)                                   | `order_by=id` only                                                                                                                                                                    | Authenticated and unauthenticated users. |
 | [Groups](../groups.md#list-groups)                                             | `order_by=name`, `sort=asc` only                                                                                                                                                      | Unauthenticated users only. |
 | [Instance audit events](../audit_events.md#list-all-instance-audit-events) | `order_by=id`, `sort=desc` only                                                                                                                                                       | Authenticated users only. |
 | [Package pipelines](../packages.md#list-package-pipelines)                     | `order_by=id`, `sort=desc` only                                                                                                                                                       | Authenticated users only. |

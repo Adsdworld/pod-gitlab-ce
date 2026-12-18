@@ -47,7 +47,7 @@ RSpec.describe Import::Offline::Projects::Transformers::ProjectAttributesTransfo
     end
 
     it 'adds path as normalized destination slug' do
-      expect(transformed_data[:path]).to eq(entity.destination_slug.downcase)
+      expect(transformed_data[:path]).to eq(entity.destination_slug)
     end
 
     it 'adds created_at from the source data' do
@@ -89,7 +89,7 @@ RSpec.describe Import::Offline::Projects::Transformers::ProjectAttributesTransfo
       end
 
       it 'makes the path unique by appending a counter' do
-        expect(transformed_data['path']).to eq('destination-project-name_1')
+        expect(transformed_data['path']).to eq('Destination-Project-Name_1')
       end
     end
 

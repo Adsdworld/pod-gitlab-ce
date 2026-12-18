@@ -51,7 +51,7 @@ RSpec.describe 'Projects > Show > User sees citation support', feature_category:
         end
       end
 
-      it 'shows the citation header on the blob page' do
+      it 'shows the citation header on the blob page', :js do
         visit project_blob_path(project, 'master/CITATION.cff')
 
         expect(page).to have_content('please cite it using the metadata in this file')

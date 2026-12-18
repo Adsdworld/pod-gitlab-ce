@@ -4,7 +4,8 @@ require 'spec_helper'
 
 RSpec.describe DesignManagement::Repository, feature_category: :design_management do
   let_it_be(:project) { create(:project) }
-  let(:subject) { described_class.new({ project: project }) }
+
+  subject { described_class.new({ project: project }) }
 
   describe 'associations' do
     it { is_expected.to belong_to(:project).inverse_of(:design_management_repository) }

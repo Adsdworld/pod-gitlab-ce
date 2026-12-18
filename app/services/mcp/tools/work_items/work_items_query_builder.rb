@@ -46,10 +46,10 @@ module Mcp
             ]
           end
 
-          def widget_fragments
+          def feature_selections
             [
               <<~GRAPHQL.indent(12),
-                ... on WorkItemWidgetAssignees {
+                assignees {
                   assignees {
                     nodes {
                       id
@@ -61,7 +61,7 @@ module Mcp
                 }
               GRAPHQL
               <<~GRAPHQL.indent(12),
-                ... on WorkItemWidgetLabels {
+                labels {
                   labels {
                     nodes {
                       id
@@ -73,7 +73,7 @@ module Mcp
                 }
               GRAPHQL
               <<~GRAPHQL.indent(12),
-                ... on WorkItemWidgetMilestone {
+                milestone {
                   milestone {
                     id
                     title
@@ -83,13 +83,13 @@ module Mcp
                 }
               GRAPHQL
               <<~GRAPHQL.indent(12),
-                ... on WorkItemWidgetStartAndDueDate {
+                startAndDueDate {
                   dueDate
                   startDate
                 }
               GRAPHQL
               <<~GRAPHQL.indent(12)
-                ... on WorkItemWidgetHierarchy {
+                hierarchy {
                   parent {
                     id
                   }
@@ -235,9 +235,8 @@ module Mcp
                 name
                 iconName
               }
-              widgets {
-                type
-              #{widget_fragments.join("\n")}
+              features {
+              #{feature_selections.join("\n")}
               }
             GRAPHQL
           end

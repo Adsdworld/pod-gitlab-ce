@@ -13,7 +13,7 @@ RSpec.describe Packages::Nuget::Symbols::CreateSymbolFilesService, feature_categ
   let(:service) { described_class.new(package, package_zip_file) }
 
   describe '#execute' do
-    subject { service.execute }
+    subject(:create_symbol_files) { service.execute }
 
     shared_examples 'logging an error' do |error_class|
       it 'logs the error' do
@@ -34,7 +34,7 @@ RSpec.describe Packages::Nuget::Symbols::CreateSymbolFilesService, feature_categ
           expect(service).to receive(:execute).and_call_original
         end
 
-        expect { subject }.to change { package.nuget_symbols.count }.by(1)
+        expect { create_symbol_files }.to change { package.nuget_symbols.count }.by(1)
         expect(package.nuget_symbols.last.project_id).to eq(package.project_id)
       end
     end
@@ -45,7 +45,7 @@ RSpec.describe Packages::Nuget::Symbols::CreateSymbolFilesService, feature_categ
       end
 
       it 'does not create a symbol record' do
-        expect { subject }.not_to change { package.nuget_symbols.count }
+        expect { create_symbol_files }.not_to change { package.nuget_symbols.count }
       end
 
       it_behaves_like 'logging an error', described_class::ExtractionError
@@ -61,7 +61,7 @@ RSpec.describe Packages::Nuget::Symbols::CreateSymbolFilesService, feature_categ
       it 'does not call create! on the symbol record' do
         expect(::Packages::Nuget::Symbol).not_to receive(:create!)
 
-        subject
+        create_symbol_files
       end
     end
 
@@ -75,7 +75,7 @@ RSpec.describe Packages::Nuget::Symbols::CreateSymbolFilesService, feature_categ
       it 'does not call create! on the symbol record' do
         expect(::Packages::Nuget::Symbol).not_to receive(:create!)
 
-        subject
+        create_symbol_files
       end
     end
 
@@ -91,7 +91,7 @@ RSpec.describe Packages::Nuget::Symbols::CreateSymbolFilesService, feature_categ
       end
 
       it 'does not create a symbol record' do
-        expect { subject }.not_to change { package.nuget_symbols.count }
+        expect { create_symbol_files }.not_to change { package.nuget_symbols.count }
       end
     end
 

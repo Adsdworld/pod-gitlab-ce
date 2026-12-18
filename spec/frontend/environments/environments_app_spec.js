@@ -18,6 +18,8 @@ import EnvironmentsApp from '~/environments/components/environments_app.vue';
 import EnvironmentsFolder from '~/environments/components/environment_folder.vue';
 import EnvironmentsItem from '~/environments/components/new_environment_item.vue';
 import EmptyState from '~/environments/components/empty_state.vue';
+import EnableReviewAppModal from '~/environments/components/enable_review_app_modal.vue';
+import StopStaleEnvironmentsModal from '~/environments/components/stop_stale_environments_modal.vue';
 import StopEnvironmentModal from '~/environments/components/stop_environment_modal.vue';
 import CanaryUpdateModal from '~/environments/components/canary_update_modal.vue';
 import { resolvedEnvironmentsApp, resolvedFolder, resolvedEnvironment } from './graphql/mock_data';
@@ -147,26 +149,30 @@ describe('~/environments/components/environments_app.vue', () => {
       expect(loader.exists()).toBe(false);
     });
 
-    it('should show tabs title as loading when performing search', async () => {
-      await createWrapperWithMocked({
-        environmentsApp: resolvedEnvironmentsApp,
+    describe('when performing search', () => {
+      beforeEach(async () => {
+        await createWrapperWithMocked({
+          environmentsApp: resolvedEnvironmentsApp,
+        });
+
+        const searchBox = wrapper.findByRole('searchbox', {
+          name: 'Search by environment name',
+        });
+        searchBox.setValue('hello');
+        await nextTick();
       });
 
-      const searchBox = wrapper.findByRole('searchbox', {
-        name: 'Search by environment name',
+      it('should show tabs title as loading', async () => {
+        const [active, stopped] = wrapper.findAllComponents(GlTab).wrappers;
+
+        expect(active.findComponent(GlLoadingIcon).exists()).toBe(true);
+        expect(stopped.findComponent(GlLoadingIcon).exists()).toBe(true);
+
+        await waitForPromises();
+
+        expect(active.findComponent(GlLoadingIcon).exists()).toBe(false);
+        expect(stopped.findComponent(GlLoadingIcon).exists()).toBe(false);
       });
-      searchBox.setValue('hello');
-      await nextTick();
-
-      const [active, stopped] = wrapper.findAllComponents(GlTab).wrappers;
-
-      expect(active.findComponent(GlLoadingIcon).exists()).toBe(true);
-      expect(stopped.findComponent(GlLoadingIcon).exists()).toBe(true);
-
-      await waitForPromises();
-
-      expect(active.findComponent(GlLoadingIcon).exists()).toBe(false);
-      expect(stopped.findComponent(GlLoadingIcon).exists()).toBe(false);
     });
   });
 
@@ -194,14 +200,18 @@ describe('~/environments/components/environments_app.vue', () => {
     expect(text).toContainEqual(expect.stringMatching('production'));
   });
 
-  it('should show environments table headers when there are environments are present', async () => {
-    await createWrapperWithMocked({
-      environmentsApp: resolvedEnvironmentsApp,
-      folder: resolvedFolder,
+  describe('when environments are present', () => {
+    beforeEach(async () => {
+      await createWrapperWithMocked({
+        environmentsApp: resolvedEnvironmentsApp,
+        folder: resolvedFolder,
+      });
     });
 
-    const tableHeaders = wrapper.findByTestId('environments-table-header');
-    expect(tableHeaders.text()).toBe('Name Deployments Actions');
+    it('should show environments table headers', () => {
+      const tableHeaders = wrapper.findByTestId('environments-table-header');
+      expect(tableHeaders.text()).toBe('Name Deployments Actions');
+    });
   });
 
   it('should show an empty state with no environments', async () => {
@@ -300,6 +310,94 @@ describe('~/environments/components/environments_app.vue', () => {
       name: 'Clean up environments',
     });
     expect(button.exists()).toBe(true);
+  });
+
+  describe('page heading', () => {
+    const findHeadingActions = () => wrapper.findByTestId('page-heading-actions');
+
+    it('renders the page heading', async () => {
+      await createWrapperWithMocked({
+        environmentsApp: resolvedEnvironmentsApp,
+        folder: resolvedFolder,
+      });
+
+      expect(wrapper.findByRole('heading', { level: 1, name: 'Environments' }).exists()).toBe(true);
+    });
+
+    it('renders the buttons in the page heading', async () => {
+      await createWrapperWithMocked({
+        environmentsApp: resolvedEnvironmentsApp,
+        folder: resolvedFolder,
+      });
+
+      expect(
+        findHeadingActions()
+          .findAll('.gl-button')
+          .wrappers.map((b) => b.text()),
+      ).toEqual(['Clean up environments', 'Enable review apps', 'New environment']);
+    });
+
+    describe('when the empty state shows its own buttons', () => {
+      beforeEach(async () => {
+        await createWrapperWithMocked({
+          environmentsApp: {
+            ...resolvedEnvironmentsApp,
+            environments: [],
+            activeCount: 0,
+            stoppedCount: 0,
+          },
+          location: '?scope=active&page=1',
+        });
+      });
+
+      it('does not render buttons in the page heading', () => {
+        expect(wrapper.findComponent(EmptyState).exists()).toBe(true);
+        expect(findHeadingActions().exists()).toBe(false);
+      });
+    });
+
+    it('keeps the tabs and the buttons in the page heading for a search without results', async () => {
+      await createWrapperWithMocked({
+        environmentsApp: {
+          ...resolvedEnvironmentsApp,
+          environments: [],
+          activeCount: 0,
+          stoppedCount: 0,
+        },
+        location: '?scope=active&page=1&search=nothing',
+      });
+
+      expect(wrapper.findComponent(EmptyState).props('hasTerm')).toBe(true);
+      expect(wrapper.findComponent(GlTabs).exists()).toBe(true);
+      expect(findHeadingActions().exists()).toBe(true);
+    });
+
+    describe.each`
+      buttonName                 | modal
+      ${'Clean up environments'} | ${StopStaleEnvironmentsModal}
+      ${'Enable review apps'}    | ${EnableReviewAppModal}
+    `('"$buttonName" button', ({ buttonName, modal }) => {
+      beforeEach(async () => {
+        await createWrapperWithMocked({
+          environmentsApp: resolvedEnvironmentsApp,
+          folder: resolvedFolder,
+        });
+      });
+
+      it('does not open its modal initially', () => {
+        expect(wrapper.findComponent(modal).props('visible')).toBe(false);
+      });
+
+      describe('when clicked', () => {
+        beforeEach(async () => {
+          await wrapper.findByRole('button', { name: buttonName }).trigger('click');
+        });
+
+        it('opens its modal', () => {
+          expect(wrapper.findComponent(modal).props('visible')).toBe(true);
+        });
+      });
+    });
   });
 
   describe('tabs', () => {

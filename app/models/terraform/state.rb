@@ -44,7 +44,7 @@ module Terraform
     end
 
     def locked?
-      self.lock_xid.present?
+      lock_xid.present?
     end
 
     def permanent_deletion_at

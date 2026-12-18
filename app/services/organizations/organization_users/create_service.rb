@@ -41,7 +41,7 @@ module Organizations
       end
 
       def user_to_add
-        user_by_username
+        params[:user_id].present? ? ::User.find_by_id(params[:user_id]) : user_by_username
       end
       strong_memoize_attr :user_to_add
 

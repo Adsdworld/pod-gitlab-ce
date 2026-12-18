@@ -1,6 +1,6 @@
 <script>
 import { isEqual } from 'lodash-es';
-import { __, s__ } from '~/locale';
+import { s__ } from '~/locale';
 import { createAlert } from '~/alert';
 import { fetchPolicies } from '~/lib/graphql';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
@@ -22,13 +22,6 @@ export default {
   components: {
     UsersView,
   },
-  i18n: {
-    users: __('Users'),
-    loadingPlaceholder: __('Loading'),
-    errorMessage: s__(
-      'Organization|An error occurred loading the organization users. Please refresh the page to try again.',
-    ),
-  },
   inject: ['organizationGid'],
   data() {
     return {
@@ -49,7 +42,13 @@ export default {
         return data.organization;
       },
       error(error) {
-        createAlert({ message: this.$options.i18n.errorMessage, error, captureError: true });
+        createAlert({
+          message: s__(
+            'Organization|An error occurred loading the organization users. Please refresh the page to try again.',
+          ),
+          error,
+          captureError: true,
+        });
       },
     },
   },
@@ -143,7 +142,7 @@ export default {
 
 <template>
   <section>
-    <h1 class="gl-my-4 gl-text-size-h-display">{{ $options.i18n.users }}</h1>
+    <h1 class="gl-my-4 gl-text-size-h-display">{{ __('Users') }}</h1>
     <users-view
       :users="nodes"
       :loading="loading"

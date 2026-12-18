@@ -5,12 +5,16 @@ module API
     class Namespace
       class RootStorageStatistics < Grape::Entity
         expose  :build_artifacts_size, documentation: { type: 'Integer', desc: 'CI artifacts size in bytes.' }
-        expose  :container_registry_size, documentation: { type: 'Integer', desc: 'container registry size in bytes.' }
+        expose  :container_registry_size,
+          documentation: { type: 'Integer',
+                           desc: 'Total storage size in bytes used by all container repositories in the group ' \
+                             'and its subgroups. `0` when the container registry metadata database is not enabled.' }
         expose  :registry_size_estimated,
           as: :container_registry_size_is_estimated,
           documentation: { type: 'Boolean',
                            desc: 'Indicates whether the deduplicated container registry size for ' \
-                             'the namespace is an estimated value or not.' }
+                             'the namespace is an estimated value or not. `true` when the size is estimated ' \
+                             'due to performance constraints.' }
         expose  :dependency_proxy_size, documentation: { type: 'Integer', desc: 'Dependency Proxy sizes in bytes.' }
         expose  :lfs_objects_size, documentation: { type: 'Integer', desc: 'LFS objects size in bytes.' }
         expose  :packages_size, documentation: { type: 'Integer', desc: 'Packages size in bytes.' }

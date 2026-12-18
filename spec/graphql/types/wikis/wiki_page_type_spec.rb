@@ -12,7 +12,8 @@ RSpec.describe GitlabSchema.types['WikiPage'], feature_category: :wiki do
   it 'has the correct fields' do
     expected_fields = [
       :id, :title, :notes, :discussions, :commenters,
-      :user_permissions, :web_url, :name, :subscribed, :award_emoji, :slug, :content
+      :user_permissions, :web_url, :name, :subscribed, :award_emoji, :slug, :content, :versions,
+      :last_version, :user_notes_count
     ]
 
     expect(described_class).to have_graphql_fields(*expected_fields)
@@ -20,6 +21,10 @@ RSpec.describe GitlabSchema.types['WikiPage'], feature_category: :wiki do
 
   it 'marks content as calling Gitaly' do
     expect(described_class.fields['content']).to be_calls_gitaly
+  end
+
+  it 'marks the last version as calling Gitaly' do
+    expect(described_class.fields['lastVersion']).to be_calls_gitaly
   end
 
   describe 'permissions' do
@@ -67,6 +72,51 @@ RSpec.describe GitlabSchema.types['WikiPage'], feature_category: :wiki do
       it 'returns wiki page as nil' do
         expect(response).to be_nil
       end
+    end
+  end
+
+  describe 'versions' do
+    let_it_be(:versions_project, freeze: false) { create(:project, :private, developers: developer) }
+    let_it_be(:page_meta, freeze: false) do
+      create(:wiki_page_meta, :for_wiki_page, container: versions_project).tap do |meta|
+        meta.wiki_page.update(content: 'edited', message: 'edit page') # rubocop:disable Rails/SaveBang -- not an ActiveRecord
+      end
+    end
+
+    let(:current_user) { developer }
+    let(:query) do
+      %(
+        {
+          wikiPage(slug: "#{page_meta.slugs.first.slug}", projectId: "#{global_id_of(versions_project)}") {
+            versions(first: 1) {
+              count
+              nodes { sha authorName message authoredDate }
+            }
+          }
+        }
+      )
+    end
+
+    subject(:versions) do
+      GitlabSchema.execute(query, context: { current_user: current_user }).as_json.dig('data', 'wikiPage', 'versions')
+    end
+
+    it 'returns the latest version and the total count', :aggregate_failures do
+      commit = page_meta.wiki_page.version
+
+      expect(versions['count']).to eq(2)
+      expect(versions['nodes']).to contain_exactly(
+        'sha' => commit.sha,
+        'authorName' => commit.author_name,
+        'message' => 'edit page',
+        'authoredDate' => commit.authored_date.iso8601
+      )
+    end
+
+    context 'when user is not a member of the project' do
+      let(:current_user) { build(:user) }
+
+      it { is_expected.to be_nil }
     end
   end
 

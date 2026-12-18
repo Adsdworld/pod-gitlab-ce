@@ -55,7 +55,7 @@ export default {
 <template>
   <div class="build-job gl-relative gl-px-2" :class="classes">
     <gl-link
-      v-gl-tooltip.left.viewport
+      v-gl-tooltip.left
       :href="job.status.details_path"
       :title="tooltipText"
       class="gl-mb-1 gl-flex gl-items-center gl-py-2 gl-pl-7 !gl-text-default"

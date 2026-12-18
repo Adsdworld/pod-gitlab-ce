@@ -64,7 +64,6 @@ end
 # rubocop:disable Style/StringLiteralsInInterpolation
 # rubocop:disable Style/For
 # rubocop:disable Style/SlicingWithRange
-# rubocop:disable Cop/LineBreakAfterGuardClauses
 # rubocop:disable Layout/MultilineHashBraceLayout
 module WikiCloth
   class WikiCloth
@@ -258,5 +257,4 @@ end
 # rubocop:enable Style/StringLiteralsInInterpolation
 # rubocop:enable Style/For
 # rubocop:enable Style/SlicingWithRange
-# rubocop:enable Cop/LineBreakAfterGuardClauses
 # rubocop:enable Layout/MultilineHashBraceLayout

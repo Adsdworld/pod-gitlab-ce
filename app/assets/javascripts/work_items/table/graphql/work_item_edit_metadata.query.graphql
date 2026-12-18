@@ -2,8 +2,8 @@
 query workItemEditMetadata($id: WorkItemID!) {
   workItem(id: $id) {
     id
-    widgets(onlyTypes: [ASSIGNEES]) {
-      ... on WorkItemWidgetAssignees {
+    features {
+      assignees {
         type
         allowsMultipleAssignees
       }

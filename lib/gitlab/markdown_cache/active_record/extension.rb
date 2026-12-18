@@ -93,7 +93,7 @@ module Gitlab
         end
 
         def refresh_stale_markdown_cache_async?
-          Feature.enabled?(:markdown_cache_async_refresh, Feature.current_request)
+          true
         end
 
         def markdown_render_inputs_in_columns

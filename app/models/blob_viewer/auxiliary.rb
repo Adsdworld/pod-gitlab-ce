@@ -4,8 +4,6 @@ module BlobViewer
   module Auxiliary
     extend ActiveSupport::Concern
 
-    include Gitlab::Allowable
-
     included do
       self.loading_partial_name = 'loading_auxiliary'
       self.type = :auxiliary

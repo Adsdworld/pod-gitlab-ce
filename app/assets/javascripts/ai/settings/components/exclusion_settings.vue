@@ -36,20 +36,7 @@ export default {
   },
   emits: ['update'],
   i18n: {
-    title: s__('DuoFeatures|GitLab Duo context exclusions'),
-    description: s__(
-      'DuoFeatures|Specify project files and directories that GitLab Duo will not access. Excluded content is never sent to AI models. %{linkStart}Learn more%{linkEnd}.',
-    ),
-    manageExclusions: s__('DuoFeatures|Manage exclusions'),
-    actionsLabel: __('Actions'),
     delete: __('Delete'),
-    deleteRuleModalTitle: s__('DuoFeatures|Delete exclusion rule?'),
-    deleteRuleModalText: s__('DuoFeatures|Do you want to delete this exclusion rule?'),
-    ruleDeletedMessage: s__('DuoFeatures|The exclusion rule was deleted.'),
-    deleteFailedMessage: s__('DuoFeatures|Failed to delete the exclusion rule. Try again.'),
-    emptyStateMessage: s__(
-      'DuoFeatures|No exclusion rules defined. Add a rule to exclude files from GitLab Duo context.',
-    ),
   },
   data() {
     return {
@@ -70,7 +57,7 @@ export default {
         },
         {
           key: 'actions',
-          label: this.$options.i18n.actionsLabel,
+          label: __('Actions'),
           thAlignRight: true,
           tdClass: 'gl-text-right !gl-align-middle',
         },
@@ -121,7 +108,7 @@ export default {
       this.emitUpdate();
 
       createAlert({
-        message: this.$options.i18n.ruleDeletedMessage,
+        message: s__('DuoFeatures|The exclusion rule was deleted.'),
         variant: VARIANT_INFO,
       });
 
@@ -147,11 +134,17 @@ export default {
   <div>
     <crud-component
       ref="crudComponent"
-      :title="$options.i18n.title"
+      :title="s__('DuoFeatures|GitLab Duo context exclusions')"
       data-testid="exclusion-settings-crud"
     >
       <template #description>
-        <gl-sprintf :message="$options.i18n.description">
+        <gl-sprintf
+          :message="
+            s__(
+              'DuoFeatures|Specify project files and directories that GitLab Duo will not access. Excluded content is never sent to AI models. %{linkStart}Learn more%{linkEnd}.',
+            )
+          "
+        >
           <template #link="{ content }">
             <a :href="duoContextExclusionHelpPath" target="_blank" rel="noopener noreferrer">{{
               content
@@ -165,11 +158,15 @@ export default {
           data-testid="manage-exclusions-button"
           @click="openManageDrawer"
         >
-          {{ $options.i18n.manageExclusions }}
+          {{ s__('DuoFeatures|Manage exclusions') }}
         </gl-button>
       </template>
       <gl-table
-        :empty-text="$options.i18n.emptyStateMessage"
+        :empty-text="
+          s__(
+            'DuoFeatures|No exclusion rules defined. Add a rule to exclude files from GitLab Duo context.',
+          )
+        "
         :fields="fields"
         :items="tableItems"
         stacked="md"
@@ -204,7 +201,7 @@ export default {
       <gl-modal
         ref="deleteModal"
         modal-id="delete-exclusion-rule-modal"
-        :title="$options.i18n.deleteRuleModalTitle"
+        :title="s__('DuoFeatures|Delete exclusion rule?')"
         :action-primary="deleteProps"
         :action-cancel="cancelProps"
         data-testid="delete-exclusion-rule-modal"
@@ -219,7 +216,7 @@ export default {
           </code>
         </div>
         <p>
-          <gl-sprintf :message="$options.i18n.deleteRuleModalText">
+          <gl-sprintf :message="s__('DuoFeatures|Do you want to delete this exclusion rule?')">
             <template #strong="{ content }">
               <strong>{{ content }}</strong>
             </template>

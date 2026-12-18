@@ -6,8 +6,6 @@ export default {
   name: 'TimelineEventButton',
   i18n: {
     buttonText: __('Add comment to incident timeline'),
-    addError: __('Error promoting the note to timeline event: %{error}'),
-    addGenericError: __('Something went wrong while promoting the note to timeline event.'),
   },
   components: {
     GlButton,
@@ -31,8 +29,8 @@ export default {
     handleButtonClick() {
       this.$emit('click-promote-comment-to-event', {
         noteId: this.noteId,
-        addError: this.$options.i18n.addError,
-        addGenericError: this.$options.i18n.addGenericError,
+        addError: __('Error promoting the note to timeline event: %{error}'),
+        addGenericError: __('Something went wrong while promoting the note to timeline event.'),
       });
     },
   },

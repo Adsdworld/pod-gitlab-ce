@@ -119,8 +119,121 @@ RSpec.describe Mcp::Tools::Jobs::GetArtifactFileService, feature_category: :mcp_
         })
         expect(result[:structuredContent][:system_instruction]).to eq(
           "Artifact file truncated. Remaining: #{text_file_size - 5} bytes. " \
-            'Call again with {"byte_offset": 5}.'
+            'Call again with {"byte_offset": 5, "byte_limit": 5}.'
         )
+      end
+
+      context 'with synthetic text artifacts' do
+        using RSpec::Parameterized::TableSyntax
+
+        where(:format, :bounded_reads) do
+          :stored   | true
+          :stored   | false
+          :deflated | true
+          :deflated | false
+          :raw      | true
+          :raw      | false
+          :gzip     | true
+          :gzip     | false
+        end
+
+        with_them do
+          let(:file_content) { "#{'a' * 32.kilobytes}tail\n" }
+          let(:window_job) { create(:ci_build, :success, pipeline: pipeline) }
+          let(:archive) { [:stored, :deflated].include?(format) }
+          let(:window_arguments) do
+            selection = if archive
+                          { artifact_path: 'text.txt' }
+                        else
+                          { file_type: format == :raw ? 'sast' : 'junit' }
+                        end
+
+            { project_id: project.full_path, job_id: window_job.id }.merge(selection)
+          end
+
+          before do
+            stub_feature_flags(mcp_get_artifact_file_bounded_reads: bounded_reads)
+
+            bytes = if archive
+                      method = format == :stored ? Zip::Entry::STORED : Zip::Entry::DEFLATED
+                      Zip::OutputStream.write_buffer do |zip|
+                        zip.put_next_entry('text.txt', nil, nil, method)
+                        zip.write(file_content)
+                      end.string
+                    elsif format == :gzip
+                      ActiveSupport::Gzip.compress(file_content)
+                    else
+                      file_content
+                    end
+
+            Tempfile.create('window') do |file|
+              file.binmode
+              file.write(bytes)
+              file.flush
+              create(:ci_job_artifact, job: window_job, file_type: archive ? :archive : window_arguments[:file_type],
+                file_format: archive ? :zip : format, file: UploadedFile.new(file.path, filename: 'window.txt'))
+            end
+          end
+
+          it 'retrieves the whole file through the default continuation', :aggregate_failures do
+            first = execute(window_arguments)[:structuredContent]
+            expect(first[:metadata]).to eq({
+              total_bytes: file_content.bytesize, returned: { start: 0, end: 32.kilobytes }, truncated: true
+            })
+            expect(first[:system_instruction]).to end_with('Call again with {"byte_offset": 32768}.')
+
+            last = execute(window_arguments.merge(byte_offset: first[:metadata][:returned][:end]))[:structuredContent]
+            expect(last[:metadata][:truncated]).to be(false)
+            expect(first[:content] + last[:content]).to eq(file_content)
+
+            full = execute(window_arguments.merge(byte_limit: described_class::MAX_BYTE_LIMIT))[:structuredContent]
+            expect(full[:content]).to eq(file_content)
+            expect(full[:metadata][:truncated]).to be(false)
+          end
+
+          context 'with an invalid byte before a split UTF-8 character' do
+            let(:file_content) { "\xFF#{'a' * 8}étail\n" }
+
+            it 'preserves the character through the supplied continuation', :aggregate_failures do
+              arguments = window_arguments.merge(byte_limit: 10)
+              first_result = execute(arguments)
+              expect(first_result[:isError]).to be(false)
+              first = first_result[:structuredContent]
+              expect(first[:content]).to eq("\uFFFD#{'a' * 8}")
+              expect(first[:metadata]).to eq({
+                total_bytes: file_content.bytesize, returned: { start: 0, end: 9 }, truncated: true
+              })
+              expect(Gitlab::Json::SafeParser.parse(first_result[:content].first[:text]).deep_symbolize_keys)
+                .to eq(first)
+              continuation = Gitlab::Json::SafeParser.parse(
+                first[:system_instruction][/Call again with (\{.*\})\./, 1]).symbolize_keys
+              expect(continuation).to eq({ byte_offset: 9, byte_limit: 10 })
+
+              last_result = execute(window_arguments.merge(continuation))
+              expect(last_result[:isError]).to be(false)
+              last = last_result[:structuredContent]
+              expect(last[:content]).to eq("étail\n")
+              expect(last[:metadata]).to eq({
+                total_bytes: file_content.bytesize, returned: { start: 9, end: file_content.bytesize }, truncated: false
+              })
+              expect(first[:content] + last[:content]).to eq(file_content.dup.force_encoding(Encoding::UTF_8).scrub)
+              expect(Gitlab::Json::SafeParser.parse(last_result[:content].first[:text]).deep_symbolize_keys).to eq(last)
+            end
+          end
+
+          context 'with a UTF-8 character across the default boundary' do
+            let(:file_content) { "#{'a' * (32.kilobytes - 1)}\u{1F642}tail\n" }
+
+            it 'continues at the complete character', :aggregate_failures do
+              first = execute(window_arguments)[:structuredContent]
+              expect(first[:metadata][:returned]).to eq({ start: 0, end: 32.kilobytes - 1 })
+              last = execute(window_arguments.merge(byte_offset: first[:metadata][:returned][:end]))[:structuredContent]
+
+              expect(first[:content] + last[:content]).to eq(file_content)
+              expect(last[:metadata][:truncated]).to be(false)
+            end
+          end
+        end
       end
 
       it 'continues from byte_offset, and the windows join up to the whole file', :aggregate_failures do
@@ -285,7 +398,7 @@ RSpec.describe Mcp::Tools::Jobs::GetArtifactFileService, feature_category: :mcp_
           zos.write('needle content')
           3.times do |i|
             zos.put_next_entry("big_#{i}.bin")
-            zos.write(SecureRandom.random_bytes(300.kilobytes))
+            zos.write(SecureRandom.random_bytes(2.megabytes))
           end
         end
         zip_bytes = File.binread(zipfile.path)
@@ -377,6 +490,122 @@ RSpec.describe Mcp::Tools::Jobs::GetArtifactFileService, feature_category: :mcp_
         expect(result[:content].first[:text]).to include(
           Gitlab::Routing.url_helpers.download_project_job_artifacts_url(project, remote_job)
         )
+      end
+
+      context 'when the archive spans several chunks' do
+        let(:entry_content) { SecureRandom.base64(768.kilobytes) }
+        let(:zip_bytes) do
+          Zip::OutputStream.write_buffer do |zos|
+            3.times do |i|
+              zos.put_next_entry("big_#{i}.txt")
+              zos.write(entry_content)
+            end
+          end.string
+        end
+
+        let(:chunked_job) do
+          create(:ci_build, :success, pipeline: pipeline).tap do |build|
+            Tempfile.create(['chunked', '.zip']) do |file|
+              file.binmode
+              file.write(zip_bytes)
+              file.flush
+              create(:ci_job_artifact, :remote_store, job: build, file_type: :archive, file_format: :zip,
+                file: UploadedFile.new(file.path, filename: 'ci_build_artifacts.zip'))
+            end
+          end
+        end
+
+        let(:requested_lengths) { [] }
+        let(:requested_starts) { [] }
+
+        before do
+          stub_request(:get, %r{\Ahttps://artifacts\.s3\.amazonaws\.com/}).to_return do |request|
+            range_start, range_end = request.headers['Range'].match(/bytes=(\d+)-(\d+)/).captures.map(&:to_i)
+            requested_lengths << (range_end - range_start + 1)
+            requested_starts << range_start
+            range_end = [range_end, zip_bytes.bytesize - 1].min
+            { status: 206, body: zip_bytes[range_start..range_end],
+              headers: { 'Content-Range' => "bytes #{range_start}-#{range_end}/#{zip_bytes.bytesize}" } }
+          end
+        end
+
+        def read_middle_entry
+          execute({
+            project_id: project.full_path, job_id: chunked_job.id, artifact_path: 'big_1.txt',
+            byte_limit: described_class::MAX_BYTE_LIMIT
+          })
+        end
+
+        it 'requests 1 MB ranges', :aggregate_failures do
+          result = read_middle_entry
+
+          expect(result[:isError]).to be(false)
+          expect(result[:structuredContent][:content]).to eq(entry_content)
+          expect(requested_lengths).to all(eq(1.megabyte))
+        end
+
+        it 'stops at MAX_CHUNK_REQUESTS requests across the archive and its entry stream', :aggregate_failures do
+          stub_const("#{described_class}::MAX_CHUNK_REQUESTS", 2)
+          expect(Gitlab::ErrorTracking).to receive(:log_exception)
+            .with(instance_of(Gitlab::HttpIO::ChunkRequestLimitExceededError), job_id: chunked_job.id)
+
+          result = read_middle_entry
+
+          expect(result[:isError]).to be(true)
+          expect(result[:content].first[:text]).to include(
+            "Could not read the artifacts archive of job #{chunked_job.id}"
+          )
+          expect(a_request(:get, %r{\Ahttps://artifacts\.s3\.amazonaws\.com/})).to have_been_made.twice
+        end
+
+        context 'when a stored entry is read at a byte_offset' do
+          let(:entry_content) { SecureRandom.hex(3.megabytes) }
+          let(:zip_bytes) do
+            Zip::OutputStream.write_buffer do |zos|
+              zos.put_next_entry('big_1.txt', nil, nil, Zip::Entry::STORED)
+              zos.write(entry_content)
+            end.string
+          end
+
+          def read_at_offset
+            execute({ project_id: project.full_path, job_id: chunked_job.id, artifact_path: 'big_1.txt',
+                      byte_offset: 4.megabytes, byte_limit: 100 })
+          end
+
+          it 'skips the bytes before byte_offset', :aggregate_failures do
+            result = read_at_offset
+
+            expect(result[:structuredContent][:content]).to eq(entry_content.byteslice(4.megabytes, 100))
+            expect(requested_starts).not_to include(1.megabyte, 2.megabytes, 3.megabytes)
+          end
+
+          it 'stops at MAX_CHUNK_REQUESTS after the local header, before the window', :aggregate_failures do
+            stub_const("#{described_class}::MAX_CHUNK_REQUESTS", 3)
+            expect(Gitlab::Mcp::StoredZipEntry).to receive(:open).and_call_original
+            expect(Gitlab::ErrorTracking).to receive(:log_exception)
+              .with(instance_of(Gitlab::HttpIO::ChunkRequestLimitExceededError), job_id: chunked_job.id)
+
+            result = read_at_offset
+
+            expect(result[:content].first[:text]).to include(
+              "Could not read the artifacts archive of job #{chunked_job.id}"
+            )
+            expect(requested_starts).to include(0)
+            expect(requested_starts).not_to include(4.megabytes)
+          end
+
+          context 'when the local header is missing' do
+            let(:zip_bytes) { super().tap { |bytes| bytes[0, 4] = 'XXXX' } }
+
+            it 'reports the archive as unreadable' do
+              expect(Gitlab::Mcp::StoredZipEntry).to receive(:open).and_call_original
+
+              expect(read_at_offset[:content].first[:text]).to include(
+                "Could not read the artifacts archive of job #{chunked_job.id}"
+              )
+            end
+          end
+        end
       end
     end
 
@@ -495,7 +724,7 @@ RSpec.describe Mcp::Tools::Jobs::GetArtifactFileService, feature_category: :mcp_
         })
         expect(result[:structuredContent][:system_instruction]).to eq(
           "Artifact file truncated. Remaining: #{junit_xml.bytesize - 30} bytes. " \
-            'Call again with {"byte_offset": 30}.'
+            'Call again with {"byte_offset": 30, "byte_limit": 20}.'
         )
       end
 
@@ -625,6 +854,24 @@ RSpec.describe Mcp::Tools::Jobs::GetArtifactFileService, feature_category: :mcp_
           expect(fetched.sum).to be <= gzip_bytes.size
         end
 
+        it 'requests 1 MB ranges' do
+          gzip_bytes = ActiveSupport::Gzip.compress('a' * 1000)
+          report_job = create(:ci_build, :success, pipeline: pipeline)
+          Tempfile.create(['junit', '.xml.gz']) do |file|
+            file.binmode
+            file.write(gzip_bytes)
+            file.flush
+            create(:ci_job_artifact, :remote_store, job: report_job, file_type: :junit, file_format: :gzip,
+              file: UploadedFile.new(file.path, filename: 'junit.xml.gz'))
+          end
+          stub_request(:get, %r{\Ahttps://artifacts\.s3\.amazonaws\.com/}).to_return(status: 200, body: gzip_bytes)
+
+          execute({ project_id: project.full_path, job_id: report_job.id, file_type: 'junit' })
+
+          expect(a_request(:get, %r{\Ahttps://artifacts\.s3\.amazonaws\.com/})
+            .with(headers: { 'Range' => "bytes=0-#{1.megabyte - 1}" })).to have_been_made
+        end
+
         it 'reports a failed ranged request as unreadable', :aggregate_failures do
           failing_job = create(:ci_build, :success, pipeline: pipeline)
           Tempfile.create(['junit', '.xml.gz']) do |file|
@@ -641,6 +888,35 @@ RSpec.describe Mcp::Tools::Jobs::GetArtifactFileService, feature_category: :mcp_
           expect(result[:isError]).to be(true)
           expect(result[:content].first[:text]).to include("Could not read the junit artifact of job #{failing_job.id}")
           expect(Mcp::Tools::Base::Response.error_reason(result)).to eq(:error)
+        end
+
+        it 'logs a read that hits MAX_CHUNK_REQUESTS', :aggregate_failures do
+          stub_const("#{described_class}::MAX_CHUNK_REQUESTS", 1)
+          gzip_bytes = ActiveSupport::Gzip.compress(SecureRandom.hex(1.megabyte))
+          limited_job = create(:ci_build, :success, pipeline: pipeline)
+          Tempfile.create(['junit', '.xml.gz']) do |file|
+            file.binmode
+            file.write(gzip_bytes)
+            file.flush
+            create(:ci_job_artifact, :remote_store, job: limited_job, file_type: :junit, file_format: :gzip,
+              file: UploadedFile.new(file.path, filename: 'junit.xml.gz'))
+          end
+          stub_request(:get, %r{\Ahttps://artifacts\.s3\.amazonaws\.com/}).to_return do |request|
+            m = request.headers['Range'].to_s.match(/bytes=(\d+)-(\d+)/)
+            range_start = m[1].to_i
+            range_end = [m[2].to_i, gzip_bytes.size - 1].min
+            { status: 206, body: gzip_bytes[range_start..range_end],
+              headers: { 'Content-Range' => "bytes #{range_start}-#{range_end}/#{gzip_bytes.size}" } }
+          end
+          expect(Gitlab::ErrorTracking).to receive(:log_exception)
+            .with(instance_of(Gitlab::HttpIO::ChunkRequestLimitExceededError), job_id: limited_job.id)
+
+          result = execute({
+            project_id: project.full_path, job_id: limited_job.id, file_type: 'junit', byte_limit: 16
+          })
+
+          expect(result[:isError]).to be(true)
+          expect(result[:content].first[:text]).to include("Could not read the junit artifact of job #{limited_job.id}")
         end
       end
 
@@ -686,7 +962,10 @@ RSpec.describe Mcp::Tools::Jobs::GetArtifactFileService, feature_category: :mcp_
         create(:ci_job_artifact, :junit_with_three_testsuites, job: three_job)
         expected = %w[1 2 3].map { |n| fixture_file("junit/junit_with_three_testsuites_#{n}.xml") }.join
 
-        result = execute({ project_id: project.full_path, job_id: three_job.id, file_type: 'junit' })
+        result = execute({
+          project_id: project.full_path, job_id: three_job.id, file_type: 'junit',
+          byte_limit: described_class::MAX_BYTE_LIMIT
+        })
 
         expect(result[:isError]).to be(false)
         expect(result[:structuredContent][:content]).to eq(expected)
@@ -749,6 +1028,7 @@ RSpec.describe Mcp::Tools::Jobs::GetArtifactFileService, feature_category: :mcp_
       end
 
       it 'offers the offset cap itself as the next window', :aggregate_failures do
+        stub_const("#{described_class}::MAX_BYTE_OFFSET", 32)
         max_offset = described_class::MAX_BYTE_OFFSET
         edge_job = create(:ci_build, :success, pipeline: pipeline)
         Tempfile.create(['junit', '.xml.gz']) do |file|
@@ -766,8 +1046,81 @@ RSpec.describe Mcp::Tools::Jobs::GetArtifactFileService, feature_category: :mcp_
 
         expect(result[:isError]).to be(false)
         expect(result[:structuredContent][:system_instruction]).to eq(
-          "Artifact file truncated. Remaining: 16 bytes. Call again with {\"byte_offset\": #{max_offset}}."
+          "Artifact file truncated. Remaining: 16 bytes. " \
+            "Call again with {\"byte_offset\": #{max_offset}, \"byte_limit\": 16}."
         )
+      end
+
+      describe 'a window that ends inside a multi-byte character' do
+        using RSpec::Parameterized::TableSyntax
+
+        where(:case_name, :file_content, :byte_offset, :byte_limit, :returned_content, :returned_end, :truncated) do
+          'ends the window before it'         | "#{'a' * 9}éb"      | 0 | 10 | ('a' * 9)            | 9  | true
+          'defers a 3-byte character'         | "#{'a' * 8}\u20ACb" | 0 | 10 | ('a' * 8)            | 8  | true
+          'defers 2-byte text after invalid bytes' | "\xFF#{'a' * 8}éb" | 0 | 10 | "\uFFFD#{'a' * 8}" | 9 | true
+          'defers 3-byte text after invalid bytes' | "\xFF#{'a' * 7}€b" | 0 | 10 | "\uFFFD#{'a' * 7}" | 8 | true
+          'defers 4-byte text after invalid bytes' | "\xFF#{'a' * 6}🙂b" | 0 | 10 | "\uFFFD#{'a' * 6}" | 7 | true
+          'defers text beside an invalid byte' | "\xFFéb" | 0 | 2 | "\uFFFD" | 1 | true
+          'keeps complete text after invalid bytes' | "\xFF#{'a' * 7}éb" | 0 | 10 | "\uFFFD#{'a' * 7}é" | 10 | true
+          'never trims the window to empty'   | 'éb'                | 0 | 1  | "\uFFFD"             | 1  | true
+          'leaves invalid text as it is'      | "a\xE9b#{'c' * 20}" | 0 | 10 | "a\uFFFDb#{'c' * 7}" | 10 | true
+          'keeps a file that ends inside one' | "#{'a' * 9}\xC3"    | 0 | 10 | "#{'a' * 9}\uFFFD"   | 10 | false
+        end
+
+        with_them do
+          it 'reports the bytes it returned', :aggregate_failures do
+            utf8_job = create(:ci_build, :success, pipeline: pipeline)
+            Tempfile.create(['gl-sast-report', '.json']) do |file|
+              file.binmode
+              file.write(file_content)
+              file.flush
+              create(:ci_job_artifact, job: utf8_job, file_type: :sast, file_format: :raw,
+                file: fixture_file_upload(file.path, 'application/json'))
+            end
+
+            result = execute({
+              project_id: project.full_path, job_id: utf8_job.id, file_type: 'sast',
+              byte_offset: byte_offset, byte_limit: byte_limit
+            })
+
+            expect(result[:isError]).to be(false)
+            expect(result[:structuredContent][:content]).to eq(returned_content)
+            expect(result[:structuredContent][:metadata]).to eq({
+              total_bytes: file_content.bytesize,
+              returned: { start: byte_offset, end: returned_end },
+              truncated: truncated
+            })
+          end
+        end
+      end
+
+      it 'starts the next window at the previous window end', :aggregate_failures do
+        file_content = "#{'a' * 9}éb"
+        utf8_job = create(:ci_build, :success, pipeline: pipeline)
+        Tempfile.create(['gl-sast-report', '.json']) do |file|
+          file.binmode
+          file.write(file_content)
+          file.flush
+          create(:ci_job_artifact, job: utf8_job, file_type: :sast, file_format: :raw,
+            file: fixture_file_upload(file.path, 'application/json'))
+        end
+
+        first_window = execute({
+          project_id: project.full_path, job_id: utf8_job.id, file_type: 'sast', byte_limit: 10
+        })
+        next_offset = first_window[:structuredContent][:metadata][:returned][:end]
+        second_window = execute({
+          project_id: project.full_path, job_id: utf8_job.id, file_type: 'sast',
+          byte_offset: next_offset, byte_limit: 10
+        })
+
+        expect(second_window[:isError]).to be(false)
+        expect(second_window[:structuredContent][:content]).to eq('éb')
+        expect(second_window[:structuredContent][:metadata]).to eq({
+          total_bytes: file_content.bytesize,
+          returned: { start: next_offset, end: file_content.bytesize },
+          truncated: false
+        })
       end
 
       it 'ignores artifact_path when a report type is requested' do
@@ -1204,6 +1557,27 @@ RSpec.describe Mcp::Tools::Jobs::GetArtifactFileService, feature_category: :mcp_
           expect(result[:content].first[:text]).to include('current_user is not set')
         end
       end
+    end
+  end
+
+  describe '#governed_containers' do
+    let(:service) { described_class.new(name: 'get_artifact_file', version: '0.1.0') }
+
+    before do
+      service.set_cred(current_user: current_user, access_token: build_stubbed(:personal_access_token, user: user))
+    end
+
+    def governed(arguments)
+      service.governed_containers(arguments.with_indifferent_access).containers
+    end
+
+    it 'governs by the project that holds the job' do
+      expect(governed(project_id: project.full_path, job_id: job.id, artifact_path: text_file))
+        .to contain_exactly(project)
+    end
+
+    it 'governs nothing for a project that does not exist, so the tool answers for itself' do
+      expect(governed(project_id: 'no-group/no-project', job_id: job.id, artifact_path: text_file)).to be_empty
     end
   end
 

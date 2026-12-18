@@ -23,15 +23,15 @@ RSpec.describe 'groups/settings/_archive.html.haml', feature_category: :groups_a
       end
 
       it 'renders #js-unarchive-settings' do
-        expect(rendered).to have_selector('#js-unarchive-settings')
-        expect(rendered).to have_selector('[data-resource-type="group"]')
-        expect(rendered).to have_selector("[data-resource-id='#{group.id}']")
-        expect(rendered).to have_selector("[data-resource-path='/#{group.full_path}']")
-        expect(rendered).to have_selector('[data-ancestors-archived="false"]')
+        expect(rendered).to have_css('#unarchive-settings > #js-unarchive-settings')
+        expect(rendered).to have_css('[data-resource-type="group"]')
+        expect(rendered).to have_css("[data-resource-id='#{group.id}']")
+        expect(rendered).to have_css("[data-resource-path='/#{group.full_path}']")
+        expect(rendered).to have_css('[data-ancestors-archived="false"]')
       end
 
       it 'does not render #js-archive-settings' do
-        expect(rendered).not_to have_selector('#js-archive-settings')
+        expect(rendered).to have_no_css('#js-archive-settings')
       end
     end
 
@@ -43,15 +43,15 @@ RSpec.describe 'groups/settings/_archive.html.haml', feature_category: :groups_a
       end
 
       it 'renders #js-unarchive-settings' do
-        expect(rendered).to have_selector('#js-unarchive-settings')
-        expect(rendered).to have_selector('[data-resource-type="group"]')
-        expect(rendered).to have_selector("[data-resource-id='#{group.id}']")
-        expect(rendered).to have_selector("[data-resource-path='/#{group.full_path}']")
-        expect(rendered).to have_selector('[data-ancestors-archived="true"]')
+        expect(rendered).to have_css('#unarchive-settings > #js-unarchive-settings')
+        expect(rendered).to have_css('[data-resource-type="group"]')
+        expect(rendered).to have_css("[data-resource-id='#{group.id}']")
+        expect(rendered).to have_css("[data-resource-path='/#{group.full_path}']")
+        expect(rendered).to have_css('[data-ancestors-archived="true"]')
       end
 
       it 'does not render #js-archive-settings' do
-        expect(rendered).not_to have_selector('#js-archive-settings')
+        expect(rendered).to have_no_css('#js-archive-settings')
       end
     end
 
@@ -61,14 +61,14 @@ RSpec.describe 'groups/settings/_archive.html.haml', feature_category: :groups_a
       end
 
       it 'renders #js-archive-settings' do
-        expect(rendered).to have_selector('#js-archive-settings')
-        expect(rendered).to have_selector('[data-resource-type="group"]')
-        expect(rendered).to have_selector("[data-resource-id='#{group.id}']")
-        expect(rendered).to have_selector("[data-resource-path='/#{group.full_path}']")
+        expect(rendered).to have_css('#js-archive-settings')
+        expect(rendered).to have_css('[data-resource-type="group"]')
+        expect(rendered).to have_css("[data-resource-id='#{group.id}']")
+        expect(rendered).to have_css("[data-resource-path='/#{group.full_path}']")
       end
 
       it 'does not render #js-unarchive-settings' do
-        expect(rendered).not_to have_selector('#js-unarchive-settings')
+        expect(rendered).to have_no_css('#js-unarchive-settings')
       end
     end
   end

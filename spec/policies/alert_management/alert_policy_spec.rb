@@ -14,19 +14,19 @@ RSpec.describe AlertManagement::AlertPolicy, :models do
 
   describe 'rules' do
     shared_examples 'does not allow metric image reads' do
-      it { expect_disallowed(:read_alert_management_metric_image) }
+      it { expect_disallowed(:read_alert_metric_image) }
     end
 
     shared_examples 'does not allow metric image updates' do
-      it { expect_disallowed(:upload_alert_management_metric_image, :destroy_alert_management_metric_image) }
+      it { expect_disallowed(:create_alert_metric_image, :delete_alert_metric_image) }
     end
 
     shared_examples 'allows metric image reads' do
-      it { expect_allowed(:read_alert_management_metric_image) }
+      it { expect_allowed(:read_alert_metric_image) }
     end
 
     shared_examples 'allows metric image updates' do
-      it { expect_allowed(:upload_alert_management_metric_image, :destroy_alert_management_metric_image) }
+      it { expect_allowed(:create_alert_metric_image, :delete_alert_metric_image) }
     end
 
     context 'when user is not a member' do

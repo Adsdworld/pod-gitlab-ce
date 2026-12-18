@@ -36,7 +36,7 @@ export default {
       defaultDropdownItems: [
         {
           action: this.onUserIdCopy,
-          text: sprintf(this.$options.i18n.userId, { id: this.userId }),
+          text: sprintf(s__('UserProfile|Copy user ID: %{id}'), { id: this.userId }),
           extraAttrs: {
             'data-clipboard-text': this.userId,
           },
@@ -51,7 +51,7 @@ export default {
       if (this.rssSubscriptionPath) {
         dropdownItems.push({
           href: this.rssSubscriptionPath,
-          text: this.$options.i18n.rssSubscribe,
+          text: s__('UserProfile|Subscribe'),
           extraAttrs: {
             'data-testid': 'user-profile-rss-subscription-link',
           },
@@ -60,7 +60,7 @@ export default {
       if (this.reportedUserId) {
         dropdownItems.push({
           action: () => this.toggleDrawer(true),
-          text: this.$options.i18n.reportToAdmin,
+          text: s__('ReportAbuse|Report abuse'),
         });
       }
       return dropdownItems;
@@ -68,17 +68,11 @@ export default {
   },
   methods: {
     onUserIdCopy() {
-      this.$toast.show(this.$options.i18n.userIdCopied);
+      this.$toast.show(s__('UserProfile|User ID copied to clipboard'));
     },
     toggleDrawer(open) {
       this.open = open;
     },
-  },
-  i18n: {
-    userId: s__('UserProfile|Copy user ID: %{id}'),
-    userIdCopied: s__('UserProfile|User ID copied to clipboard'),
-    rssSubscribe: s__('UserProfile|Subscribe'),
-    reportToAdmin: s__('ReportAbuse|Report abuse'),
   },
 };
 </script>

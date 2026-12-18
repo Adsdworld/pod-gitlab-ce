@@ -153,6 +153,119 @@ describe('SchemaCheckerApp component', () => {
     });
   });
 
+  describe('when a run replaces an earlier result', () => {
+    const withJobId = (results, jobId) => ({
+      ...results,
+      metadata: { ...results.metadata, job_id: jobId },
+    });
+    const earlierResult = withJobId(schemaIssuesResults, 'earlier-job');
+    const freshResult = withJobId(noSchemaIssuesResults, 'new-job');
+
+    beforeEach(async () => {
+      mockAxios.onGet(schemaCheckResultsUrl).reply(200, earlierResult);
+      mockAxios.onPost(runSchemaCheckUrl).reply(200, { status: 'scheduled', job_id: 'new-job' });
+      createComponent();
+      await waitForPromises();
+    });
+
+    it('keeps polling while the cache holds the earlier result', async () => {
+      expect(findSchemaResultsContainer().props('schemaDiagnostics')).toEqual(earlierResult);
+
+      await clickRunDiagnosticsButton();
+      await waitForPromises();
+
+      expect(findSkeletonLoader().exists()).toBe(true);
+
+      mockAxios.onGet(schemaCheckResultsUrl).reply(200, freshResult);
+      jest.runOnlyPendingTimers();
+      await waitForPromises();
+
+      expect(findSkeletonLoader().exists()).toBe(false);
+      expect(findSchemaResultsContainer().props('schemaDiagnostics')).toEqual(freshResult);
+    });
+
+    it('gives each run its own retry budget', async () => {
+      const runUntilResult = async (jobId, stalePolls) => {
+        mockAxios.onPost(runSchemaCheckUrl).reply(200, { status: 'scheduled', job_id: jobId });
+        await clickRunDiagnosticsButton();
+        await waitForPromises();
+
+        // The click made the first stale poll.
+        await [...Array(stalePolls - 1)].reduce(async (promise) => {
+          await promise;
+          jest.runOnlyPendingTimers();
+          await waitForPromises();
+        }, Promise.resolve());
+
+        mockAxios.onGet(schemaCheckResultsUrl).reply(200, withJobId(freshResult, jobId));
+        jest.runOnlyPendingTimers();
+        await waitForPromises();
+      };
+
+      // The first run spends its whole budget on the earlier result, and the second
+      // run then polls the first run's result.
+      await runUntilResult('new-job', 60);
+      await runUntilResult('later-job', 1);
+
+      expect(findErrorAlert().exists()).toBe(false);
+      expect(findSkeletonLoader().exists()).toBe(false);
+    });
+
+    describe('when the run joins a run that is already queued', () => {
+      const queuedResult = withJobId(freshResult, 'queued-job');
+
+      const runJoiningQueuedRun = async (previousJobId) => {
+        mockAxios
+          .onPost(runSchemaCheckUrl)
+          .reply(200, { status: 'already_scheduled', previous_job_id: previousJobId });
+        await clickRunDiagnosticsButton();
+        await waitForPromises();
+      };
+
+      const pollQueuedResult = async () => {
+        mockAxios.onGet(schemaCheckResultsUrl).reply(200, queuedResult);
+        jest.runOnlyPendingTimers();
+        await waitForPromises();
+      };
+
+      it('keeps polling until another job replaces the cached result', async () => {
+        await runJoiningQueuedRun('earlier-job');
+
+        expect(findSkeletonLoader().exists()).toBe(true);
+
+        await pollQueuedResult();
+
+        expect(findSkeletonLoader().exists()).toBe(false);
+        expect(findSchemaResultsContainer().props('schemaDiagnostics')).toEqual(queuedResult);
+      });
+
+      it('keeps polling past a newer result that the page did not show', async () => {
+        mockAxios.onGet(schemaCheckResultsUrl).reply(200, withJobId(freshResult, 'other-job'));
+
+        await runJoiningQueuedRun('other-job');
+
+        expect(findSkeletonLoader().exists()).toBe(true);
+
+        await pollQueuedResult();
+
+        expect(findSkeletonLoader().exists()).toBe(false);
+        expect(findSchemaResultsContainer().props('schemaDiagnostics')).toEqual(queuedResult);
+      });
+    });
+
+    it('takes a result without a job ID, which an earlier worker wrote', async () => {
+      mockAxios.onGet(schemaCheckResultsUrl).reply(200, noSchemaIssuesResults);
+
+      await clickRunDiagnosticsButton();
+      await waitForPromises();
+
+      expect(findSkeletonLoader().exists()).toBe(false);
+      expect(mockAxios.history.get.filter((req) => req.url === schemaCheckResultsUrl)).toHaveLength(
+        2,
+      );
+    });
+  });
+
   describe('error handling', () => {
     it('displays error alert when initial API request fails', async () => {
       mockAxios.onGet(schemaCheckResultsUrl).reply(500, {

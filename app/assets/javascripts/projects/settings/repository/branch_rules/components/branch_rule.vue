@@ -16,18 +16,6 @@ import PolicyBadge from './policy_badge.vue';
 
 export default {
   name: 'BranchRule',
-  i18n: {
-    defaultLabel: s__('BranchRules|default'),
-    detailsButtonLabel: s__('BranchRules|View details'),
-    allowForcePush: s__('BranchRules|Allowed to force push'),
-    codeOwnerApprovalRequired: s__('BranchRules|Requires CODEOWNERS approval'),
-    statusChecks: s__('BranchRules|%{total} status %{subject}'),
-    approvalRules: s__('BranchRules|%{total} approval %{subject}'),
-    matchingBranches: s__('BranchRules|%{total} matching %{subject}'),
-    pushAccessLevels: s__('BranchRules|Allowed to push and merge'),
-    mergeAccessLevels: s__('BranchRules|Allowed to merge'),
-    squashSetting: s__('BranchRules|Squash commits: %{setting}'),
-  },
   components: {
     GlBadge,
     GlButton,
@@ -137,25 +125,25 @@ export default {
       return `${this.branchRulesPath}?branch=${encodeURIComponent(this.name)}`;
     },
     statusChecksText() {
-      return sprintf(this.$options.i18n.statusChecks, {
+      return sprintf(s__('BranchRules|%{total} status %{subject}'), {
         total: this.statusChecksTotal,
         subject: n__('check', 'checks', this.statusChecksTotal),
       });
     },
     approvalRulesText() {
-      return sprintf(this.$options.i18n.approvalRules, {
+      return sprintf(s__('BranchRules|%{total} approval %{subject}'), {
         total: this.approvalRulesTotal,
         subject: n__('rule', 'rules', this.approvalRulesTotal),
       });
     },
     matchingBranchesText() {
-      return sprintf(this.$options.i18n.matchingBranches, {
+      return sprintf(s__('BranchRules|%{total} matching %{subject}'), {
         total: this.matchingBranchesCount,
         subject: n__('branch', 'branches', this.matchingBranchesCount),
       });
     },
     squashSettingText() {
-      return sprintf(this.$options.i18n.squashSetting, {
+      return sprintf(s__('BranchRules|Squash commits: %{setting}'), {
         setting: this.squashOption?.option,
       });
     },
@@ -168,10 +156,13 @@ export default {
       return this.getAccessLevels(pushAccessLevels);
     },
     pushAccessLevelsText() {
-      return this.getAccessLevelsText(this.$options.i18n.pushAccessLevels, this.pushAccessLevels);
+      return this.getAccessLevelsText(
+        s__('BranchRules|Allowed to push and merge'),
+        this.pushAccessLevels,
+      );
     },
     mergeAccessLevelsText() {
-      return this.getAccessLevelsText(this.$options.i18n.mergeAccessLevels, this.mergeAccessLevels);
+      return this.getAccessLevelsText(s__('BranchRules|Allowed to merge'), this.mergeAccessLevels);
     },
     approvalDetails() {
       const approvalDetails = [];
@@ -179,10 +170,10 @@ export default {
         approvalDetails.push(this.matchingBranchesText);
       }
       if (this.branchProtection?.allowForcePush) {
-        approvalDetails.push(this.$options.i18n.allowForcePush);
+        approvalDetails.push(s__('BranchRules|Allowed to force push'));
       }
       if (this.showCodeOwners && this.branchProtection?.codeOwnerApprovalRequired) {
-        approvalDetails.push(this.$options.i18n.codeOwnerApprovalRequired);
+        approvalDetails.push(s__('BranchRules|Requires CODEOWNERS approval'));
       }
       if (this.showStatusChecks && this.statusChecksTotal) {
         approvalDetails.push(this.statusChecksText);
@@ -242,7 +233,7 @@ export default {
       <div class="gl-flex gl-flex-wrap gl-gap-2 @sm/panel:gl-flex-nowrap">
         <strong class="gl-w-full gl-font-monospace">{{ name }}</strong>
 
-        <gl-badge v-if="isDefault" variant="info">{{ $options.i18n.defaultLabel }}</gl-badge>
+        <gl-badge v-if="isDefault" variant="info">{{ s__('BranchRules|default') }}</gl-badge>
 
         <protected-badge v-if="isProtected" />
 
@@ -265,7 +256,7 @@ export default {
           :href="detailsPath"
           :disabled="isGroupLevel"
         >
-          {{ $options.i18n.detailsButtonLabel }}</gl-button
+          {{ s__('BranchRules|View details') }}</gl-button
         >
       </div>
     </div>

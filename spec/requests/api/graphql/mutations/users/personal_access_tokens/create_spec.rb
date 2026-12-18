@@ -107,6 +107,26 @@ RSpec.describe 'Create personal access token with granular scopes', feature_cate
     end
   end
 
+  context 'when comparing a group ID that does not exist with a private group the user cannot read' do
+    let_it_be(:private_group) { create(:group, :private) }
+
+    def errors_for(group_global_id)
+      scopes = [{ 'access' => 'SELECTED_MEMBERSHIPS', 'permissions' => ['read_job'],
+                  'resource_ids' => [group_global_id] }]
+      post_graphql_mutation(graphql_mutation(:personalAccessTokenCreate, input.merge('granularScopes' => scopes)),
+        current_user:, token:)
+
+      graphql_errors
+    end
+
+    it 'responds the same to both, so the response does not reveal which IDs exist', :aggregate_failures do
+      missing = errors_for(Gitlab::GlobalId.build(model_name: 'Group', id: non_existing_record_id).to_s)
+
+      expect(missing).to contain_exactly(a_hash_including('message' => start_with('The resource that you are')))
+      expect(errors_for(private_group.to_global_id.to_s)).to eq(missing)
+    end
+  end
+
   context 'when resource_ids are omitted for selected memberships' do
     let(:granular_scope_input) { [{ 'access' => 'SELECTED_MEMBERSHIPS', 'permissions' => ['read_job'] }] }
 

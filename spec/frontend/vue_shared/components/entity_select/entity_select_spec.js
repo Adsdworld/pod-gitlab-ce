@@ -88,12 +88,16 @@ describe('EntitySelect', () => {
   });
 
   describe('on mount', () => {
-    it('calls the fetch function when the listbox is opened', async () => {
-      createComponent();
-      openListbox();
-      await nextTick();
+    describe('when the listbox is opened', () => {
+      beforeEach(async () => {
+        createComponent();
+        openListbox();
+        await nextTick();
+      });
 
-      expect(fetchItemsMock).toHaveBeenCalledTimes(1);
+      it('calls the fetch function', () => {
+        expect(fetchItemsMock).toHaveBeenCalledTimes(1);
+      });
     });
 
     it("fetches the initially selected value's name", async () => {
@@ -161,6 +165,12 @@ describe('EntitySelect', () => {
     createComponent();
 
     expect(wrapper.findComponent(GlFormGroup).attributes('description')).toBe(description);
+  });
+
+  it.each([false, true])('passes labelSrOnly=%s to GlFormGroup', (labelSrOnly) => {
+    createComponent({ props: { labelSrOnly }, stubs: { GlFormGroup } });
+
+    expect(wrapper.findComponent(GlFormGroup).props('labelSrOnly')).toBe(labelSrOnly);
   });
 
   describe('selection', () => {
@@ -236,7 +246,7 @@ describe('EntitySelect', () => {
   });
 
   describe('search', () => {
-    it('sets `searching` to `true` when first opening the dropdown', async () => {
+    it('sets `searching` to `true` on the first opening of the dropdown', async () => {
       createComponent();
 
       expect(findListbox().props('searching')).toBe(false);
@@ -292,7 +302,7 @@ describe('EntitySelect', () => {
         expect(findListbox().props('searchable')).toBe(false);
       });
 
-      it('shows loading icon when first opening the dropdown', async () => {
+      it('shows loading icon on the first opening of the dropdown', async () => {
         openListbox();
         await nextTick();
 
@@ -324,27 +334,29 @@ describe('EntitySelect', () => {
       return nextTick();
     });
 
-    it('fetches the next page when bottom is reached', () => {
+    it('fetches the next page after the bottom is reached', () => {
       expect(fetchItemsMock).toHaveBeenCalledTimes(2);
       expect(fetchItemsMock).toHaveBeenLastCalledWith('', 2);
     });
 
-    it('fetches the first page when the search query changes', async () => {
-      search(searchString);
-      await nextTick();
+    describe('when the search query changes', () => {
+      beforeEach(async () => {
+        search(searchString);
+        await nextTick();
+      });
 
-      expect(fetchItemsMock).toHaveBeenCalledTimes(3);
-      expect(fetchItemsMock).toHaveBeenLastCalledWith(searchString, 1);
-    });
+      it('fetches the first page', () => {
+        expect(fetchItemsMock).toHaveBeenCalledTimes(3);
+        expect(fetchItemsMock).toHaveBeenLastCalledWith(searchString, 1);
+      });
 
-    it('retains the search query when infinite scrolling', async () => {
-      search(searchString);
-      await nextTick();
-      findListbox().vm.$emit('bottom-reached');
-      await nextTick();
+      it('retains the search query after the bottom is reached again', async () => {
+        findListbox().vm.$emit('bottom-reached');
+        await nextTick();
 
-      expect(fetchItemsMock).toHaveBeenCalledTimes(4);
-      expect(fetchItemsMock).toHaveBeenLastCalledWith(searchString, 2);
+        expect(fetchItemsMock).toHaveBeenCalledTimes(4);
+        expect(fetchItemsMock).toHaveBeenLastCalledWith(searchString, 2);
+      });
     });
 
     it('pauses infinite scroll after fetching the last page', async () => {
@@ -356,16 +368,20 @@ describe('EntitySelect', () => {
       expect(findListbox().props('infiniteScroll')).toBe(false);
     });
 
-    it('resumes infinite scroll when search query changes', async () => {
-      findListbox().vm.$emit('bottom-reached');
-      await waitForPromises();
+    describe('when the last page is fetched', () => {
+      beforeEach(async () => {
+        findListbox().vm.$emit('bottom-reached');
+        await waitForPromises();
+      });
 
-      expect(findListbox().props('infiniteScroll')).toBe(false);
+      it('resumes infinite scroll after the search query changes', async () => {
+        expect(findListbox().props('infiniteScroll')).toBe(false);
 
-      search(searchString);
-      await waitForPromises();
+        search(searchString);
+        await waitForPromises();
 
-      expect(findListbox().props('infiniteScroll')).toBe(true);
+        expect(findListbox().props('infiniteScroll')).toBe(true);
+      });
     });
   });
 });

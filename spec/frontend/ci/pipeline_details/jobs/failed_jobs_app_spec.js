@@ -46,10 +46,12 @@ describe('Failed Jobs App', () => {
   });
 
   describe('loading spinner', () => {
-    it('displays loading spinner when fetching failed jobs', () => {
-      createComponent(resolverSpy);
+    describe('when fetching failed jobs', () => {
+      it('displays loading spinner', () => {
+        createComponent(resolverSpy);
 
-      expect(findLoadingSpinner().exists()).toBe(true);
+        expect(findLoadingSpinner().exists()).toBe(true);
+      });
     });
 
     it('hides loading spinner after the failed jobs have been fetched', async () => {

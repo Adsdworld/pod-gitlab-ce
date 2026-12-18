@@ -8,8 +8,10 @@ import waitForPromises from 'helpers/wait_for_promises';
 import { createMockDirective, getBinding } from 'helpers/vue_mock_directive';
 import { useLocalStorageSpy } from 'helpers/local_storage_helper';
 import setWindowLocation from 'helpers/set_window_location_helper';
+import { createAlert, VARIANT_INFO } from '~/alert';
 import { NAMESPACE_GROUP, NAMESPACE_PROJECT } from '~/issues/constants';
 import * as urlUtility from '~/lib/utils/url_utility';
+import * as commonUtils from '~/lib/utils/common_utils';
 import { smoothScrollTop } from '~/lib/utils/scroll_utils';
 import ListPage from '~/packages_and_registries/package_registry/pages/list.vue';
 import PackageTitle from '~/packages_and_registries/package_registry/components/list/package_title.vue';
@@ -20,7 +22,9 @@ import PackageErrorsCount from '~/packages_and_registries/package_registry/compo
 import {
   GRAPHQL_PAGE_SIZE,
   EMPTY_LIST_HELP_URL,
+  DELETE_PACKAGE_SUCCESS_MESSAGE,
 } from '~/packages_and_registries/package_registry/constants';
+import { SHOW_DELETE_SUCCESS_ALERT } from '~/packages_and_registries/shared/constants';
 import PersistedPagination from '~/packages_and_registries/shared/components/persisted_pagination.vue';
 import PageSizeSelector from '~/vue_shared/components/page_size_selector.vue';
 import getPackagesQuery from '~/packages_and_registries/package_registry/graphql/queries/get_packages.query.graphql';
@@ -226,6 +230,34 @@ describe('PackagesListApp', () => {
     await waitForFirstRequest();
 
     expect(findPackageTitle().props('count')).toBe(2);
+  });
+
+  describe('delete success alert', () => {
+    beforeEach(() => {
+      jest.spyOn(commonUtils, 'historyReplaceState').mockImplementation(() => {});
+    });
+
+    it('shows an alert and cleans the url when the param is present', () => {
+      setWindowLocation(`?${SHOW_DELETE_SUCCESS_ALERT}=true`);
+
+      mountComponent();
+
+      expect(createAlert).toHaveBeenCalledWith({
+        message: DELETE_PACKAGE_SUCCESS_MESSAGE,
+        variant: VARIANT_INFO,
+      });
+      expect(commonUtils.historyReplaceState).toHaveBeenCalledWith(
+        expect.not.stringContaining(SHOW_DELETE_SUCCESS_ALERT),
+      );
+    });
+
+    it('does not show an alert when the param is absent', () => {
+      setWindowLocation('?name=test');
+
+      mountComponent();
+
+      expect(createAlert).not.toHaveBeenCalled();
+    });
   });
 
   describe('link to settings', () => {
@@ -524,7 +556,7 @@ describe('PackagesListApp', () => {
     });
 
     it('includes the right content on the default tab', () => {
-      expect(findEmptyState().text()).toContain(ListPage.i18n.emptyPageTitle);
+      expect(findEmptyState().text()).toContain('There are no packages yet');
     });
 
     it('does not request for group package settings', () => {
@@ -553,8 +585,10 @@ describe('PackagesListApp', () => {
     });
 
     it('should show specific empty message', () => {
-      expect(findEmptyState().text()).toContain(ListPage.i18n.noResultsTitle);
-      expect(findEmptyState().text()).toContain(ListPage.i18n.widenFilters);
+      expect(findEmptyState().text()).toContain('Sorry, your filter produced no results');
+      expect(findEmptyState().text()).toContain(
+        'To widen your search, change or remove the filters above.',
+      );
     });
   });
 

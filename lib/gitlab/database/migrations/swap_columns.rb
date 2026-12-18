@@ -16,14 +16,11 @@ module Gitlab
           :transaction_open?,
           to: :@migration_context
 
-        def initialize(
-          migration_context:, table:, column1:, column2:,
-          skip_check_constraint_verification: [], swap_check_constraint_names: true)
+        def initialize(migration_context:, table:, column1:, column2:, skip_check_constraint_verification: [])
           @migration_context = migration_context
           @table = table
           @column_name1 = column1
           @column_name2 = column2
-          @swap_check_constraint_names = swap_check_constraint_names
           @check_constraints = CheckConstraints.new(
             migration_context: migration_context,
             table: table,
@@ -46,7 +43,7 @@ module Gitlab
 
           recreate_dependent_triggers(trigger_definitions)
           restore_firing_modes(firing_modes)
-          @check_constraints.apply_renames(check_constraint_renames) if @swap_check_constraint_names
+          @check_constraints.apply_renames(check_constraint_renames)
         end
 
         private

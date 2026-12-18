@@ -8,9 +8,12 @@ module Mcp
         include Mcp::Tools::Concerns::CursorPagination
 
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'currentUser',
           graphql_operation: load_graphql('todos/list_todos.query.graphql')
         }
+
+        def governed_containers
+          [project, group]
+        end
 
         def build_variables
           {
@@ -28,15 +31,19 @@ module Mcp
 
         # The todos connection filters by numeric ID only, so resolve a full path here.
         def project_ids
-          return if params[:project_id].blank?
-
-          [find_project!(params[:project_id]).id.to_s]
+          [project.id.to_s] if project
         end
 
         def group_ids
-          return if params[:group_id].blank?
+          [group.id.to_s] if group
+        end
 
-          [find_group!(params[:group_id]).id.to_s]
+        def project
+          @project ||= find_project!(params[:project_id]) if params[:project_id].present?
+        end
+
+        def group
+          @group ||= find_group!(params[:group_id]) if params[:group_id].present?
         end
 
         def process_result(result)

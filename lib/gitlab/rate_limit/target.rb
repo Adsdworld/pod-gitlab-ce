@@ -20,7 +20,7 @@ module Gitlab
       def root_id
         case type
         when :route then ::Route.root_namespace_id_by_path(identifier)
-        when :project then ::Project.root_namespace_ids_by_project_ids([identifier]).each_value.first
+        when :project then ::Namespaces::ProjectLookup.root_namespace_ids_by_project_ids([identifier]).each_value.first
         when :group then ::Namespace.root_ids_for([identifier]).first
         end
       end

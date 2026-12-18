@@ -21,6 +21,9 @@ title: Developer Flow
 - Available on the Free tier on GitLab.com with GitLab Credits in GitLab 18.10.
 - Mention triggers [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/228817) in GitLab 18.11.
 - Work item status change triggers, and workplan support when you assign the flow, [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/633027) in GitLab 19.6.
+- Work item labels and milestone on the merge request [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/636766) in GitLab 19.7.
+- Merge request that closes the work item [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/642283) in GitLab 19.7.
+- Workplan support when you mention the flow on a work item [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/638204) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -40,7 +43,7 @@ For more information, see [choose a flow for coding tasks](../../duo_agent_platf
 ## Prerequisites
 
 - Meet the [prerequisites for the GitLab Duo Agent Platform](../../duo_agent_platform/_index.md#prerequisites).
-- Turn on **Allow foundational flows** and **Developer** [for the top-level group](../../duo_agent_platform/flows/foundational_flows/_index.md#turn-foundational-flows-on-or-off).
+- Turn on {{< ui text="DuoAgentPlatform|Flow execution" >}} and select {{< ui text="FoundationalFlow|Developer" >}} under {{< ui text="DuoAgentPlatform|Foundational flows" >}} [for the top-level group](../../duo_agent_platform/flows/foundational_flows/_index.md#turn-foundational-flows-on-or-off).
 - Have the Developer, Maintainer, or Owner role for the project.
 - [Configure push rules to allow a service account](../../duo_agent_platform/troubleshooting.md#configure-push-rules-to-allow-a-service-account).
 - [Configure your own runners](../../duo_agent_platform/flows/execution/_index.md#configure-runners-to-execute-flows) or turn on [GitLab hosted runners](../../../ci/runners/hosted_runners/_index.md) for your project.
@@ -89,15 +92,19 @@ Depending on the issue or merge request content and the amount of context you pr
 
 For example:
 
-```plaintext
-@duo-developer-<namespace> research approaches for implementing pagination
-on the /users endpoint, then create a draft MR with the most
-promising approach.
-```
+> `@duo-developer-<namespace>` research approaches for implementing pagination
+> on the `/users` endpoint, then create a draft MR with the most
+> promising approach.
 
 The Developer Flow responds with a link to its session.
 
 Alternatively, to monitor progress, in the left sidebar, select **AI** > **Sessions**.
+
+When you mention the flow on a work item that has a workplan,
+the flow gets the workplan.
+If you ask the flow to implement the work item, it follows the workplan.
+For any other request, it uses the workplan only as context.
+Mentions on merge requests do not include a workplan.
 
 ### Generate a merge request from an issue
 
@@ -118,6 +125,17 @@ To create a merge request from an issue:
 When you assign the flow to an issue that has a [workplan](../../work_items/workplan.md),
 the flow follows the workplan. If the description and the workplan disagree,
 the flow follows the workplan.
+
+The merge request gets the labels and the milestone of the issue.
+The flow sets the milestone only when the project of the merge request, or one of its groups,
+has an active milestone.
+
+When you assign the flow, the merge request
+[closes the issue when it merges](../issues/managing_issues.md#closing-issues-automatically).
+The flow adds a `Closes` line to the merge request description.
+If the line is missing, GitLab still links the merge request as closing the issue.
+If the description has the `Closes` line and someone removes it later, the merge request no longer closes the issue.
+When you select **Implement**, the merge request does not close the issue.
 
 ### Start the flow when a work item status changes
 
@@ -141,7 +159,10 @@ To start the flow:
 1. To monitor progress, in the left sidebar, select **AI** > **Sessions**.
 1. When the session completes, review the merge request from the link in
    the **Activity** section of the work item. The flow assigns the merge request
-   to the user who changed the status.
+   to the user who changed the status. The merge request gets the labels and the
+   milestone of the work item. The flow sets the milestone only when the project of
+   the merge request, or one of its groups, has an active milestone.
+   The merge request [closes the work item when it merges](../issues/managing_issues.md#closing-issues-automatically).
 
 ### Use the flow in Agentic Chat
 
@@ -202,6 +223,8 @@ To use the flow, run the GitLab Duo CLI in one of these modes:
 - Introduced in GitLab 19.5 [with a feature flag](../../../administration/feature_flags/_index.md) named `dap_tool_image_input`. Disabled by default.
 - [Enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/work_items/2806) in GitLab 19.6.
 - Support for self-hosted models [added](https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/work_items/3335) in GitLab 19.6.
+- Support for attachments outside the current project [added](https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/work_items/3281) in GitLab 19.6.
+  - [Added](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.2.0) in GitLab Duo CLI 10.2.0.
 
 {{< /history >}}
 
@@ -225,7 +248,7 @@ or in a flow started from a discussion or an issue.
 The flow can read:
 
 - Image files in the repository.
-- Images attached to an issue, merge request, or comment in the same project.
+- Images attached to an issue, merge request, epic, or comment.
 
 You cannot upload an image directly in your prompt.
 Instead, name an image that already exists:
@@ -233,6 +256,9 @@ Instead, name an image that already exists:
 - For a file in the repository, give the file path. For example, `docs/architecture.png`.
 - For an attachment, give the upload reference as it appears in the Markdown.
   For example, `/uploads/<secret>/screenshot.png`.
+- For an attachment outside the current project, such as on an epic, give its full URL.
+  For example, `https://gitlab.example.com/-/group/<id>/uploads/<secret>/screenshot.png`.
+  This requires GitLab Duo CLI or GitLab Language Server 10.2.0 or later.
 
 When the flow works on an issue, it can also read the images attached to that issue.
 
@@ -265,11 +291,11 @@ The same practices that help a human collaborator apply here:
 When you mention Duo Developer in a discussion, tell it exactly
 what you want it to do. For example:
 
-- "Create a draft merge request that implements pagination for the `/api/users` endpoint."
-- "Address the review feedback on this merge request."
-- "Split the logging changes into a separate merge request."
-- "Research approaches for migrating this service to gRPC and post your findings here."
-- "There are merge conflicts on this merge request. Please resolve them."
+- > Create a draft merge request that implements pagination for the `/api/users` endpoint.
+- > Address the review feedback on this merge request.
+- > Split the logging changes into a separate merge request.
+- > Research approaches for migrating this service to gRPC and post your findings here.
+- > There are merge conflicts on this merge request. Please resolve them.
 
 Without explicit instructions, the flow chooses its own approach,
 which might not match your expectations.
@@ -314,38 +340,30 @@ Add query parameters for per page size limit (default 5, max 20).
 After reviewing a merge request, you can mention the Developer Flow
 to address your feedback. For example, in a review comment on a specific line:
 
-```plaintext
-@duo-developer-<namespace> move this validation logic into the `BaseService` class
-in `app/services/base_service.rb` instead of duplicating it here.
-```
+> `@duo-developer-<namespace>` move this validation logic into the `BaseService` class
+> in `app/services/base_service.rb` instead of duplicating it here.
 
 You can also submit a full review and then mention the Developer Flow
 to address all open threads:
 
-```plaintext
-@duo-developer-<namespace> please address the review feedback on this MR.
-```
+> `@duo-developer-<namespace>` please address the review feedback on this MR.
 
 ### Split a merge request
 
 If a merge request has grown too large, you can ask the Developer Flow
 to extract part of it into a separate merge request:
 
-```plaintext
-@duo-developer-<namespace> the logging changes in this MR are out of scope.
-Split them into a separate MR.
-```
+> `@duo-developer-<namespace>` the logging changes in this MR are out of scope.
+> Split them into a separate MR.
 
 ### Research an implementation approach
 
 You can ask the Developer Flow to investigate a problem and report back
 before making any changes:
 
-```plaintext
-@duo-developer-<namespace> research whether the `PUT /api/users` endpoint also needs
-rate limiting like we added to the `POST /api/users` endpoint.
-Post your findings here.
-```
+> `@duo-developer-<namespace>` research whether the `PUT /api/users` endpoint also needs
+> rate limiting like we added to the `POST /api/users` endpoint.
+> Post your findings here.
 
 ### Use images as context
 
@@ -355,21 +373,15 @@ Name the image in your prompt.
 
 You can ask the Developer Flow to fix a UI bug shown in a screenshot attached to an issue:
 
-```plaintext
-Look at the screenshot attached to issue 1234 and fix the alignment bug it shows.
-```
+> Look at the screenshot attached to issue 1234 and fix the alignment bug it shows.
 
 You can ask the Developer Flow to explain an architecture diagram:
 
-```plaintext
-Read docs/architecture.png, explain the data flow, and identify any single points of failure.
-```
+> Read `docs/architecture.png`, explain the data flow, and identify any single points of failure.
 
 You can ask the Developer Flow to turn a whiteboard photo into a design document:
 
-```plaintext
-Read whiteboard.jpg and turn it into a design document in docs/design.md.
-```
+> Read `whiteboard.jpg` and turn it into a design document in `docs/design.md`.
 
 ### Use the Developer Flow in Agentic Chat
 
@@ -377,8 +389,8 @@ You can use the Developer Flow in an Agentic Chat conversation to
 complete different tasks:
 
 - To accomplish a coding goal, you can enter the following:
-  - `Use the developer flow to resolve this code review feedback.`
-  - `Use the developer flow to update this dependency.`
+  - > Use the developer flow to resolve this code review feedback.
+  - > Use the developer flow to update this dependency.
 - To resolve an issue by opening a merge request, you can enter the following:
-  - `Resolve this issue.`
-  - `Open a merge request to resolve this issue.`
+  - > Resolve this issue.
+  - > Open a merge request to resolve this issue.

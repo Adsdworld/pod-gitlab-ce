@@ -6,7 +6,7 @@ RSpec.describe PasswordsController, feature_category: :system_access do
   include DeviseHelpers
 
   before do
-    set_devise_mapping(context: @request)
+    set_devise_mapping(context: request)
   end
 
   describe '#check_password_authentication_available' do

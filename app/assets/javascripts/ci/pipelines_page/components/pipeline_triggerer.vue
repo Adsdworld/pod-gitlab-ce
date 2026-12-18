@@ -21,10 +21,10 @@ export default {
       return this.pipeline.user;
     },
     userPath() {
-      return this.user?.path || this.user?.webPath;
+      return this.user?.webPath;
     },
     avatarUrl() {
-      return this.user?.avatar_url || this.user?.avatarUrl;
+      return this.user?.avatarUrl;
     },
   },
 };

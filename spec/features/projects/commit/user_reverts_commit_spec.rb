@@ -23,7 +23,7 @@ RSpec.describe 'User reverts a commit', :js, feature_category: :source_code_mana
       open_modal
 
       page.within(modal_selector) do
-        expect(page).to have_content('Revert this commit')
+        expect(page).to have_text('Revert this commit')
       end
     end
   end
@@ -37,19 +37,19 @@ RSpec.describe 'User reverts a commit', :js, feature_category: :source_code_mana
       it 'reverts a commit' do
         revert_commit
 
-        expect(page).to have_content('The commit has been successfully reverted.')
+        expect(page).to have_text('The commit has been successfully reverted.')
       end
 
       it 'does not revert a previously reverted commit' do
         revert_commit
-        expect(page).to have_content('The commit has been successfully reverted.')
+        expect(page).to have_text('The commit has been successfully reverted.')
 
         # Visit the comment again once it was reverted.
         visit project_commit_path(project, sample_commit.id)
 
         revert_commit
 
-        expect(page).to have_content('Commit revert failed:')
+        expect(page).to have_text('Commit revert failed:')
       end
     end
 
@@ -57,8 +57,8 @@ RSpec.describe 'User reverts a commit', :js, feature_category: :source_code_mana
       it 'reverts a commit' do
         revert_commit(create_merge_request: true)
 
-        expect(page).to have_content('The commit has been successfully reverted. You can now submit a merge request to get this change into the original branch.')
-        expect(page).to have_content("From revert-#{Commit.truncate_sha(sample_commit.id)} into master")
+        expect(page).to have_text('The commit has been successfully reverted. You can now submit a merge request to get this change into the original branch.')
+        expect(page).to have_text("From revert-#{Commit.truncate_sha(sample_commit.id)} into master")
       end
     end
 
@@ -68,7 +68,7 @@ RSpec.describe 'User reverts a commit', :js, feature_category: :source_code_mana
       it 'does not show the revert button' do
         open_dropdown
 
-        expect(page).not_to have_button('Revert')
+        expect(page).to have_no_button('Revert')
       end
     end
   end

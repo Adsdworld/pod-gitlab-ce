@@ -6,6 +6,8 @@ module MembershipActions
 
   included do
     before_action :authenticate_user!, only: :request_access
+    # Before already_a_member!, which isn't an authorization check: a repeated request still counts.
+    before_action :check_request_access_rate_limit!, only: :request_access
     before_action :already_a_member!, only: :request_access
   end
 
@@ -196,6 +198,37 @@ module MembershipActions
   end
 
   private
+
+  def check_member_add_update_rate_limit!
+    check_member_rate_limit!(:member_add_update)
+  end
+
+  def check_member_notification_email_rate_limit!
+    check_member_rate_limit!(:member_notification_email)
+  end
+
+  # @note A separate name from check_member_notification_email_rate_limit!, which the controllers register
+  #   for resend_invite: registering one callback twice keeps only the last registration.
+  def check_request_access_rate_limit!
+    check_member_rate_limit!(:member_notification_email)
+  end
+
+  # @note members_delete is already enforced in the REST API, so the flag gates it here.
+  def check_member_delete_rate_limit!
+    return unless Feature.enabled?(:member_mutation_rate_limit, current_user)
+
+    check_member_rate_limit!(:members_delete)
+  end
+
+  # @note Shares the limits with the REST API so the same action has one limit. Controllers register
+  #   these checks after their authorization checks, which reject anonymous requests first.
+  def check_member_rate_limit!(key)
+    check_rate_limit!(
+      key,
+      scope: ::Gitlab::ApplicationRateLimiter.parent_scope(source).merge(user: current_user),
+      redirect_back: !request.xhr?
+    )
+  end
 
   def update_success_response(result)
     member = result[:members].first

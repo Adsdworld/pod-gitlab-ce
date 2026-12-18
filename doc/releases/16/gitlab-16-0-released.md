@@ -314,7 +314,7 @@ Until now, these features were only available at the group-level VSA only.
 
 - Tier: Free, Premium, Ultimate
 - Offering: GitLab.com, GitLab Self-Managed
-- Links: [Documentation](../../administration/settings/rate_limit_on_projects_api.md) | [Related issue](https://gitlab.com/gitlab-org/gitlab/-/issues/388435)
+- Links: [Documentation](../../rate_limits/api/projects.md) | [Related issue](https://gitlab.com/gitlab-org/gitlab/-/issues/388435)
 
 {{< /details >}}
 
@@ -332,7 +332,7 @@ Users of self-managed GitLab instances have the same rate limitation by default,
 
 - Tier: Free, Premium, Ultimate
 - Offering: GitLab Self-Managed
-- Links: [Documentation](https://docs.gitlab.com/omnibus/settings/database.html#configuring-multiple-database-connections) | [Related epic](https://gitlab.com/groups/gitlab-org/-/epics/9627)
+- Links: [Documentation](https://docs.gitlab.com/omnibus/settings/database/#configuring-multiple-database-connections) | [Related epic](https://gitlab.com/groups/gitlab-org/-/epics/9627)
 
 {{< /details >}}
 
@@ -395,14 +395,14 @@ We believe that this change will contribute to a safer deletion process and will
 These changes include a change to container names that was best done during a major release of GitLab. To see details of updated features, see the
 [releases notes for cert-manager 1.11](https://cert-manager.io/docs/releases/release-notes/release-notes-1.11/).
 - PostgreSQL 12 is no longer supported. The minimum required version is PostgreSQL 13, and support for PostgreSQL 14 is added.
-New chart installs of GitLab include PostgreSQL 14 by default, and upgrades must follow the steps for
-[upgrading the bundled PostgreSQL version](https://docs.gitlab.com/charts/installation/database_upgrade/).
+New chart installs of GitLab include PostgreSQL 14 by default, and upgrades must follow the
+[steps for upgrading the bundled PostgreSQL version (archived)](https://archives.docs.gitlab.com/16.0/charts/installation/database_upgrade/).
 - Updates to GitLab 16.0 include an update to the Redis subchart to version 16.13.2, including Redis 6.2.7.
 - We have removed the bundled Grafana chart. If you use the bundled Grafana, you must switch to the [newer chart version from Grafana Labs](https://artifacthub.io/packages/helm/grafana/grafana) or a Grafana Operator from a trusted provider.
 - GitLab 16.0 includes
-[registry services details for webservice and Sidekiq](https://docs.gitlab.com/charts/charts/globals.html#configure-registry-settings)
+[registry services details for webservice and Sidekiq](https://docs.gitlab.com/charts/charts/globals/#configure-registry-settings)
 in the `global.registry.*` configuration for simplification because the values are present in both. You can keep the old behavior with an override.
-- The [minimum supported Helm version](https://docs.gitlab.com/charts/installation/tools.html#helm) is 3.5.2.
+- The [minimum supported Helm version](https://docs.gitlab.com/charts/installation/tools/#helm) is 3.5.2.
 - The GitLab Runner default version is now Ubuntu 22.04.
 
 ### Omnibus improvements
@@ -418,7 +418,7 @@ in the `global.registry.*` configuration for simplification because the values a
 {{< /details >}}
 
 - PostgreSQL 12 is no longer supported. The minimum required version is PostgreSQL 13. Users of the packaged PostgreSQL 12 must
-[perform a database upgrade](https://docs.gitlab.com/omnibus/settings/database.html#upgrade-packaged-postgresql-server) before installing GitLab
+[perform a database upgrade](https://docs.gitlab.com/omnibus/settings/database/#upgrade-packaged-postgresql-server) before installing GitLab
 16.0.
 - The new base OS for the Omnibus GitLab docker images is Ubuntu 22.04.
 - GitLab 16.0 disables older telemetry endpoints for Consul, which were deprecated in Consul 1.9. This allows us to
@@ -870,7 +870,7 @@ GitLab SAST includes [many security analyzers](../../user/application_security/s
   - Update OWASP mappings to show that they’re based on the 2017 OWASP Top Ten. Thanks to [`@artem-fedorov`](https://gitlab.com/artem-fedorov) for this [community contribution](https://gitlab.com/gitlab-org/security-products/analyzers/semgrep/-/merge_requests/196).
   - Handle additional cases in the `PyYAML.load` rule. Thanks to [`@stevep-arm`](https://gitlab.com/stevep-arm) for this [community contribution](https://gitlab.com/gitlab-org/security-products/analyzers/semgrep/-/merge_requests/237).
   - Significantly improve the descriptions and guidance for C rules based on revisions from the GitLab Vulnerability Research team.
-  - Add support for [scanning Scala code](https://docs.gitlab.com/#faster-easier-scala-scanning-in-sast).
+  - Add support for [scanning Scala code](#faster-easier-scala-scanning-in-sast).
 - The Flawfinder-based analyzer now supports [passing the `--neverignore` flag](../../user/application_security/sast/_index.md#security-scanner-configuration) to disregard “ignore” directives in comments. See the [CHANGELOG](https://gitlab.com/gitlab-org/security-products/analyzers/flawfinder/-/blob/master/CHANGELOG.md#v401) for further details.
 - The KICS-based analyzer is updated to KICS version 1.7.0. See the [CHANGELOG](https://gitlab.com/gitlab-org/security-products/analyzers/kics/-/blob/main/CHANGELOG.md#v401) for further details.
 - The MobSF-based analyzer now supports multiple modules and projects, which resolves several bug reports. See the [CHANGELOG](https://gitlab.com/gitlab-org/security-products/analyzers/kics/-/blob/main/CHANGELOG.md#v401) for further details.

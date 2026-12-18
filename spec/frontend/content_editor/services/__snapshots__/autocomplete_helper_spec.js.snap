@@ -27,14 +27,16 @@ exports[`AutocompleteHelper filters items based on command "/assign_reviewer" fo
   "all",
   "errol",
   "evelynn_olson",
+  "lakeesha.batz",
+  "laurene_blick",
+  "myrtis",
+  "patty",
   "Commit451",
   "flightjs",
   "gitlab-instance-ade037f9",
   "gitlab-org",
   "gnuwget",
   "h5bp",
-  "jashkenas",
-  "twitter",
 ]
 `;
 

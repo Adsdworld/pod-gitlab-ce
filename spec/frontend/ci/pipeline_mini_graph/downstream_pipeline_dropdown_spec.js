@@ -89,13 +89,17 @@ describe('Downstream Pipeline Dropdown', () => {
       expect(findJobsList().exists()).toBe(false);
     });
 
-    it('hides loading state and shows jobs when data is loaded', async () => {
-      await createComponent({ mockResponse: true });
-      await clickStageDropdown();
-      await waitForPromises();
+    describe('when data is loaded', () => {
+      beforeEach(async () => {
+        await createComponent({ mockResponse: true });
+        await clickStageDropdown();
+        await waitForPromises();
+      });
 
-      expect(findLoadingIcon().exists()).toBe(false);
-      expect(findJobsList().exists()).toBe(true);
+      it('hides the loading icon and shows the jobs list', () => {
+        expect(findLoadingIcon().exists()).toBe(false);
+        expect(findJobsList().exists()).toBe(true);
+      });
     });
   });
 
@@ -112,25 +116,33 @@ describe('Downstream Pipeline Dropdown', () => {
       });
     });
 
-    it('does not fire query when dropdown is closed', async () => {
-      await createComponent();
-      await waitForPromises();
+    describe('when the dropdown is closed', () => {
+      beforeEach(async () => {
+        await createComponent();
+        await waitForPromises();
+      });
 
-      expect(downstreamPipelineJobsResponse).not.toHaveBeenCalled();
+      it('does not fire the query', () => {
+        expect(downstreamPipelineJobsResponse).not.toHaveBeenCalled();
+      });
     });
 
-    it('does not fire query when project path is not available', async () => {
-      await createComponent({
-        props: {
-          pipeline: {
-            ...singlePipeline,
-            project: { ...singlePipeline.project, path: '' },
+    describe('when the project path is not available', () => {
+      beforeEach(async () => {
+        await createComponent({
+          props: {
+            pipeline: {
+              ...singlePipeline,
+              project: { ...singlePipeline.project, path: '' },
+            },
           },
-        },
+        });
+        await waitForPromises();
       });
-      await waitForPromises();
 
-      expect(downstreamPipelineJobsResponse).not.toHaveBeenCalled();
+      it('does not fire the query', () => {
+        expect(downstreamPipelineJobsResponse).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -180,13 +192,18 @@ describe('Downstream Pipeline Dropdown', () => {
   });
 
   describe('emitters', () => {
-    it('emits job-action-executed when a job action is triggered', async () => {
-      await createComponent({ mockResponse: true });
-      await clickStageDropdown();
-      await waitForPromises();
+    describe('when a job action is triggered', () => {
+      beforeEach(async () => {
+        await createComponent({ mockResponse: true });
+        await clickStageDropdown();
+        await waitForPromises();
 
-      findJobDropdownItems().at(0).vm.$emit('job-action-executed');
-      expect(wrapper.emitted('job-action-executed')).toHaveLength(1);
+        findJobDropdownItems().at(0).vm.$emit('job-action-executed');
+      });
+
+      it('emits job-action-executed', () => {
+        expect(wrapper.emitted('job-action-executed')).toHaveLength(1);
+      });
     });
   });
 
@@ -206,46 +223,53 @@ describe('Downstream Pipeline Dropdown', () => {
       expect(cleanupFn).toHaveBeenCalled();
     });
 
-    it('starts polling when dropdown is open', async () => {
-      await createComponent({ mockResponse: true });
-      await clickStageDropdown();
-      await waitForPromises();
+    describe('when the dropdown is opened', () => {
+      beforeEach(async () => {
+        await createComponent({ mockResponse: true });
+        await clickStageDropdown();
+        await waitForPromises();
+      });
 
-      expect(downstreamPipelineJobsResponse).toHaveBeenCalledTimes(1);
+      it('starts polling', () => {
+        expect(downstreamPipelineJobsResponse).toHaveBeenCalledTimes(1);
 
-      jest.advanceTimersByTime(8000);
+        jest.advanceTimersByTime(8000);
 
-      expect(downstreamPipelineJobsResponse).toHaveBeenCalledTimes(2);
-    });
+        expect(downstreamPipelineJobsResponse).toHaveBeenCalledTimes(2);
+      });
 
-    it('stops polling when dropdown is closed', async () => {
-      await createComponent({ mockResponse: true });
-      await clickStageDropdown();
-      await waitForPromises();
+      it('stops polling after the dropdown is closed', async () => {
+        expect(downstreamPipelineJobsResponse).toHaveBeenCalledTimes(1);
 
-      expect(downstreamPipelineJobsResponse).toHaveBeenCalledTimes(1);
+        jest.advanceTimersByTime(8000);
+        expect(downstreamPipelineJobsResponse).toHaveBeenCalledTimes(2);
 
-      jest.advanceTimersByTime(8000);
-      expect(downstreamPipelineJobsResponse).toHaveBeenCalledTimes(2);
+        await clickStageDropdown();
+        await waitForPromises();
 
-      await clickStageDropdown();
-      await waitForPromises();
-
-      jest.advanceTimersByTime(8000);
-      expect(downstreamPipelineJobsResponse).toHaveBeenCalledTimes(2);
+        jest.advanceTimersByTime(8000);
+        expect(downstreamPipelineJobsResponse).toHaveBeenCalledTimes(2);
+      });
     });
   });
 
   describe('error handling', () => {
-    it('shows error alert and reports to sentry when query fails', async () => {
-      await createComponent({ mockError: true });
-      await clickStageDropdown();
-      await waitForPromises();
-
-      expect(createAlert).toHaveBeenCalledWith({
-        message: 'There was a problem fetching the downstream pipeline jobs.',
+    describe('when the query fails', () => {
+      beforeEach(async () => {
+        await createComponent({ mockError: true });
+        await clickStageDropdown();
+        await waitForPromises();
       });
-      expect(reportToSentry).toHaveBeenCalledWith('DownstreamPipelineDropdown', expect.any(Error));
+
+      it('shows an error alert and reports to Sentry', () => {
+        expect(createAlert).toHaveBeenCalledWith({
+          message: 'There was a problem fetching the downstream pipeline jobs.',
+        });
+        expect(reportToSentry).toHaveBeenCalledWith(
+          'DownstreamPipelineDropdown',
+          expect.any(Error),
+        );
+      });
     });
   });
 });

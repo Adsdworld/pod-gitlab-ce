@@ -180,7 +180,7 @@ module CounterAttribute
 
   def execute_after_commit_callbacks
     self.class.after_commit_callbacks.each do |callback|
-      callback.call(self.reset)
+      callback.call(reset)
     end
   end
 
@@ -245,8 +245,8 @@ module CounterAttribute
   end
 
   def with_parent
-    return yield(:project, project_id) if self.respond_to?(:project_id)
-    return yield(:group, group_id) if self.respond_to?(:group_id)
+    return yield(:project, project_id) if respond_to?(:project_id)
+    return yield(:group, group_id) if respond_to?(:group_id)
 
     raise ArgumentError, 'counter record must have either a project_id or a group_id column'
   end

@@ -23,7 +23,7 @@ describe('helpers/set_window_location_helper', () => {
         ${'http://gitlab.com:8080'}            | ${'port'}     | ${'8080'}
         ${'http://gitlab.com?foo=bar&bar=foo'} | ${'search'}   | ${'?foo=bar&bar=foo'}
       `(
-        'sets "window.location.$property" to be "$value" when called with: "$url"',
+        'sets "window.location.$property" to be "$value" given "$url"',
         ({ url, property, value }) => {
           expect(window.location.href).toBe(originalLocation);
 
@@ -76,7 +76,7 @@ describe('helpers/set_window_location_helper', () => {
     });
 
     it.each([null, 1, undefined, false, 'https://', 'https:', { foo: 1 }, []])(
-      'throws an error when called with an invalid url: "%s"',
+      'throws an error for an invalid url: "%s"',
       (invalidUrl) => {
         expect(() => setWindowLocation(invalidUrl)).toThrow();
         expect(window.location.href).toBe(originalLocation);
@@ -121,7 +121,7 @@ describe('helpers/set_window_location_helper', () => {
         setWindowLocation(overridden);
       });
 
-      it('works', () => {
+      it('sets window.location.href to the override', () => {
         expect(window.location.href).toBe(overridden);
       });
     });

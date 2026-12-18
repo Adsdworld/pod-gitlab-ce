@@ -11,7 +11,7 @@ module Resolvers
         required: false,
         description: 'Id of the version to be fetched.'
 
-      def resolve(model_version_id:)
+      def resolve(model_version_id: nil)
         Gitlab::Graphql::Lazy.with_value(find_object(id: model_version_id)) do |model_version|
           model_version if Ability.allowed?(current_user, :read_model_registry, model_version&.project) &&
             model_version.model_id == object.id

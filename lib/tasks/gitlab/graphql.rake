@@ -182,6 +182,32 @@ namespace :gitlab do
       end
     end
 
+    namespace :fields_without_feature_category do
+      desc 'GitLab | GraphQL | Remove todo entries for GraphQL fields that now have a feature category'
+      task update: :environment do
+        removed = Gitlab::Graphql::FieldsWithoutFeatureCategory.remove_stale_entries!
+
+        puts "Removed #{removed.size} entries from " \
+          "#{Gitlab::Graphql::FieldsWithoutFeatureCategory::TODO_PATH}."
+      end
+
+      desc 'GitLab | GraphQL | Check GraphQL fields without a feature category against the todo list'
+      task check: :environment do
+        checker = Gitlab::Graphql::FieldsWithoutFeatureCategory
+        new_fields = checker.new_fields
+        stale_entries = checker.stale_entries
+
+        if new_fields.empty? && stale_entries.empty?
+          puts 'GraphQL feature category check passed: no new fields without a feature category, and no stale entries.'
+          next
+        end
+
+        puts checker.new_fields_message(new_fields) if new_fields.any?
+        puts checker.stale_entries_message(stale_entries) if stale_entries.any?
+        abort
+      end
+    end
+
     desc 'GitLab | GraphQL | Update GraphQL docs, schema, and introspection docs'
     task update_all: ['docs:compile', 'schema:dump', :generate_all_introspection_schemas]
   end

@@ -8,6 +8,8 @@ module Types
         graphql_name 'CodequalityReportsComparerReportDegradation'
         description 'Represents a degradation on the compared codequality report.'
 
+        authorize_granular_token parent_authorizes: :read_job
+
         field :description, GraphQL::Types::String,
           null: false,
           description: 'Description of the code quality degradation.'

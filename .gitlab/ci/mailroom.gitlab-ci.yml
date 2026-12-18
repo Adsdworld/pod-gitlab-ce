@@ -5,6 +5,7 @@ include:
   if: '$CI_MERGE_REQUEST_EVENT_TYPE == "merged_result" || $CI_MERGE_REQUEST_EVENT_TYPE == "detached"'
 
 mailroom-config-validate:
+  description: "Catches mail_room start failures when its config relies on Rails-autoloaded constants"
   extends:
     - .rspec-base
     - .mailroom:rules:mailroom-config-validate

@@ -64,9 +64,9 @@ Both take `current_user:` for the audit trail and expose the same four operation
 
 | Method | What it does |
 |--------|---------------|
-| `enroll` | Creates or re-enables the enrollment record. Fails if enrollment is not allowed, or if already enrolled. |
-| `unenroll` | Opts the namespace or instance out. |
-| `enroll_with_add_on_intent` | Enrolls if needed, then stamps `add_on_requested_at`. Used by the paid add-on purchase flow. |
+| `enroll` | Creates or re-enables the enrollment record. Fails if enrollment is not allowed, or if already enrolled. On GitLab.com, it also fails with `Namespace is already unenrolled.` when a concurrent opt-out creates the record first. |
+| `unenroll` | Opts the namespace or instance out. On GitLab.com, it fails with `Namespace is already enrolled.` when a concurrent enroll creates the record first. |
+| `enroll_with_add_on_intent` | Enrolls if needed, then sets `add_on_requested_at`. Used by the paid add-on purchase flow. On GitLab.com, if the record is disabled or missing after enrolling, it fails with `Namespace is already unenrolled.` and does not set `add_on_requested_at`. |
 | `revert_add_on_intent` | Undoes exactly what `enroll_with_add_on_intent` changed, used when a later step in that flow fails. |
 
 `NamespaceEnrollmentService#unenroll` sets `disabled_at` instead of deleting the row.
@@ -126,8 +126,6 @@ The helper methods:
 | `allow_secrets_manager_instance_enrollment?` | Should the admin settings page show the instance enrollment toggle. |
 | `secrets_manager_available_for_group?(group)` | `Availability.for_group?` plus the `read_secrets_manager` ability. |
 | `secrets_manager_available_for_project?(project)` | `Availability.for_project?` plus the `read_project_secrets_manager` ability. |
-| `secrets_manager_available_and_active_for_group?(group)` | `Availability.for_group?` plus the `GroupSecretsManager` record is `active?`. No ability check. |
-| `secrets_manager_available_and_active_for_project?(project)` | `Availability.for_project?` plus the `ProjectSecretsManager` record is `active?`. No ability check. |
 
 ## Authorization
 
@@ -181,8 +179,8 @@ For an availability check on a project or a subgroup, use the `secrets_manager_a
 
 The instance query type declares `authorize_granular_token` with an instance boundary, backed by the assignable permission at `config/authz/permission_groups/assignable_permissions/secrets_management/secrets_manager_enrollment/read.yml`.
 
-The namespace enrollment type and the four enrollment mutations predate that requirement and are listed in `config/authz/graphql/authorization_todo.txt`.
-New GraphQL types cannot be added to that file.
+The namespace enrollment type declares `authorize_granular_token` with the `read_secrets_manager` permission on the group boundary.
+New GraphQL types cannot be added to `config/authz/graphql/authorization_todo.txt`.
 
 ### Mutations
 

@@ -47,28 +47,38 @@ describe('File upload', () => {
     });
   });
 
-  it('fails gracefully when there is no matching button', () => {
-    const input = document.querySelector('.js-input');
-    const btn = document.querySelector('.js-button');
-    fileUpload('.js-not-button', '.js-input');
+  describe('when there is no matching button', () => {
+    beforeEach(() => {
+      fileUpload('.js-not-button', '.js-input');
+    });
 
-    jest.spyOn(input, 'click').mockReturnValue();
+    it('fails gracefully', () => {
+      const input = document.querySelector('.js-input');
+      const btn = document.querySelector('.js-button');
 
-    btn.click();
+      jest.spyOn(input, 'click').mockReturnValue();
 
-    expect(input.click).not.toHaveBeenCalled();
+      btn.click();
+
+      expect(input.click).not.toHaveBeenCalled();
+    });
   });
 
-  it('fails gracefully when there is no matching input', () => {
-    const input = document.querySelector('.js-input');
-    const btn = document.querySelector('.js-button');
-    fileUpload('.js-button', '.js-not-input');
+  describe('when there is no matching input', () => {
+    beforeEach(() => {
+      fileUpload('.js-button', '.js-not-input');
+    });
 
-    jest.spyOn(input, 'click').mockReturnValue();
+    it('fails gracefully', () => {
+      const input = document.querySelector('.js-input');
+      const btn = document.querySelector('.js-button');
 
-    btn.click();
+      jest.spyOn(input, 'click').mockReturnValue();
 
-    expect(input.click).not.toHaveBeenCalled();
+      btn.click();
+
+      expect(input.click).not.toHaveBeenCalled();
+    });
   });
 });
 

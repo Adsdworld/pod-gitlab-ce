@@ -4,6 +4,15 @@ database: main
 replication_targets:
   - name: clickhouse_main
     target: siphon_routes
+    consistency_checks:
+      - identifier: routes
+        columns:
+          - id
+          - name
+          - namespace_id
+          - path
+          - source_id
+          - source_type
     dedup_by:
       - id
     reconcile:

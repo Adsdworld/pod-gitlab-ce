@@ -4,8 +4,21 @@ require 'spec_helper'
 
 RSpec.describe ClickHouse::QueryLimiting, feature_category: :database do
   describe '.rule' do
-    let(:matching_rule) { Module.new { def self.applies?(_context) = true } }
-    let(:other_rule) { Module.new { def self.applies?(_context) = false } }
+    let(:matching_rule) do
+      Module.new do
+        def self.applies?(_context)
+          true
+        end
+      end
+    end
+
+    let(:other_rule) do
+      Module.new do
+        def self.applies?(_context)
+          false
+        end
+      end
+    end
 
     it 'returns the first matching rule' do
       stub_const("#{described_class}::RULES", [other_rule, matching_rule])

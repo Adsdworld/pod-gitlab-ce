@@ -97,7 +97,31 @@ module Ci
         spec[:rules]&.map { |rule| rule.is_a?(Hash) ? rule.with_indifferent_access : rule }
       end
 
+      # Names of the other inputs this input reads before it can be resolved. Callers resolve inputs
+      # in dependency order so that those values are already available.
+      def dependencies
+        (condition_input_names + interpolated_input_names).uniq
+      end
+
       private
+
+      # `Statement#input_names` swallows parse errors and returns `[]`, so a malformed condition
+      # contributes no dependencies rather than raising here.
+      def condition_input_names
+        Array.wrap(rules).grep(Hash).flat_map do |rule|
+          condition = rule[RulesEvaluator::RULE_EXPRESSION_KEY]
+          condition ? RulesEvaluator::RULE_EXPRESSION_STATEMENT.new(condition).input_names.map(&:to_s) : []
+        end
+      end
+
+      # Inputs interpolated into the default, directly or through the default a rule provides.
+      def interpolated_input_names
+        rule_defaults = Array.wrap(rules).grep(Hash).filter_map { |rule| rule[:default] }
+
+        [default, *rule_defaults].flat_map do |value|
+          ::Gitlab::Ci::Config::Interpolation::Template.input_names(value)
+        end
+      end
 
       def resolved_options(current_inputs = {})
         return options unless rules

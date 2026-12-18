@@ -71,6 +71,23 @@ RSpec.describe API::Ci::Runner, :clean_gitlab_redis_shared_state, feature_catego
           end
         end
 
+        context 'when the personal access token prefix is a prefix of the instance token prefix' do
+          let(:runner) { create(:ci_runner, registration_type: :authenticated_user) }
+
+          before do
+            stub_application_setting(instance_token_prefix: 'ACME', personal_access_token_prefix: 'ACME')
+          end
+
+          it 'verifies Runner credentials' do
+            expect(runner.token).to start_with('ACME-glrt-')
+
+            verify
+
+            expect(response).to have_gitlab_http_status(:ok)
+            expect(json_response['id']).to eq(runner.id)
+          end
+        end
+
         it 'verifies Runner credentials' do
           verify
 
@@ -153,7 +170,7 @@ RSpec.describe API::Ci::Runner, :clean_gitlab_redis_shared_state, feature_catego
             end
 
             it 'still verifies an existing system_id' do
-              create(:ci_runner_machine, runner: runner, system_xid: 's_existing_system_id')
+              create(:ci_runner_manager, runner: runner, system_xid: 's_existing_system_id')
 
               post api('/runners/verify'), params: { token: runner.token, system_id: 's_existing_system_id' }
 
@@ -199,18 +216,6 @@ RSpec.describe API::Ci::Runner, :clean_gitlab_redis_shared_state, feature_catego
             context 'when runner_manager_creation_limit is set to 0' do
               before do
                 stub_application_setting(runner_manager_creation_limit: 0)
-              end
-
-              it 'creates the runner_manager' do
-                expect { verify }.to change { Ci::RunnerManager.count }.by(1)
-
-                expect(response).to have_gitlab_http_status(:ok)
-              end
-            end
-
-            context 'when enforce_runner_manager_creation_limit is disabled' do
-              before do
-                stub_feature_flags(enforce_runner_manager_creation_limit: false)
               end
 
               it 'creates the runner_manager' do

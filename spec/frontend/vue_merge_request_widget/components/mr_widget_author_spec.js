@@ -2,6 +2,7 @@ import { shallowMount } from '@vue/test-utils';
 import { GlAvatar } from '@gitlab/ui';
 import { nextTick } from 'vue';
 import MrWidgetAuthor from '~/vue_merge_request_widget/components/mr_widget_author.vue';
+import { checkMrWidgetData } from 'jest/vue_merge_request_widget/mock_data';
 
 window.gl = window.gl || {};
 
@@ -18,9 +19,7 @@ describe('MrWidgetAuthor', () => {
   beforeEach(() => {
     oldWindowGl = window.gl;
     window.gl = {
-      mrWidgetData: {
-        defaultAvatarUrl: 'no_avatar.png',
-      },
+      mrWidgetData: checkMrWidgetData({ defaultAvatarUrl: 'no_avatar.png' }),
     };
     wrapper = shallowMount(MrWidgetAuthor, {
       propsData: {

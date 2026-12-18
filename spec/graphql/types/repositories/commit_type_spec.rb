@@ -12,16 +12,19 @@ RSpec.describe GitlabSchema.types['Commit'], feature_category: :source_code_mana
   specify { expect(described_class).to include(Types::TodoableInterface) }
 
   it 'contains attributes related to commit' do
-    expect(described_class).to have_graphql_fields(
-      :id, :parent_sha, :sha, :short_id, :title, :full_title, :full_title_html,
-      :description, :description_html, :message, :title_html, :authored_date,
-      :author_name, :author_email, :author_gravatar, :author, :diffs, :web_url,
-      :diff_stats, :diff_stats_summary,
-      :web_path, :pipelines, :latest_pipeline, :signature_html, :signature, :committer_name,
-      :committer_email, :committed_date, :name, :tags, :has_agent_session,
-      # Provided by Types::Notes::NoteableInterface (Commit is a noteable).
-      :notes, :discussions, :commenters
-    )
+    expected_fields = %i[
+      id parent_sha sha short_id title full_title full_title_html
+      description description_html message title_html authored_date
+      author_name author_email author_gravatar author diffs web_url
+      diff_stats diff_stats_summary
+      web_path pipelines latest_pipeline signature_html signature committer_name
+      committer_email committed_date name tags has_agent_session
+    ]
+    # Provided by Types::Notes::NoteableInterface (Commit is a noteable).
+    expected_fields += %i[notes discussions commenters]
+    expected_fields << :agent_sessions if Gitlab.ee?
+
+    expect(described_class).to have_graphql_fields(*expected_fields)
   end
 
   describe 'diffs' do

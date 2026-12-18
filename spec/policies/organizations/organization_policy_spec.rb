@@ -20,14 +20,14 @@ RSpec.describe Organizations::OrganizationPolicy, feature_category: :organizatio
 
     context 'when the organization is private' do
       it { expect_disallowed(:read_organization) }
-      it { expect_disallowed(:read_artifact_registry) }
+      it { expect_disallowed(:read_artifact_central) }
     end
 
     context 'when the organization is public' do
       let(:organization) { public_organization }
 
       it { expect_allowed(:read_organization) }
-      it { expect_disallowed(:read_artifact_registry) }
+      it { expect_disallowed(:read_artifact_central) }
     end
   end
 
@@ -37,6 +37,8 @@ RSpec.describe Organizations::OrganizationPolicy, feature_category: :organizatio
     context 'when admin mode is enabled', :enable_admin_mode do
       it { expect_allowed(:restore_organization) }
       it { expect_allowed(:read_user_membership_counts) }
+      it { expect_allowed(:read_artifact_central_trial) }
+      it { expect_allowed(:start_artifact_central_trial) }
     end
 
     context 'when admin mode is disabled' do
@@ -47,7 +49,9 @@ RSpec.describe Organizations::OrganizationPolicy, feature_category: :organizatio
       it { expect_disallowed(:read_user_membership_counts) }
       it { expect_disallowed(:transfer_group) }
       it { expect_disallowed(:update_integration) }
-      it { expect_disallowed(:read_artifact_registry) }
+      it { expect_disallowed(:read_artifact_central) }
+      it { expect_disallowed(:read_artifact_central_trial) }
+      it { expect_disallowed(:start_artifact_central_trial) }
 
       context 'when the organization is private' do
         it { expect_disallowed(:read_organization) }
@@ -57,7 +61,7 @@ RSpec.describe Organizations::OrganizationPolicy, feature_category: :organizatio
         let_it_be(:organization) { public_organization }
 
         it { expect_allowed(:read_organization) }
-        it { expect_disallowed(:read_artifact_registry) }
+        it { expect_disallowed(:read_artifact_central) }
       end
     end
   end
@@ -69,6 +73,8 @@ RSpec.describe Organizations::OrganizationPolicy, feature_category: :organizatio
 
     it { expect_allowed(:create_group) }
     it { expect_disallowed(:read_user_membership_counts) }
+    it { expect_disallowed(:read_artifact_central_trial) }
+    it { expect_disallowed(:start_artifact_central_trial) }
   end
 
   context 'when the user is an owner of the organization' do
@@ -78,6 +84,7 @@ RSpec.describe Organizations::OrganizationPolicy, feature_category: :organizatio
 
     it { expect_allowed(:update_organization) }
     it { expect_allowed(:read_user_membership_counts) }
+    it { expect_allowed(:read_artifact_central_trial) }
   end
 
   context 'when the user is not part of the organization' do
@@ -88,7 +95,9 @@ RSpec.describe Organizations::OrganizationPolicy, feature_category: :organizatio
     it { expect_disallowed(:read_organization_user) }
     it { expect_disallowed(:read_user_groups) }
     it { expect_disallowed(:read_user_membership_counts) }
-    it { expect_disallowed(:read_artifact_registry) }
+    it { expect_disallowed(:read_artifact_central) }
+    it { expect_disallowed(:read_artifact_central_trial) }
+    it { expect_disallowed(:start_artifact_central_trial) }
     it { expect_disallowed(:transfer_group) }
     it { expect_disallowed(:access_organization_admin_area) }
     it { expect_disallowed(:update_integration) }
@@ -101,7 +110,7 @@ RSpec.describe Organizations::OrganizationPolicy, feature_category: :organizatio
       let_it_be(:organization) { public_organization }
 
       it { expect_allowed(:read_organization) }
-      it { expect_disallowed(:read_artifact_registry) }
+      it { expect_disallowed(:read_artifact_central) }
     end
   end
 
@@ -160,14 +169,90 @@ RSpec.describe Organizations::OrganizationPolicy, feature_category: :organizatio
     end
   end
 
+  describe 'read_organization_user' do
+    let_it_be(:other_organization) { create(:organization, :public) }
+    let_it_be(:member) { create(:user) }
+
+    before_all do
+      create(:organization_user, organization: public_organization, user: member)
+    end
+
+    context 'when the user is a member of the organization' do
+      let(:current_user) { member }
+      let(:organization) { public_organization }
+
+      it { expect_allowed(:read_organization_user) }
+    end
+
+    context 'when the user is a member of a different organization' do
+      let(:current_user) { member }
+      let(:organization) { other_organization }
+
+      it { expect_disallowed(:read_organization_user) }
+    end
+
+    context 'when the user is anonymous and the organization is public' do
+      let(:current_user) { nil }
+      let(:organization) { public_organization }
+
+      it { expect_disallowed(:read_organization_user) }
+    end
+
+    context 'when the user is not a member of a public organization' do
+      let(:organization) { public_organization }
+
+      it { expect_disallowed(:read_organization_user) }
+    end
+
+    context 'when the organization_members_read_users feature flag is disabled' do
+      let_it_be(:flagged_organization) { create(:organization, :public) }
+      let_it_be(:owner) { create(:user) }
+      let_it_be(:admin) { create(:admin) }
+
+      let(:organization) { flagged_organization }
+
+      before_all do
+        create(:organization_user, organization: flagged_organization, user: member)
+        create(:organization_user, :owner, organization: flagged_organization, user: owner)
+      end
+
+      before do
+        stub_feature_flags(organization_members_read_users: false)
+      end
+
+      context 'when the user is a member of the organization' do
+        let(:current_user) { member }
+
+        it { expect_disallowed(:read_organization_user) }
+      end
+
+      context 'when the user is an owner of the organization' do
+        let(:current_user) { owner }
+
+        it { expect_allowed(:read_organization_user) }
+      end
+
+      context 'when the user is an admin', :enable_admin_mode do
+        let(:current_user) { admin }
+
+        it { expect_allowed(:read_organization_user) }
+      end
+    end
+  end
+
   describe 'read_user_access_level' do
     let(:organization) { private_organization }
 
     let_it_be(:instance_admin) { create(:admin) }
     let_it_be(:non_member) { create(:user) }
+    let_it_be(:member) { create(:user) }
+
+    before_all do
+      create(:organization_user, organization: private_organization, user: member)
+    end
 
     where(:user) do
-      [ref(:instance_admin), ref(:non_member), nil]
+      [ref(:instance_admin), ref(:non_member), ref(:member), nil]
     end
 
     with_them do

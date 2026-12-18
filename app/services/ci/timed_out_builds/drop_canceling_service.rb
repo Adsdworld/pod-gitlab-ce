@@ -8,7 +8,10 @@ module Ci
       MINUTE_BUFFER = 15.minutes
 
       def execute
-        Gitlab::AppLogger.info "#{self.class}: Cleaning timed-out canceling builds"
+        Gitlab::AppLogger.info(
+          message: "Cleaning timed-out canceling builds",
+          Labkit::Fields::CLASS_NAME => self.class.name
+        )
 
         Ci::Partition.find_each do |partition|
           drop(timed_out_canceling_builds(partition), failure_reason: :server_timeout_canceling)

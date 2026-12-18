@@ -32,13 +32,9 @@ RSpec::Matchers.define :abort_execution do
   end
 
   failure_message do |block|
-    unless @actual_exit_code
-      break "expected #{block} to abort with '#{@message}' but didnt call abort."
-    end
+    break "expected #{block} to abort with '#{@message}' but didnt call abort." unless @actual_exit_code
 
-    if @actual_exit_code != 1
-      break "expected #{block} to abort with: '#{@message}' but exited with success instead."
-    end
+    break "expected #{block} to abort with: '#{@message}' but exited with success instead." if @actual_exit_code != 1
 
     "expected #{block} to abort with: '#{@message}' \n but received: '#{@captured_stderr.string.chomp}' instead."
   end

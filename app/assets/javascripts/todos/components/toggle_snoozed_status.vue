@@ -51,7 +51,7 @@ export default {
         }
       } catch (error) {
         reportToSentry(this.$options.name, error);
-        this.showError(this.$options.i18n.snoozeError);
+        this.showError(s__('Todos|Failed to snooze todo. Try again later.'));
       }
     },
     async unSnooze() {
@@ -87,7 +87,7 @@ export default {
         }
       } catch (failure) {
         reportToSentry(this.$options.name, failure);
-        this.showError(this.$options.i18n.unSnoozeError);
+        this.showError(s__('Todos|Failed to un-snooze todo. Try again later.'));
       }
     },
     showError(message) {
@@ -97,9 +97,7 @@ export default {
     },
   },
   i18n: {
-    snoozeError: s__('Todos|Failed to snooze todo. Try again later.'),
     unSnooze: s__('Todos|Remove snooze'),
-    unSnoozeError: s__('Todos|Failed to un-snooze todo. Try again later.'),
   },
 };
 </script>
@@ -111,6 +109,7 @@ export default {
       v-gl-tooltip
       icon="time-out"
       class="gl-self-center"
+      category="tertiary"
       :title="$options.i18n.unSnooze"
       :aria-label="$options.i18n.unSnooze"
       data-testid="un-snooze-button"

@@ -46,6 +46,13 @@ RSpec.describe Projects::ProtectedBranchesController, feature_category: :source_
 
         expect(response).to have_gitlab_http_status(:not_found)
       end
+
+      it "does not load the protected branch" do
+        disallow(:update_protected_branch, project)
+        expect(controller).not_to receive(:find_protected_ref)
+
+        get(:show, params: base_params)
+      end
     end
   end
 

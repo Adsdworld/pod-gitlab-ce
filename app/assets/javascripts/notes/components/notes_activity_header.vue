@@ -25,6 +25,9 @@ export default {
     mrFilter: {
       default: false,
     },
+    inDetailLayout: {
+      default: false,
+    },
   },
   props: {
     notesFilters: {
@@ -65,7 +68,8 @@ export default {
 
 <template>
   <div
-    class="gl-flex gl-flex-col gl-justify-between gl-pb-3 gl-pt-5 @sm/panel:gl-flex-row @sm/panel:gl-items-center"
+    class="gl-flex gl-flex-col gl-justify-between gl-pb-3 @sm/panel:gl-flex-row @sm/panel:gl-items-center"
+    :class="{ 'gl-pt-5': !inDetailLayout }"
   >
     <h2 class="gl-heading-2 gl-m-0">{{ __('Activity') }}</h2>
     <div class="gl-mt-3 gl-flex gl-w-full gl-gap-3 @sm/panel:gl-mt-0 @sm/panel:gl-w-auto">

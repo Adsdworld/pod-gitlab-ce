@@ -26,6 +26,13 @@ module Gitlab
 
           STATS_RESET_SQL = 'SELECT stats_reset FROM pg_stat_database WHERE datname = current_database()'
 
+          # Gitlab::Database::EXTRA_SCHEMAS, spelled out because the console views load this class without Rails
+          GITLAB_SCHEMAS_SQL = <<~SQL.chomp
+            n.nspname = ANY (
+              current_schemas(false) || ARRAY['gitlab_partitions_dynamic', 'gitlab_partitions_static']::name[]
+            )
+          SQL
+
           STATISTICS_COLUMNS_SQL = <<~SQL.chomp
             s.last_analyze,
             s.last_autoanalyze,
@@ -43,7 +50,7 @@ module Gitlab
               FROM pg_class c
               JOIN pg_namespace n ON n.oid = c.relnamespace
               WHERE c.relkind = 'r'
-                AND n.nspname NOT IN ('pg_catalog', 'pg_toast', 'information_schema')
+                AND #{GITLAB_SCHEMAS_SQL}
                 AND (
                   c.reltuples = -1
                   OR (
@@ -84,7 +91,7 @@ module Gitlab
             JOIN pg_namespace n ON n.oid = c.relnamespace
             LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
             WHERE c.relkind = 'p'
-              AND n.nspname NOT IN ('pg_catalog', 'pg_toast', 'information_schema')
+              AND #{GITLAB_SCHEMAS_SQL}
           SQL
           .freeze
 
@@ -116,11 +123,11 @@ module Gitlab
 
           def partitioned_tables
             connection.select_all(PARTITIONED_TABLES_SQL).map do |row|
-              interval = analyze_intervals[row['table_name']] || Partitioning::BaseStrategy::DEFAULT_ANALYZE_INTERVAL
+              interval = analyze_intervals.fetch(row['table_name'], Partitioning::BaseStrategy::DEFAULT_ANALYZE_INTERVAL)
 
               relation_row(row, PARTITIONED_TABLE).merge(
                 estimated_rows: estimated_rows(row),
-                analyze_interval: interval.to_i,
+                analyze_interval: interval&.to_i,
                 status: partitioned_status(row, interval)
               )
             end
@@ -151,18 +158,21 @@ module Gitlab
             return MISSING if row['reltuples'].to_f < 0
 
             age = row['analyze_age_seconds']&.to_i
-            return unless age
+            return unless age && interval
 
             STALE if age > interval.to_i * STALE_INTERVAL_MULTIPLIER
           end
 
-          # Tables the partition manager analyzes on a schedule. Autovacuum skips
-          # partitioned tables, so any other one is analyzed by hand only and is
-          # held to the manager's default interval.
+          # @note Tables registered with the partition manager and their analyze
+          #   interval, nil for the ones it leaves out. The manager analyzes every
+          #   other GitLab partitioned table on the default interval.
+          # @return [Hash{String => ActiveSupport::Duration, nil}]
           def analyze_intervals
-            @analyze_intervals ||= Partitioning.registered_for_sync.to_h do |model|
-              [model.table_name, model.partitioning_strategy.analyze_interval]
-            end
+            @analyze_intervals ||= Partitioning::TABLES_WITHOUT_SCHEDULED_ANALYZE.index_with(nil).merge(
+              Partitioning.registered_for_sync.to_h do |model|
+                [model.table_name, model.partitioning_strategy.analyze_interval]
+              end
+            )
           end
 
           def missing_finding

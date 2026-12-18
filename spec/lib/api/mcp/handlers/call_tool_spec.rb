@@ -19,13 +19,14 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
 
     let(:tool) do
       instance_double(Mcp::Tools::Base::BaseService,
-        governed_containers: no_containers, container_arguments: {})
+        governed_containers: no_containers, declared_containers: no_containers, container_arguments: {},
+        governed_lookups: Mcp::Tools::Concerns::GovernedLookups::Store.new)
     end
 
     let(:logger) { instance_double(Gitlab::Mcp::Logger) }
 
     before do
-      allow(request).to receive(:[]).with(:id).and_return('1')
+      allow(request).to receive(:params).and_return({ 'id' => '1' })
       allow(manager).to receive(:resolve_alias) { |name| name }
       allow(Gitlab::Mcp::Logger).to receive(:build).and_return(logger)
       allow(logger).to receive(:conditional_info)
@@ -41,6 +42,17 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
         allow(tool).to receive(:execute).and_return({ content: [{ type: 'text', text: 'Success' }] })
       end
 
+      it 'tracks the start and finish events for the user' do
+        expect { handler.invoke(request, params, current_user) }
+          .to trigger_internal_events('start_mcp_tool_call')
+          .with(user: current_user, additional_properties: { request_id: '1', tool_name: tool_name })
+          .and trigger_internal_events('finish_mcp_tool_call')
+          .with(
+            user: current_user,
+            additional_properties: { request_id: '1', tool_name: tool_name, has_tool_call_success: 'true' }
+          )
+      end
+
       it 'executes the tool successfully' do
         result = handler.invoke(request, params, current_user)
 
@@ -52,7 +64,8 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
       context 'when the tool has a version' do
         let(:tool) do
           instance_double(Mcp::Tools::Base::ApiTool,
-            governed_containers: no_containers, container_arguments: {}, version: '0.3.0')
+            governed_containers: no_containers, declared_containers: no_containers, container_arguments: {},
+            governed_lookups: Mcp::Tools::Concerns::GovernedLookups::Store.new, version: '0.3.0')
         end
 
         it 'logs the version that ran and no requested version' do
@@ -77,6 +90,7 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
             tool_name: tool_name,
             request_id: '1',
             tool_status: 'ok',
+            read_only: 'false',
             argument_keys: ['param'],
             ::Labkit::Fields::GL_ROOT_NAMESPACE_ID => nil,
             expanded: { arguments: { 'param' => 'value' } }
@@ -97,6 +111,38 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
 
       context 'when the client identity is known' do
         let(:client_info) { Gitlab::Mcp::ClientInfo.new(name: 'Cursor', version: '1.0.0') }
+
+        it 'tracks the client name and version on the start and finish events' do
+          expect { handler.invoke(request, params, current_user, client_info: client_info) }
+            .to trigger_internal_events('start_mcp_tool_call')
+            .with(
+              user: current_user,
+              additional_properties: {
+                request_id: '1', tool_name: tool_name, mcp_client_name: 'Cursor', mcp_client_version: '1.0.0'
+              }
+            )
+            .and trigger_internal_events('finish_mcp_tool_call')
+            .with(
+              user: current_user,
+              additional_properties: {
+                request_id: '1', tool_name: tool_name, has_tool_call_success: 'true',
+                mcp_client_name: 'Cursor', mcp_client_version: '1.0.0'
+              }
+            )
+        end
+
+        context 'when the version is unknown' do
+          let(:client_info) { Gitlab::Mcp::ClientInfo.new(name: 'node') }
+
+          it 'tracks only the client name' do
+            expect { handler.invoke(request, params, current_user, client_info: client_info) }
+              .to trigger_internal_events('start_mcp_tool_call')
+              .with(
+                user: current_user,
+                additional_properties: { request_id: '1', tool_name: tool_name, mcp_client_name: 'node' }
+              )
+          end
+        end
 
         it 'logs the client name and version as indexed fields, outside expanded' do
           handler.invoke(request, params, current_user, client_info: client_info)
@@ -142,6 +188,20 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
             .and_return({ content: [{ type: 'text', text: 'Success' }], dispatch: dispatch })
         end
 
+        it 'tracks the dispatched sub-tool on the finish event only' do
+          expect { handler.invoke(request, params, current_user) }
+            .to trigger_internal_events('start_mcp_tool_call')
+            .with(user: current_user, additional_properties: { request_id: '1', tool_name: tool_name })
+            .and trigger_internal_events('finish_mcp_tool_call')
+            .with(
+              user: current_user,
+              additional_properties: {
+                request_id: '1', tool_name: tool_name, has_tool_call_success: 'true',
+                dispatched_tool_name: 'gitlab_search_in_project'
+              }
+            )
+        end
+
         it 'logs the dispatched sub-tool as indexed fields' do
           handler.invoke(request, params, current_user)
 
@@ -171,6 +231,23 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
           allow(manager).to receive(:resolve_alias).with('legacy_tool').and_return('test_tool')
         end
 
+        it 'tracks the name as sent alongside the canonical name on the start and finish events' do
+          expect { handler.invoke(request, params, current_user) }
+            .to trigger_internal_events('start_mcp_tool_call')
+            .with(
+              user: current_user,
+              additional_properties: { request_id: '1', tool_name: 'legacy_tool', canonical_tool_name: 'test_tool' }
+            )
+            .and trigger_internal_events('finish_mcp_tool_call')
+            .with(
+              user: current_user,
+              additional_properties: {
+                request_id: '1', tool_name: 'legacy_tool', canonical_tool_name: 'test_tool',
+                has_tool_call_success: 'true'
+              }
+            )
+        end
+
         it 'logs the name as sent alongside the canonical name' do
           handler.invoke(request, params, current_user)
 
@@ -196,6 +273,18 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
 
         let(:tool) { real_tool_class.new(name: tool_name) }
         let(:params) { { name: tool_name, arguments: { id: 'flightjs/Flight' } }.with_indifferent_access }
+
+        it 'tracks the rewrite on the finish event' do
+          expect { handler.invoke(request, params, current_user) }
+            .to trigger_internal_events('finish_mcp_tool_call')
+            .with(
+              user: current_user,
+              additional_properties: {
+                request_id: '1', tool_name: tool_name, has_tool_call_success: 'true',
+                normalized_arguments: 'id->project_id'
+              }
+            )
+        end
 
         it 'renames id to project_id and logs the rewrite' do
           handler.invoke(request, params, current_user)
@@ -232,6 +321,18 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
         allow(tool).to receive(:is_a?).with(Mcp::Tools::Base::GraphqlService).and_return(false)
         allow(tool).to receive(:is_a?).with(Mcp::Tools::Base::AggregatedService).and_return(false)
         allow(tool).to receive(:execute).and_raise(StandardError, 'boom')
+      end
+
+      it 'tracks the failed finish event with the failure reason and error status' do
+        expect { handler.invoke(request, params, current_user) }
+          .to trigger_internal_events('finish_mcp_tool_call')
+          .with(
+            user: current_user,
+            additional_properties: {
+              request_id: '1', tool_name: tool_name, has_tool_call_success: 'false',
+              failure_reason: 'error', error_status: 'boom'
+            }
+          ).and raise_error(StandardError, 'boom')
       end
 
       it 'logs the failure and re-raises' do
@@ -284,6 +385,21 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
         allow(tool).to receive(:execute).and_return(error_result)
       end
 
+      it 'tracks the failed finish event with the failure reason and error status' do
+        expect { handler.invoke(request, params, current_user) }
+          .to trigger_internal_events('finish_mcp_tool_call')
+          .with(
+            user: current_user,
+            additional_properties: {
+              request_id: '1',
+              tool_name: tool_name,
+              has_tool_call_success: 'false',
+              failure_reason: 'bad_request',
+              error_status: 'Validation error: labels is invalid'
+            }
+          )
+      end
+
       it 'returns the error result to the agent without the internal reason' do
         result = handler.invoke(request, params, current_user)
 
@@ -317,6 +433,19 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
           }
         end
 
+        it 'tracks the dispatched sub-tool on the failed finish event' do
+          expect { handler.invoke(request, params, current_user) }
+            .to trigger_internal_events('finish_mcp_tool_call')
+            .with(
+              user: current_user,
+              additional_properties: {
+                request_id: '1', tool_name: tool_name, has_tool_call_success: 'false',
+                dispatched_tool_name: 'update_merge_request',
+                failure_reason: 'not_found', error_status: '404 Not Found'
+              }
+            )
+        end
+
         it 'logs the dispatched sub-tool and returns the error without the internal keys', :aggregate_failures do
           result = handler.invoke(request, params, current_user)
 
@@ -345,6 +474,33 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
 
           expect(logger).to have_received(:conditional_info).with(
             current_user, hash_including(tool_status: 'error')
+          )
+        end
+      end
+
+      context 'when the tool was rate limited' do
+        let(:error_result) do
+          Mcp::Tools::Base::Response.rate_limited_error('Throttled', retry_after: 60, limit: :mcp_security_read)
+        end
+
+        it 'tracks rate_limited as the failure reason' do
+          expect { handler.invoke(request, params, current_user) }
+            .to trigger_internal_events('finish_mcp_tool_call')
+            .with(
+              user: current_user,
+              additional_properties: {
+                request_id: '1', tool_name: tool_name, has_tool_call_success: 'false',
+                failure_reason: 'rate_limited', error_status: Mcp::Tools::Base::Response.error_message(error_result)
+              }
+            )
+        end
+
+        it 'logs rate_limited as tool_status and returns the error without the internal reason', :aggregate_failures do
+          result = handler.invoke(request, params, current_user)
+
+          expect(result).to eq(error_result.except(:reason))
+          expect(logger).to have_received(:conditional_info).with(
+            current_user, hash_including(tool_status: 'rate_limited')
           )
         end
       end
@@ -479,13 +635,201 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
       end
     end
 
+    context 'when the tool makes Gitaly calls', :request_store do
+      let(:gitaly_calls) { 3 }
+      let(:gitaly_duration) { 0.5 }
+
+      def fake_gitaly_calls
+        Gitlab::SafeRequestStore['gitaly_call_actual'] = Gitlab::GitalyClient.get_request_count + gitaly_calls
+        Gitlab::SafeRequestStore[:gitaly_query_time] = Gitlab::GitalyClient.query_time + gitaly_duration
+      end
+
+      before do
+        allow(manager).to receive(:get_tool).with(**tool_lookup).and_return(tool)
+        allow(tool).to receive(:is_a?).with(Mcp::Tools::Base::CustomService).and_return(false)
+        allow(tool).to receive(:is_a?).with(Mcp::Tools::Base::GraphqlService).and_return(false)
+        allow(tool).to receive(:execute) do
+          fake_gitaly_calls
+          { content: [{ type: 'text', text: 'Success' }] }
+        end
+      end
+
+      it 'logs the Gitaly calls and duration' do
+        handler.invoke(request, params, current_user)
+
+        expect(logger).to have_received(:conditional_info).with(
+          current_user, hash_including(gitaly_calls: gitaly_calls, gitaly_duration_s: gitaly_duration)
+        )
+      end
+
+      context 'when the request made Gitaly calls before the tool ran' do
+        before do
+          Gitlab::SafeRequestStore['gitaly_call_actual'] = 2
+          Gitlab::SafeRequestStore[:gitaly_query_time] = 0.1
+        end
+
+        it 'logs only the Gitaly calls the tool made' do
+          handler.invoke(request, params, current_user)
+
+          expect(logger).to have_received(:conditional_info).with(
+            current_user, hash_including(gitaly_calls: gitaly_calls, gitaly_duration_s: gitaly_duration)
+          )
+        end
+      end
+
+      context 'when the tool raises after making Gitaly calls' do
+        before do
+          allow(tool).to receive(:execute) do
+            fake_gitaly_calls
+            raise StandardError, 'boom'
+          end
+        end
+
+        it 'logs the Gitaly fields on the error line' do
+          expect { handler.invoke(request, params, current_user) }.to raise_error(StandardError, 'boom')
+
+          expect(logger).to have_received(:conditional_info).with(
+            current_user,
+            hash_including(tool_status: 'error', gitaly_calls: gitaly_calls, gitaly_duration_s: gitaly_duration)
+          )
+        end
+      end
+
+      context 'when the tool returns a response-level error after making Gitaly calls' do
+        before do
+          allow(tool).to receive(:execute) do
+            fake_gitaly_calls
+            { content: [{ type: 'text', text: 'Invalid' }], isError: true, reason: :bad_request }
+          end
+        end
+
+        it 'logs the Gitaly fields on the error line' do
+          handler.invoke(request, params, current_user)
+
+          expect(logger).to have_received(:conditional_info).with(
+            current_user,
+            hash_including(
+              tool_status: 'bad_request', gitaly_calls: gitaly_calls, gitaly_duration_s: gitaly_duration
+            )
+          )
+        end
+      end
+
+      context 'when the tool makes no Gitaly calls' do
+        before do
+          allow(tool).to receive(:execute).and_return({ content: [{ type: 'text', text: 'Success' }] })
+        end
+
+        it 'logs no Gitaly fields' do
+          handler.invoke(request, params, current_user)
+
+          expect(logger).to have_received(:conditional_info).with(
+            current_user, hash_excluding(:gitaly_calls, :gitaly_duration_s)
+          )
+        end
+      end
+    end
+
+    context 'when the tool makes Redis calls', :request_store do
+      def fake_redis_calls
+        Gitlab::Redis::Cache.with { |redis| 2.times { redis.get('mcp_tool_call_spec') } }
+      end
+
+      before do
+        # Opening a connection sends its handshake through the Redis instrumentation, which counts as a call.
+        Gitlab::Redis::Cache.with(&:ping)
+        allow(manager).to receive(:get_tool).with(**tool_lookup).and_return(tool)
+        allow(tool).to receive(:is_a?).with(Mcp::Tools::Base::CustomService).and_return(false)
+        allow(tool).to receive(:is_a?).with(Mcp::Tools::Base::GraphqlService).and_return(false)
+        allow(tool).to receive(:execute) do
+          fake_redis_calls
+          { content: [{ type: 'text', text: 'Success' }] }
+        end
+      end
+
+      it 'logs the Redis fields' do
+        handler.invoke(request, params, current_user)
+
+        expect(logger).to have_received(:conditional_info).with(
+          current_user,
+          hash_including(redis_calls: 2, redis_cache_calls: 2, redis_duration_s: be > 0, redis_cache_duration_s: be > 0)
+        )
+      end
+
+      context 'when the request made Redis calls before the tool ran' do
+        before do
+          Gitlab::Redis::SharedState.with { |redis| 3.times { redis.get('mcp_tool_call_spec') } }
+        end
+
+        it 'logs only the Redis calls the tool made', :aggregate_failures do
+          handler.invoke(request, params, current_user)
+
+          expect(logger).to have_received(:conditional_info).with(
+            current_user, hash_including(redis_calls: 2, redis_cache_calls: 2)
+          )
+          expect(logger).to have_received(:conditional_info).with(
+            current_user, hash_excluding(:redis_shared_state_calls)
+          )
+        end
+      end
+
+      context 'when the tool raises after making Redis calls' do
+        before do
+          allow(tool).to receive(:execute) do
+            fake_redis_calls
+            raise StandardError, 'boom'
+          end
+        end
+
+        it 'logs the Redis fields on the error line', :aggregate_failures do
+          expect { handler.invoke(request, params, current_user) }.to raise_error(StandardError, 'boom')
+
+          expect(logger).to have_received(:conditional_info).with(
+            current_user, hash_including(tool_status: 'error', redis_calls: 2)
+          )
+        end
+      end
+
+      context 'when the tool returns a response-level error after making Redis calls' do
+        before do
+          allow(tool).to receive(:execute) do
+            fake_redis_calls
+            { content: [{ type: 'text', text: 'Invalid' }], isError: true, reason: :bad_request }
+          end
+        end
+
+        it 'logs the Redis fields on the error line' do
+          handler.invoke(request, params, current_user)
+
+          expect(logger).to have_received(:conditional_info).with(
+            current_user, hash_including(tool_status: 'bad_request', redis_calls: 2)
+          )
+        end
+      end
+
+      context 'when the tool makes no Redis calls' do
+        before do
+          allow(tool).to receive(:execute).and_return({ content: [{ type: 'text', text: 'Success' }] })
+        end
+
+        it 'logs no Redis fields' do
+          handler.invoke(request, params, current_user)
+
+          expect(logger).to have_received(:conditional_info).with(
+            current_user, hash_excluding(:redis_calls, :redis_duration_s, :redis_cache_calls)
+          )
+        end
+      end
+    end
+
     context 'when tool is a custom service' do
       let(:access_token) { instance_double(PersonalAccessToken) }
       let(:request_context) { Mcp::Tools::RequestContext.new(current_user: current_user, access_token: access_token) }
       let(:tool_lookup) { { name: tool_name, version: nil, context: request_context } }
       let(:custom_tool) do
         instance_double(Mcp::Tools::Base::CustomService,
-          governed_containers: no_containers, container_arguments: {})
+          governed_containers: no_containers, declared_containers: no_containers, container_arguments: {},
+          governed_lookups: Mcp::Tools::Concerns::GovernedLookups::Store.new)
       end
 
       before do
@@ -512,7 +856,8 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
       let(:tool_lookup) { { name: tool_name, version: nil, context: request_context } }
       let(:graphql_tool) do
         instance_double(Mcp::Tools::Base::GraphqlService,
-          governed_containers: no_containers, container_arguments: {})
+          governed_containers: no_containers, declared_containers: no_containers, container_arguments: {},
+          governed_lookups: Mcp::Tools::Concerns::GovernedLookups::Store.new)
       end
 
       before do
@@ -534,9 +879,13 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
     end
 
     context 'when tool is an aggregated service' do
+      let(:access_token) { instance_double(PersonalAccessToken) }
+      let(:request_context) { Mcp::Tools::RequestContext.new(current_user: current_user, access_token: access_token) }
+      let(:tool_lookup) { { name: tool_name, version: nil, context: request_context } }
       let(:aggregated_tool) do
         instance_double(Mcp::Tools::Base::AggregatedService,
-          governed_containers: no_containers, container_arguments: {})
+          governed_containers: no_containers, declared_containers: no_containers, container_arguments: {},
+          governed_lookups: Mcp::Tools::Concerns::GovernedLookups::Store.new)
       end
 
       before do
@@ -548,10 +897,10 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
         allow(aggregated_tool).to receive(:execute).and_return({ content: [{ type: 'text', text: 'Success' }] })
       end
 
-      it 'sets credentials before executing' do
-        result = handler.invoke(request, params, current_user)
+      it 'sets credentials, including the access token, before executing' do
+        result = handler.invoke(request, params, current_user, context: request_context)
 
-        expect(aggregated_tool).to have_received(:set_cred).with(current_user: current_user)
+        expect(aggregated_tool).to have_received(:set_cred).with(current_user: current_user, access_token: access_token)
         expect(aggregated_tool).to have_received(:execute).with(request: request, params: params)
         expect(result).to eq({ content: [{ type: 'text', text: 'Success' }] })
       end
@@ -568,6 +917,23 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
           .to raise_error(ArgumentError, "Tool '#{tool_name}' not found.")
       end
 
+      it 'tracks the start and the failed finish events' do
+        expect { handler.invoke(request, params, current_user) }
+          .to trigger_internal_events('start_mcp_tool_call')
+          .with(user: current_user, additional_properties: { request_id: '1', tool_name: tool_name })
+          .and trigger_internal_events('finish_mcp_tool_call')
+          .with(
+            user: current_user,
+            additional_properties: {
+              request_id: '1',
+              tool_name: tool_name,
+              has_tool_call_success: 'false',
+              failure_reason: 'not_found',
+              error_status: "Tool '#{tool_name}' not found."
+            }
+          ).and raise_error(ArgumentError)
+      end
+
       it 'logs the failed tool call' do
         expect { handler.invoke(request, params, current_user) }.to raise_error(ArgumentError)
 
@@ -576,6 +942,7 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
           hash_including(
             tool_name: tool_name,
             tool_status: 'not_found',
+            read_only: 'false',
             ::Labkit::Fields::ERROR_TYPE => 'Mcp::Tools::Manager::ToolNotFoundError'
           )
         )
@@ -588,6 +955,27 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
 
         expect(logger).to have_received(:conditional_info).with(
           current_user, hash_excluding(:db_count, :db_main_count, :db_duration_s)
+        )
+      end
+
+      it 'logs no Gitaly fields, even when the request holds Gitaly counters', :request_store do
+        Gitlab::SafeRequestStore['gitaly_call_actual'] = 2
+        Gitlab::SafeRequestStore[:gitaly_query_time] = 0.1
+
+        expect { handler.invoke(request, params, current_user) }.to raise_error(ArgumentError)
+
+        expect(logger).to have_received(:conditional_info).with(
+          current_user, hash_excluding(:gitaly_calls, :gitaly_duration_s)
+        )
+      end
+
+      it 'logs no Redis fields, even when the request holds Redis counters', :request_store, :aggregate_failures do
+        Gitlab::Redis::Cache.with { |redis| redis.get('mcp_tool_call_spec') }
+
+        expect { handler.invoke(request, params, current_user) }.to raise_error(ArgumentError)
+
+        expect(logger).to have_received(:conditional_info).with(
+          current_user, hash_excluding(:redis_calls, :redis_duration_s, :redis_cache_calls)
         )
       end
     end
@@ -619,7 +1007,8 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
       context 'when the tool has a version' do
         let(:tool) do
           instance_double(Mcp::Tools::Base::ApiTool,
-            governed_containers: no_containers, container_arguments: {}, version: '0.2.0')
+            governed_containers: no_containers, declared_containers: no_containers, container_arguments: {},
+            governed_lookups: Mcp::Tools::Concerns::GovernedLookups::Store.new, version: '0.2.0')
         end
 
         it 'logs both the requested and the resolved version' do
@@ -881,6 +1270,179 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
         end
       end
 
+      context 'when a route-backed tool returns 404 Project Not Found' do
+        let_it_be(:readable_project) { create(:project, :public) }
+        let_it_be(:unreadable_project) { create(:project, :private) }
+        let_it_be(:unreadable_group) { create(:group, :private) }
+
+        let(:params) { { name: tool_name, arguments: { id: 'some/project' } } }
+        let(:containers) { [] }
+        let(:error_result) do
+          Mcp::Tools::Base::Response.error(
+            '404 Project Not Found', { 'message' => '404 Project Not Found' }, reason: :not_found
+          ).merge(status_key => 404)
+        end
+
+        let(:resolution) do
+          Mcp::Tools::Concerns::GovernanceContainerResolver::GovernanceContainerResolutionResult.new(
+            containers, named: 1
+          )
+        end
+
+        before do
+          allow(tool).to receive_messages(governed_containers: resolution, execute: error_result)
+        end
+
+        shared_examples 'records the failure reason' do |reason|
+          it "logs tool_status #{reason}" do
+            handler.invoke(request, params, current_user)
+
+            expect(logger).to have_received(:conditional_info).with(
+              current_user,
+              hash_including(tool_status: reason, ::Labkit::Fields::HTTP_STATUS_CODE => 404)
+            )
+          end
+
+          it "tracks failure_reason #{reason}" do
+            expect { handler.invoke(request, params, current_user) }
+              .to trigger_internal_events('finish_mcp_tool_call')
+              .with(
+                user: current_user,
+                additional_properties: {
+                  request_id: '1',
+                  tool_name: tool_name,
+                  has_tool_call_success: 'false',
+                  failure_reason: reason,
+                  error_status: '404 Project Not Found'
+                }
+              )
+          end
+
+          it 'returns the unchanged error response to the agent' do
+            expect(handler.invoke(request, params, current_user)).to eq(error_result.except(status_key, :reason))
+          end
+        end
+
+        context 'when the project does not resolve' do
+          it_behaves_like 'records the failure reason', 'not_found'
+        end
+
+        context 'when the project resolves but the caller cannot read it' do
+          let(:containers) { [unreadable_project] }
+
+          it_behaves_like 'records the failure reason', 'unauthorized'
+
+          it 'resolves the project from the arguments as sent' do
+            handler.invoke(request, params, current_user)
+
+            expect(tool).to have_received(:governed_containers).with({ 'id' => 'some/project' })
+          end
+
+          it 'leaves the project lookup out of duration_s and the DB counters', :request_store, :aggregate_failures do
+            allow(handler).to receive(:project_not_found_containers).and_wrap_original do |method, *args|
+              allow(handler).to receive(:current_monotonic_time).and_return(Gitlab::Metrics::System.monotonic_time + 60)
+              User.where(id: current_user.id).to_a
+              method.call(*args)
+            end
+
+            handler.invoke(request, params, current_user)
+
+            expect(logger).to have_received(:conditional_info)
+              .with(current_user, hash_including(::Labkit::Fields::DURATION_S => be < 60))
+            expect(logger).to have_received(:conditional_info).with(current_user, hash_excluding(:db_main_count))
+          end
+        end
+
+        context 'when the project resolves and the caller can read it' do
+          let(:containers) { [readable_project] }
+
+          it_behaves_like 'records the failure reason', 'not_found'
+        end
+
+        context 'when only a non-project container is unreadable' do
+          let(:containers) { [readable_project, unreadable_group] }
+
+          it_behaves_like 'records the failure reason', 'not_found'
+        end
+
+        context 'when the arguments name too many containers' do
+          before do
+            allow(handler).to receive(:project_not_found_containers)
+              .and_raise(Mcp::Tools::Concerns::GovernanceContainerResolver::TooManyContainersError)
+          end
+
+          it_behaves_like 'records the failure reason', 'not_found'
+        end
+
+        context 'when the project lookup fails unexpectedly' do
+          before do
+            allow(handler).to receive(:project_not_found_containers).and_raise(StandardError, 'boom')
+            allow(Gitlab::ErrorTracking).to receive(:track_exception)
+          end
+
+          it_behaves_like 'records the failure reason', 'not_found'
+
+          it 'tracks the exception' do
+            handler.invoke(request, params, current_user)
+
+            expect(Gitlab::ErrorTracking).to have_received(:track_exception)
+              .with(an_instance_of(StandardError), mcp_tool: tool_name)
+          end
+        end
+
+        context 'when an aggregated tool reassigns the arguments before dispatching' do
+          let(:containers) { [unreadable_project] }
+
+          before do
+            allow(tool).to receive(:execute) do |params:, **|
+              params[:arguments] = { id: 'dispatched/shape' }
+              error_result
+            end
+          end
+
+          it 'resolves the project from the arguments the caller sent' do
+            handler.invoke(request, params, current_user)
+
+            expect(tool).to have_received(:governed_containers).with({ 'id' => 'some/project' })
+          end
+        end
+
+        context 'when the 404 is for another resource' do
+          let(:containers) { [unreadable_project] }
+          let(:error_result) do
+            Mcp::Tools::Base::Response.error('404 Pipeline Not Found', {}, reason: :not_found)
+              .merge(status_key => 404)
+          end
+
+          it 'keeps not_found without looking up the project', :aggregate_failures do
+            expect(handler).not_to receive(:project_not_found_containers)
+
+            handler.invoke(request, params, current_user)
+
+            expect(logger).to have_received(:conditional_info).with(
+              current_user, hash_including(tool_status: 'not_found')
+            )
+          end
+        end
+
+        context 'when the tool does not run a REST route' do
+          let(:containers) { [unreadable_project] }
+          let(:error_result) do
+            Mcp::Tools::Base::Response.error('404 Project Not Found', {}, reason: :not_found)
+          end
+
+          it 'keeps not_found without looking up the project', :aggregate_failures do
+            expect(handler).not_to receive(:project_not_found_containers)
+
+            handler.invoke(request, params, current_user)
+
+            expect(logger).to have_received(:conditional_info).with(
+              current_user, hash_including(tool_status: 'not_found')
+            )
+          end
+        end
+      end
+
       context 'when a route-backed tool also returns dispatch metadata' do
         let(:dispatch_key) { described_class::DISPATCH_KEY }
 
@@ -915,6 +1477,75 @@ RSpec.describe API::Mcp::Handlers::CallTool, feature_category: :mcp_server do
             current_user, hash_excluding(::Labkit::Fields::HTTP_STATUS_CODE)
           )
         end
+      end
+    end
+
+    context 'when read_only is true' do
+      let(:annotations) { { readOnlyHint: true } }
+      let(:tool) do
+        instance_double(Mcp::Tools::Base::BaseService,
+          governed_containers: no_containers, declared_containers: no_containers, container_arguments: {},
+          annotations: annotations, governed_lookups: Mcp::Tools::Concerns::GovernedLookups::Store.new)
+      end
+
+      before do
+        allow(manager).to receive(:get_tool).with(**tool_lookup).and_return(tool)
+        allow(tool).to receive(:is_a?).with(Mcp::Tools::Base::CustomService).and_return(false)
+        allow(tool).to receive(:is_a?).with(Mcp::Tools::Base::GraphqlService).and_return(false)
+        allow(tool).to receive(:is_a?).with(Mcp::Tools::Base::AggregatedService).and_return(false)
+        allow(tool).to receive(:execute).and_return({ content: [{ type: 'text', text: 'Success' }] })
+      end
+
+      it 'executes a tool with readOnlyHint true and logs read-only mode', :aggregate_failures do
+        result = handler.invoke(request, params, current_user, read_only: true)
+
+        expect(tool).to have_received(:execute).with(request: request, params: params)
+        expect(result).to eq({ content: [{ type: 'text', text: 'Success' }] })
+        expect(logger).to have_received(:conditional_info).with(
+          current_user, hash_including(tool_status: 'ok', read_only: 'true')
+        )
+      end
+
+      shared_examples 'blocks non-read-only tool' do
+        it 'raises ArgumentError without executing the tool and logs not_found', :aggregate_failures do
+          expect { handler.invoke(request, params, current_user, read_only: true) }
+            .to raise_error(ArgumentError, "Tool '#{tool_name}' not found.")
+
+          expect(tool).not_to have_received(:execute)
+          expect(logger).to have_received(:conditional_info).with(
+            current_user,
+            hash_including(
+              tool_name: tool_name,
+              tool_status: 'not_found',
+              read_only: 'true',
+              ::Labkit::Fields::ERROR_TYPE => 'Mcp::Tools::Manager::ToolNotFoundError'
+            )
+          )
+        end
+      end
+
+      context 'when readOnlyHint is false' do
+        let(:annotations) { { readOnlyHint: false } }
+
+        it_behaves_like 'blocks non-read-only tool'
+      end
+
+      context 'when readOnlyHint is a string' do
+        let(:annotations) { { readOnlyHint: 'true' } }
+
+        it_behaves_like 'blocks non-read-only tool'
+      end
+
+      context 'when destructiveHint is true' do
+        let(:annotations) { { readOnlyHint: true, destructiveHint: true } }
+
+        it_behaves_like 'blocks non-read-only tool'
+      end
+
+      context 'when readOnlyHint is missing' do
+        let(:annotations) { {} }
+
+        it_behaves_like 'blocks non-read-only tool'
       end
     end
   end

@@ -93,6 +93,17 @@ describe('WorkItemsCsvExportModal', () => {
     });
   });
 
+  describe('when the count exceeded the time limit', () => {
+    beforeEach(() => {
+      wrapper = createComponent({ props: { workItemCount: null } });
+    });
+
+    it('hides the work item count text', () => {
+      expect(wrapper.text()).not.toContain('selected');
+      expect(findIcon().exists()).toBe(false);
+    });
+  });
+
   describe('exportWorkItems', () => {
     it('exports successfully', async () => {
       const workItemsCsvExportHandler = jest.fn().mockResolvedValue(workItemsCsvExportResponse);

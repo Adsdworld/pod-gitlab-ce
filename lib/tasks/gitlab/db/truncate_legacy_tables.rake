@@ -38,6 +38,18 @@ namespace :gitlab do
           until_table: ENV['UNTIL_TABLE']
         ).execute
       end
+
+      desc "GitLab | DB | Truncate Legacy Tables on PM"
+      task :pm, [:min_batch_size] => [:environment, 'gitlab:db:validate_config'] do |_t, args|
+        args.with_defaults(min_batch_size: 5)
+        Gitlab::Database::TablesTruncate.new(
+          database_name: 'pm',
+          min_batch_size: args.min_batch_size.to_i,
+          logger: Logger.new($stdout),
+          dry_run: ENV['DRY_RUN'] == 'true',
+          until_table: ENV['UNTIL_TABLE']
+        ).execute
+      end
     end
   end
 end

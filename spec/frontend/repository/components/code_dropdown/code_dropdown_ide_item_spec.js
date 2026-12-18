@@ -46,6 +46,16 @@ describe('CodeDropdownIdeItem', () => {
       expect(findAllGlButtons()).toHaveLength(2);
     });
 
+    it('renders a list item that is not itself a tab stop', () => {
+      expect(findDropdownItems()).toHaveLength(0);
+      expect(wrapper.element.tagName).toBe('LI');
+      expect(wrapper.attributes('tabindex')).toBeUndefined();
+    });
+
+    it('names the button group after the IDE', () => {
+      expect(findButtonGroup().attributes('aria-label')).toBe('Test Group');
+    });
+
     it('sets correct button properties', () => {
       mockButtonGroupItems.items.forEach((item, index) => {
         const button = findGlButtonAtIndex(index);

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe RolloutStatuses::IngressEntity do
+RSpec.describe RolloutStatuses::IngressEntity, feature_category: :continuous_delivery do
   include KubernetesHelpers
 
   let(:canary_ingress) { kube_ingress(track: :canary) }

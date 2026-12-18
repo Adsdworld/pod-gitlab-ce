@@ -1,6 +1,6 @@
 <script>
 import { GlBadge, GlSkeletonLoader, GlTab, GlTabs } from '@gitlab/ui';
-import { __, n__, s__ } from '~/locale';
+import { n__ } from '~/locale';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import { HOMEPAGE_MARK_MERGE_REQUESTS_LOADED } from '~/performance/constants';
 import {
@@ -68,16 +68,6 @@ export default {
       return n__('%d merge request', '%d merge requests', count);
     },
   },
-  i18n: {
-    title: s__('HomePageMergeRequestsWidget|Merge requests'),
-    assignedTabTitle: s__('HomePageMergeRequestsWidget|Assigned to you'),
-    reviewRequestedTabTitle: __('Review requested'),
-    assignedEmptyText: s__('HomePageMergeRequestsWidget|No merge requests assigned to you.'),
-    reviewRequestedEmptyText: s__('HomePageMergeRequestsWidget|No merge requests to review.'),
-    errorText: s__(
-      'HomePageMergeRequestsWidget|Could not load your merge requests. Refresh the page to try again.',
-    ),
-  },
   trackingPropertyAssignedToYou: TRACKING_PROPERTY_ASSIGNED_TO_YOU,
   trackingPropertyReviewRequested: TRACKING_PROPERTY_REVIEW_REQUESTED,
   N_SKELETON_ROWS,
@@ -90,10 +80,14 @@ export default {
     data-testid="homepage-merge-requests-widget"
     @visible="reload"
   >
-    <h2 class="gl-heading-4 gl-mb-2">{{ $options.i18n.title }}</h2>
+    <h2 class="gl-heading-4 gl-mb-2">{{ s__('HomePageMergeRequestsWidget|Merge requests') }}</h2>
 
     <p v-if="hasError" class="gl-mb-0" data-testid="error-message">
-      {{ $options.i18n.errorText }}
+      {{
+        s__(
+          'HomePageMergeRequestsWidget|Could not load your merge requests. Refresh the page to try again.',
+        )
+      }}
     </p>
 
     <div v-else-if="isLoading" class="gl-flex gl-flex-col gl-gap-5" data-testid="loading-state">
@@ -103,7 +97,7 @@ export default {
     <gl-tabs v-else nav-class="gl-flex-nowrap" content-class="!gl-pb-0">
       <gl-tab>
         <template #title>
-          {{ $options.i18n.assignedTabTitle }}
+          {{ s__('HomePageMergeRequestsWidget|Assigned to you') }}
           <gl-badge
             class="gl-tab-counter-badge"
             variant="neutral"
@@ -115,7 +109,7 @@ export default {
         </template>
         <merge-requests-widget-list
           :merge-requests="assigned.nodes"
-          :empty-text="$options.i18n.assignedEmptyText"
+          :empty-text="s__('HomePageMergeRequestsWidget|No merge requests assigned to you.')"
           :tracking-property="$options.trackingPropertyAssignedToYou"
           data-testid="assigned-list"
         />
@@ -123,7 +117,7 @@ export default {
 
       <gl-tab>
         <template #title>
-          {{ $options.i18n.reviewRequestedTabTitle }}
+          {{ __('Review requested') }}
           <gl-badge
             class="gl-tab-counter-badge"
             variant="neutral"
@@ -135,7 +129,7 @@ export default {
         </template>
         <merge-requests-widget-list
           :merge-requests="reviewRequested.nodes"
-          :empty-text="$options.i18n.reviewRequestedEmptyText"
+          :empty-text="s__('HomePageMergeRequestsWidget|No merge requests to review.')"
           :tracking-property="$options.trackingPropertyReviewRequested"
           show-author
           data-testid="review-requested-list"

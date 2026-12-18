@@ -12,10 +12,11 @@ module Ci
     self.primary_key = :pipeline_id
 
     query_constraints :pipeline_id, :partition_id
-    partitionable scope: :pipeline, partitioned: { detach_archived: true }
+    partitionable partitioned: { detach_archived: true }
 
     belongs_to :pipeline, class_name: 'Ci::Pipeline',
-      foreign_key: [:pipeline_id, :partition_id], inverse_of: :pipeline_processing_data
+      foreign_key: [:pipeline_id, :partition_id], primary_key: [:id, :partition_id],
+      inverse_of: :pipeline_processing_data
 
     belongs_to :project
 

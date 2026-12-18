@@ -101,6 +101,29 @@ RSpec.describe Gitlab::Middleware::RackAttackHeaders, feature_category: :rate_li
         expect(result_headers['RateLimit-Remaining']).to eq('5')
       end
 
+      context 'when response Cache-Control includes public' do
+        it 'does not add rate limit headers' do
+          headers['Cache-Control'] = 'public, max-age=3600'
+
+          result_status, result_headers, result_body = middleware.call(env)
+
+          expect(result_status).to eq(200)
+          expect(result_body).to eq(['OK'])
+          expect(result_headers).not_to have_key('RateLimit-Name')
+          expect(result_headers).not_to have_key('RateLimit-Limit')
+        end
+      end
+
+      context 'when response Cache-Control is private' do
+        it 'adds rate limit headers' do
+          headers['Cache-Control'] = 'max-age=0, private, must-revalidate'
+
+          _result_status, result_headers, _result_body = middleware.call(env)
+
+          expect(result_headers).to include('RateLimit-Name' => 'throttle_unauthenticated_api')
+        end
+      end
+
       context 'when observed count exceeds limit' do
         let(:env) do
           {

@@ -36,7 +36,6 @@ export default normalizeRender({
         return {
           fullPath: this.workItemFullPath || this.fullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       skip() {

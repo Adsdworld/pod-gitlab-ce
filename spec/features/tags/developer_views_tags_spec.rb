@@ -28,7 +28,7 @@ RSpec.describe 'Developer views tags', feature_category: :source_code_management
     end
 
     it 'displays a specific message' do
-      expect(page).to have_content 'Repository has no tags yet'
+      expect(page).to have_text 'Repository has no tags yet'
     end
   end
 
@@ -50,13 +50,13 @@ RSpec.describe 'Developer views tags', feature_category: :source_code_management
       end
 
       it 'views a specific tag page' do
-        expect(page).to have_content 'v1.0.0'
+        expect(page).to have_text 'v1.0.0'
 
         click_on 'v1.0.0'
 
         expect(page).to have_current_path(
           project_tag_path(project, 'v1.0.0'), ignore_query: true)
-        expect(page).to have_content 'v1.0.0'
+        expect(page).to have_text 'v1.0.0'
       end
 
       it 'has a button to browse files' do

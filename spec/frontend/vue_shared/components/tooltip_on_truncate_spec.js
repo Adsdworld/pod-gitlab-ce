@@ -220,21 +220,21 @@ describe('TooltipOnTruncate component', () => {
   });
 
   describe('tooltip customization', () => {
-    it.each`
-      property       | mockValue
-      ${'placement'} | ${'bottom'}
-      ${'boundary'}  | ${'viewport'}
-    `('sets $property when the tooltip is rendered', ({ property, mockValue }) => {
-      hasHorizontalOverflow.mockReturnValueOnce(true);
-      createComponent({
-        propsData: {
-          [property]: mockValue,
-        },
+    describe('when the tooltip is rendered', () => {
+      beforeEach(() => {
+        hasHorizontalOverflow.mockReturnValueOnce(true);
+        createComponent({
+          propsData: {
+            placement: 'bottom',
+          },
+        });
       });
 
-      expect(hasHorizontalOverflow).toHaveBeenLastCalledWith(wrapper.element);
-      expect(getTooltipValue()).toMatchObject({
-        [property]: mockValue,
+      it('sets placement', () => {
+        expect(hasHorizontalOverflow).toHaveBeenLastCalledWith(wrapper.element);
+        expect(getTooltipValue()).toMatchObject({
+          placement: 'bottom',
+        });
       });
     });
   });

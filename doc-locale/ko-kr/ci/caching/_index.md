@@ -15,7 +15,7 @@ title: GitLab CI/CD의 캐싱
 
 캐시는 작업이 다운로드하고 저장하는 하나 이상의 파일입니다. 같은 캐시를 사용하는 후속 작업은 파일을 다시 다운로드할 필요가 없으므로 더 빠르게 실행됩니다.
 
-`.gitlab-ci.yml`.gitlab-ci.yml 파일에서 캐시를 정의하는 방법을 알아보려면 [`cache`cache 참조를 참조하세요.](../yaml/_index.md#cache)
+`.gitlab-ci.yml` 파일에서 캐시를 정의하는 방법을 알아보려면 [`cache` 참조](../yaml/_index.md#cache)를 참조하세요.
 
 고급 캐시 키 전략의 경우 다음을 사용할 수 있습니다:
 

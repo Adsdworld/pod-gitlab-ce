@@ -132,6 +132,13 @@ RSpec.describe GitlabUploader, feature_category: :shared do
           expect(subject.open).to be_a(Gitlab::HttpIO)
         end
 
+        it 'passes options to the http io stream' do
+          expect(Gitlab::HttpIO).to receive(:new)
+            .with('http://object_storage.com/trace', anything, chunk_size: 1.megabyte).and_call_original
+
+          uploader.open(chunk_size: 1.megabyte)
+        end
+
         it 'when passing block it yields' do
           expect { |b| subject.open(&b) }.to yield_control.once
         end

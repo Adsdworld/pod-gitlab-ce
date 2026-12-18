@@ -60,6 +60,16 @@ module Resolvers
         description: 'Filter runners by owning project or group.',
         experiment: { milestone: '17.8' }
 
+      before_connection_authorization do |runners, current_user|
+        ::Ci::Preloaders::RunnerPolicyPreloader.new(runners, current_user).execute
+      end
+
+      def self.inherited(subclass)
+        super
+
+        subclass.before_connection_authorization(&before_connection_authorization_block)
+      end
+
       def resolve_with_lookahead(**args)
         apply_lookahead(
           ::Ci::RunnersFinder

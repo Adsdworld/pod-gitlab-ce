@@ -8,8 +8,10 @@ describe('CiResourceDetails', () => {
   let wrapper;
 
   const defaultProps = {
-    resourcePath: 'twitter/project-1',
-    version: '1.0.1',
+    components: [{ id: 'gid://gitlab/Ci::Catalog::Resources::Component/1', name: 'test' }],
+    isLoadingComponents: true,
+    readmeHtml: '<h1>Readme</h1>',
+    isLoadingReadme: true,
   };
 
   const createComponent = ({ slots = {} } = {}) => {
@@ -61,13 +63,17 @@ describe('CiResourceDetails', () => {
     });
 
     it('passes the right props to the readme component', () => {
-      expect(findCiResourceReadme().props('resourcePath')).toBe(defaultProps.resourcePath);
-      expect(findCiResourceReadme().props('version')).toBe(defaultProps.version);
+      expect(findCiResourceReadme().props()).toEqual({
+        readmeHtml: defaultProps.readmeHtml,
+        isLoading: true,
+      });
     });
 
     it('passes the right props to the components tab', () => {
-      expect(findCiResourceComponents().props('resourcePath')).toBe(defaultProps.resourcePath);
-      expect(findCiResourceComponents().props('version')).toBe(defaultProps.version);
+      expect(findCiResourceComponents().props()).toEqual({
+        components: defaultProps.components,
+        isLoading: true,
+      });
     });
   });
 
@@ -80,10 +86,14 @@ describe('CiResourceDetails', () => {
       expect(wrapper.find('[data-testid="extra-tab-content"]').exists()).toBe(true);
     });
 
-    it('does not render extra tabs when the slot is empty', () => {
-      createComponent();
+    describe('when the slot is empty', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(wrapper.find('[data-testid="extra-tab-content"]').exists()).toBe(false);
+      it('does not render extra tabs', () => {
+        expect(wrapper.find('[data-testid="extra-tab-content"]').exists()).toBe(false);
+      });
     });
   });
 });

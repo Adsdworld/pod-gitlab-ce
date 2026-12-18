@@ -37,6 +37,24 @@ RSpec.shared_examples 'a valid token' do
   it { expect(payload).to include('access') }
 end
 
+RSpec.shared_examples 'a token with the cell claim' do
+  context 'when the instance has a cell ID' do
+    before do
+      stub_config(cell: { enabled: true, id: 36 })
+    end
+
+    it { expect(payload['c']).to eq('10') }
+  end
+
+  context 'when the instance has no cell ID' do
+    before do
+      stub_config(cell: { enabled: false, id: nil })
+    end
+
+    it { expect(payload).not_to include('c') }
+  end
+end
+
 RSpec.shared_examples 'an expirable token' do
   let(:expires_at) { Time.zone.at(payload['exp']) }
   let(:expire_delay) { 10 }
@@ -92,7 +110,8 @@ RSpec.shared_examples 'an accessible' do
        'meta' => {
          'project_path' => project.full_path,
          'project_id' => project.id,
-         'root_namespace_id' => project.root_ancestor.id
+         'root_namespace_id' => project.root_ancestor.id,
+         'organization_id' => project.organization_id
        } }]
   end
 
@@ -173,7 +192,7 @@ RSpec.shared_examples 'logs an auth warning' do |requested_actions|
     }.compact
   end
 
-  it do
+  it 'logs a warning' do
     expect(Gitlab::AuthLogger).to receive(:warn).with(expected.merge!(log_data))
 
     subject
@@ -234,6 +253,7 @@ RSpec.shared_examples 'a container registry auth service' do
 
     it_behaves_like 'not a container repository factory'
     it_behaves_like 'an expirable token'
+    it_behaves_like 'a token with the cell claim'
   end
 
   describe '.pull_access_token' do
@@ -248,6 +268,17 @@ RSpec.shared_examples 'a container registry auth service' do
     end
 
     it_behaves_like 'not a container repository factory'
+
+    context 'when the project belongs to its own organization' do
+      let_it_be(:organization) { create(:organization) }
+      let_it_be(:organization_project) { create(:project, organization: organization) }
+
+      let(:token) { described_class.pull_access_token(organization_project.full_path) }
+
+      it 'includes the organization id in the metadata' do
+        expect(payload['access'].first['meta']).to include('organization_id' => organization.id)
+      end
+    end
   end
 
   describe '.pull_nested_repositories_access_token' do
@@ -264,7 +295,8 @@ RSpec.shared_examples 'a container registry auth service' do
           'meta' => {
             'project_path' => project.full_path,
             'project_id' => project.id,
-            'root_namespace_id' => project.root_ancestor.id
+            'root_namespace_id' => project.root_ancestor.id,
+            'organization_id' => project.organization_id
           }
         },
         {
@@ -274,7 +306,8 @@ RSpec.shared_examples 'a container registry auth service' do
           'meta' => {
             'project_path' => project.full_path,
             'project_id' => project.id,
-            'root_namespace_id' => project.root_ancestor.id
+            'root_namespace_id' => project.root_ancestor.id,
+            'organization_id' => project.organization_id
           }
         }
       ]
@@ -404,6 +437,7 @@ RSpec.shared_examples 'a container registry auth service' do
     it_behaves_like 'having the correct scope'
     it_behaves_like 'a valid token'
     it_behaves_like 'not a container repository factory'
+    it_behaves_like 'a token with the cell claim'
   end
 
   context 'user authorization' do
@@ -434,6 +468,7 @@ RSpec.shared_examples 'a container registry auth service' do
     shared_examples 'private project' do
       context 'allow to use scope-less authentication' do
         it_behaves_like 'a valid token'
+        it_behaves_like 'a token with the cell claim'
         it_behaves_like 'with auth_type'
       end
 
@@ -994,7 +1029,8 @@ RSpec.shared_examples 'a container registry auth service' do
               'meta' => {
                 'project_path' => internal_project.full_path,
                 'project_id' => internal_project.id,
-                'root_namespace_id' => internal_project.root_ancestor.id
+                'root_namespace_id' => internal_project.root_ancestor.id,
+                'organization_id' => internal_project.organization_id
               } },
             { 'type' => 'repository',
               'name' => private_project.full_path,
@@ -1002,7 +1038,8 @@ RSpec.shared_examples 'a container registry auth service' do
               'meta' => {
                 'project_path' => private_project.full_path,
                 'project_id' => private_project.id,
-                'root_namespace_id' => private_project.root_ancestor.id
+                'root_namespace_id' => private_project.root_ancestor.id,
+                'organization_id' => private_project.organization_id
               } },
             { 'type' => 'repository',
               'name' => public_project.full_path,
@@ -1010,7 +1047,8 @@ RSpec.shared_examples 'a container registry auth service' do
               'meta' => {
                 'project_path' => public_project.full_path,
                 'project_id' => public_project.id,
-                'root_namespace_id' => public_project.root_ancestor.id
+                'root_namespace_id' => public_project.root_ancestor.id,
+                'organization_id' => public_project.organization_id
               } },
             { 'type' => 'repository',
               'name' => public_project_private_container_registry.full_path,
@@ -1018,7 +1056,8 @@ RSpec.shared_examples 'a container registry auth service' do
               'meta' => {
                 'project_path' => public_project_private_container_registry.full_path,
                 'project_id' => public_project_private_container_registry.id,
-                'root_namespace_id' => public_project_private_container_registry.root_ancestor.id
+                'root_namespace_id' => public_project_private_container_registry.root_ancestor.id,
+                'organization_id' => public_project_private_container_registry.organization_id
               } }
           ]
         end
@@ -1037,7 +1076,8 @@ RSpec.shared_examples 'a container registry auth service' do
               'meta' => {
                 'project_path' => internal_project.full_path,
                 'project_id' => internal_project.id,
-                'root_namespace_id' => internal_project.root_ancestor.id
+                'root_namespace_id' => internal_project.root_ancestor.id,
+                'organization_id' => internal_project.organization_id
               } },
             { 'type' => 'repository',
               'name' => public_project.full_path,
@@ -1045,7 +1085,8 @@ RSpec.shared_examples 'a container registry auth service' do
               'meta' => {
                 'project_path' => public_project.full_path,
                 'project_id' => public_project.id,
-                'root_namespace_id' => public_project.root_ancestor.id
+                'root_namespace_id' => public_project.root_ancestor.id,
+                'organization_id' => public_project.organization_id
               } }
           ]
         end
@@ -1064,7 +1105,8 @@ RSpec.shared_examples 'a container registry auth service' do
               'meta' => {
                 'project_path' => public_project.full_path,
                 'project_id' => public_project.id,
-                'root_namespace_id' => public_project.root_ancestor.id
+                'root_namespace_id' => public_project.root_ancestor.id,
+                'organization_id' => public_project.organization_id
               } }
           ]
         end
@@ -1445,7 +1487,7 @@ RSpec.shared_examples 'a container registry auth service' do
     end
   end
 
-  context 'user authorization' do
+  context 'user authorization for repository push' do
     let_it_be_with_reload(:current_user) { create(:user) }
 
     context 'with multiple scopes' do
@@ -1552,7 +1594,7 @@ RSpec.shared_examples 'a container registry auth service' do
     shared_examples 'a protected container repository' do
       it_behaves_like 'a forbidden'
 
-      it do
+      it 'returns a denied error' do
         is_expected.to include errors: [include(code: "DENIED",
           message: 'Pushing to protected repository path forbidden')]
       end

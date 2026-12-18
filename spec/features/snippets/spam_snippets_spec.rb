@@ -47,11 +47,11 @@ RSpec.describe 'snippet editor with spam', skip: "Will be handled in https://git
 
       # it is impossible to test reCAPTCHA automatically and there is no possibility to fill in recaptcha
       # reCAPTCHA verification is skipped in test environment and it always returns true
-      expect(page).not_to have_content('My Snippet Title')
+      expect(page).to have_no_text('My Snippet Title')
       expect(page).to have_css('.recaptcha')
       click_button('Submit personal snippet')
 
-      expect(page).to have_content('My Snippet Title')
+      expect(page).to have_text('My Snippet Title')
     end
   end
 
@@ -60,9 +60,9 @@ RSpec.describe 'snippet editor with spam', skip: "Will be handled in https://git
       click_button('Create snippet')
       wait_for_requests
 
-      expect(page).to have_content('discarded')
-      expect(page).not_to have_content('My Snippet Title')
-      expect(page).not_to have_css('.recaptcha')
+      expect(page).to have_text('discarded')
+      expect(page).to have_no_text('My Snippet Title')
+      expect(page).to have_no_css('.recaptcha')
     end
   end
 
@@ -121,8 +121,8 @@ RSpec.describe 'snippet editor with spam', skip: "Will be handled in https://git
       click_button('Create snippet')
       wait_for_requests
 
-      expect(page).not_to have_css('.recaptcha')
-      expect(page).to have_content('My Snippet Title')
+      expect(page).to have_no_css('.recaptcha')
+      expect(page).to have_text('My Snippet Title')
     end
   end
 end

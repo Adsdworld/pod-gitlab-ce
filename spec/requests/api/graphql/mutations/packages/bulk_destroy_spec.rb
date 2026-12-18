@@ -116,10 +116,44 @@ RSpec.describe 'Destroying multiple packages', feature_category: :package_regist
         it_behaves_like params[:shared_examples_name]
       end
 
+      context 'with a granular token' do
+        before_all do
+          project1.add_maintainer(user)
+        end
+
+        it_behaves_like 'authorizing granular token permissions for GraphQL', :delete_package do
+          let(:ids) { project1.packages.map { |package| package.to_global_id.to_s } }
+          let(:boundary_object) { project1 }
+          let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+        end
+
+        context 'when a package belongs to a project the token does not cover' do
+          let(:ids) { [packages1.first, packages2.first].map { |package| package.to_global_id.to_s } }
+          let(:pat) do
+            create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(project1),
+              permissions: ::Authz::PermissionGroups::Assignable.preferred_for_permission(:delete_package).name)
+          end
+
+          before_all do
+            project2.add_maintainer(user)
+          end
+
+          it 'returns an access error and marks no package for destruction', :aggregate_failures do
+            expect { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+              .not_to change { ::Packages::Package.pending_destruction.count }
+
+            expect_graphql_errors_to_include(/requires a fine-grained personal access token/)
+          end
+        end
+      end
+
       context 'for over the limit' do
-        before do
+        before_all do
           project1.add_maintainer(user)
           project2.add_maintainer(user)
+        end
+
+        before do
           stub_const("Mutations::Packages::BulkDestroy::MAX_PACKAGES", 2)
         end
 
@@ -127,7 +161,7 @@ RSpec.describe 'Destroying multiple packages', feature_category: :package_regist
       end
 
       context 'with packages outside of the project' do
-        before do
+        before_all do
           project1.add_maintainer(user)
         end
 
@@ -196,7 +230,7 @@ RSpec.describe 'Destroying multiple packages', feature_category: :package_regist
 
       subject(:mutation_request) { post_graphql(query, current_user: user) }
 
-      before do
+      before_all do
         project1.add_maintainer(user)
         project2.add_maintainer(user)
       end

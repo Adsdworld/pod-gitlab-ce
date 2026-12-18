@@ -4,6 +4,7 @@ import { debounce, isArray } from 'lodash-es';
 // eslint-disable-next-line no-restricted-imports
 import { mapActions, mapGetters, mapState } from 'vuex';
 import { sprintf, __ } from '~/locale';
+import { truncateSha } from '~/lib/utils/text_utility';
 import ProtectedBadge from '~/vue_shared/components/badges/protected_badge.vue';
 import toast from '~/vue_shared/plugins/global_toast';
 import { glListenersMixin } from '~/lib/utils/vue3compat/gl_listeners_mixin';
@@ -18,6 +19,8 @@ import {
   BRANCH_REF_TYPE,
   TAG_REF_TYPE_ICON,
   BRANCH_REF_TYPE_ICON,
+  COMMIT_REF_TYPE_ICON,
+  FULL_COMMIT_SHA_REGEX,
 } from '../constants';
 import createStore from '../stores';
 import { formatListBoxItems, formatErrors } from '../format_refs';
@@ -94,6 +97,11 @@ export default {
       default: '',
     },
     toggleButtonClass: {
+      type: [String, Object, Array],
+      required: false,
+      default: null,
+    },
+    wrapperClass: {
       type: [String, Object, Array],
       required: false,
       default: null,
@@ -194,6 +202,10 @@ export default {
       return this.selectedRef;
     },
     buttonText() {
+      if (FULL_COMMIT_SHA_REGEX.test(this.selectedRef)) {
+        return truncateSha(this.selectedRef);
+      }
+
       return this.selectedRefForDisplay || this.i18n.noRefSelected;
     },
     noResultsMessage() {
@@ -210,6 +222,8 @@ export default {
         icon = TAG_REF_TYPE_ICON;
       } else if (this.selectedRef.startsWith(`refs/${BRANCH_REF_TYPE}/`)) {
         icon = BRANCH_REF_TYPE_ICON;
+      } else if (this.useSymbolicRefNames && FULL_COMMIT_SHA_REGEX.test(this.selectedRef)) {
+        icon = COMMIT_REF_TYPE_ICON;
       }
 
       return icon;
@@ -243,7 +257,7 @@ export default {
     this.debouncedSearch = debounce(this.search, SEARCH_DEBOUNCE_MS);
 
     this.setProjectId(this.projectId);
-    this.setParams(this.queryParams);
+    this.setParams({ sort: 'updated_desc', ...this.queryParams });
 
     this.$watch(
       'enabledRefTypes',
@@ -302,7 +316,7 @@ export default {
 </script>
 
 <template>
-  <div>
+  <div :class="wrapperClass">
     <gl-collapsible-listbox
       class="ref-selector gl-w-full"
       block
@@ -337,7 +351,6 @@ export default {
             v-if="isSelectedGroup(group.text) && selectedRef"
             v-gl-tooltip.hover.focus.click.html="{
               placement: 'left',
-              boundary: 'scrollParent',
             }"
             :title="__('Copy selected ref')"
             data-testid="clipboard"
@@ -355,7 +368,7 @@ export default {
         <protected-badge v-if="item.protected" />
       </template>
       <template #footer>
-        <slot name="footer" v-bind="footerSlotProps"></slot>
+        <slot name="footer" v-bind="footerSlotProps" />
         <div
           v-for="errorMessage in errors"
           :key="errorMessage"

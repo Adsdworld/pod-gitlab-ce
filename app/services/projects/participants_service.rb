@@ -43,8 +43,9 @@ module Projects
 
     # for users that have an OrganizationUserDetail for the current organization, use this instead
     # of the User model for rendering username, display_name, and other details
-    # details should be pre-loaded to avoid N+1 queries
     def organization_user_details_for_participants(participants)
+      preload_organization_user_details(participants)
+
       participants.map do |participant|
         next participant unless participant.is_a?(User)
 
@@ -54,6 +55,17 @@ module Projects
 
         detail.presence || participant
       end
+    end
+
+    def preload_organization_user_details(participants)
+      users = participants.select do |participant|
+        participant.is_a?(User) && !participant.association(:organization_user_details).loaded?
+      end
+
+      ActiveRecord::Associations::Preloader.new(
+        records: users,
+        associations: { organization_user_details: :organization }
+      ).call
     end
   end
 end

@@ -26,20 +26,7 @@ describe('work items table utils', () => {
 
       expect(mutationHandler).toHaveBeenCalledWith({
         input: { id, title: 'New title' },
-        useWorkItemFeatures: false,
       });
-    });
-
-    it('sends useWorkItemFeatures when the feature field is enabled', async () => {
-      const mutationHandler = jest.fn().mockResolvedValue({
-        data: { workItemUpdate: { workItem: null, errors: [] } },
-      });
-
-      await update(mutationHandler, { useWorkItemFeatures: true });
-
-      expect(mutationHandler).toHaveBeenCalledWith(
-        expect.objectContaining({ useWorkItemFeatures: true }),
-      );
     });
 
     it('resolves to the updated work item', async () => {

@@ -28,12 +28,16 @@ describe('CI Icon component', () => {
     expect(findIcon().exists()).toBe(true);
   });
 
-  it('emits `ci-status-badge-click` when clicked', async () => {
-    createComponent();
+  describe('when clicked', () => {
+    beforeEach(async () => {
+      createComponent();
 
-    await wrapper.trigger('click');
+      await wrapper.trigger('click');
+    });
 
-    expect(wrapper.emitted('ci-status-badge-click')).toEqual([[]]);
+    it('emits `ci-status-badge-click`', () => {
+      expect(wrapper.emitted('ci-status-badge-click')).toEqual([[]]);
+    });
   });
 
   describe.each`
@@ -71,14 +75,14 @@ describe('CI Icon component', () => {
       });
 
       if (!showStatusText) {
-        it('shows screen reader text when status text is not shown', () => {
+        it('shows screen reader text', () => {
           const srText = wrapper.find('[data-testid="ci-icon-sr-text"]');
           expect(srText.exists()).toBe(true);
           expect(srText.text()).toBe('Status: Success');
           expect(srText.classes()).toContain('gl-sr-only');
         });
       } else {
-        it('does not show screen reader text when status text is shown', () => {
+        it('does not show screen reader text', () => {
           const srText = wrapper.find('[data-testid="ci-icon-sr-text"]');
           expect(srText.exists()).toBe(false);
         });

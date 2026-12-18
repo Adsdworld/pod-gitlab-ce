@@ -35,8 +35,6 @@ module Gitlab
         attribute :severity_raw, paths: %w[labels severity]
         private :severity_raw
 
-        METRIC_TIME_WINDOW = 30.minutes
-
         ADDITIONAL_SEVERITY_MAPPING = {
           's1' => :critical,
           's2' => :high,

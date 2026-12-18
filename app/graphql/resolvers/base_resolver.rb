@@ -6,6 +6,7 @@ module Resolvers
     include ::Gitlab::Utils::StrongMemoize
     include Gitlab::Graphql::Authorize::AuthorizeResource
     include Gitlab::Graphql::Authz::AuthorizeGranularToken
+    extend Gitlab::Graphql::FeatureCategory
 
     argument_class ::Types::BaseArgument
 
@@ -129,6 +130,11 @@ module Resolvers
       complexity += 5 if args[:search]
 
       complexity
+    end
+
+    # @note Override when the cost depends on the fields selected on the resolver's field.
+    def self.selection_complexity(_args, _lookahead)
+      0
     end
 
     def self.complexity_multiplier(args)

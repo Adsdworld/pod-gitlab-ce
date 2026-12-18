@@ -18,8 +18,6 @@ jest.mock('~/easter_eggs/contribution_music/components/contribution_music_app.vu
 
 const VUE_CALENDAR =
   '<div id="js-vue-activity-calendar" data-username="root" data-utc-offset="0"></div>';
-const LEGACY_CALENDAR =
-  '<div class="user-calendar" data-calendar-path="/users/root/calendar.json" data-utc-offset="0"></div>';
 
 describe('initContributionMusic', () => {
   const setUrl = (url) => {
@@ -53,13 +51,9 @@ describe('initContributionMusic', () => {
     findModal()?.remove();
   });
 
-  describe.each`
-    calendar    | markup
-    ${'Vue'}    | ${VUE_CALENDAR}
-    ${'legacy'} | ${LEGACY_CALENDAR}
-  `('with the $calendar activity calendar', ({ markup }) => {
+  describe('with the activity calendar', () => {
     beforeEach(async () => {
-      setHTMLFixture(markup);
+      setHTMLFixture(VUE_CALENDAR);
       await initContributionMusic();
     });
 
@@ -124,7 +118,7 @@ describe('initContributionMusic', () => {
     });
   });
 
-  describe('when neither calendar is on the page', () => {
+  describe('when the calendar is not on the page', () => {
     beforeEach(async () => {
       setHTMLFixture('<div></div>');
       await initContributionMusic();

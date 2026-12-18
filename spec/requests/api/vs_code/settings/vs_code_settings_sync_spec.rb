@@ -69,7 +69,7 @@ RSpec.describe API::VsCode::Settings::VsCodeSettingsSync, :aggregate_failures, f
         expect(json_response).to have_key('latest')
         expect(json_response).to have_key('session')
         expect(json_response['latest']).to have_key('settings')
-        expect(json_response.dig('latest', 'settings')).to eq settings.uuid
+        expect(json_response.dig('latest', 'settings')).to eq(::VsCode::Settings.weak_etag(settings.uuid))
       end
     end
   end
@@ -124,6 +124,12 @@ RSpec.describe API::VsCode::Settings::VsCodeSettingsSync, :aggregate_failures, f
         expect(json_response).to have_key('version')
         expect(json_response).to have_key('machineId')
         expect(json_response['content']).to eq('{ "key": "value" }')
+      end
+
+      it 'returns the uuid as a weak ETag header' do
+        get api(path, personal_access_token: user_token)
+
+        expect(response.header['ETag']).to eq(%(W/"#{settings.uuid}"))
       end
     end
 
@@ -248,6 +254,13 @@ RSpec.describe API::VsCode::Settings::VsCodeSettingsSync, :aggregate_failures, f
       request
 
       expect(response).to have_gitlab_http_status(:created)
+    end
+
+    it 'returns the uuid of the record as a weak ETag header' do
+      request
+
+      record = User.find(user.id).vscode_settings.by_setting_types(['settings']).first
+      expect(response.header['ETag']).to eq(%(W/"#{record.uuid}"))
     end
 
     it 'creates a new record for the setting when the setting is not present' do

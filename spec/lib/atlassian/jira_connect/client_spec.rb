@@ -1012,6 +1012,24 @@ RSpec.describe Atlassian::JiraConnect::Client, feature_category: :integrations d
         end
       end
     end
+
+    context 'when an organization administrator is on an Atlassian Government Cloud site' do
+      let(:base_url) { 'https://gitlab-test.atlassian-us-gov-mod.net' }
+      let(:account_id) { '12345' }
+
+      before do
+        stub_full_request("#{base_url}/rest/api/3/user?accountId=#{account_id}&expand=groups")
+          .to_return(
+            status: 200,
+            body: { groups: { items: [{ name: 'org-admins' }] } }.to_json,
+            headers: { 'Content-Type': 'application/json' }
+          )
+      end
+
+      it 'returns a Jira admin' do
+        expect(described_class.new(base_url, 'sample_secret').user_info(account_id)).to be_jira_admin
+      end
+    end
   end
 
   describe '#parse_jira_error_messages' do

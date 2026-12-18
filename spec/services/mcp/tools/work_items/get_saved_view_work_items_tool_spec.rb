@@ -96,25 +96,26 @@ RSpec.describe Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool, feature_categor
         work_item_fields.each { |field| expect(query).to include(field) }
       end
 
-      it 'includes widget fragments' do
+      it 'includes feature selections' do
         query = described_class.build_query
 
-        expect(query).to include('WorkItemWidgetAssignees')
-        expect(query).to include('WorkItemWidgetLabels')
-        expect(query).to include('WorkItemWidgetMilestone')
-        expect(query).to include('WorkItemWidgetStartAndDueDate')
-        expect(query).to include('WorkItemWidgetHierarchy')
+        expect(query).to include('features {')
+        expect(query).to include('assignees {')
+        expect(query).to include('labels {')
+        expect(query).to include('milestone {')
+        expect(query).to include('startAndDueDate {')
+        expect(query).to include('hierarchy {')
       end
     end
   end
 
   describe 'versioning' do
     it 'registers version 0.1.0' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
+      expect(tool.version).to eq('0.1.0')
     end
 
-    it 'has correct operation name for version 0.1.0' do
-      expect(tool.operation_name).to eq('namespace')
+    it 'relies on inferred root field instead of an explicit operation name' do
+      expect(tool.operation_name).to be_nil
     end
 
     it 'has correct GraphQL operation for version 0.1.0' do
@@ -493,13 +494,12 @@ RSpec.describe Mcp::Tools::WorkItems::GetSavedViewWorkItemsTool, feature_categor
       node = result[:structuredContent]['nodes'].find { |n| n['iid'] == work_item.iid.to_s }
       expect(node.keys).to match_array(
         %w[id iid title state confidential createdAt updatedAt closedAt webUrl reference author namespace
-          workItemType widgets]
+          workItemType features]
       )
       expect(node['author'].keys).to match_array(%w[id name username webUrl])
       expect(node['namespace'].keys).to match_array(%w[id fullPath])
       expect(node['workItemType'].keys).to match_array(%w[id name iconName])
-      expect(node['widgets']).to be_an(Array)
-      expect(node['widgets']).to all(include('type'))
+      expect(node['features'].keys).to include('assignees', 'labels', 'milestone', 'startAndDueDate', 'hierarchy')
     end
 
     it 'returns work items in the namespace' do

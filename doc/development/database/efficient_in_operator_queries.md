@@ -849,7 +849,8 @@ the first issue record respecting the `ORDER BY` clause for the project with `ID
 
 ```sql
 SELECT "issues"."created_at", "issues"."id"
-FROM "issues"."project_id"=9
+FROM "issues"
+WHERE "issues"."project_id" = 9
 ORDER BY "issues"."created_at" ASC, "issues"."id" ASC
 LIMIT 1;
 ```

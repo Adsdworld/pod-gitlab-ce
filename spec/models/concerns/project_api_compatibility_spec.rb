@@ -28,7 +28,7 @@ RSpec.describe ProjectAPICompatibility do
       end
 
       # Implicit auto devops when enabled is nil
-      let(:expected) { final.nil? ? true : final }
+      let(:expected) { final.nil? || final }
 
       it 'sets the correct value' do
         project.update!(auto_devops_enabled: final)

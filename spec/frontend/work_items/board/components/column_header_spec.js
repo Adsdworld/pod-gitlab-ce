@@ -17,6 +17,8 @@ describe('ColumnHeader', () => {
   const findIconByName = (name) => findIcons().wrappers.find((icon) => icon.props('name') === name);
   const findHeading = () => wrapper.findByTestId('column-header-name');
   const findCount = () => wrapper.findByTestId('column-header-count');
+  const findWeight = () => wrapper.findByTestId('column-header-weight');
+  const findWeightOverLimit = () => wrapper.findByTestId('column-header-weight-over-limit');
   const findCollapseToggle = () => wrapper.findComponentByTestId('column-collapse-toggle');
   const findHeaderBar = () => wrapper.findByTestId('column-header');
   const findActionsMenu = () => wrapper.findComponentByTestId('column-actions-menu');
@@ -25,10 +27,18 @@ describe('ColumnHeader', () => {
   const DRAG_HANDLE_CLASS = 'js-board-column-drag-handle';
   const findCreateButton = () => wrapper.findComponentByTestId('column-create-item');
 
-  const createComponent = ({ props = {}, stubs = {}, attachTo, directives } = {}) => {
+  const createComponent = ({
+    props = {},
+    stubs = {},
+    attachTo,
+    directives,
+    workItemBoardTotalWeight = true,
+    hasIssueWeightsFeature = true,
+  } = {}) => {
     wrapper = shallowMountExtended(ColumnHeader, {
       attachTo,
       stubs,
+      provide: { glFeatures: { workItemBoardTotalWeight }, hasIssueWeightsFeature },
       propsData: {
         value: mockStatus,
         decoration: { type: 'icon', name: 'status-waiting', color: '#737278' },
@@ -89,6 +99,100 @@ describe('ColumnHeader', () => {
       createComponent({ props: { count: 1000 } });
 
       expect(findCount().text()).toBe('1,000');
+    });
+
+    it('hides the count when it is unknown', () => {
+      createComponent({ props: { count: null } });
+
+      expect(findCount().exists()).toBe(false);
+    });
+  });
+
+  describe('weight', () => {
+    it('renders the total weight alongside the weight icon', () => {
+      createComponent({ props: { weight: 1234 } });
+
+      expect(findWeight().find('[aria-hidden="true"]').text()).toBe('1,234');
+      expect(findIconByName('weight')).not.toBeUndefined();
+    });
+
+    it('labels the total weight for screen readers', () => {
+      createComponent({ props: { weight: 8 } });
+
+      expect(findWeight().find('.gl-sr-only').text()).toBe('Total weight: 8');
+    });
+
+    it('renders a total weight of zero', () => {
+      createComponent({ props: { weight: 0 } });
+
+      expect(findWeight().exists()).toBe(true);
+    });
+
+    it('hides the weight but keeps the count when the weight is unavailable', () => {
+      createComponent({ props: { count: 5, weight: null } });
+
+      expect(findWeight().exists()).toBe(false);
+      expect(findCount().exists()).toBe(true);
+    });
+
+    describe('when the column is over the count limit', () => {
+      const overLimit = { count: 1001, weight: null };
+      const tooltip =
+        "Total weight isn't calculated for more than 1,000 items. To see it, filter the board.";
+
+      it('renders a dash in place of the total weight, alongside the weight icon', () => {
+        createComponent({ props: overLimit });
+
+        expect(findWeight().exists()).toBe(false);
+        expect(findWeightOverLimit().find('[aria-hidden="true"]').text()).toBe('–');
+        expect(findIconByName('weight')).not.toBeUndefined();
+      });
+
+      it('explains the dash in a tooltip that keyboard users can reach', () => {
+        createComponent({
+          props: overLimit,
+          directives: { GlTooltip: createMockDirective('gl-tooltip') },
+        });
+
+        expect(getBinding(findWeightOverLimit().element, 'gl-tooltip')).toBeDefined();
+        expect(findWeightOverLimit().attributes()).toMatchObject({ title: tooltip, tabindex: '0' });
+      });
+
+      it('explains the dash to screen readers', () => {
+        createComponent({ props: overLimit });
+
+        expect(findWeightOverLimit().find('.gl-sr-only').text()).toBe(tooltip);
+      });
+
+      it('lays the dash out vertically when collapsed', () => {
+        createComponent({ props: { ...overLimit, collapsed: true } });
+
+        expect(findWeightOverLimit().attributes('style')).toContain('writing-mode: vertical-rl');
+      });
+
+      it('renders no dash when weights are not licensed', () => {
+        createComponent({ props: overLimit, hasIssueWeightsFeature: false });
+
+        expect(findWeightOverLimit().exists()).toBe(false);
+      });
+
+      it('renders no dash when the workItemBoardTotalWeight flag is off', () => {
+        createComponent({ props: overLimit, workItemBoardTotalWeight: false });
+
+        expect(findWeightOverLimit().exists()).toBe(false);
+      });
+    });
+
+    it('renders no dash when the totals timed out, so the count is unknown too', () => {
+      createComponent({ props: { count: null, weight: null } });
+
+      expect(findWeightOverLimit().exists()).toBe(false);
+    });
+
+    it('renders no dash when a column within the limit has no weight', () => {
+      createComponent({ props: { count: 1000, weight: null } });
+
+      expect(findWeightOverLimit().exists()).toBe(false);
     });
   });
 
@@ -295,17 +399,19 @@ describe('ColumnHeader', () => {
 
   describe('vertical layout when collapsed', () => {
     beforeEach(() => {
-      createComponent({ props: { collapsed: true } });
+      createComponent({ props: { collapsed: true, weight: 8 } });
     });
 
-    it('lays the title and count out vertically', () => {
+    it('lays the title, count and weight out vertically', () => {
       expect(findHeading().attributes('style')).toContain('writing-mode: vertical-rl');
       expect(findCount().attributes('style')).toContain('writing-mode: vertical-rl');
+      expect(findWeight().attributes('style')).toContain('writing-mode: vertical-rl');
     });
 
-    it('rotates the status and count icons to match the vertical text', () => {
+    it('rotates the status, count and weight icons to match the vertical text', () => {
       expect(findIconByName('status-waiting').classes()).toContain('gl-rotate-90');
       expect(findIconByName('work-items').classes()).toContain('gl-rotate-90');
+      expect(findIconByName('weight').classes()).toContain('gl-rotate-90');
     });
   });
 

@@ -184,6 +184,10 @@
                   = f.label :ci_instance_level_variables, plan_limit_setting_description(:ci_instance_level_variables)
                   = f.number_field :ci_instance_level_variables, class: 'form-control gl-form-input', min: 0
                 .form-group
+                  = f.label :ci_pipeline_inputs_count, plan_limit_setting_description(:ci_pipeline_inputs_count)
+                  = f.number_field :ci_pipeline_inputs_count, class: 'form-control gl-form-input', min: 0, max: PlanLimits::MAX_CI_PIPELINE_INPUTS
+                  .form-text.gl-text-subtle= s_('AdminSettings|This limit cannot be disabled. Set to 0 to block all CI/CD inputs.')
+                .form-group
                   = f.label :ci_pipeline_variables_count, plan_limit_setting_description(:ci_pipeline_variables_count)
                   = f.number_field :ci_pipeline_variables_count, class: 'form-control gl-form-input', min: 0
                 .form-group
@@ -192,6 +196,10 @@
                 .form-group
                   = f.label :ci_variable_file_value_size, plan_limit_setting_description(:ci_variable_file_value_size)
                   = f.number_field :ci_variable_file_value_size, class: 'form-control gl-form-input', min: 0
+                .form-group
+                  = f.label :ci_pipeline_schedule_variables_count, plan_limit_setting_description(:ci_pipeline_schedule_variables_count)
+                  = f.number_field :ci_pipeline_schedule_variables_count, class: 'form-control gl-form-input', min: 0
+                  .form-text.gl-text-subtle= s_('AdminSettings|Set to 0 to disable the limit.')
                 .form-group
                   = f.label :dotenv_size, plan_limit_setting_description(:dotenv_size)
                   = f.number_field :dotenv_size, class: 'form-control gl-form-input', min: 0
@@ -221,6 +229,14 @@
                 .form-group
                   = f.label :ci_job_variables_count, plan_limit_setting_description(:ci_job_variables_count)
                   = f.number_field :ci_job_variables_count, class: 'form-control gl-form-input', min: 0
+                  .form-text.gl-text-subtle= s_('AdminSettings|Set to 0 to disable the limit.')
+                .form-group
+                  = f.label :ci_project_variables_count, plan_limit_setting_description(:ci_project_variables_count)
+                  = f.number_field :ci_project_variables_count, class: 'form-control gl-form-input', min: 0
+                  .form-text.gl-text-subtle= s_('AdminSettings|Set to 0 to disable the limit.')
+                .form-group
+                  = f.label :ci_group_variables_count, plan_limit_setting_description(:ci_group_variables_count)
+                  = f.number_field :ci_group_variables_count, class: 'form-control gl-form-input', min: 0
                   .form-text.gl-text-subtle= s_('AdminSettings|Set to 0 to disable the limit.')
                 .form-group
                   = f.label :ci_registered_group_runners, plan_limit_setting_description(:ci_registered_group_runners)

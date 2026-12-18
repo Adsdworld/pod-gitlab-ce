@@ -9,6 +9,13 @@ module Mcp
         include Mcp::Tools::Concerns::GranularTokenAuthorization
         extend Gitlab::Utils::Override
 
+        class_attribute :rate_limit_key, instance_accessor: false, default: nil
+
+        # @param key [Symbol] a key registered in the labkit rate-limit registry
+        def self.rate_limit(key)
+          self.rate_limit_key = key
+        end
+
         def initialize(name:, version: nil)
           super(name: name)
           initialize_version(version)
@@ -18,6 +25,16 @@ module Mcp
         def set_cred(current_user: nil, access_token: nil)
           @current_user = current_user
           @access_token = access_token
+        end
+
+        override :governed_containers
+        def governed_containers(arguments)
+          return super if ungovernable?
+
+          tool_governed_containers(arguments) do |args|
+            tool = build_graphql_tool(args)
+            tool.governed_containers.tap { self.governed_lookups = tool.governed_lookups }
+          end
         end
 
         override :execute
@@ -36,23 +53,53 @@ module Mcp
           raise NotImplementedError, "#{self.class.name}#graphql_tool_class must be implemented"
         end
 
-        # Default implementation - can be overridden in subclasses
-        def perform_default(_arguments = {})
-          raise NoMethodError, "No implementation found for version #{version}"
+        override :perform
+        def perform(arguments = {})
+          return rate_limited_error if rate_limited?
+
+          super
         end
 
         private
 
         def execute_graphql_tool(arguments)
-          tool = graphql_tool_class.new(
+          build_graphql_tool(arguments).execute
+        end
+
+        def build_graphql_tool(arguments)
+          graphql_tool_class.new(
             current_user: current_user,
             params: arguments,
             version: version,
             access_token: access_token,
-            request: request
+            request: request,
+            **recorded_lookups
           )
+        end
 
-          tool.execute
+        def recorded_lookups
+          governed_lookups.empty? ? {} : { governed_lookups: governed_lookups }
+        end
+
+        def rate_limited?
+          key = self.class.rate_limit_key
+          return false unless key && rate_limit_enabled?
+
+          ::Gitlab::ApplicationRateLimiter.throttled?(key, scope: { user: current_user })
+        end
+
+        def rate_limit_enabled?
+          true
+        end
+
+        def rate_limited_error
+          key = self.class.rate_limit_key
+
+          Response.rate_limited_error(
+            ::Gitlab::ApplicationRateLimiter.throttled_error_message,
+            retry_after: ::Gitlab::ApplicationRateLimiter.period_for(key),
+            limit: key
+          )
         end
       end
     end

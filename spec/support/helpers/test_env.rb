@@ -158,6 +158,13 @@ module TestEnv
   TMP_TEST_PATH = Rails.root.join('tmp', 'tests').freeze
   SETUP_METHODS = %i[setup_go_projects setup_factory_repo setup_forked_repo].freeze
 
+  # Seed commit for the :small_repo factory trait
+  SMALL_REPO_FILES = { 'test.txt' => 'test' }.freeze
+  SMALL_REPO_AUTHOR_NAME = 'Small Repo Seed'
+  SMALL_REPO_AUTHOR_EMAIL = 'small-repo-seed@example.com'
+  SMALL_REPO_COMMIT_DATE = '2024-01-01T00:00:00Z'
+  SMALL_REPO_BUNDLES_DIR = 'small-repo-bundles'
+
   # Can be overridden
   def setup_methods
     SETUP_METHODS
@@ -242,9 +249,7 @@ module TestEnv
   # Keeps gitlab-shell and gitlab-test
   def clean_test_path
     Dir[File.join(TMP_TEST_PATH, '**')].each do |entry|
-      unless test_dirs.include?(File.basename(entry))
-        FileUtils.rm_rf(entry)
-      end
+      FileUtils.rm_rf(entry) unless test_dirs.include?(File.basename(entry))
     end
 
     FileUtils.mkdir_p(backup_path)
@@ -273,7 +278,17 @@ module TestEnv
       # In CI, Gitaly is built in the setup-test-env job and saved in the
       # artifacts. So when tests are started, there's no need to build Gitaly.
       # Locally, we skip building if GDK has already downloaded precompiled binaries.
-      GitalySetup.build_gitaly unless ENV['CI']
+      next if ci?
+
+      # build_gitaly uses system(..., exception: true), which raises
+      # RuntimeError (failed command) or SystemCallError (e.g. make missing).
+      # Convert those so component_timed_setup removes the clone for a later rebuild.
+      begin
+        GitalySetup.build_gitaly
+      rescue RuntimeError, SystemCallError => e
+        puts e.message
+        raise ComponentFailedToInstallError
+      end
     end
 
     # Always generate config files even with precompiled binaries
@@ -455,6 +470,21 @@ module TestEnv
 
     puts "Starting the Capybara driver server..."
     Capybara.current_session.visit '/'
+
+    # Production compiles the Grape router at boot (RequestsRackMiddleware.initialize_slis!). `visit '/'` no longer
+    # does it once web requests skip Grape, so the first API XHR in a spec would stall for seconds compiling it.
+    API::API.compile!
+  end
+
+  # Bundle with one commit that adds SMALL_REPO_FILES on `branch_name`, used by the :small_repo factory trait.
+  # Built once per branch and kept between runs, like gitlab-test.bundle. The fixed dates keep the SHA stable.
+  def small_repo_bundle_path(branch_name)
+    key = Digest::SHA256.hexdigest([branch_name, SMALL_REPO_FILES, SMALL_REPO_COMMIT_DATE].inspect)[0, 16]
+    path = TMP_TEST_PATH.join(SMALL_REPO_BUNDLES_DIR, "#{key}.bundle").to_s
+
+    create_small_repo_bundle(path, branch_name) unless File.file?(path)
+
+    path
   end
 
   def factory_repo_path
@@ -487,6 +517,7 @@ module TestEnv
       'gitlab-test-fork.bundle',
       'gitlab-workhorse',
       'gitlab_workhorse_secret',
+      SMALL_REPO_BUNDLES_DIR,
       File.basename(GitalySetup.storage_path),
       File.basename(GitalySetup.second_storage_path)
     ]
@@ -504,6 +535,32 @@ module TestEnv
   # repositories
   def git_env
     { 'GIT_TEMPLATE_DIR' => '' }
+  end
+
+  def create_small_repo_bundle(bundle_path, branch_name)
+    git = Gitlab.config.git.bin_path
+    env = git_env.merge(
+      'GIT_AUTHOR_NAME' => SMALL_REPO_AUTHOR_NAME, 'GIT_AUTHOR_EMAIL' => SMALL_REPO_AUTHOR_EMAIL,
+      'GIT_COMMITTER_NAME' => SMALL_REPO_AUTHOR_NAME, 'GIT_COMMITTER_EMAIL' => SMALL_REPO_AUTHOR_EMAIL,
+      'GIT_AUTHOR_DATE' => SMALL_REPO_COMMIT_DATE, 'GIT_COMMITTER_DATE' => SMALL_REPO_COMMIT_DATE,
+      'GIT_CONFIG_GLOBAL' => File::NULL, 'GIT_CONFIG_NOSYSTEM' => '1'
+    )
+    tmp_path = "#{bundle_path}.#{Process.pid}.tmp"
+    FileUtils.mkdir_p(File.dirname(bundle_path))
+
+    Dir.mktmpdir('small-repo') do |dir|
+      SMALL_REPO_FILES.each { |name, content| File.write(File.join(dir, name), content) }
+
+      success = system(env, git, 'init', '--quiet', '--object-format=sha1', "--initial-branch=#{branch_name}", dir) &&
+        system(env, git, '-C', dir, 'add', '--all') &&
+        system(env, git, '-C', dir, 'commit', '--quiet', '-m', "Automatically created file #{SMALL_REPO_FILES.each_key.first}") &&
+        system(env, git, '-C', dir, 'bundle', 'create', '--quiet', tmp_path, '--all')
+
+      raise "Could not create the small_repo seed bundle for branch #{branch_name}" unless success
+
+      # Rename so parallel processes never read a partially written bundle.
+      File.rename(tmp_path, bundle_path)
+    end
   end
 
   def set_repo_refs(repo_path, branch_sha)

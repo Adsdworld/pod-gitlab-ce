@@ -5,16 +5,6 @@ require 'spec_helper'
 RSpec.describe ApplicationHelper, feature_category: :shared do
   include Devise::Test::ControllerHelpers
 
-  # This spec targets CI environment with precompiled assets to trigger
-  # Sprockets' `File.binread` and find encoding issues.
-  #
-  # See https://gitlab.com/gitlab-com/gl-infra/production/-/issues/17627#note_1782396646
-  describe '#error_css' do
-    it 'returns precompiled error CSS with proper encoding' do
-      expect(error_css.encoding.name).to eq('UTF-8')
-    end
-  end
-
   describe 'current_controller?' do
     before do
       stub_controller_name('foo')
@@ -479,7 +469,7 @@ RSpec.describe ApplicationHelper, feature_category: :shared do
     def expect_autocomplete_data_sources_to_be(object, noteable_type, source_keys)
       sources = helper.autocomplete_data_sources(object, noteable_type)
       expect(sources.keys).to match_array(source_keys)
-      sources.keys.each do |key|
+      sources.each_key do |key|
         expect(sources[key]).not_to be_nil
       end
     end
@@ -487,7 +477,7 @@ RSpec.describe ApplicationHelper, feature_category: :shared do
     def expect_autocomplete_data_sources_to_contain(object, noteable_type, source_keys)
       sources = helper.autocomplete_data_sources(object, noteable_type)
       expect(sources.keys).to include(*source_keys)
-      sources.keys.each do |key|
+      sources.each_key do |key|
         expect(sources[key]).not_to be_nil
       end
     end

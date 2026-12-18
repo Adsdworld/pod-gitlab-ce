@@ -31,7 +31,9 @@ RSpec.describe ApplicationExperiment, :experiment, feature_category: :acquisitio
 
     it 'returns the keys declared by an overriding subclass' do
       experiment_class = Class.new(described_class) do
-        def self.context_keys = %i[user namespace]
+        def self.context_keys
+          %i[user namespace]
+        end
       end
 
       expect(experiment_class.context_keys).to eq(%i[user namespace])
@@ -179,8 +181,8 @@ RSpec.describe ApplicationExperiment, :experiment, feature_category: :acquisitio
     end
 
     it "returns an assigned name" do
-      application_experiment.variant(:variant1) {}
-      application_experiment.variant(:variant2) {}
+      application_experiment.variant(:variant1) { nil }
+      application_experiment.variant(:variant2) { nil }
 
       expect(application_experiment.assigned.name).to eq(:variant2)
     end
@@ -194,11 +196,11 @@ RSpec.describe ApplicationExperiment, :experiment, feature_category: :acquisitio
     end
 
     it "doesn't raise an exception" do
-      expect { experiment(:top) { |e| e.control { experiment(:nested) {} } } }.not_to raise_error
+      expect { experiment(:top) { |e| e.control { experiment(:nested) { nil } } } }.not_to raise_error
     end
 
     it "tracks an event", :snowplow do
-      experiment(:top) { |e| e.control { experiment(:nested) {} } }
+      experiment(:top) { |e| e.control { experiment(:nested) { nil } } }
 
       expect(Gitlab::Tracking).to have_received(:event).with( # rubocop:disable RSpec/ExpectGitlabTracking -- Testing nested functionality
         'top',
@@ -216,8 +218,8 @@ RSpec.describe ApplicationExperiment, :experiment, feature_category: :acquisitio
 
       cache.clear(key: application_experiment.name)
 
-      application_experiment.control {}
-      application_experiment.candidate {}
+      application_experiment.control { nil }
+      application_experiment.candidate { nil }
     end
 
     it "caches the variant determined by the variant resolver" do

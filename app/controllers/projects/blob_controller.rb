@@ -12,6 +12,7 @@ class Projects::BlobController < Projects::ApplicationController
   include DiffHelper
   include ProductAnalyticsTracking
   include HandlesGitalyErrors
+  include CheckRepositoryReadRateLimit
   extend ::Gitlab::Utils::Override
 
   MAX_PREVIEW_CONTENT = 512.kilobytes
@@ -24,6 +25,7 @@ class Projects::BlobController < Projects::ApplicationController
   before_action :require_non_empty_project, except: [:new, :create, :preview]
   before_action :authorize_download_code!, except: [:show]
   before_action :authorize_read_code!, only: [:show]
+  before_action -> { check_repository_read_rate_limit!(project) }, only: [:show, :diff, :diff_lines]
 
   # We need to assign the blob vars before `authorize_edit_tree!` so we can
   # validate access to a specific ref.
@@ -36,7 +38,7 @@ class Projects::BlobController < Projects::ApplicationController
   before_action :require_commit, except: [:new, :create, :preview]
   before_action :require_commit_or_empty_repository, only: [:preview]
   before_action :require_blob, except: [:new, :create, :preview]
-  before_action :require_branch_head, only: [:edit, :update]
+  before_action :require_branch_head, only: [:edit, :update], unless: -> { helpers.on_editable_commit?(@project, @ref) }
   before_action :editor_variables, except: [:show, :preview, :diff]
   before_action :validate_uploaded_file_size!, only: [:create, :update]
   before_action :validate_diff_params, only: :diff
@@ -220,11 +222,11 @@ class Projects::BlobController < Projects::ApplicationController
   end
 
   def redirect_to_project_tree_path
-    if @repository.tree(commit.id, @path).entries.any?
+    if @repository.tree(commit.id, @path, pagination_params: { limit: 1 }).entries.any?
       return redirect_to(project_tree_path(@project, File.join(@ref, @path)))
     end
 
-    redirect_to_tree_root_for_missing_path(@project, @ref, @path)
+    redirect_to_tree_root_for_missing_path(@project, @ref, @path, ref_type: @ref_type)
   end
 
   def commit
@@ -276,11 +278,12 @@ class Projects::BlobController < Projects::ApplicationController
   # rubocop: enable CodeReuse/ActiveRecord
 
   def after_delete_path
-    branch = BranchesFinder.new(@repository, search: @ref).execute.first
-    if @repository.tree(branch.target, tree_path).entries.empty?
-      project_tree_path(@project, @ref)
+    ref = commit_sha_ref? ? @branch_name : @ref
+    branch = @repository.find_branch(ref)
+    if @repository.tree(branch.target, tree_path, pagination_params: { limit: 1 }).entries.empty?
+      project_tree_path(@project, ref)
     else
-      project_tree_path(@project, File.join(@ref, tree_path))
+      project_tree_path(@project, File.join(ref, tree_path))
     end
   end
 

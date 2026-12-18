@@ -6,7 +6,6 @@ import {
   EVENT_LABEL_CLICK_METRIC_IN_DASHBOARD_TABLE,
   VALUE_STREAM_METRIC_METADATA,
 } from '~/analytics/shared/constants';
-import { s__ } from '~/locale';
 import { DATA_TABLE_METRICS } from 'ee_else_ce/explore/analytics_dashboards/metrics/constants';
 
 export default {
@@ -60,9 +59,6 @@ export default {
       });
     },
   },
-  i18n: {
-    docsLabel: s__('DORA4Metrics|Learn more'),
-  },
 };
 </script>
 <template>
@@ -85,7 +81,7 @@ export default {
     <gl-popover :target="popoverTarget" :title="metric.label" show-close-button>
       {{ tooltip.description }}
       <gl-link :href="tooltip.docsLink" class="gl-mt-2 gl-block gl-text-sm" target="_blank">
-        {{ $options.i18n.docsLabel }}
+        {{ __('Learn more') }}
         <gl-icon name="external-link" class="gl-align-middle" />
       </gl-link>
     </gl-popover>

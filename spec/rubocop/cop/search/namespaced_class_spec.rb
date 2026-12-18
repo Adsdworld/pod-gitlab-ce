@@ -4,16 +4,18 @@ require 'rubocop_spec_helper'
 require_relative '../../../../rubocop/cop/search/namespaced_class'
 
 RSpec.describe RuboCop::Cop::Search::NamespacedClass, feature_category: :global_search do
+  let(:msg) { 'Search related code must be declared inside Search top level namespace. For more info: https://gitlab.com/gitlab-org/gitlab/-/issues/398207' }
+
   %w[Search Zoekt Elastic].each do |keyword|
     context 'when Search root namespace is not used' do
       it 'flags a class definition without Search namespace' do
-        expect_offense(<<~'RUBY', keyword: keyword, msg: described_class::MSG)
+        expect_offense(<<~'RUBY', keyword: keyword, msg: msg)
           class My%{keyword}Class
                 ^^^{keyword}^^^^^ %{msg}
           end
         RUBY
 
-        expect_offense(<<~'RUBY', keyword: keyword, msg: described_class::MSG)
+        expect_offense(<<~'RUBY', keyword: keyword, msg: msg)
         class %{keyword}::MyClass < ApplicationRecord
               ^{keyword}^^^^^^^^^ %{msg}
           def some_method
@@ -22,7 +24,7 @@ RSpec.describe RuboCop::Cop::Search::NamespacedClass, feature_category: :global_
         end
         RUBY
 
-        expect_offense(<<~'RUBY', keyword: keyword, msg: described_class::MSG)
+        expect_offense(<<~'RUBY', keyword: keyword, msg: msg)
         class MyClass < %{keyword}::Class
               ^^^^^^^ %{msg}
           def some_method
@@ -33,7 +35,7 @@ RSpec.describe RuboCop::Cop::Search::NamespacedClass, feature_category: :global_
       end
 
       it "flags a class definition with #{keyword} in root namespace module" do
-        expect_offense(<<~'RUBY', keyword: keyword, msg: described_class::MSG)
+        expect_offense(<<~'RUBY', keyword: keyword, msg: msg)
           module %{keyword}Module
             class MyClass < ApplicationRecord
                   ^^^^^^^ %{msg}
@@ -46,7 +48,7 @@ RSpec.describe RuboCop::Cop::Search::NamespacedClass, feature_category: :global_
       end
 
       it 'flags a module in EE module' do
-        expect_offense(<<~'RUBY', keyword: keyword, msg: described_class::MSG)
+        expect_offense(<<~'RUBY', keyword: keyword, msg: msg)
           module EE
             module %{keyword}Controller
                    ^{keyword}^^^^^^^^^^ %{msg}

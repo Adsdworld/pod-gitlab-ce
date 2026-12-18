@@ -50,7 +50,7 @@ describe('GlobalSearch BlobsFilters', () => {
       createComponent({ searchType });
     });
 
-    it(`does ${isShown ? '' : 'not '}render LanguageFilter when searchType=${searchType}`, () => {
+    it(`does ${isShown ? '' : 'not '}render LanguageFilter with searchType=${searchType}`, () => {
       expect(findLanguageFilter().exists()).toBe(isShown);
     });
   });
@@ -69,7 +69,7 @@ describe('GlobalSearch BlobsFilters', () => {
       createComponent({ searchType });
     });
 
-    it(`does ${isShown ? '' : 'not '}render ForksFilter when search_type ${searchType} and hasProjectContent ${hasProjectContent}}`, () => {
+    it(`does ${isShown ? '' : 'not '}render ForksFilter with search_type ${searchType} and hasProjectContent ${hasProjectContent}`, () => {
       expect(findForksFilter().exists()).toBe(isShown);
     });
   });
@@ -88,7 +88,7 @@ describe('GlobalSearch BlobsFilters', () => {
       createComponent({ searchType });
     });
 
-    it(`does ${isShown ? '' : 'not '}render ArchivedFilter when search_type ${searchType} and hasProjectContent ${hasProjectContent}}`, () => {
+    it(`does ${isShown ? '' : 'not '}render ArchivedFilter with search_type ${searchType} and hasProjectContent ${hasProjectContent}`, () => {
       expect(findArchivedFilter().exists()).toBe(isShown);
     });
   });

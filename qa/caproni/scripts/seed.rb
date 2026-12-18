@@ -1,9 +1,10 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Runs the programs of the given seeders on the primary in one `gitlab-rails runner`.
-# Each runner boots Rails in the toolbox pod, which takes about a minute, so a job
-# that needs several seeders lists them all in one call:
+# Runs the programs of the given seeders in one `gitlab-rails runner` per Helm release:
+# the primary, unless a seeder names another release. Each runner boots Rails in the
+# toolbox pod, which takes about a minute, so a job that needs several seeders lists
+# them all in one call:
 #
 #   scripts/seed.rb admin_token oidc_application
 #
@@ -19,6 +20,7 @@ module Seed
   module_function
 
   WAIT_TIMEOUT = 1200
+  PRIMARY_RELEASE = 'gitlab'
 
   # Array form throughout: no shell, so nothing here needs quoting or escaping.
   def caproni(config, namespace, *args, **opts)
@@ -26,13 +28,14 @@ module Seed
   end
 
   # deadline: shared with the seeding retries, so the whole run stays within WAIT_TIMEOUT
-  def toolbox_pod(config, namespace, deadline)
-    puts 'Waiting for the toolbox pod'
+  # release: the OIDC consumer is a second release, with its own toolbox
+  def toolbox_pod(config, namespace, deadline, release: PRIMARY_RELEASE)
+    puts "Waiting for the #{release} toolbox pod"
     last_error = 'no toolbox pod yet'
 
     # Until the gitlab release is installed there's no pod yet, and a deploy retry replaces it
     loop do
-      out, err, status = caproni(config, namespace, 'get', 'pods', '--selector=app=toolbox',
+      out, err, status = caproni(config, namespace, 'get', 'pods', "--selector=app=toolbox,release=#{release}",
         '-o', 'jsonpath={.items[0].metadata.name}')
       pod = status.success? ? out.strip : ''
       last_error = failure_line(out, err) unless status.success?
@@ -78,10 +81,18 @@ module Seed
   end
 
   def run(seeders)
+    seeders.group_by { |seeder| release(seeder) }.each { |release, group| run_in(release, group) }
+  end
+
+  def release(seeder)
+    seeder.respond_to?(:release) ? seeder.release : PRIMARY_RELEASE
+  end
+
+  def run_in(release, seeders)
     # Built first, so a missing variable aborts before waiting for the pod
     stdin = program(seeders)
     description = seeders.map(&:description).join(' and ')
-    # The primary's namespace: everything seeded here lives on the instance under test
+    # The primary's namespace, which the OIDC consumer shares
     namespace = ENV.fetch('NAMESPACE', 'gitlab')
     # From this script's location, so cwd does not matter
     config = ENV.fetch('CAPRONI_CONFIG') { File.expand_path('../caproni.yaml', __dir__) }
@@ -94,7 +105,7 @@ module Seed
     # one whose pod a deploy retry replaced, so keep trying until the deadline
     loop do
       attempt += 1
-      pod = toolbox_pod(config, namespace, deadline)
+      pod = toolbox_pod(config, namespace, deadline, release: release)
 
       puts "#{Time.now.utc.strftime('%H:%M:%S')} seeding #{description} via #{pod}"
       # stdin, not argv: keeps tokens and secrets out of the process list
@@ -123,6 +134,7 @@ if __FILE__ == $PROGRAM_NAME
 
   seeders = {
     'admin_token' => SeedAdminToken,
+    'consumer_admin_token' => SeedConsumerAdminToken,
     'oidc_application' => SeedOidcApplication,
     'gitlab_duo' => SeedGitlabDuo
   }

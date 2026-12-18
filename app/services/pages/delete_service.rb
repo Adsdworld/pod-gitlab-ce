@@ -22,7 +22,7 @@ module Pages
     private
 
     def can_remove_pages?
-      can?(current_user, :remove_pages, project)
+      Ability.allowed?(current_user, :remove_pages, project)
     end
   end
 end

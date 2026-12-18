@@ -17,27 +17,45 @@ provide logs that can help you troubleshoot.
 
 ### Enable debug logs
 
-To enable debug logging:
+The extension and the GitLab Language Server use different settings to show debug logs in the
+Output panel.
+
+To enable debug logs for the extension:
 
 1. In VS Code, open the Settings editor:
-   - For macOS, select **Code** > **Preferences** > **Settings**.
-   - For Windows or Linux, select **File** > **Preferences** > **Settings**.
-1. Select **Extensions** > **GitLab** > **Other**.
-1. Under **GitLab: Debug**, select the checkbox to turn on debug mode.
+   - For macOS, select {{< external-ui text="Code" >}} > {{< external-ui text="Preferences" >}} > {{< external-ui text="Settings" >}}.
+   - For Windows or Linux, select {{< external-ui text="File" >}} > {{< external-ui text="Preferences" >}} > {{< external-ui text="Settings" >}}.
+1. Select {{< external-ui text="Extensions" >}} > {{< external-ui text="GitLab" >}} > {{< external-ui text="Other" >}}.
+1. Under {{< external-ui text="GitLab: Debug" >}}, select the checkbox to turn on debug mode.
 1. Reload the window to restart the extension.
-   1. In VS Code, select **View** > **Command Palette**.
+   1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Command Palette" >}}.
    1. Type `Developer: Reload Window` and press <kbd>Enter</kbd>.
+
+To enable debug logs for the GitLab Language Server:
+
+1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Output" >}}.
+1. In the upper-right corner of the output panel, from the dropdown list, select {{< external-ui text="GitLab Language Server" >}}.
+1. Select {{< external-ui text="Set Log Level" >}} ({{< icon name="settings" >}}), and then select {{< external-ui text="Debug" >}}.
+
+The new log level takes effect immediately. To also log the messages between VS Code and the
+GitLab Language Server, select {{< external-ui text="Trace" >}} instead.
+
+When debug mode is on for the extension, `GitLab: Export Diagnostics` includes
+GitLab Language Server debug logs, even when the Output panel hides them.
 
 ### View debug logs
 
 To view debug logs:
 
-1. In VS Code, select **View** > **Output**.
+1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Output" >}}.
 1. In the upper-right corner of the output panel, select the dropdown list to filter for
-   **GitLab** or **GitLab Language Server** logs.
+   {{< external-ui text="GitLab" >}} or {{< external-ui text="GitLab Language Server" >}} logs.
 1. Review for errors, warnings, connection issues, or authentication problems.
 
 ## Authentication
+
+If the extension does not accept your token, see
+[token does not work in an editor extension or command-line tool](../../security/tokens/token_troubleshooting.md#token-does-not-work-in-an-editor-extension-or-command-line-tool).
 
 You might encounter the following authentication errors.
 
@@ -69,9 +87,9 @@ For more information about this error, see:
 
 To work around this error on macOS:
 
-1. On your machine, open **Keychain Access**, and search for `vscodegitlab.gitlab-workflow`.
+1. On your machine, open {{< external-ui text="Keychain Access" >}}, and search for `vscodegitlab.gitlab-workflow`.
 1. Delete `vscodegitlab.gitlab-workflow` from your keychain.
-1. In VS Code, select **View** > **Command Palette**.
+1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Command Palette" >}}.
 1. Type `GitLab: Remove Account from VS Code` and press <kbd>Enter</kbd> to remove the
    corrupted account from VS Code.
 1. Open the Command Palette again and run `GitLab: Authenticate` to add the account again.
@@ -87,18 +105,18 @@ If you use a version of VS Code earlier than 1.68.0, try one of these workaround
 - Install VS Code from the `.deb` package, rather than `snap`:
   1. Uninstall the `snap` VS Code.
   1. Install VS Code from the [`.deb` package](https://code.visualstudio.com/Download).
-  1. Go to Ubuntu's **Password & Keys**, find the `vscodegitlab.workflow/gitlab-tokens` entry, and
+  1. Go to Ubuntu's {{< external-ui text="Password & Keys" >}}, find the `vscodegitlab.workflow/gitlab-tokens` entry, and
      remove it.
-  1. In VS Code, select **View** > **Command Palette**.
+  1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Command Palette" >}}.
   1. Type `Gitlab: Remove Your Account` and press <kbd>Enter</kbd> to remove the account with
      missing credentials.
   1. Open the Command Palette again and run `GitLab: Authenticate` to add the account again.
 
 If you use VS Code version 1.68.0 or later, try to re-authenticate:
 
-1. Go to Ubuntu's **Password & Keys**, find the `vscodegitlab.workflow/gitlab-tokens` entry, and
+1. Go to Ubuntu's {{< external-ui text="Password & Keys" >}}, find the `vscodegitlab.workflow/gitlab-tokens` entry, and
    remove it.
-1. In VS Code, select **View** > **Command Palette**.
+1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Command Palette" >}}.
 1. Type `Gitlab: Remove Your Account` and press <kbd>Enter</kbd> to remove the account with
    missing credentials.
 1. Open the Command Palette again and run `GitLab: Authenticate` to add the account again.
@@ -121,7 +139,7 @@ hosted on `https`.
 
 To resolve this:
 
-1. In VS Code, select **View** > **Command Palette**.
+1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Command Palette" >}}.
 1. Type `GitLab: Authenticate` and press <kbd>Enter</kbd>.
 1. Select the option to manually enter an `http` URL for your instance and press <kbd>Enter</kbd>.
 1. Follow the remaining prompts to authenticate.
@@ -133,8 +151,8 @@ You might encounter the following project configuration errors.
 ### Account and project configuration errors
 
 When you open a project in VS Code, you might see an error message next to the project name in the
-**GitLab** ({{< icon name="tanuki" >}}) tab. Or, you might see warning messages about multiple
-accounts or projects in the status bar.
+{{< external-ui text="GitLab" >}} ({{< icon name="tanuki" >}}) tab. Or, you might see warning messages about multiple
+accounts in the status bar or multiple projects in the {{< external-ui text="Issues and Merge Requests" >}} view.
 
 These messages appear when the extension is unable to identify which repository, account, or
 project to use.
@@ -142,8 +160,8 @@ project to use.
 To resolve these errors:
 
 - If no remote is defined or you have multiple remotes configured, see [connect to your repository](setup.md#connect-to-your-repository).
-- If **Multiple GitLab Accounts** appears in the status bar, [switch accounts](setup.md#switch-accounts).
-- If **(multiple projects)** appears in the status bar, [select a project](setup.md#select-a-project).
+- If {{< external-ui text="Multiple GitLab Accounts" >}} appears in the status bar, [switch accounts](setup.md#switch-accounts).
+- If {{< external-ui text="(multiple projects, click to select)" >}} appears in the {{< external-ui text="Issues and Merge Requests" >}} view, [select a project](setup.md#select-a-project).
 
 If this is your first time working with Git in VS Code, see
 [source control in VS Code](https://code.visualstudio.com/docs/sourcecontrol/overview) for information
@@ -182,8 +200,8 @@ To resolve this error:
 
 1. Check if your SSH URL is on a different host or if it has extra segments in the path.
 1. If either is true, manually assign the Git repository to a GitLab project:
-   1. In VS Code, in the left sidebar, select **GitLab** ({{< icon name="tanuki" >}}).
-   1. Select the project marked `(no GitLab project)`, then select **Manually assign GitLab project**:
+   1. In VS Code, in the left sidebar, select {{< external-ui text="GitLab" >}} ({{< icon name="tanuki" >}}).
+   1. Select the project marked `(no GitLab project)`, then select {{< external-ui text="Manually assign GitLab project" >}}:
    ![Assign GitLab project manually](img/manually_assign_v15_3.png)
    1. Select the correct project from the list.
 
@@ -235,10 +253,10 @@ You might encounter a false expired SSL certificate error. For example:
 To resolve this error, disable system certificates:
 
 1. In VS Code, open the Settings editor:
-   - For macOS, select **Code** > **Preferences** > **Settings**.
-   - For Windows or Linux, select **File** > **Preferences** > **Settings**
-1. On the **User** settings tab, select **Application** > **Proxy**.
-1. Disable the settings for **Proxy Strict SSL** and **System Certificates**.
+   - For macOS, select {{< external-ui text="Code" >}} > {{< external-ui text="Preferences" >}} > {{< external-ui text="Settings" >}}.
+   - For Windows or Linux, select {{< external-ui text="File" >}} > {{< external-ui text="Preferences" >}} > {{< external-ui text="Settings" >}}.
+1. On the {{< external-ui text="User" >}} settings tab, select {{< external-ui text="Application" >}} > {{< external-ui text="Proxy" >}}.
+1. Disable the settings for {{< external-ui text="Proxy Strict SSL" >}} and {{< external-ui text="System Certificates" >}}.
 
 ### Unreachable localhost port
 
@@ -271,12 +289,12 @@ rendering context.
 
 To resolve this issue:
 
-1. To open the **Ports** panel, select **View** > **Open View...** > **Ports**.
+1. To open the {{< external-ui text="Ports" >}} panel, select {{< external-ui text="View" >}} > {{< external-ui text="Open View" >}} > {{< external-ui text="Ports" >}}.
 1. Find the port from the error message and open it, or enter the port
    manually.
 
    A green dot next to the port does not guarantee that the connection works.
-   Reopen the GitLab Duo Agent Platform view to confirm.
+   Reopen the {{< external-ui text="GitLab Duo" >}} panel to confirm.
 1. If you cannot open the port, your firewall, VPN, or antivirus settings might be
    blocking it. Check those settings, then reopen the view.
 
@@ -286,7 +304,7 @@ How you resolve this issue depends on whether your browser-based VS Code environ
 supports forwarding this type of localhost port.
 
 - If your environment does support forwarding this type of localhost port,
-  and a **Ports** panel is available, select **View** > **Open View...** > **Ports**.
+  and a {{< external-ui text="Ports" >}} panel is available, select {{< external-ui text="View" >}} > {{< external-ui text="Open View" >}} > {{< external-ui text="Ports" >}}.
   Find and open the blocked port from the error message.
 - If your environment does not support forwarding this type of localhost port,
   this webview does not work. Instead, use the VS Code desktop application connected
@@ -304,20 +322,20 @@ To troubleshoot GitLab Duo errors in VS Code:
    are on.
 1. Ensure that [Admin mode is disabled](../../administration/settings/sign_in_restrictions.md#turn-off-admin-mode-for-your-session).
 1. Review diagnostics output:
-   1. In VS Code, select **View** > **Command Palette**.
+   1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Command Palette" >}}.
    1. Run the command `GitLab: Diagnostics` and review the output for any failed checks.
 1. If the diagnostics indicate that the feature is not turned on:
    1. In VS Code, open the Settings editor:
-      - For macOS, select **Code** > **Preferences** > **Settings**.
-      - For Windows or Linux, select **File** > **Preferences** > **Settings**
-   1. Select **Extensions** > **GitLab** > **GitLab Duo**.
-   1. Find the **GitLab ›** section for the missing feature and select the checkbox to turn it on.
+      - For macOS, select {{< external-ui text="Code" >}} > {{< external-ui text="Preferences" >}} > {{< external-ui text="Settings" >}}.
+      - For Windows or Linux, select {{< external-ui text="File" >}} > {{< external-ui text="Preferences" >}} > {{< external-ui text="Settings" >}}.
+   1. Select {{< external-ui text="Extensions" >}} > {{< external-ui text="GitLab" >}} > {{< external-ui text="GitLab Duo" >}}.
+   1. Find the {{< external-ui text="GitLab ›" >}} section for the missing feature and select the checkbox to turn it on.
 1. If the diagnostics indicate that Agentic Chat is not supported for the current project, set a
    [default GitLab Duo namespace](../../user/profile/preferences.md#namespace-resolution-in-your-local-environment).
 1. If the diagnostics indicate that all Agentic Chat checks pass and you still do not
    see the panel, it might be hidden in your [custom VS Code layout](https://code.visualstudio.com/docs/configure/custom-layout).
-   1. In VS Code, select **View** > **Command Palette**.
-   1. Run the command `View: Show GitLab Duo Agent Platform` or `View: Toggle GitLab Duo Agent Platform`.
+   1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Command Palette" >}}.
+   1. Run the command `View: Toggle GitLab Duo`.
 
 For support with Code Suggestions, see [troubleshooting Code Suggestions](../../user/project/repository/code_suggestions/troubleshooting.md#vs-code-troubleshooting).
 
@@ -346,9 +364,9 @@ SSH connections), you might encounter initialization failures like:
 To resolve these errors:
 
 1. In VS Code, open the Settings editor:
-   - For macOS, select **Code** > **Preferences** > **Settings**.
-   - For Windows or Linux, select **File** > **Preferences** > **Settings**
-1. In the upper-right corner, select **Open Settings (JSON)** to edit your `settings.json` file.
+   - For macOS, select {{< external-ui text="Code" >}} > {{< external-ui text="Preferences" >}} > {{< external-ui text="Settings" >}}.
+   - For Windows or Linux, select {{< external-ui text="File" >}} > {{< external-ui text="Preferences" >}} > {{< external-ui text="Settings" >}}.
+1. In the upper-right corner, select {{< external-ui text="Open Settings (JSON)" >}} to edit your `settings.json` file.
 1. Add or modify this setting:
 
    ```json
@@ -356,7 +374,7 @@ To resolve these errors:
    ```
 
 1. Save your changes and reload the window:.
-   1. In VS Code, select **View** > **Command Palette**.
+   1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Command Palette" >}}.
    1. Type `Developer: Reload Window` and press <kbd>Enter</kbd>.
 
 For updates on a permanent solution, see
@@ -445,20 +463,20 @@ fi
 Before you contact Support, make sure the latest GitLab for VS Code extension is installed.
 
 Find the latest releases in the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=GitLab.gitlab-workflow),
-in the **Version History** tab.
+in the {{< external-ui text="Version History" >}} tab.
 
 Gather this information from affected users and provide it in your bug report:
 
 1. The error message shown to the user.
-1. **GitLab** and **GitLab Language Server** [logs](#logs).
+1. {{< external-ui text="GitLab" >}} and {{< external-ui text="GitLab Language Server" >}} [logs](#logs).
 1. Diagnostics output.
-   1. In VS Code, select **View** > **Command Palette**.
+   1. In VS Code, select {{< external-ui text="View" >}} > {{< external-ui text="Command Palette" >}}.
    1. Type `GitLab: Diagnostics` and press <kbd>Enter</kbd>.
    1. Note the extension version.
 1. System details:
-   - In VS Code, the **OS** details:
-     - For macOS, go to **Code** > **About Visual Studio Code** and find **OS**.
-     - For Windows or Linux, go to **Help** > **About** and find **OS**.
+   - In VS Code, the {{< external-ui text="OS" >}} details:
+     - For macOS, go to {{< external-ui text="Code" >}} > {{< external-ui text="About Visual Studio Code" >}} and find {{< external-ui text="OS" >}}.
+     - For Windows or Linux, go to {{< external-ui text="Help" >}} > {{< external-ui text="About" >}} and find {{< external-ui text="OS" >}}.
    - Machine specifications (CPU, RAM): Provide these from your machine. They are not accessible in
      the IDE.
 1. Describe the scope of impact. How many users are affected?

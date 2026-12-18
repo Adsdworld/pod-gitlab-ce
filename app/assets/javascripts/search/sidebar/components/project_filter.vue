@@ -2,7 +2,6 @@
 import { isEmpty } from 'lodash-es';
 // eslint-disable-next-line no-restricted-imports
 import { mapState, mapActions, mapGetters } from 'vuex';
-import { s__ } from '~/locale';
 import { visitUrl, setUrlParams } from '~/lib/utils/url_utility';
 import {
   ANY_OPTION,
@@ -14,9 +13,6 @@ import SearchableDropdown from './shared/searchable_dropdown.vue';
 
 export default {
   name: 'ProjectFilter',
-  i18n: {
-    projectFieldLabel: s__('GlobalSearch|Project'),
-  },
   components: {
     SearchableDropdown,
   },
@@ -79,7 +75,7 @@ export default {
 <template>
   <div>
     <h5 :id="labelId" class="gl-mb-2 gl-mt-0 gl-text-sm">
-      {{ $options.i18n.projectFieldLabel }}
+      {{ s__('GlobalSearch|Project') }}
     </h5>
     <searchable-dropdown
       data-testid="project-filter"

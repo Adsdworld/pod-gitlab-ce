@@ -18,11 +18,13 @@ module API
         } do |merge_request|
         merge_request.metrics&.merged_by || merge_request.merge_user
       end
+      # Opt-in: the model fallback runs up to three queries per record, too costly for lists.
       expose :merged_at,
         documentation: {
           type: 'DateTime', example: '2022-01-31T15:10:45.080Z', desc: 'Timestamp of when the merge request was merged.'
-        } do |merge_request, _options|
-        merge_request.metrics&.merged_at
+        } do |merge_request, options|
+        merge_request.metrics&.merged_at ||
+          (merge_request.merged_at if options[:include_merged_at_fallback])
       end
       expose :closed_by, using: ::API::Entities::UserBasic,
         documentation: {
@@ -225,9 +227,11 @@ module API
       expose :prepared_at,
         documentation: {
           type: 'DateTime', example: '2022-01-31T15:10:45.080Z',
-          desc: 'Timestamp of when the merge request was prepared. Set one time, after the diff is created, ' \
-            'pipeline creation and the mergeability check are started, Git LFS objects are linked, and ' \
-            'notifications are sent. Not updated when more changes are added.'
+          desc: 'Timestamp of when the merge request was prepared. Set one time, after the diff is created and ' \
+            'Git LFS objects are linked. Pipeline creation, the mergeability check, and notifications can still be ' \
+            'running in the background when it is set. To check pipeline creation and mergeability, use ' \
+            '`detailed_merge_status`, and `head_pipeline` when retrieving a single merge request. Not updated ' \
+            'when more changes are added.'
         }
 
       with_options if: ->(merge_request, _) { merge_request.for_fork? } do

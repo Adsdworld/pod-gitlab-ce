@@ -3,8 +3,6 @@
 module Gitlab
   module Cleanup
     class OrphanLfsFileReferences
-      include Gitlab::Utils::StrongMemoize
-
       attr_reader :project, :dry_run, :logger
 
       DEFAULT_REMOVAL_LIMIT = 1000
@@ -67,7 +65,7 @@ module Gitlab
 
         repos = [
           project.repository,
-          project.design_repository,
+          ::DesignManagement.repository_for(project),
           project.wiki.repository
         ].select(&:exists?)
 

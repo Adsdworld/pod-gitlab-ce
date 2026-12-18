@@ -8,7 +8,7 @@ module Gitlab
     #   * https://github.com/git-lfs/git-lfs/blob/master/docs/api/basic-transfers.md
     class Client
       GIT_LFS_CONTENT_TYPE = 'application/vnd.git-lfs+json'
-      GIT_LFS_USER_AGENT = "GitLab #{Gitlab::VERSION} LFS client"
+      GIT_LFS_USER_AGENT = "GitLab #{Gitlab::VERSION} LFS client".freeze
       DEFAULT_HEADERS = {
         'Accept' => GIT_LFS_CONTENT_TYPE,
         'Content-Type' => GIT_LFS_CONTENT_TYPE,

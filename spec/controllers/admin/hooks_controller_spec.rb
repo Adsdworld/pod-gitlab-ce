@@ -173,6 +173,18 @@ RSpec.describe Admin::HooksController, feature_category: :webhooks do
       end
     end
 
+    context 'with delivery logging params' do
+      def update_hook
+        put :update, params: { id: hook.id, hook: { url: hook.url, log_failed_deliveries: '0' } }
+      end
+
+      it 'stores the value' do
+        update_hook
+
+        expect(hook.reload.read_attribute(:log_failed_deliveries)).to be(false)
+      end
+    end
+
     it_behaves_like 'disabled on GitLab.com'
   end
 

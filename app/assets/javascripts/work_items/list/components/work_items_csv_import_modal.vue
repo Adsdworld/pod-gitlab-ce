@@ -7,16 +7,7 @@ import workItemsCsvImportMutation from '../graphql/work_items_csv_import.mutatio
 export default {
   name: 'WorkItemsCsvImportModal',
   i18n: {
-    maximumFileSizeText: __('The maximum file size allowed is %{size}.'),
     importWorkItemsText: s__('WorkItem|Import work items'),
-    selectFileError: s__('WorkItem|Please select a file to import.'),
-    uploadCsvFileText: __('Upload CSV file'),
-    workItemMainText: s__(
-      "WorkItem|Your work items will be imported in the background. Once finished, you'll get a confirmation email.",
-    ),
-    workItemHelpText: s__(
-      'WorkItem|It must have a header row and at least two columns: the first column is the work item title and the second column is the work item description. The separator is automatically detected.',
-    ),
   },
   actionCancel: {
     text: __('Cancel'),
@@ -49,7 +40,9 @@ export default {
   },
   computed: {
     maxFileSizeText() {
-      return sprintf(this.$options.i18n.maximumFileSizeText, { size: this.maxAttachmentSize });
+      return sprintf(__('The maximum file size allowed is %{size}.'), {
+        size: this.maxAttachmentSize,
+      });
     },
     fileValidationState() {
       return this.fileError ? false : null;
@@ -142,12 +135,16 @@ export default {
     @hidden="resetFile"
   >
     <p>
-      {{ $options.i18n.workItemMainText }}
+      {{
+        s__(
+          "WorkItem|Your work items will be imported in the background. Once finished, you'll get a confirmation email.",
+        )
+      }}
     </p>
     <gl-form-group
-      :label="$options.i18n.uploadCsvFileText"
+      :label="__('Upload CSV file')"
       :state="fileValidationState"
-      :invalid-feedback="$options.i18n.selectFileError"
+      :invalid-feedback="s__('WorkItem|Please select a file to import.')"
       class="gl-truncate"
       label-for="file"
     >
@@ -161,7 +158,11 @@ export default {
       />
     </gl-form-group>
     <p class="gl-text-subtle">
-      {{ $options.i18n.workItemHelpText }}
+      {{
+        s__(
+          'WorkItem|It must have a header row and at least two columns: the first column is the work item title and the second column is the work item description. The separator is automatically detected.',
+        )
+      }}
       {{ maxFileSizeText }}
     </p>
   </gl-modal>

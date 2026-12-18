@@ -66,7 +66,7 @@ module Gitlab
     #
     # Returns true or false.
     def self.all_completed?(job_ids)
-      self.num_running(job_ids) == 0
+      num_running(job_ids) == 0
     end
 
     # Returns true if the given job is running, enqueued, or in the interval
@@ -81,7 +81,7 @@ module Gitlab
     #
     # job_ids - The Sidekiq job IDs to check.
     def self.num_running(job_ids)
-      responses = self.job_status(job_ids)
+      responses = job_status(job_ids)
 
       responses.count(&:present?)
     end
@@ -90,7 +90,7 @@ module Gitlab
     #
     # job_ids - The Sidekiq job IDs to check.
     def self.num_completed(job_ids)
-      job_ids.size - self.num_running(job_ids)
+      job_ids.size - num_running(job_ids)
     end
 
     # Returns the job status for each of the given job IDs.

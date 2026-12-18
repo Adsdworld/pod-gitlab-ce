@@ -485,6 +485,42 @@ RSpec.describe API::Tags, feature_category: :source_code_management do
           end
         end
 
+        context 'when per_page exceeds the maximum page size' do
+          include PaginationHelpers
+
+          before do
+            stub_const('Gitlab::PaginationDelegate::MAX_PER_PAGE', 2)
+          end
+
+          it 'emits a next-page Link header that pages without overlap' do
+            get api(route, user), params: base_params.merge(per_page: 3)
+
+            expect(response).to have_gitlab_http_status(:ok)
+            expect(json_response.size).to eq(2)
+            expect(response.headers['Link']).to match(/rel="next"/)
+            first_page = json_response.pluck('name')
+
+            get api(route, user), params: pagination_params_from_next_url(response)
+
+            expect(response).to have_gitlab_http_status(:ok)
+            second_page = json_response.pluck('name')
+            expect(first_page & second_page).to be_empty
+            expect(first_page + second_page).to match_array(project.repository.tag_names)
+          end
+        end
+
+        context 'with search matching exactly per_page tags' do
+          let(:params) { base_params.merge(search: 'v1.1', per_page: 2) }
+
+          it 'returns all matches without a next page link' do
+            get api(route, user), params: params
+
+            expect(response).to have_gitlab_http_status(:ok)
+            expect(json_response.map { |x| x['name'] }).to match_array(%w[v1.1.0 v1.1.1])
+            expect(response.headers).not_to include('Link')
+          end
+        end
+
         context 'with missing page token' do
           let(:params) { base_params.merge(page_token: 'unknown') }
 

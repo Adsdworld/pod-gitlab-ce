@@ -5,6 +5,9 @@ require 'gitlab/housekeeper/gitlab_client'
 module Gitlab
   module Housekeeper
     class MergeRequestManager
+      MERGE_STATUS_ATTEMPTS = 5
+      PENDING_MERGE_STATUSES = %w[unchecked checking cannot_be_merged_recheck cannot_be_merged_rechecking].freeze
+
       def initialize(git:, target_branch:, push_when_approved:, push_when_conflict:)
         @git = git
         @target_branch = target_branch
@@ -13,7 +16,7 @@ module Gitlab
       end
 
       def setup(change, branch_name, keep)
-        merge_request = existing_merge_request(branch_name) || create_or_update(change, branch_name, keep)
+        merge_request = checked_merge_request(branch_name) || create_or_update(change, branch_name, keep)
         change.mr_web_url = merge_request['web_url']
         change.has_conflicts = merge_request['has_conflicts'] || false
       end
@@ -39,6 +42,20 @@ module Gitlab
       private
 
       attr_reader :git, :target_branch, :push_when_approved, :push_when_conflict
+
+      # @note Asking for the MR starts a merge status recheck in a background job, and `has_conflicts` is stale until it
+      #   finishes, so retry with backoff for about 30 seconds.
+      def checked_merge_request(branch_name)
+        merge_request = nil
+
+        MERGE_STATUS_ATTEMPTS.times do |attempt|
+          sleep(2**attempt) if attempt.positive?
+          merge_request = existing_merge_request(branch_name)
+          break unless merge_request && PENDING_MERGE_STATUSES.include?(merge_request['merge_status'])
+        end
+
+        merge_request
+      end
 
       def gitlab_client
         @gitlab_client ||= GitlabClient.new

@@ -40,8 +40,13 @@ To add a new setting, you have to:
 - Update the [API documentation](https://gitlab.com/gitlab-org/gitlab/-/blob/6f33ad46ffeac454c6c9ce92d6ba328a72f062fd/doc/api/settings.md). Application settings are automatically made available on the REST API.
 - Run the `scripts/cells/application-settings-analysis.rb` script to generate a definition YAML file at `config/application_setting_columns/*.yml` and update the documentation file at
   [`cells/application_settings_analysis`](cells/application_settings_analysis.md), based on `db/structure.sql` and the API documentation. After the definition file is created, ensure you set the
-  `clusterwide` key to `true` or `false` in it. Setting `clusterwide: true` means that the attribute values are copied from the leader cell to other cells
-  [in the context of Cells architecture](https://handbook.gitlab.com/handbook/engineering/architecture/design-documents/cells/impacted_features/admin-area/). In most cases, `clusterwide: false` is preferable.
+  `clusterwide` key to `true` or `false` in it. Setting `clusterwide: true` means that the attribute value is intended to be the same on all cells.
+  The application does not copy these values between cells.
+  Instead, an external source of truth sets the value for each ring of cells,
+  so values can differ between cells for a short time.
+  To plan for this difference, see [application settings can differ between cells](cells/_index.md#application-settings-can-differ-between-cells).
+  For more information, see [Cells decision 014](https://handbook.gitlab.com/handbook/engineering/architecture/design-documents/cells/decisions/014_clusterwide_syncing_in_cells_1_0/).
+  In most cases, `clusterwide: false` is preferable.
 
 ### Database migration example
 

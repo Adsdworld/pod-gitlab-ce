@@ -29,6 +29,30 @@ RSpec.shared_examples 'observability BFF session actions' do
     end
   end
 
+  context 'when the SigNoz exchange succeeds' do
+    let(:success_response) do
+      instance_double(
+        HTTParty::Response,
+        code: 200,
+        body: Gitlab::Json.dump({ 'data' => { 'accessToken' => 'a-jwt', 'refreshToken' => 'r-jwt' } })
+      )
+    end
+
+    before do
+      allow(Gitlab::CurrentSettings).to receive(:o11y_oauth_application).and_return(create(:oauth_application))
+      allow(Gitlab::HTTP).to receive(:post).and_return(success_response)
+      allow(Gitlab::AuthLogger).to receive(:info).and_call_original
+    end
+
+    it 'writes one auth-log entry for the mint', :aggregate_failures do
+      make_request
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(Gitlab::AuthLogger).to have_received(:info)
+        .with(hash_including(message: 'Observability BFF session mint', outcome: 'success')).once
+    end
+  end
+
   context 'when the broker returns no tokens' do
     before do
       allow(::Observability::O11yBffSession).to receive(:generate_tokens).and_return({})

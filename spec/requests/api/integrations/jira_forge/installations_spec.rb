@@ -56,7 +56,7 @@ RSpec.describe API::Integrations::JiraForge::Installations, :with_current_organi
       stub_application_setting(jira_forge_app_id: setting_ari)
 
       expect(Atlassian::Forge::InvocationToken).to receive(:new)
-        .with(anything, audience: setting_ari).and_return(verified_token)
+        .with(anything, audience: [setting_ari]).and_return(verified_token)
 
       put api('/integrations/jira_forge/installation'), params: {}, headers: fit_headers
 
@@ -68,7 +68,7 @@ RSpec.describe API::Integrations::JiraForge::Installations, :with_current_organi
       allow(Gitlab.config.jira_connect).to receive(:forge_app_id).and_return(config_ari)
 
       expect(Atlassian::Forge::InvocationToken).to receive(:new)
-        .with(anything, audience: config_ari).and_return(verified_token)
+        .with(anything, audience: [config_ari]).and_return(verified_token)
 
       put api('/integrations/jira_forge/installation'), params: {}, headers: fit_headers
 
@@ -179,6 +179,31 @@ RSpec.describe API::Integrations::JiraForge::Installations, :with_current_organi
 
       expect(response).to have_gitlab_http_status(:created)
       expect(installation.reload.forge_system_token).to eq(system_token)
+    end
+
+    it 'returns 422 when the system token is too long', :aggregate_failures do
+      post api('/integrations/jira_forge/installation/forge_token'),
+        headers: fit_headers.merge('X-Forge-Oauth-System' => 'a' * 4097)
+
+      expect(response).to have_gitlab_http_status(:unprocessable_entity)
+      expect(installation.reload.forge_system_token).to be_nil
+    end
+
+    context 'when jira_connect_use_forge_system_token is disabled' do
+      before do
+        stub_feature_flags(jira_connect_use_forge_system_token: false)
+      end
+
+      it 'stores the apiBaseUrl without the token of a Connect installation', :aggregate_failures do
+        installation.update!(forge_system_token: 'old-token')
+
+        post api('/integrations/jira_forge/installation/forge_token'), headers: token_headers
+
+        expect(response).to have_gitlab_http_status(:created)
+        expect(installation.reload).to have_attributes(
+          jira_api_base_url: api_base_url, forge_system_token: nil, forge_direct?: false
+        )
+      end
     end
 
     it 'rejects a request without a Forge invocation token' do

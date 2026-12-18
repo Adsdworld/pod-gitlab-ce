@@ -3,9 +3,9 @@
 module API
   module Entities
     class UserWithAdmin < UserPublic
-      expose :admin?, as: :is_admin
+      expose :admin?, as: :is_admin, documentation: { type: 'Boolean' }
       expose :note
-      expose :namespace_id
+      expose :namespace_id, documentation: { type: 'Integer', format: 'int64' }
       expose :provisioned_by_project_id,
         documentation: {
           type: 'Integer',

@@ -134,20 +134,24 @@ describe('SequentialCursorPaginator', () => {
       paginator = new SequentialCursorPaginator(mockApollo, mockResources, 5);
     });
 
-    it('calls reset when on first page (no beforePageCursor)', async () => {
-      jest.spyOn(paginator, 'reset');
-      paginator.beforePageCursor = null;
+    describe('when on first page (no beforePageCursor)', () => {
+      beforeEach(async () => {
+        jest.spyOn(paginator, 'reset');
+        paginator.beforePageCursor = null;
 
-      // Mock for main query (resource 0)
-      mockApollo.query.mockResolvedValueOnce(
-        createMockQueryResult([{ id: 1 }], createEmptyPageInfo()),
-      );
-      // Mock for checkIfAnyResourceHasMorePages (resources 1-2)
-      mockEmptyMetadataQueries(2);
+        // Mock for main query (resource 0)
+        mockApollo.query.mockResolvedValueOnce(
+          createMockQueryResult([{ id: 1 }], createEmptyPageInfo()),
+        );
+        // Mock for checkIfAnyResourceHasMorePages (resources 1-2)
+        mockEmptyMetadataQueries(2);
 
-      await paginator.refetch({ projectId: '123' });
+        await paginator.refetch({ projectId: '123' });
+      });
 
-      expect(paginator.reset).toHaveBeenCalledWith({ projectId: '123' });
+      it('calls reset', () => {
+        expect(paginator.reset).toHaveBeenCalledWith({ projectId: '123' });
+      });
     });
 
     it('refetches current page using beforePageCursor', async () => {
@@ -177,25 +181,33 @@ describe('SequentialCursorPaginator', () => {
   });
 
   describe('computeCachedPageInfo', () => {
-    it('trusts the pageInfo from the result when not a probe', () => {
-      const pageInfo = {
-        hasNextPage: true,
-        hasPreviousPage: false,
-        endCursor: 'end1',
-        startCursor: 'start1',
-      };
-      const getPageInfo = jest.fn(() => pageInfo);
+    describe('when not a probe', () => {
+      let pageInfo;
+      let getPageInfo;
+      let cachedPageInfo;
 
-      const cachedPageInfo = computeCachedPageInfo({
-        metadataDirection: null,
-        nodes: [{ id: 1 }],
-        result: { data: {} },
-        getPageInfo,
-        previousPageInfo: { hasNextPage: false, endCursor: 'stale' },
+      beforeEach(() => {
+        pageInfo = {
+          hasNextPage: true,
+          hasPreviousPage: false,
+          endCursor: 'end1',
+          startCursor: 'start1',
+        };
+        getPageInfo = jest.fn(() => pageInfo);
+
+        cachedPageInfo = computeCachedPageInfo({
+          metadataDirection: null,
+          nodes: [{ id: 1 }],
+          result: { data: {} },
+          getPageInfo,
+          previousPageInfo: { hasNextPage: false, endCursor: 'stale' },
+        });
       });
 
-      expect(cachedPageInfo).toBe(pageInfo);
-      expect(getPageInfo).toHaveBeenCalledWith({ data: {} });
+      it('trusts the pageInfo from the result', () => {
+        expect(cachedPageInfo).toBe(pageInfo);
+        expect(getPageInfo).toHaveBeenCalledWith({ data: {} });
+      });
     });
 
     // Both flags start true so we can see the off-direction flag survive the probe
@@ -277,20 +289,26 @@ describe('SequentialCursorPaginator', () => {
       });
     });
 
-    it('rejects with a timeout error when the request exceeds the timeout', async () => {
-      jest.useFakeTimers();
+    describe('when the request exceeds the timeout', () => {
+      let resource;
 
-      const resource = createMockResource({ timeout: 1000 });
-      mockApollo.query.mockReturnValue(new Promise(() => {}));
+      beforeEach(() => {
+        jest.useFakeTimers();
 
-      const promise = paginator.getPageFromResource({
-        resource,
-        index: 0,
-        variables: { first: 5 },
+        resource = createMockResource({ timeout: 1000 });
+        mockApollo.query.mockReturnValue(new Promise(() => {}));
       });
-      jest.advanceTimersByTime(1000);
 
-      await expect(promise).rejects.toThrow('Request timed out after 1000ms');
+      it('rejects with a timeout error', async () => {
+        const promise = paginator.getPageFromResource({
+          resource,
+          index: 0,
+          variables: { first: 5 },
+        });
+        jest.advanceTimersByTime(1000);
+
+        await expect(promise).rejects.toThrow('Request timed out after 1000ms');
+      });
     });
   });
 
@@ -299,25 +317,31 @@ describe('SequentialCursorPaginator', () => {
       paginator = new SequentialCursorPaginator(mockApollo, mockResources, 5);
     });
 
-    it('fetches items from single resource when it has enough items', async () => {
-      // Mock for main query
-      mockApollo.query.mockResolvedValueOnce(
-        createMockQueryResult([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }], {
-          hasNextPage: true,
-          hasPreviousPage: false,
-          endCursor: 'end1',
-          startCursor: 'start1',
-        }),
-      );
-      // Mock for checkIfAnyResourceHasMorePages (resources 1-2)
-      mockEmptyMetadataQueries(2);
+    describe('when the first resource has enough items', () => {
+      let result;
 
-      const result = await paginator.getNextCombinedPage({ projectId: '123' });
+      beforeEach(async () => {
+        // Mock for main query
+        mockApollo.query.mockResolvedValueOnce(
+          createMockQueryResult([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }], {
+            hasNextPage: true,
+            hasPreviousPage: false,
+            endCursor: 'end1',
+            startCursor: 'start1',
+          }),
+        );
+        // Mock for checkIfAnyResourceHasMorePages (resources 1-2)
+        mockEmptyMetadataQueries(2);
 
-      expect(result).toHaveLength(5);
-      expect(result).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }]);
-      expect(paginator.resourceStartIndex).toBe(0);
-      expect(paginator.resourceEndIndex).toBe(0);
+        result = await paginator.getNextCombinedPage({ projectId: '123' });
+      });
+
+      it('fetches items from single resource', () => {
+        expect(result).toHaveLength(5);
+        expect(result).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }]);
+        expect(paginator.resourceStartIndex).toBe(0);
+        expect(paginator.resourceEndIndex).toBe(0);
+      });
     });
 
     it('combines items from multiple resources to fill page', async () => {
@@ -640,16 +664,24 @@ describe('SequentialCursorPaginator', () => {
       },
     );
 
-    it('does nothing when resource does not exist', async () => {
-      await paginator.checkIfAdjacentResourceHasMorePages('NEXT', 10, { projectId: '123' });
+    describe('when resource does not exist', () => {
+      beforeEach(async () => {
+        await paginator.checkIfAdjacentResourceHasMorePages('NEXT', 10, { projectId: '123' });
+      });
 
-      expect(mockApollo.query).not.toHaveBeenCalled();
+      it('does not query any resource', () => {
+        expect(mockApollo.query).not.toHaveBeenCalled();
+      });
     });
 
-    it('does nothing when resource index is negative', async () => {
-      await paginator.checkIfAdjacentResourceHasMorePages('PREVIOUS', -1, { projectId: '123' });
+    describe('when resource index is negative', () => {
+      beforeEach(async () => {
+        await paginator.checkIfAdjacentResourceHasMorePages('PREVIOUS', -1, { projectId: '123' });
+      });
 
-      expect(mockApollo.query).not.toHaveBeenCalled();
+      it('does not query any resource', () => {
+        expect(mockApollo.query).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -712,23 +744,31 @@ describe('SequentialCursorPaginator', () => {
       paginator = new SequentialCursorPaginator(mockApollo, mockResources, 5);
     });
 
-    it('returns true when any resource has next page', () => {
-      paginator.resources[0].cachedPageInfo = { hasNextPage: false };
-      paginator.resources[1].cachedPageInfo = { hasNextPage: true };
-      paginator.resources[2].cachedPageInfo = { hasNextPage: false };
+    describe('when any resource has next page', () => {
+      beforeEach(() => {
+        paginator.resources[0].cachedPageInfo = { hasNextPage: false };
+        paginator.resources[1].cachedPageInfo = { hasNextPage: true };
+        paginator.resources[2].cachedPageInfo = { hasNextPage: false };
+      });
 
-      expect(paginator.hasNextPage()).toBe(true);
+      it('returns true', () => {
+        expect(paginator.hasNextPage()).toBe(true);
+      });
     });
 
-    it('returns false when no resources have next page', () => {
-      paginator.resources[0].cachedPageInfo = { hasNextPage: false };
-      paginator.resources[1].cachedPageInfo = { hasNextPage: false };
-      paginator.resources[2].cachedPageInfo = { hasNextPage: false };
+    describe('when no resources have next page', () => {
+      beforeEach(() => {
+        paginator.resources[0].cachedPageInfo = { hasNextPage: false };
+        paginator.resources[1].cachedPageInfo = { hasNextPage: false };
+        paginator.resources[2].cachedPageInfo = { hasNextPage: false };
+      });
 
-      expect(paginator.hasNextPage()).toBe(false);
+      it('returns false', () => {
+        expect(paginator.hasNextPage()).toBe(false);
+      });
     });
 
-    it('returns false when no resources have cached pageInfo', () => {
+    it('returns false for resources without cached pageInfo', () => {
       expect(paginator.hasNextPage()).toBe(false);
     });
 
@@ -745,23 +785,31 @@ describe('SequentialCursorPaginator', () => {
       paginator = new SequentialCursorPaginator(mockApollo, mockResources, 5);
     });
 
-    it('returns true when any resource has previous page', () => {
-      paginator.resources[0].cachedPageInfo = { hasPreviousPage: false };
-      paginator.resources[1].cachedPageInfo = { hasPreviousPage: true };
-      paginator.resources[2].cachedPageInfo = { hasPreviousPage: false };
+    describe('when any resource has previous page', () => {
+      beforeEach(() => {
+        paginator.resources[0].cachedPageInfo = { hasPreviousPage: false };
+        paginator.resources[1].cachedPageInfo = { hasPreviousPage: true };
+        paginator.resources[2].cachedPageInfo = { hasPreviousPage: false };
+      });
 
-      expect(paginator.hasPreviousPage()).toBe(true);
+      it('returns true', () => {
+        expect(paginator.hasPreviousPage()).toBe(true);
+      });
     });
 
-    it('returns false when no resources have previous page', () => {
-      paginator.resources[0].cachedPageInfo = { hasPreviousPage: false };
-      paginator.resources[1].cachedPageInfo = { hasPreviousPage: false };
-      paginator.resources[2].cachedPageInfo = { hasPreviousPage: false };
+    describe('when no resources have previous page', () => {
+      beforeEach(() => {
+        paginator.resources[0].cachedPageInfo = { hasPreviousPage: false };
+        paginator.resources[1].cachedPageInfo = { hasPreviousPage: false };
+        paginator.resources[2].cachedPageInfo = { hasPreviousPage: false };
+      });
 
-      expect(paginator.hasPreviousPage()).toBe(false);
+      it('returns false', () => {
+        expect(paginator.hasPreviousPage()).toBe(false);
+      });
     });
 
-    it('returns false when no resources have cached pageInfo', () => {
+    it('returns false for resources without cached pageInfo', () => {
       expect(paginator.hasPreviousPage()).toBe(false);
     });
 
@@ -783,62 +831,74 @@ describe('SequentialCursorPaginator', () => {
       paginator = new SequentialCursorPaginator(mockApollo, mockResources, 5);
     });
 
-    it('skips resources when skip function returns true in getNextCombinedPage', async () => {
-      // Mock for main query (resource 0)
-      mockApollo.query.mockResolvedValueOnce(
-        createMockQueryResult(createMockItems(2), {
-          hasNextPage: false,
-          hasPreviousPage: false,
-          endCursor: 'end1',
-          startCursor: 'start1',
-        }),
-      );
-      // Mock for main query (resource 2, skipping resource 1)
-      mockApollo.query.mockResolvedValueOnce(
-        createMockQueryResult(createMockItems(3, 3), {
-          hasNextPage: false,
-          hasPreviousPage: false,
-          endCursor: 'end3',
-          startCursor: 'start3',
-        }),
-      );
+    describe('when skip function returns true in getNextCombinedPage', () => {
+      let result;
 
-      const result = await paginator.getNextCombinedPage({ projectId: '123' });
+      beforeEach(async () => {
+        // Mock for main query (resource 0)
+        mockApollo.query.mockResolvedValueOnce(
+          createMockQueryResult(createMockItems(2), {
+            hasNextPage: false,
+            hasPreviousPage: false,
+            endCursor: 'end1',
+            startCursor: 'start1',
+          }),
+        );
+        // Mock for main query (resource 2, skipping resource 1)
+        mockApollo.query.mockResolvedValueOnce(
+          createMockQueryResult(createMockItems(3, 3), {
+            hasNextPage: false,
+            hasPreviousPage: false,
+            endCursor: 'end3',
+            startCursor: 'start3',
+          }),
+        );
 
-      expect(mockApollo.query).toHaveBeenCalledTimes(2);
-      expect(result).toEqual(createMockItems(5));
+        result = await paginator.getNextCombinedPage({ projectId: '123' });
+      });
+
+      it('skips resources', () => {
+        expect(mockApollo.query).toHaveBeenCalledTimes(2);
+        expect(result).toEqual(createMockItems(5));
+      });
     });
 
-    it('skips resources when skip function returns true in getPreviousCombinedPage', async () => {
-      paginator.resourceStartIndex = 2;
-      paginator.resources[2].cachedPageInfo = {
-        hasPreviousPage: true,
-        startCursor: 'start3',
-      };
+    describe('when skip function returns true in getPreviousCombinedPage', () => {
+      let result;
 
-      // Mock for main query (resource 2)
-      mockApollo.query.mockResolvedValueOnce(
-        createMockQueryResult(createMockItems(3, 3), {
-          hasNextPage: false,
+      beforeEach(async () => {
+        paginator.resourceStartIndex = 2;
+        paginator.resources[2].cachedPageInfo = {
           hasPreviousPage: true,
-          endCursor: 'end3',
           startCursor: 'start3',
-        }),
-      );
-      // Mock for main query (resource 0, skipping resource 1)
-      mockApollo.query.mockResolvedValueOnce(
-        createMockQueryResult(createMockItems(2), {
-          hasNextPage: false,
-          hasPreviousPage: false,
-          endCursor: 'end1',
-          startCursor: 'start1',
-        }),
-      );
+        };
 
-      const result = await paginator.getPreviousCombinedPage({ projectId: '123' });
+        // Mock for main query (resource 2)
+        mockApollo.query.mockResolvedValueOnce(
+          createMockQueryResult(createMockItems(3, 3), {
+            hasNextPage: false,
+            hasPreviousPage: true,
+            endCursor: 'end3',
+            startCursor: 'start3',
+          }),
+        );
+        // Mock for main query (resource 0, skipping resource 1)
+        mockApollo.query.mockResolvedValueOnce(
+          createMockQueryResult(createMockItems(2), {
+            hasNextPage: false,
+            hasPreviousPage: false,
+            endCursor: 'end1',
+            startCursor: 'start1',
+          }),
+        );
 
-      expect(mockApollo.query).toHaveBeenCalledTimes(2);
-      expect(result).toEqual(createMockItems(5));
+        result = await paginator.getPreviousCombinedPage({ projectId: '123' });
+      });
+
+      it('skips resources', () => {
+        expect(mockApollo.query).toHaveBeenCalledTimes(2);
+        expect(result).toEqual(createMockItems(5));
+      });
     });
 
     it('skips resources in checkIfAdjacentResourceHasMorePages', async () => {
@@ -847,19 +907,23 @@ describe('SequentialCursorPaginator', () => {
       expect(mockApollo.query).not.toHaveBeenCalled();
     });
 
-    it('does not skip resources when skip function returns false', async () => {
-      mockApollo.query.mockResolvedValueOnce(
-        createMockQueryResult([], {
-          hasNextPage: true,
-          hasPreviousPage: false,
-          endCursor: null,
-          startCursor: null,
-        }),
-      );
+    describe('when skip function returns false', () => {
+      beforeEach(async () => {
+        mockApollo.query.mockResolvedValueOnce(
+          createMockQueryResult([], {
+            hasNextPage: true,
+            hasPreviousPage: false,
+            endCursor: null,
+            startCursor: null,
+          }),
+        );
 
-      await paginator.checkIfAdjacentResourceHasMorePages('NEXT', 0, { projectId: '123' });
+        await paginator.checkIfAdjacentResourceHasMorePages('NEXT', 0, { projectId: '123' });
+      });
 
-      expect(mockApollo.query).toHaveBeenCalledTimes(1);
+      it('does not skip resources', () => {
+        expect(mockApollo.query).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('ignores skipped resources in hasNextPage', () => {

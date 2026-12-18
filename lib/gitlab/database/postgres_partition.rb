@@ -24,11 +24,19 @@ module Gitlab
         for_identifier(identifier).first!
       end
 
+      # Filter on the parent catalog columns so PostgreSQL can use their indexes.
       scope :for_parent_table, ->(parent_table) do
-        if Database::FULLY_QUALIFIED_IDENTIFIER.match?(parent_table)
-          where(parent_identifier: parent_table).order(:name)
+        schema, table =
+          Database::FULLY_QUALIFIED_IDENTIFIER.match?(parent_table) ? parent_table.to_s.split('.') : [nil, parent_table]
+
+        # @todo Remove the fallback after the 19.8 required stop: https://gitlab.com/gitlab-org/gitlab/-/issues/645227
+        # Migrations older than the view migration see the view without the parent columns.
+        if parent_columns?
+          where(parent_name: table.to_s)
+            .where('postgres_partitions.parent_schema = COALESCE(?, current_schema())', schema)
+            .order(:name)
         else
-          where("parent_identifier = concat(current_schema(), '.', ?)", parent_table).order(:name)
+          where("parent_identifier = concat(COALESCE(?, current_schema()), '.', ?)", schema, table.to_s).order(:name)
         end
       end
 
@@ -52,6 +60,14 @@ module Gitlab
 
       scope :above_threshold, ->(threshold) do
         where('pg_total_relation_size(identifier) > ?', threshold)
+      end
+
+      # @note Use the schema cache of the connection, not column_names: main and ci migrate one after the other.
+      #   Read it inside load_balancer.read so an offline replica fails over (see Reflection#cached_column_exists?).
+      def self.parent_columns?
+        connection.load_balancer.read do |conn|
+          conn.schema_cache.columns_hash(table_name).key?('parent_name')
+        end
       end
 
       def self.partition_exists?(table_name)

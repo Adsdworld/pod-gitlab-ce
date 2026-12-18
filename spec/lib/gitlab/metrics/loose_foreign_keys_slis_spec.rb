@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ::Gitlab::Metrics::LooseForeignKeysSlis do
+RSpec.describe ::Gitlab::Metrics::LooseForeignKeysSlis, feature_category: :database do
   # This needs to be dynamic because db_config_names depends on
   # config/database.yml and the specs need to work for all configurations. That
   # means this assertion is a copy of the implementation.

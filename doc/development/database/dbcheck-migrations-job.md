@@ -27,6 +27,8 @@ This job runs on the test stage of a merge request pipeline. It checks:
    The job compares the schema to the target branch commit that the pipeline is based on,
    not to the latest target branch commit. Schema changes that other merge requests merge
    after the pipeline starts do not cause this check to fail.
+   The check ignores column and table-constraint order within a table,
+   but still checks their definitions and other schema objects.
 1. A schema dump comparison between the author's working branch and the `db/structure.sql`
    file that the author committed. This check validates that it contains all the expected changes
    in the migration.
@@ -40,16 +42,11 @@ This job runs on the test stage of a merge request pipeline. It checks:
 
 This job is not allowed to fail, but it can throw some false positives.
 
-**Examples:**
-
-1. When we drop a column and then roll back, the column is always
-   re-added at the end of the list of columns. If the column was previously not the last column,
-   the rollback can't return the schema exactly to its previous state. Reference: [job failure](https://gitlab.com/gitlab-org/gitlab/-/jobs/2006544972#L138).
-1. Sometimes pg_dump can change how it orders the constraints and other database objects in minor PostgreSQL version upgrades.
-   This causes the job to fail by complaining about the ordering of statements in the schema that are not related
-   to the MR. Reference: [job failure](https://gitlab.com/gitlab-org/gitlab/-/jobs/12192481127).
-   - Do report this in the `#database` Slack channel or create an issue, if not already done by someone else, since this will
-     affect all the feature MRs.
+For example, pg_dump can change how it orders constraints and other database objects
+in minor PostgreSQL version upgrades. This can cause a failure unrelated to the merge request.
+See the [example job failure](https://gitlab.com/gitlab-org/gitlab/-/jobs/12192481127).
+Report such failures in the `#database` Slack channel or create an issue, if not already done,
+because they can affect other merge requests.
 
 In such cases, it's safer to add the `pipeline:skip-check-migrations` label to the merge request.
 The label skips both schema dump comparisons and the `db/schema_migrations` diff.

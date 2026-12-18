@@ -35,4 +35,48 @@ RSpec.describe 'shared/milestones/_milestone.html.haml', feature_category: :team
       end
     end
   end
+
+  describe 'milestone actions' do
+    let(:actions) { Nokogiri::HTML(rendered).at_css('.js-vue-milestone-actions') }
+
+    before do
+      assign(:project, project)
+      allow(Ability).to receive(:allowed?).and_call_original
+    end
+
+    def render_milestone
+      render 'shared/milestones/milestone',
+        issues_path: issues_group_path(group),
+        merge_requests_path: merge_requests_group_path(group),
+        milestone: milestone,
+        current_user: current_user
+    end
+
+    it 'shows edit, close and delete actions to a user who can update and delete the milestone' do
+      render_milestone
+
+      expect(actions['data-edit-url']).to be_present
+      expect(actions['data-close-url']).to be_present
+      expect(actions['data-show-delete']).to eq('true')
+    end
+
+    it 'hides edit and close actions without update_milestone' do
+      allow(Ability).to receive(:allowed?).with(current_user, :update_milestone, milestone).and_return(false)
+
+      render_milestone
+
+      expect(actions['data-edit-url']).to be_empty
+      expect(actions['data-close-url']).to be_empty
+      expect(actions['data-show-delete']).to eq('true')
+    end
+
+    it 'hides the delete action without delete_milestone' do
+      allow(Ability).to receive(:allowed?).with(current_user, :delete_milestone, milestone).and_return(false)
+
+      render_milestone
+
+      expect(actions['data-edit-url']).to be_present
+      expect(actions['data-show-delete']).to eq('false')
+    end
+  end
 end

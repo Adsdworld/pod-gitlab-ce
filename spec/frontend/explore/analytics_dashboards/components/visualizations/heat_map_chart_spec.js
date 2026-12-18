@@ -11,13 +11,17 @@ import {
   GL_COLOR_NEUTRAL_950,
 } from '@gitlab/ui/src/tokens/build/js/tokens';
 import { GlChart } from '@gitlab/ui/src/charts';
-import { nextTick } from 'vue';
+import { computed, nextTick, reactive } from 'vue';
 import { mountExtended, shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import { getSystemColorScheme } from '~/lib/utils/css_utils';
 import HeatMapChart, {
   labelColorOn,
 } from '~/explore/analytics_dashboards/components/visualizations/heat_map_chart.vue';
+import {
+  CHART_STYLER_INJECTION_KEY,
+  createStyler,
+} from '~/explore/analytics_dashboards/components/visualizations/chart_styles';
 
 jest.mock('~/lib/utils/css_utils', () => ({
   ...jest.requireActual('~/lib/utils/css_utils'),
@@ -638,5 +642,90 @@ describe('HeatMapChart', () => {
 
     expect(chart.off).toHaveBeenCalledWith('mouseover', expect.any(Function));
     expect(chart.off).toHaveBeenCalledWith('mouseout', expect.any(Function));
+  });
+
+  describe('chart style', () => {
+    let dashboard;
+
+    const createStyled = (style, data = CELLS) => {
+      dashboard = reactive({ style });
+      wrapper = shallowMountExtended(HeatMapChart, {
+        propsData: { data },
+        provide: {
+          [CHART_STYLER_INJECTION_KEY]: computed(() => createStyler(dashboard.style)),
+        },
+        stubs: { GlPopover: popoverStub },
+      });
+    };
+
+    it('swaps gridline gaps for rounded tiles when the dashboard switches style', async () => {
+      createStyled('classic');
+
+      expect(chartOptions().xAxis.splitLine.show).toBe(true);
+      expect(series().itemStyle).toMatchObject({ borderWidth: 0, borderRadius: 0 });
+
+      dashboard.style = 'modern';
+      await nextTick();
+
+      expect(chartOptions().xAxis.splitLine.show).toBe(false);
+      expect(series().itemStyle).toMatchObject({ borderWidth: 4, borderRadius: 8 });
+    });
+
+    it('fades the chart in only in the modern style', async () => {
+      createStyled('classic');
+
+      expect(wrapper.findComponent(GlChart).classes()).not.toContain('explore-heat-map-fade-in');
+
+      dashboard.style = 'modern';
+      await nextTick();
+
+      expect(wrapper.findComponent(GlChart).classes()).toContain('explore-heat-map-fade-in');
+    });
+
+    it('resets the tiles, hover emphasis and grid when the dashboard switches back to classic', async () => {
+      createStyled('modern');
+      dashboard.style = 'classic';
+      await nextTick();
+
+      expect(series()).toMatchObject({
+        emphasis: { disabled: false },
+        itemStyle: { borderWidth: 0, borderRadius: 0 },
+      });
+      expect(chartOptions().grid.show).toBe(true);
+    });
+
+    it('resets the motion when the dashboard switches back to classic', async () => {
+      createStyled('modern');
+      dashboard.style = 'classic';
+      await nextTick();
+
+      expect(chartOptions()).toMatchObject(createStyler('classic').animation());
+    });
+
+    it.each`
+      style        | emphasis
+      ${'classic'} | ${{ disabled: false }}
+      ${'modern'}  | ${{ disabled: true }}
+    `('sets emphasis to $emphasis in the $style style', ({ style, emphasis }) => {
+      createStyled(style);
+
+      expect(series().emphasis).toEqual(emphasis);
+    });
+
+    it('labels every modern value cell in a colour that reads on the whole ramp', () => {
+      createStyled('modern');
+
+      const labels = series().data.map(({ label }) => label.color);
+
+      expect(labels).toEqual(
+        CELLS.map(() => `light-dark(${GL_COLOR_NEUTRAL_950}, ${GL_COLOR_NEUTRAL_0})`),
+      );
+    });
+
+    it('labels an empty modern cell in the default text colour', () => {
+      createStyled('modern', CELLS.slice(0, 3));
+
+      expect(cellWithValue(0).label.color).toBe('var(--gl-text-color-default)');
+    });
   });
 });

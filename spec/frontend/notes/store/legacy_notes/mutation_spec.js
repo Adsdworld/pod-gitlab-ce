@@ -224,6 +224,20 @@ describe('Notes Store mutations', () => {
       expect(store.discussions).toHaveLength(3);
     });
 
+    it('puts a newest-first batch before the existing discussions in oldest-first order', () => {
+      discussionsStore.discussions = [{ id: 'newest', notes: [] }];
+
+      store[types.ADD_OR_UPDATE_DISCUSSIONS](
+        [
+          { id: 'newer', notes: [] },
+          { id: 'oldest', notes: [] },
+        ],
+        { prepend: true },
+      );
+
+      expect(store.discussions.map(({ id }) => id)).toEqual(['oldest', 'newer', 'newest']);
+    });
+
     it('adds truncated_diff_lines if discussion is a diffFile', () => {
       discussionsStore.discussions = [];
 

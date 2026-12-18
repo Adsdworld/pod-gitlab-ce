@@ -16,7 +16,7 @@ module Ci
         belongs_to :catalog_resource, class_name: 'Ci::Catalog::Resource', inverse_of: :versions
         belongs_to :project, inverse_of: :catalog_resource_versions
         belongs_to :published_by, class_name: 'User'
-        has_many :components, class_name: 'Ci::Catalog::Resources::Component', inverse_of: :version
+        has_many :components, -> { order(:name) }, class_name: 'Ci::Catalog::Resources::Component', inverse_of: :version
 
         validates :release, presence: true, uniqueness: { message: N_('has already been published') }
         validates :catalog_resource, :project, presence: true
@@ -28,6 +28,8 @@ module Ci
         scope :by_name, ->(name) { joins(:release).merge(Release.where(tag: name)) }
         scope :by_sha, ->(sha) { joins(:release).merge(Release.where(sha: sha)) }
         scope :with_semver, -> { where.not(semver_major: nil) }
+        # Tags such as `v1.0.0` and `1.0.0` share a semver, so the id keeps pages from overlapping.
+        scope :order_by_semantic_version_and_id_desc, -> { order_by_semantic_version_desc.order(id: :desc) }
         scope :without_prerelease, -> { where(semver_prerelease: nil) }
         scope :search_by_version, ->(term) {
           sanitized_term = sanitize_sql_like(term)
@@ -59,7 +61,7 @@ module Ci
             relation.order_by_semantic_version_desc.first
           end
 
-          def versions_for_catalog_resources(catalog_resources, limit: nil)
+          def versions_for_catalog_resources(catalog_resources, limit: nil, preload_components: true)
             return none if catalog_resources.empty?
 
             relation = if limit
@@ -68,9 +70,28 @@ module Ci
                          for_catalog_resources(catalog_resources).with_semver
                        end
 
+            relation = relation.includes(:components) if preload_components
+
             relation
-              .includes(:components, :release, project: { namespace: :route })
-              .order_by_semantic_version_desc
+              .includes(:release, project: { namespace: :route })
+              .order_by_semantic_version_and_id_desc
+          end
+
+          def version_counts_by_catalog_resource(catalog_resources)
+            for_catalog_resources(catalog_resources).with_semver.group(:catalog_resource_id).count
+          end
+
+          # @note Every version shares the resource's project, so it is assigned instead of loaded.
+          def versions_window_for_catalog_resource(catalog_resource, offset:, limit:, preload_release: true)
+            relation = for_catalog_resources(catalog_resource).with_semver
+            relation = relation.includes(:release) if preload_release
+
+            relation
+              .order_by_semantic_version_and_id_desc
+              .offset(offset)
+              .limit(limit)
+              .to_a
+              .each { |version| version.project = catalog_resource.project }
           end
 
           private
@@ -81,7 +102,7 @@ module Ci
 
             top_versions = with_semver
               .where(arel_table[:catalog_resource_id].eq(resources[:id]))
-              .order_by_semantic_version_desc
+              .order_by_semantic_version_and_id_desc
               .limit(limit)
 
             from(Arel::Nodes::Grouping.new(ids).as("#{resources.name}(id)"))

@@ -14,14 +14,18 @@ module Gitlab
 
         private
 
-        def graphql_request(query)
+        def graphql_request(query, variables = nil)
+          with_retry { graphql_post(query, variables) }
+        end
+
+        # @note Does not retry, for callers that already run inside a retrying wrapper such as `with_rate_limit`.
+        def graphql_post(query, variables = nil)
           is_default_host = (URI.parse(api_endpoint).host == URI.parse(::Octokit::Default::API_ENDPOINT).host)
-          with_retry do
-            octokit.post(
-              "#{'/api' unless is_default_host}/graphql",
-              { query: query }.to_json
-            ).to_h
-          end
+
+          octokit.post(
+            "#{'/api' unless is_default_host}/graphql",
+            { query: query, variables: variables }.compact.to_json
+          ).to_h
         end
 
         def graphql_search_repos_body(name, options)

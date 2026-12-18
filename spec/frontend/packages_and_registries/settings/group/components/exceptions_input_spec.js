@@ -30,10 +30,10 @@ describe('Exceptions Input', () => {
 
     expect(findInputGroup().exists()).toBe(true);
 
-    expect(findInputGroup().attributes()).toMatchObject({
-      'label-for': defaultProps.id,
+    expect(findInputGroup().props()).toMatchObject({
+      labelFor: defaultProps.id,
       label: DUPLICATES_SETTING_EXCEPTION_TITLE,
-      'label-sr-only': '',
+      labelSrOnly: true,
     });
   });
 
@@ -81,7 +81,7 @@ describe('Exceptions Input', () => {
     });
 
     it('form group has correct props', () => {
-      expect(findInputGroup().attributes('invalid-feedback')).toBe(
+      expect(findInputGroup().props('invalidFeedback')).toBe(
         propsWithError.duplicateExceptionRegexError,
       );
     });

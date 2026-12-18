@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/log"
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/secret"
@@ -134,13 +136,29 @@ func serveHTTPSafe(h http.Handler, w http.ResponseWriter, r *http.Request) (err 
 	return nil
 }
 
-func (a *runHTTPActionHandler) Execute(ctx context.Context, action *pb.Action) (*pb.ClientEvent, error) {
-	req, err := a.buildRequest(ctx, action)
+// Execute answers a RunHTTPRequest action.
+func (a *runHTTPActionHandler) Execute(ctx context.Context, action *pb.Action) *pb.ClientEvent {
+	return &pb.ClientEvent{
+		Response: &pb.ClientEvent_ActionResponse{
+			ActionResponse: &pb.ActionResponse{
+				RequestID: action.RequestID,
+				ResponseType: &pb.ActionResponse_HttpResponse{
+					HttpResponse: a.Do(ctx, action.GetRequestID(), action.GetRunHTTPRequest()),
+				},
+			},
+		},
+	}
+}
+
+// Do sends request to GitLab with the session's token. requestID is logged if the response hits the size limit.
+func (a *runHTTPActionHandler) Do(ctx context.Context, requestID string, request *pb.RunHTTPRequest) *pb.HttpResponse {
+	req, err := a.buildRequest(ctx, request)
 	if err != nil {
-		return nil, err
+		// A request that can't be built fails this action only, not the run.
+		return a.buildResponse(&nullResponseWriter{header: make(http.Header)}, "", err)
 	}
 
-	method := httpMethodLabel(action.GetRunHTTPRequest().Method)
+	method := httpMethodLabel(request.Method)
 
 	if a.shouldTimeoutHTTPRequests {
 		timeoutCtx, cancel := context.WithTimeout(req.Context(), httpRequestTimeout)
@@ -158,6 +176,27 @@ func (a *runHTTPActionHandler) Execute(ctx context.Context, action *pb.Action) (
 		err = errRequestTimedOut
 	}
 
+	// HttpResponse.Body is a protobuf string, so invalid UTF-8 would fail gRPC marshaling.
+	body := nrw.body.String()
+	if nrw.sizeLimitHit {
+		// The limit may have cut a character in half. Drop it rather than turn it into U+FFFD.
+		body = trimIncompleteRune(body)
+	}
+	body = sanitizeUTF8(body)
+	if len(body) > ActionResponseBodyLimit {
+		// Replacement characters are 3 bytes each, so the body can outgrow the limit.
+		// Report it as an error, like serveHTTPSafe does when the backend aborts on a short write.
+		cut := ActionResponseBodyLimit
+		for cut > 0 && !utf8.RuneStart(body[cut]) {
+			cut--
+		}
+		body = body[:cut]
+		nrw.sizeLimitHit = true
+		if err == nil {
+			err = fmt.Errorf("%w (%d bytes)", errResponseBodySizeLimitExceeded, ActionResponseBodyLimit)
+		}
+	}
+
 	httpActionDurationSeconds.WithLabelValues(method).Observe(time.Since(start).Seconds())
 
 	if err != nil {
@@ -170,12 +209,36 @@ func (a *runHTTPActionHandler) Execute(ctx context.Context, action *pb.Action) (
 	// Logged once here: the writer drops every write past the limit.
 	if nrw.sizeLimitHit {
 		a.session.logger().WithFields(log.Fields{
-			"request_id": action.GetRequestID(),
+			"request_id": requestID,
 			"limit":      ActionResponseBodyLimit,
 		}).Warn("HTTP action response truncated at the size limit")
 	}
 
-	return a.buildClientEvent(nrw, err, action), nil
+	return a.buildResponse(nrw, body, err)
+}
+
+// trimIncompleteRune removes a trailing, incomplete multi-byte character from s.
+func trimIncompleteRune(s string) string {
+	for i := len(s) - 1; i >= 0 && i > len(s)-utf8.UTFMax; i-- {
+		if utf8.RuneStart(s[i]) {
+			if !utf8.FullRuneInString(s[i:]) {
+				return s[:i]
+			}
+			break
+		}
+	}
+
+	return s
+}
+
+// sanitizeUTF8 returns s with each run of invalid UTF-8 bytes replaced by U+FFFD.
+// Valid strings are returned as is, without copying.
+func sanitizeUTF8(s string) string {
+	if utf8.ValidString(s) {
+		return s
+	}
+
+	return strings.ToValidUTF8(s, "\uFFFD")
 }
 
 // httpActionErrorType maps a transport-level error to a label value for
@@ -193,42 +256,38 @@ func httpActionErrorType(err error) string {
 	}
 }
 
-func (a *runHTTPActionHandler) buildClientEvent(nrw *nullResponseWriter, err error, action *pb.Action) *pb.ClientEvent {
+// buildResponse expects body to be valid UTF-8. Header names are ASCII tokens,
+// so only header values and the error text are sanitized here.
+func (a *runHTTPActionHandler) buildResponse(nrw *nullResponseWriter, body string, err error) *pb.HttpResponse {
 	headers := make(map[string]string, len(nrw.Header()))
 	for k, v := range nrw.Header() {
-		headers[k] = strings.Join(v, ", ")
+		headers[k] = sanitizeUTF8(strings.Join(v, ", "))
 	}
 
-	ce := &pb.ClientEvent{
-		Response: &pb.ClientEvent_ActionResponse{
-			ActionResponse: &pb.ActionResponse{
-				RequestID: action.RequestID,
-				ResponseType: &pb.ActionResponse_HttpResponse{
-					HttpResponse: &pb.HttpResponse{
-						Body:       nrw.body.String(),
-						StatusCode: int32(nrw.status), //nolint:gosec
-						Headers:    headers,
-					},
-				},
-			},
-		},
+	resp := &pb.HttpResponse{
+		Body:       body,
+		StatusCode: int32(nrw.status), //nolint:gosec
+		Headers:    headers,
 	}
 
 	if err != nil {
-		ce.GetActionResponse().GetHttpResponse().Error = err.Error()
+		resp.Error = sanitizeUTF8(err.Error())
 	}
 
-	return ce
+	return resp
 }
 
-func (a *runHTTPActionHandler) buildRequest(ctx context.Context, action *pb.Action) (*http.Request, error) {
-	actionRequest := action.GetRunHTTPRequest()
-
+func (a *runHTTPActionHandler) buildRequest(ctx context.Context, actionRequest *pb.RunHTTPRequest) (*http.Request, error) {
 	// #nosec G704 -- The request is dispatched in-process to the upstream
 	// GitLab router (serveHTTPSafe), not sent to an attacker-chosen network
 	// host, so the DWS-supplied path cannot cause SSRF.
 	req, err := http.NewRequestWithContext(ctx, actionRequest.Method, a.applyRelativeURLRoot(actionRequest.Path), strings.NewReader(actionRequest.GetBody()))
 	if err != nil {
+		// The error quotes the URL, and the query string can carry user search text.
+		var urlErr *url.Error
+		if errors.As(err, &urlErr) {
+			urlErr.URL, _, _ = strings.Cut(urlErr.URL, "?")
+		}
 		return nil, err
 	}
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %v", a.token))

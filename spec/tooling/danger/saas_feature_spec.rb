@@ -95,11 +95,10 @@ RSpec.describe Tooling::Danger::SaasFeature, feature_category: :tooling do
 
     let(:raw_yaml) { YAML.dump(yaml) }
 
-    subject(:found) { described_class.new(path) }
+    subject(:found) { described_class.new(path, fake_helper) }
 
     before do
-      allow(File).to receive(:read).and_call_original
-      expect(File).to receive(:read).with(path).and_return(raw_yaml) # rubocop:disable RSpec/ExpectInHook
+      expect(fake_helper).to receive(:file_content).with(path).and_return(raw_yaml) # rubocop:disable RSpec/ExpectInHook
     end
 
     described_class::ATTRIBUTES.each do |attribute|

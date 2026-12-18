@@ -90,6 +90,7 @@ RSpec.describe 'ClickHouse siphon tables', feature_category: :database do
           clickhouse_table_names, pg_table, dedup_by_pk_prefix_allowed.include?(table)
         )
         expect(content).to have_correct_gcs_replication_target(pg_table)
+        expect(content).to have_correct_consistency_checks(pg_table)
 
         # Partitions have no db/docs entry of their own, the parent table's config covers these checks
         next unless schema_for(content) == 'public'
@@ -148,6 +149,43 @@ RSpec.describe 'ClickHouse siphon tables', feature_category: :database do
       gcs_target.delete('dedup_by')
 
       expect(content).to have_correct_gcs_replication_target(pg_table)
+    end
+  end
+
+  describe 'consistency checks' do
+    let(:content) { YAML.safe_load_file(Rails.root.join('db/siphon/tables/organizations.yml')) }
+    let(:pg_table) { 'public.organizations' }
+    let(:clickhouse_target) { content['replication_targets'].find { |target| target['name'] == 'clickhouse_main' } }
+    let(:gcs_target) { content['replication_targets'].find { |target| target['name'] == 'gcs_parquet_consumer' } }
+    let(:check) { clickhouse_target['consistency_checks'].first }
+
+    it 'accepts the configured columns' do
+      expect(content).to have_correct_consistency_checks(pg_table)
+    end
+
+    it 'rejects a check without the complete primary key' do
+      check['columns'].delete('id')
+
+      expect(content).not_to have_correct_consistency_checks(pg_table)
+    end
+
+    it 'rejects columns that are not present in PG' do
+      check['columns'] << '_siphon_replicated_at'
+
+      expect(content).not_to have_correct_consistency_checks(pg_table)
+    end
+
+    it 'rejects columns that are not present in ClickHouse' do
+      # `siphon_users` has no `path` column
+      clickhouse_target['target'] = 'siphon_users'
+
+      expect(content).not_to have_correct_consistency_checks(pg_table)
+    end
+
+    it 'rejects checks on targets other than clickhouse_main' do
+      gcs_target['consistency_checks'] = clickhouse_target['consistency_checks']
+
+      expect(content).not_to have_correct_consistency_checks(pg_table)
     end
   end
 

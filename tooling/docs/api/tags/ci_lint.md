@@ -1,5 +1,5 @@
 ---
-name: CI lint
+name: CI/CD lint
 external_docs: https://docs.gitlab.com/api/lint/
 ---
 Use this API to [validate a GitLab CI/CD configuration](../../../../doc/ci/yaml/lint.md).

@@ -18,7 +18,6 @@
 import { GlButton, GlTooltipDirective } from '@gitlab/ui';
 import { sanitize } from '~/lib/dompurify';
 
-import { __ } from '~/locale';
 import {
   CLIPBOARD_SUCCESS_EVENT,
   CLIPBOARD_ERROR_EVENT,
@@ -31,7 +30,6 @@ import { glSlotsMixin } from '~/lib/utils/vue3compat/gl_slots_mixin';
 export default {
   name: 'ClipboardButton',
   i18n: {
-    copied: __('Copied to clipboard.'),
     error: I18N_ERROR_MESSAGE,
   },
   CLIPBOARD_SUCCESS_EVENT,
@@ -62,16 +60,6 @@ export default {
       type: String,
       required: false,
       default: 'top',
-    },
-    tooltipContainer: {
-      type: [String, Boolean],
-      required: false,
-      default: false,
-    },
-    tooltipBoundary: {
-      type: String,
-      required: false,
-      default: null,
     },
     cssClass: {
       type: String,
@@ -115,8 +103,6 @@ export default {
     tooltipDirectiveOptions() {
       return {
         placement: this.tooltipPlacement,
-        container: this.tooltipContainer,
-        boundary: this.tooltipBoundary,
       };
     },
     sanitizedTitle() {
@@ -126,7 +112,7 @@ export default {
       return this.feedbackIcon || this.icon;
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     clearTimeout(this.feedbackTimeout);
   },
   methods: {
@@ -145,7 +131,7 @@ export default {
 
 <template>
   <gl-button
-    v-gl-tooltip.hover.focus.viewport.html="tooltipDirectiveOptions"
+    v-gl-tooltip.hover.focus.html="tooltipDirectiveOptions"
     :class="cssClass"
     :title="sanitizedTitle"
     :data-clipboard-text="clipboardText"
@@ -155,7 +141,7 @@ export default {
     :icon="currentIcon"
     :variant="variant"
     :aria-label="sanitizedTitle"
-    @[$options.CLIPBOARD_SUCCESS_EVENT]="showFeedback('check', $options.i18n.copied)"
+    @[$options.CLIPBOARD_SUCCESS_EVENT]="showFeedback('check', __('Copied to clipboard.'))"
     @[$options.CLIPBOARD_ERROR_EVENT]="showFeedback('error', $options.i18n.error)"
     v-on="glListeners()"
   >

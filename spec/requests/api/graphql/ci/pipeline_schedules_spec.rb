@@ -214,6 +214,59 @@ RSpec.describe 'Query.project.pipelineSchedules', feature_category: :continuous_
     end
   end
 
+  describe 'variables with a fine-grained personal access token', :aggregate_failures do
+    let_it_be(:private_project) { create(:project, :private) }
+    let_it_be(:maintainer) { create(:user, maintainer_of: [project, private_project]) }
+    let_it_be(:developer) { create(:user, developer_of: private_project) }
+    let_it_be(:private_schedule) { create(:ci_pipeline_schedule, project: private_project, owner: maintainer) }
+    let_it_be(:private_variable) { create(:ci_pipeline_schedule_variable, pipeline_schedule: private_schedule) }
+
+    let(:user) { maintainer }
+    let(:boundary_object) { private_project }
+    let(:schedule_path) { %i[project pipeline_schedules nodes] + [0] }
+    let(:request) { post_graphql(variables_query(boundary_object), token: { personal_access_token: pat }) }
+
+    def variables_query(requested_project)
+      graphql_query_for(:project, { full_path: requested_project.full_path }, <<~FIELDS)
+        pipelineSchedules { nodes { id variables { nodes { id key value } } } }
+      FIELDS
+    end
+
+    def create_token(token_user)
+      create(:granular_pat, user: token_user, boundary: Authz::Boundary.for(private_project),
+        permissions: %w[read_project read_pipeline_schedule])
+    end
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL',
+      [:read_project, :read_pipeline_schedule, :read_pipeline_schedule_variable]
+
+    it 'returns the key and value to a token with Pipeline Schedule: Read' do
+      post_graphql(variables_query(private_project), token: { personal_access_token: create_token(maintainer) })
+
+      expect(graphql_errors).to be_nil
+      expect(graphql_data_at(*schedule_path, :variables, :nodes))
+        .to contain_exactly(a_graphql_entity_for(private_variable, :key, :value))
+    end
+
+    it 'keeps the user check for a user who cannot read the variables' do
+      post_graphql(variables_query(private_project), token: { personal_access_token: create_token(developer) })
+
+      expect(graphql_errors).to be_nil
+      expect(graphql_data_at(*schedule_path, :id)).to eq(private_schedule.to_global_id.to_s)
+      expect(graphql_data_at(*schedule_path, :variables)).to be_nil
+    end
+
+    context 'when the project is public' do
+      let_it_be(:public_variable) { create(:ci_pipeline_schedule_variable, pipeline_schedule: pipeline_schedule) }
+
+      it_behaves_like 'denying a granular token that only authorizes the parent of a field', :read_project do
+        let(:boundary_object) { project }
+        let(:parent_data_path) { schedule_path + [:id] }
+        let(:field_data_path) { schedule_path + [:variables] }
+      end
+    end
+  end
+
   describe 'inputs authorization', :aggregate_failures do
     let_it_be(:maintainer) { create(:user) }
     let_it_be(:developer) { create(:user) }
@@ -294,14 +347,19 @@ RSpec.describe 'Query.project.pipelineSchedules', feature_category: :continuous_
   it 'avoids N+1 queries' do
     create_pipeline_schedules(1)
 
-    control = ActiveRecord::QueryRecorder.new { post_graphql(query, current_user: user) }
+    # The first request of an example pays for work that is amortized per user (sign-in
+    # tracking, organization details) and that the measured request never repeats, which
+    # would otherwise inflate the control.
+    post_graphql(query, current_user: user)
+
+    control = ActiveRecord::QueryRecorder.new(skip_cached: false) { post_graphql(query, current_user: user) }
 
     create_pipeline_schedules(3)
 
-    action = ActiveRecord::QueryRecorder.new { post_graphql(query, current_user: user) }
-
+    # Each extra schedule costs 4 queries: its last pipeline, its variables, its owner and a
+    # cached lookup of its project.
     # Issue to fix N+1 - https://gitlab.com/gitlab-org/gitlab/-/issues/638068
-    expect(action).not_to exceed_query_limit(control).with_threshold(3)
+    expect { post_graphql(query, current_user: user) }.to issue_same_number_of_queries_as(control).with_threshold(12)
   end
 
   def create_pipeline_schedules(count)

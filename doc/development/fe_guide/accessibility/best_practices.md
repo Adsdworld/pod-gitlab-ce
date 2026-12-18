@@ -332,7 +332,8 @@ When the text that needs a tooltip is not focusable, pick the first option that 
 ### Put the tooltip on the element that already takes focus
 
 This is usually the link or button the text sits in.
-If the element is wide and the tooltip should sit over the text, use a placement modifier.
+The tooltip is centered on that element.
+If the element is wide and the tooltip must sit over the text, see the next option.
 
 ```html
 <!-- bad: keyboard users never see the tooltip -->
@@ -344,17 +345,12 @@ If the element is wide and the tooltip should sit over the text, use a placement
 <gl-link v-gl-tooltip :href="url" :title="tooltipText">
   <strong>{{ title }}</strong>
 </gl-link>
-
-<!-- better: anchor the tooltip where the text is -->
-<gl-link v-gl-tooltip.topleft :href="url" :title="tooltipText">
-  <strong>{{ title }}</strong>
-</gl-link>
 ```
 
 ### Forward the host's focus to a tooltip on the text inside it
 
-Use this only when the tooltip must anchor to the text of a full-width host and no placement modifier does it.
-The host shows and hides the text's tooltip itself, with the `showGlTooltip` and `hideGlTooltip` helpers from `~/vue_shared/utils/tooltips`.
+Use this only when the tooltip must sit over the text inside a wide host, such as a full-width link.
+The host shows and hides the text's tooltip itself, with `showGlTooltip` and `hideGlTooltip` from `@gitlab/ui`.
 Listen to the host's `focus` and `blur`, not `focusin` and `focusout`: those bubble, so tabbing to a focusable child inside the host would open two tooltips.
 
 ```html
@@ -371,9 +367,7 @@ Listen to the host's `focus` and `blur`, not `focusin` and `focusout`: those bub
 </gl-link>
 ```
 
-Showing a tooltip programmatically goes through the BootstrapVue root event bus, which depends on `$root.$on` and so on `@vue/compat`.
-It is [tracked for replacement](https://gitlab.com/gitlab-org/gitlab/-/work_items/634652), so prefer the first option when the placement allows it.
-See also [Event hub](../vue3_migration.md#event-hub).
+Prefer the first option when a tooltip centered on the host is fine: it needs no extra code.
 
 ### Add `tabindex="0"` only when the tooltip holds information available nowhere else
 

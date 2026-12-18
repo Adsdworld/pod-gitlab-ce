@@ -1,6 +1,6 @@
 ---
-source_checksum: e42fe0df259d987a
-distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
+source_checksum: 5acc9b7b2d30f823
+distilled_at_sha: afe7e52b56c35810bcdf48113e8db76b04c90341
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -62,8 +62,10 @@ distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
 - Use `Types::TimeType` for all Ruby `Time` and `DateTime` fields and arguments.
 - Use `markdown_field` helper for all fields that return rendered Markdown.
 - Mark fields that may call Gitaly with `calls_gitaly: true`; annotate resolvers that call Gitaly with `calls_gitaly!`.
+- Declare the owning `feature_category` on GraphQL types, interfaces, resolvers, and mutations, or pass `feature_category:` on individual fields. Reuse inherited categories where they already identify the owner.
 - Set `complexity: 0` for trivially cheap fields (for example, `id`, `title`); set higher complexity for expensive fields.
 - Add `extension(::Gitlab::Graphql::Limit::FieldCallCount, limit: N)` and update the field `description:` when limiting field call count to prevent N+1 problems of last resort.
+- Use `Gitlab::Graphql::Limit::FieldCallRateLimit` to rate-limit expensive field resolutions without rejecting every request over a hard cap. Each request above `threshold` consumes one count against the configured `Gitlab::ApplicationRateLimiter` key; requests at or below it do not count (see the application limits guide).
 - Use `CountableConnectionType` when exact counts matter; use `LimitedCountableConnectionType` when the collection can be very large and exact counts are not critical.
 - DO NOT use `GraphQL::Types::JSON` unless the data is truly unstructured; use typed objects or unions instead.
 - DO NOT implement "shortcut fields" (for example, `latest_pipeline`); use pagination arguments instead (for example, `pipelines(last: 1)`).
@@ -104,6 +106,9 @@ distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
 - Set `null: true` on mutation payload fields.
 - Return the current true state of the resource in update mutation failures (call `#reset` if needed).
 - Catch all anticipated errors and convert them to `Gitlab::Graphql::Errors` types; DO NOT let `StandardError` propagate uncaught (it becomes `Internal server error`).
+- Declare subscription update policies (`rate_limit`, `coalesce`) on the subscription class, not at each trigger call site.
+- Use `rate_limit` on a subscription only as a high safety limit against a runaway producer (it drops events over the limit, including the last of a burst); add the rule to `Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimits`, build the scope from the trigger's global ID when available, and keep the scope the same for every topic (all topics share one budget).
+- Declare `coalesce` on a subscription only when the trigger object is a single record, each update sends that record's current state, and subscribers can accept an update up to one window late; DO NOT declare it for event-style subscriptions (for example, a note was created, or `{ work_item_id:, action: }` payloads) because merging loses events.
 
 ### Authorization
 
@@ -148,6 +153,10 @@ distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
 - Use `batch_sync` or `Gitlab::Graphql::Lazy.force` only in tests when lazy values must be forced; prefer `Schema.execute` in request specs to avoid manual lifecycle management.
 - Use the `sorted paginated query` shared example for any GraphQL field that supports pagination and sorting to verify sort key compatibility and cursor correctness.
 - Include a `describe 'sorting and pagination'` block in request specs for paginated and sortable fields.
+
+### Documentation and Schema
+
+- Run `bundle exec rake gitlab:graphql:update_all` to update the generated GraphQL documentation and introspection schema files whenever the schema changes.
 
 ## Authoritative sources
 

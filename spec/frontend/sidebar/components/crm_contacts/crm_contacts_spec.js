@@ -37,7 +37,7 @@ describe('Issue crm contacts component', () => {
       [issueCrmContactsSubscription, subscriptionHandler],
     ]);
     wrapper = shallowMountExtended(CrmContacts, {
-      propsData: { issueId: '123', groupWorkItemsPath: '/groups/flightjs/-/work_items' },
+      propsData: { issueId: '123', groupFullPath: 'flightjs' },
       apolloProvider: fakeApollo,
     });
   };

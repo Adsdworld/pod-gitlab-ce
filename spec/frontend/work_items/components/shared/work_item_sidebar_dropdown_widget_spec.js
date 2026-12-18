@@ -165,6 +165,30 @@ describe('WorkItemSidebarDropdownWidget component', () => {
       expect(wrapper.emitted('search-started')).toEqual([[''], ['']]);
     });
 
+    it('clears search input field when an item is selected', async () => {
+      const listItems = groupIterationsResponse.data.namespace.attributes.nodes.map((item) => ({
+        value: item.id,
+        ...item,
+      }));
+      createComponent({
+        isEditing: true,
+        clearSearchOnItemSelect: true,
+        listItems,
+        multiSelect: true,
+      });
+      await nextTick();
+
+      const searchInput = wrapper.find('input[type="search"]');
+      await searchInput.setValue('iteration');
+
+      expect(searchInput.element.value).toBe('iteration');
+
+      findCollapsibleListbox().vm.$emit('select', [listItems[0].id]);
+      await nextTick();
+
+      expect(searchInput.element.value).toBe('');
+    });
+
     it('displays default dropdown label when no value is selected', async () => {
       createComponent({ isEditing: true });
       await nextTick();

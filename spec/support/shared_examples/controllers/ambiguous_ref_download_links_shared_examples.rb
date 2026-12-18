@@ -9,8 +9,8 @@
 #   - a `get_show(ref_type:)` helper that issues the request for the ambiguous ref
 #
 # Both the blob and tree views render their download links into the `data-download-links`
-# attribute of `#js-repository-blob-header-app`, or of `#js-repository-app` when the
-# `repository_single_vue_app` feature flag is enabled. Pass `selector:` to choose the node.
+# attribute of `#js-repository-app`, or of `#js-repository-blob-header-app` when the
+# `repository_single_vue_app` feature flag is disabled. Pass `selector:` to choose the node.
 RSpec.shared_examples 'an ambiguous ref with divergent branch and tag content' do
   it 'has a branch and a tag pointing at different commits' do
     expect(branch_sha).not_to eq(tag_sha)
@@ -18,7 +18,7 @@ RSpec.shared_examples 'an ambiguous ref with divergent branch and tag content' d
 end
 
 RSpec.shared_examples 'archive download links anchored to the ref_type' do |ref_type:, selector: nil|
-  selector ||= '#js-repository-blob-header-app'
+  selector ||= '#js-repository-app'
 
   define_method(:archive_download_paths) do |body|
     download_links = Nokogiri::HTML(body)
@@ -42,7 +42,7 @@ RSpec.shared_examples 'archive download links anchored to the ref_type' do |ref_
 end
 
 RSpec.shared_examples 'archive download links not anchored to a ref_type' do |selector: nil|
-  selector ||= '#js-repository-blob-header-app'
+  selector ||= '#js-repository-app'
 
   it 'does not silently anchor the archive download links to a ref_type' do
     get_show(ref_type: nil)

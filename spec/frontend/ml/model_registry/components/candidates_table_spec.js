@@ -70,7 +70,7 @@ describe('CandidatesTable', () => {
   it('renders the author information correctly', () => {
     const authorCell = findTableRows().at(0).findAll('td').at(3);
     const avatarLink = authorCell.findComponent(GlAvatarLink);
-    expect(avatarLink.attributes('href')).toBe(graphqlCandidates[0].creator.webUrl);
+    expect(avatarLink.attributes('href')).toBe(graphqlCandidates[0].creator.webPath);
     expect(avatarLink.attributes('title')).toBe(graphqlCandidates[0].creator.name);
 
     const avatar = avatarLink.findComponent(GlAvatar);

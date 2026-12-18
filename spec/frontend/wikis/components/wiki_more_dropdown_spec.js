@@ -4,13 +4,20 @@ import { createMockDirective, getBinding } from 'helpers/vue_mock_directive';
 import WikiMoreDropdown from '~/wikis/components/wiki_more_dropdown.vue';
 import DeleteWikiModal from '~/wikis/components/delete_wiki_modal.vue';
 import CloneWikiModal from '~/wikis/components/clone_wiki_modal.vue';
+import waitForPromises from 'helpers/wait_for_promises';
+import { copyToClipboard } from '~/lib/utils/copy_to_clipboard';
 import { mockLocation, restoreLocation } from '../test_utils';
+
+jest.mock('~/lib/utils/copy_to_clipboard');
 
 describe('wikis/components/wiki_more_dropdown', () => {
   let wrapper;
+  const mockToastShow = jest.fn();
 
-  const createComponent = (provide) => {
+  const createComponent = (provide, props = {}, slots = {}) => {
     wrapper = shallowMountExtended(WikiMoreDropdown, {
+      propsData: props,
+      slots,
       directives: {
         GlTooltip: createMockDirective('gl-tooltip'),
       },
@@ -25,8 +32,12 @@ describe('wikis/components/wiki_more_dropdown', () => {
         cloneHttpUrl: 'http://clone.url/path',
         templatesUrl: 'https://templates.url/path',
         pagePersisted: true,
+        pageInfo: { persisted: true, path: '/gitlab-org/gitlab/-/wikis/home' },
         canCreateNewPage: true,
         ...provide,
+      },
+      mocks: {
+        $toast: { show: mockToastShow },
       },
       stubs: {
         GlDisclosureDropdown,
@@ -42,9 +53,37 @@ describe('wikis/components/wiki_more_dropdown', () => {
   const findNewItem = () => wrapper.findByTestId('page-new-button');
   const findHistoryItem = () => wrapper.findByTestId('page-history-button');
   const findPrintItem = () => wrapper.findByTestId('page-print-button');
+  const findCopyLinkItem = () => wrapper.findByTestId('page-copy-link-button');
   const findDeleteItem = () => wrapper.findByTestId('page-delete-button');
   const findTemplatesItem = () => wrapper.findByTestId('page-templates-button');
   const findCloneRepositoryItem = () => wrapper.findByTestId('page-clone-button');
+
+  describe('toggle', () => {
+    const findDropdown = () => wrapper.findComponent(GlDisclosureDropdown);
+
+    it('renders a small horizontal ellipsis', () => {
+      createComponent();
+
+      expect(findDropdown().props()).toMatchObject({ size: 'small', icon: 'ellipsis_h' });
+    });
+  });
+
+  describe('narrow screen actions', () => {
+    const findNarrowActions = () => wrapper.findByTestId('wiki-more-dropdown-narrow-actions');
+
+    it('renders the default slot in a group hidden from md up', () => {
+      createComponent({}, {}, { default: '<li>Restore this version</li>' });
+
+      expect(findNarrowActions().text()).toBe('Restore this version');
+      expect(findNarrowActions().classes()).toContain('@md/panel:gl-hidden');
+    });
+
+    it('renders no group without the default slot', () => {
+      createComponent();
+
+      expect(findNarrowActions().exists()).toBe(false);
+    });
+  });
 
   describe('new page', () => {
     it('shows label "New page"', () => {
@@ -63,10 +102,12 @@ describe('wikis/components/wiki_more_dropdown', () => {
       expect(findNewItem().exists()).toBe(true);
     });
 
-    it('should have new page url', () => {
+    it('should have new page url with the current location as back_url', () => {
       createComponent();
 
-      expect(findNewItem().attributes('href')).toBe('https://new.url/path');
+      expect(findNewItem().attributes('href')).toBe(
+        `https://new.url/path?back_url=${encodeURIComponent(window.location.href)}`,
+      );
     });
 
     it('shows label "New template" on a template page', () => {
@@ -111,6 +152,75 @@ describe('wikis/components/wiki_more_dropdown', () => {
       createComponent();
 
       expect(findHistoryItem().attributes('href')).toBe('https://history.url/path');
+    });
+
+    describe('when the page can open the history in a panel', () => {
+      const openHistoryPanel = jest.fn();
+
+      beforeEach(() => {
+        createComponent({ openHistoryPanel });
+      });
+
+      it('renders a button instead of a link', () => {
+        expect(findHistoryItem().element.tagName).toBe('BUTTON');
+        expect(findHistoryItem().attributes('href')).toBeUndefined();
+        expect(findHistoryItem().text()).toBe('Page history');
+      });
+
+      it('opens the history panel on click', async () => {
+        await findHistoryItem().trigger('click');
+
+        expect(openHistoryPanel).toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe('copy link', () => {
+    it('shows label "Copy link"', () => {
+      createComponent();
+
+      expect(findCopyLinkItem().text()).toBe('Copy link');
+    });
+
+    it('shows for users who cannot edit the wiki', () => {
+      createComponent({ pagePersisted: false });
+
+      expect(findCopyLinkItem().exists()).toBe(true);
+    });
+
+    it.each`
+      description                    | provide
+      ${'the page is not persisted'} | ${{ pageInfo: { persisted: false, path: '/wikis/new' } }}
+      ${'there is no page info'}     | ${{ pageInfo: null }}
+    `('does not show when $description', ({ provide }) => {
+      createComponent(provide);
+
+      expect(findCopyLinkItem().exists()).toBe(false);
+    });
+
+    it('copies the absolute page URL and shows a toast', async () => {
+      copyToClipboard.mockResolvedValue();
+      createComponent();
+
+      findCopyLinkItem().trigger('click');
+      await waitForPromises();
+
+      expect(copyToClipboard).toHaveBeenCalledWith(
+        'http://test.host/gitlab-org/gitlab/-/wikis/home',
+      );
+      expect(mockToastShow).toHaveBeenCalledWith('Link copied to clipboard.');
+    });
+
+    it('shows a toast when copying fails', async () => {
+      copyToClipboard.mockRejectedValue(new Error('Copy failed'));
+      createComponent();
+
+      findCopyLinkItem().trigger('click');
+      await waitForPromises();
+
+      expect(mockToastShow).toHaveBeenCalledWith(
+        'Could not copy the page link. Copy it from the address bar.',
+      );
     });
   });
 

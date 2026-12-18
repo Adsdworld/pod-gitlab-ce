@@ -8,7 +8,7 @@ jest.mock('~/lib/utils/vue3compat/init_vue_app', () => ({
 describe('ci_variable_list Secrets Manager CTA wiring', () => {
   const containerId = 'js-ci-variables';
   const secretsManagerCtaInVariables = {
-    secrets_manager_available: false,
+    can_view_secrets: false,
     can_start_trial: true,
     secrets_path: '/groups/group/-/secrets',
     start_trial_path: '/groups/group/-/settings/secure',
@@ -39,14 +39,18 @@ describe('ci_variable_list Secrets Manager CTA wiring', () => {
 
   it('camelCases the CTA payload so the component can read it', () => {
     expect(createApp().secretsManagerCtaInVariables).toEqual({
-      secretsManagerAvailable: false,
+      canViewSecrets: false,
       canStartTrial: true,
       secretsPath: '/groups/group/-/secrets',
       startTrialPath: '/groups/group/-/settings/secure',
     });
   });
 
-  it('provides null when the payload is absent', () => {
-    expect(createApp({ secretsManagerCtaInVariables: '' }).secretsManagerCtaInVariables).toBeNull();
+  describe('when the payload is absent', () => {
+    it('provides null', () => {
+      expect(
+        createApp({ secretsManagerCtaInVariables: '' }).secretsManagerCtaInVariables,
+      ).toBeNull();
+    });
   });
 });

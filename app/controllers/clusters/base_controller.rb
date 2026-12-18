@@ -42,9 +42,7 @@ class Clusters::BaseController < ApplicationController
     access_denied! unless can?(current_user, :read_prometheus, clusterable)
   end
 
-  # Group and project clusterables use `find_routable!`, which renders a 404 without access.
-  # Call `clusterable` in its own before_action before the `authorize_*` ones,
-  # so a 404 is rendered and the `authorize_*` calls never run.
+  # @note Runs before the `authorize_*` before_actions, so a 404 or redirect from `find_routable!` halts the chain.
   def clusterable
     raise NotImplementedError
   end

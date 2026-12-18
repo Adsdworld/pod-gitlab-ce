@@ -59,6 +59,45 @@ RSpec.describe Groups::MilestonesController, feature_category: :team_planning do
         expect(response.body).not_to include(milestone.title)
       end
 
+      it 'keeps the projects subqueries of the milestones query flattenable' do
+        create(:milestone, project: project, title: 'Project milestone title')
+
+        recorder = ActiveRecord::QueryRecorder.new do
+          get :index, params: { group_id: group.to_param, search_title: 'Project mil' }
+        end
+        milestones_query = recorder.log.find { |sql| sql.include?('FROM "milestones"') && sql.include?('ILIKE') }
+
+        expect(milestones_query).to be_present
+        # The group's own and its shared projects each get a `project_id IN (...)` branch, because a
+        # UNION or an ORDER BY inside one stops PostgreSQL pulling it up into the milestones query.
+        expect(milestones_query.scan('"milestones"."project_id" IN').size).to eq(2)
+        expect(milestones_query).not_to match(/ORDER BY "projects"/)
+        expect(milestones_query).not_to include('UNION (SELECT "projects"')
+      end
+
+      it 'lists milestones of projects shared with the group' do
+        shared_project = create(:project, :public)
+        create(:project_group_link, project: shared_project, group: group)
+        shared_milestone = create(:milestone, project: shared_project, title: 'Shared project milestone')
+
+        get :index, params: { group_id: group.to_param, search_title: 'Shared project' }
+
+        expect(response.body).to include(shared_milestone.title)
+      end
+
+      it 'lists a milestone once when its project is in the group and also shared with it' do
+        create(:milestone, project: project, title: 'Both sets milestone')
+
+        get :index, params: { group_id: group.to_param, search_title: 'Both sets' }
+        states_without_link = assigns(:milestone_states)
+
+        build(:project_group_link, project: project, group: group).save!(validate: false)
+        get :index, params: { group_id: group.to_param, search_title: 'Both sets' }
+
+        expect(assigns(:milestones).map(&:title)).to eq(['Both sets milestone'])
+        expect(assigns(:milestone_states)).to eq(states_without_link)
+      end
+
       context 'when anonymous user' do
         before do
           sign_out(user)
@@ -242,6 +281,15 @@ RSpec.describe Groups::MilestonesController, feature_category: :team_planning do
       expect(milestone.due_date).to eq(milestone_params[:due_date])
       expect(milestone.start_date).to eq(milestone_params[:start_date])
     end
+
+    it "renders 404 without create_milestone" do
+      deny_permission(:create_milestone)
+
+      post :create, params: { group_id: group.to_param, milestone: milestone_params }
+
+      expect(response).to have_gitlab_http_status(:not_found)
+      expect(Milestone.find_by_title(title)).to be_nil
+    end
   end
 
   describe "#update" do
@@ -253,6 +301,16 @@ RSpec.describe Groups::MilestonesController, feature_category: :team_planning do
         milestone: milestone_params,
         group_id: group.to_param
       }
+    end
+
+    it "renders 404 without update_milestone" do
+      deny_permission(:update_milestone)
+      milestone_params[:title] = "title changed"
+
+      subject
+
+      expect(response).to have_gitlab_http_status(:not_found)
+      expect(milestone.reload.title).not_to eq("title changed")
     end
 
     it "updates group milestone" do
@@ -340,6 +398,15 @@ RSpec.describe Groups::MilestonesController, feature_category: :team_planning do
 
   describe "#destroy" do
     let(:milestone) { create(:milestone, group: group) }
+
+    it "renders 404 without delete_milestone" do
+      deny_permission(:delete_milestone)
+
+      delete :destroy, params: { group_id: group.to_param, id: milestone.iid }
+
+      expect(response).to have_gitlab_http_status(:not_found)
+      expect(Milestone.exists?(milestone.id)).to be(true)
+    end
 
     it "removes milestone" do
       delete :destroy, params: { group_id: group.to_param, id: milestone.iid }, format: :json
@@ -514,5 +581,10 @@ RSpec.describe Groups::MilestonesController, feature_category: :team_planning do
 
   def group_moved_message(redirect_route, group)
     "Group '#{redirect_route.path}' was moved to '#{group.full_path}'. Please update any links and bookmarks that may still have the old path."
+  end
+
+  def deny_permission(permission)
+    allow(Ability).to receive(:allowed?).and_call_original
+    allow(Ability).to receive(:allowed?).with(user, permission, group).and_return(false)
   end
 end

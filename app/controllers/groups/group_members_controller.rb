@@ -9,13 +9,15 @@ class Groups::GroupMembersController < Groups::ApplicationController
 
   MEMBER_PER_PAGE_LIMIT = 50
 
-  def self.admin_not_required_endpoints
-    %i[index leave request_access]
-  end
-
   # Authorize
-  before_action :authorize_admin_group_member!, except: admin_not_required_endpoints
   before_action :authorize_read_group_member!, only: :index
+  before_action :authorize_update_group_member!, only: :update
+  before_action :authorize_delete_group_member!, only: :destroy
+  before_action :authorize_admin_member_access_request!, only: :approve_access_request
+  before_action :authorize_create_group_member!, only: [:resend_invite, :invite_search]
+  before_action :check_member_add_update_rate_limit!, only: [:update, :approve_access_request]
+  before_action :check_member_notification_email_rate_limit!, only: :resend_invite
+  before_action :check_member_delete_rate_limit!, only: :destroy
 
   skip_before_action :check_two_factor_requirement, only: :leave
   skip_cross_project_access_check :index, :update, :destroy, :request_access,
@@ -28,7 +30,7 @@ class Groups::GroupMembersController < Groups::ApplicationController
     @sort = index_params[:sort].presence || sort_value_name
     @include_relations ||= requested_relations(:groups_with_inherited_permissions)
 
-    if can?(current_user, :admin_group_member, @group)
+    if can?(current_user, :read_group_member_invite, @group)
       @invited_members = invited_members
 
       search_invited = index_params[:search_invited]

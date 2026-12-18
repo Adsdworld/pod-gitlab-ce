@@ -34,4 +34,12 @@ RSpec.describe 'User comments on a wiki page', :js, feature_category: :wiki do
       expect(page).to have_text('Comment 2')
     end
   end
+
+  it 'opens the comment editor in full screen' do
+    within_testid('wiki-note-comment-form-container') do
+      click_button 'Go full screen'
+    end
+
+    expect(page).to have_link('Exit full screen')
+  end
 end

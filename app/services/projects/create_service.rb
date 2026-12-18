@@ -11,6 +11,7 @@ module Projects
       @current_user = user
       @params = params.dup
       @skip_wiki = @params.delete(:skip_wiki)
+      @skip_repository = @params.delete(:skip_repository)
       @initialize_with_sast = Gitlab::Utils.to_boolean(@params.delete(:initialize_with_sast))
       @initialize_with_secret_detection = Gitlab::Utils.to_boolean(@params.delete(:initialize_with_secret_detection))
       @initialize_with_readme = Gitlab::Utils.to_boolean(@params.delete(:initialize_with_readme))
@@ -20,6 +21,10 @@ module Projects
       @readme_template = @params.delete(:readme_template)
       @repository_object_format = @params.delete(:repository_object_format)
       @import_export_upload = @params.delete(:import_export_upload)
+
+      if @skip_repository && (@initialize_with_readme || @initialize_with_sast || @initialize_with_secret_detection)
+        raise ArgumentError, 'skip_repository cannot be combined with repository initialization'
+      end
 
       build_topics
     end
@@ -33,6 +38,8 @@ module Projects
       params[:protect_merge_request_pipelines] = true
 
       if create_from_template?
+        return project_with_unsupported_object_format if sha256_requested?
+
         return ::Projects::CreateFromTemplateService.new(current_user, params).execute
       end
 
@@ -43,17 +50,19 @@ module Projects
         p.assign_attributes(params.merge(creator: current_user))
       end
 
-      if @import_export_upload
-        @import_export_upload.project = project
-      end
+      @import_export_upload.project = project if @import_export_upload
 
       validate_import_source_enabled!
 
-      @project.visibility_level = @project.namespace.visibility_level unless @project.visibility_level_allowed_by_namespace?
+      unless @project.visibility_level_allowed_by_namespace?
+        @project.visibility_level = @project.namespace.visibility_level
+      end
 
       # If a project is newly created it should have shared runners settings
       # based on its group having it enabled. This is like the "default value"
-      @project.shared_runners_enabled = false if !params.key?(:shared_runners_enabled) && @project.group && @project.group.shared_runners_setting != 'enabled'
+      if !params.key?(:shared_runners_enabled) && @project.group && @project.group.shared_runners_setting != 'enabled'
+        @project.shared_runners_enabled = false
+      end
 
       # Make sure that the user is allowed to use the specified visibility level
       if project_visibility.restricted?
@@ -71,6 +80,7 @@ module Projects
 
       validate_create_permissions
       validate_import_permissions
+      validate_import_object_format
       return @project if @project.errors.any?
 
       @relations_block&.call(@project)
@@ -125,14 +135,37 @@ module Projects
       @project.errors.add(:user, 'is not allowed to import projects')
     end
 
+    # @return [void]
+    def validate_import_object_format
+      return unless @project.import? && sha256_requested?
+
+      add_unsupported_object_format_error(@project)
+    end
+
+    # @return [Project]
+    def project_with_unsupported_object_format
+      ::Project.new(namespace_id: params[:namespace_id]).tap do |project|
+        add_unsupported_object_format_error(project)
+      end
+    end
+
+    # @note Imported and templated repositories take their object format from the
+    #   source bundle or remote, so an explicit SHA-256 request can't be honoured.
+    # @param project [Project]
+    # @return [void]
+    def add_unsupported_object_format_error(project)
+      project.errors.add(:base,
+        s_('ProjectsNew|Repository object format cannot be SHA-256 when importing a project or creating it from a template.'))
+
+      nil
+    end
+
     def after_create_actions
       log_info("#{current_user.name} created a new project \"#{@project.full_name}\"")
 
       setup_authorizations
 
-      if @project.import?
-        Gitlab::Tracking.event(self.class.name, 'import_project', user: current_user)
-      end
+      Gitlab::Tracking.event(self.class.name, 'import_project', user: current_user) if @project.import?
 
       unless @project.gitlab_project_import?
         @project.create_wiki unless skip_wiki?
@@ -239,6 +272,11 @@ module Projects
       Repository::FORMAT_SHA1
     end
 
+    # @return [Boolean]
+    def sha256_requested?
+      repository_object_format == Repository::FORMAT_SHA256
+    end
+
     def readme_content
       readme_attrs = {
         default_branch: default_branch
@@ -256,19 +294,18 @@ module Projects
         %w[routes redirect_routes], url: 'https://gitlab.com/gitlab-org/gitlab/-/issues/424281'
       ) do
         ApplicationRecord.transaction do
-          @project.build_or_assign_import_data(data: @import_data[:data], credentials: @import_data[:credentials]) if @import_data
+          if @import_data
+            @project.build_or_assign_import_data(data: @import_data[:data], credentials: @import_data[:credentials])
+          end
 
-          # Avoid project callbacks being triggered multiple times by saving the parent first.
-          # See https://github.com/rails/rails/issues/41701.
-          Namespaces::ProjectNamespace.create_from_project!(@project) if @project.valid?
-
-          if @project.saved?
+          if @project.save
             Integration.create_from_default_integrations(@project, :project_id)
 
             @import_export_upload.save if @import_export_upload
             @project.create_labels unless @project.gitlab_project_import?
 
             next if @project.import?
+            next if @skip_repository
 
             unless @project.create_repository(default_branch: default_branch, object_format: repository_object_format)
               raise 'Failed to create repository'
@@ -285,9 +322,7 @@ module Projects
       log_message << " Project ID: #{@project.id}" if @project&.id
       Gitlab::AppLogger.error(log_message)
 
-      if @project && @project.persisted? && @project.import_state
-        @project.import_state.mark_as_failed(message)
-      end
+      @project.import_state.mark_as_failed(message) if @project && @project.persisted? && @project.import_state
 
       @project
     end

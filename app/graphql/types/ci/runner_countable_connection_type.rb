@@ -2,7 +2,7 @@
 
 module Types
   module Ci
-    # rubocop: disable Graphql/AuthorizeTypes
+    # rubocop: disable Graphql/AuthorizeTypes -- connection type, RunnerType authorizes each node
     class RunnerCountableConnectionType < ::Types::CountableConnectionType
     end
     # rubocop: enable Graphql/AuthorizeTypes

@@ -206,4 +206,51 @@ RSpec.describe 'Query.project(fullPath).issue(iid).designCollection.version(sha)
       expect(data.pluck('node')).to match_array(results)
     end
   end
+
+  describe 'granular token authorization' do
+    let(:design) { version.designs.first }
+    let(:design_at_version) { build(:design_at_version, design: design, version: version) }
+    let(:version_fields) do
+      "id #{query_graphql_field(:design_at_version, { design_id: global_id_of(design) }, 'id')}"
+    end
+
+    let(:pat) do
+      create(:granular_pat, user: developer, boundary: ::Authz::Boundary.for(project),
+        permissions: [:read_project, :read_work_item])
+    end
+
+    it 'returns the version and the design at that version', :aggregate_failures do
+      post_graphql(query, token: { personal_access_token: pat })
+
+      expect(graphql_errors).to be_nil
+      expect(graphql_data_at(:project, :issue, :design_collection, :version, :id))
+        .to eq(version.to_global_id.to_s)
+      expect(graphql_data_at(:project, :issue, :design_collection, :version, :design_at_version, :id))
+        .to eq(design_at_version.to_global_id.to_s)
+    end
+
+    context 'when reading them through designManagement' do
+      let(:root_query) do
+        graphql_query_for(:design_management, nil,
+          "#{query_graphql_field(:version, { id: global_id_of(version) }, 'id')} " \
+            "#{query_graphql_field(:design_at_version, { id: global_id_of(design_at_version) }, 'id')}")
+      end
+
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        :read_design do
+        let(:user) { developer }
+        let(:boundary_object) { project }
+        let(:request) { post_graphql(root_query, token: { personal_access_token: pat }) }
+        let(:skipped_data_path) { %i[design_management version id] }
+      end
+
+      it 'returns the design at the version', :aggregate_failures do
+        post_graphql(root_query, token: { personal_access_token: pat })
+
+        expect(graphql_errors).to be_nil
+        expect(graphql_data_at(:design_management, :design_at_version, :id))
+          .to eq(design_at_version.to_global_id.to_s)
+      end
+    end
+  end
 end

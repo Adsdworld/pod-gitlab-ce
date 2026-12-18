@@ -162,23 +162,6 @@ function mapDevelopmentFeature(features) {
   };
 }
 
-export function mapWidgetsFromFeatures(features, itemNamespace) {
-  const widgets = [
-    { ...mapLabelsFeature(features), type: 'LABELS' },
-    { ...mapAssigneesFeature(features), type: 'ASSIGNEES' },
-    { ...mapMilestoneFeature(features), type: 'MILESTONE' },
-    { ...mapStartAndDueDateFeature(features), type: 'START_AND_DUE_DATE' },
-    { ...mapHierarchyFeature(features, itemNamespace), type: 'HIERARCHY' },
-    { ...mapAwardEmojiFeature(features), type: 'AWARD_EMOJI' },
-  ];
-
-  if (features?.development) {
-    widgets.push({ ...mapDevelopmentFeature(features), type: 'DEVELOPMENT' });
-  }
-
-  return widgets;
-}
-
 export function mapFeaturesFromRestResponse(features, itemNamespace) {
   return {
     __typename: 'WorkItemFeatures',
@@ -234,7 +217,6 @@ export function mapWorkItemToGraphQL(item, sharedNamespace) {
           iconName: item.work_item_type.icon_name ?? null,
         }
       : null,
-    widgets: mapWidgetsFromFeatures(item.features, itemNamespace),
     features: mapFeaturesFromRestResponse(item.features, itemNamespace),
   };
 }

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Resolvers::LastCommitResolver do
+RSpec.describe Resolvers::LastCommitResolver, feature_category: :source_code_management do
   include GraphqlHelpers
   include RepoHelpers
 
@@ -11,6 +11,37 @@ RSpec.describe Resolvers::LastCommitResolver do
   let(:path) { '/' }
 
   describe '#resolve' do
+    context 'with the repository read rate limit' do
+      let(:ref) { 'master' }
+
+      subject(:resolve_commit) do
+        resolve(described_class, obj: repository, args: { path: path, ref: ref, ref_type: 'heads' })
+      end
+
+      before do
+        repository
+      end
+
+      around do |example|
+        Gitlab::IpAddressState.with('198.51.100.1') { example.run }
+      end
+
+      it 'rejects a throttled request before any Gitaly call', :aggregate_failures do
+        allow(Gitlab::ApplicationRateLimiter).to receive(:throttled?)
+          .with(:repository_read_unauthenticated, scope: { ip: '198.51.100.1' })
+          .and_return(true)
+        expect(Gitlab::GitalyClient).not_to receive(:call)
+
+        expect_graphql_error_to_be_created(Gitlab::Graphql::Errors::ResourceNotAvailable) { resolve_commit }
+      end
+
+      it 'resolves when not throttled' do
+        allow(Gitlab::ApplicationRateLimiter).to receive(:throttled?).and_return(false)
+
+        expect(resolve_commit).to eq(repository.commits(ref, limit: 1).last)
+      end
+    end
+
     context 'with new GraphQL query' do
       let(:ref_type) { 'heads' }
       let(:commit) { resolve(described_class, obj: repository, args: { path: path, ref: ref, ref_type: ref_type }) }
@@ -59,6 +90,15 @@ RSpec.describe Resolvers::LastCommitResolver do
         let(:path) { 'does-not-exist' }
 
         it 'returns nil' do
+          expect(commit).to be_nil
+        end
+      end
+
+      context 'when the repository does not exist' do
+        let(:project) { create(:project) }
+        let(:ref) { 'master' }
+
+        it 'returns nil instead of raising' do
           expect(commit).to be_nil
         end
       end

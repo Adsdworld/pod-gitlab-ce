@@ -260,6 +260,23 @@ RSpec.describe VerifyPagesDomainService, factory_default: :keep, feature_categor
 
           service_response
         end
+
+        it 'logs the state change if appropriate' do
+          allow(notification_service).to receive(:"pages_domain_#{expected_notification}") if expected_notification
+          allow(Gitlab::AppLogger).to receive(:info)
+
+          if expected_notification
+            expect(Gitlab::AppLogger).to receive(:info).with(
+              message: 'Pages domain changed state',
+              pages_domain: domain.domain,
+              state: expected_notification.to_s
+            )
+          else
+            expect(Gitlab::AppLogger).not_to receive(:info).with(hash_including(message: 'Pages domain changed state'))
+          end
+
+          service_response
+        end
       end
 
       context 'pages verification disabled' do

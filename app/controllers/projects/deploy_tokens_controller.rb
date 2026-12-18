@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class Projects::DeployTokensController < Projects::ApplicationController
-  before_action :authorize_destroy_deploy_token!
+  before_action :authorize_delete_deploy_token!
 
   feature_category :continuous_delivery
   urgency :low
@@ -14,6 +14,10 @@ class Projects::DeployTokensController < Projects::ApplicationController
   end
 
   private
+
+  def authorize_delete_deploy_token!
+    access_denied! unless can?(current_user, :delete_deploy_token, project)
+  end
 
   def id_param
     params.permit(:id)[:id]

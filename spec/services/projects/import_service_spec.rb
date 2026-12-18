@@ -44,14 +44,6 @@ RSpec.describe Projects::ImportService, feature_category: :importers do
     end
   end
 
-  describe '#extra_attributes_for_measurement' do
-    it 'includes the project organization id' do
-      expect(subject.send(:extra_attributes_for_measurement)).to include(
-        Labkit::Fields::GL_ORGANIZATION_ID => project.organization_id
-      )
-    end
-  end
-
   describe '#execute' do
     before do
       stub_application_setting(import_sources: Gitlab::ImportSources.importable_project_types)
@@ -267,6 +259,41 @@ RSpec.describe Projects::ImportService, feature_category: :importers do
             expect(result[:status]).to eq :error
             expect(result[:message]).to eq "Error importing repository #{project.safe_import_url} into #{project.full_path} - Failed to import the repository [FILTERED]"
           end
+
+          context 'when the import data has a SHA256 object format' do
+            before do
+              project.build_or_assign_import_data(data: { 'repository_object_format' => 'sha256' }).save!
+
+              allow_next_instances_of(Gitlab::LegacyGithubImport::Importer, 2) do |importer|
+                allow(importer).to receive_messages(preallocate_iids!: nil, execute: true)
+              end
+            end
+
+            it 'creates a SHA256 repository before fetching into it' do
+              expect(project.repository).to receive(:fetch_as_mirror) do
+                expect(project.repository.object_format).to eq(Repository::FORMAT_SHA256)
+              end
+
+              expect(subject.execute[:status]).to eq :success
+            end
+          end
+
+          context 'when the project has no import data' do
+            before do
+              allow(project).to receive(:import_data).and_return(nil)
+
+              allow_next_instances_of(Gitlab::LegacyGithubImport::Importer, 2) do |importer|
+                allow(importer).to receive_messages(preallocate_iids!: nil, execute: true)
+              end
+            end
+
+            it 'creates the repository with the default object format' do
+              expect(project).to receive(:ensure_repository).with(object_format: nil).and_call_original
+              expect(project.repository).to receive(:fetch_as_mirror)
+
+              expect(subject.execute[:status]).to eq :success
+            end
+          end
         end
 
         context 'when importer does not support refmap' do
@@ -348,7 +375,11 @@ RSpec.describe Projects::ImportService, feature_category: :importers do
 
             allow(Gitlab::GithubImport::ParallelImporter).to receive(:imports_repository?).and_return(false)
             expect_any_instance_of(Projects::LfsPointers::LfsImportService).to receive(:execute).and_return(status: :error, message: error_message)
-            expect(Gitlab::AppLogger).to receive(:error).with("The Lfs import process failed. #{error_message}")
+            expect(Gitlab::AppLogger).to receive(:error).with(
+              message: "The Lfs import process failed",
+              Labkit::Fields::GL_PROJECT_ID => project.id,
+              error_message: error_message
+            )
 
             subject.execute
           end

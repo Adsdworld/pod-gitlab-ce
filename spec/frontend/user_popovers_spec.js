@@ -209,30 +209,33 @@ describe('User Popovers', () => {
         expect(userLink.getAttribute('aria-describedby')).toBe(null);
       });
 
-      it('updates toggle follow button and `UsersCache` when toggle follow button is clicked', async () => {
-        const [firstPopover] = findPopovers();
-        const withinFirstPopover = within(firstPopover);
-        const findFollowButton = () => withinFirstPopover.queryByRole('button', { name: 'Follow' });
-        const findUnfollowButton = () =>
-          withinFirstPopover.queryByRole('button', { name: 'Unfollow' });
+      describe('when toggle follow button is clicked', () => {
+        it('updates toggle follow button and `UsersCache`', async () => {
+          const [firstPopover] = findPopovers();
+          const withinFirstPopover = within(firstPopover);
+          const findFollowButton = () =>
+            withinFirstPopover.queryByRole('button', { name: 'Follow' });
+          const findUnfollowButton = () =>
+            withinFirstPopover.queryByRole('button', { name: 'Unfollow' });
 
-        jest.runOnlyPendingTimers();
+          jest.runOnlyPendingTimers();
 
-        const { userId } = document.querySelector(selector).dataset;
+          const { userId } = document.querySelector(selector).dataset;
 
-        triggerEvent('click', findFollowButton());
+          triggerEvent('click', findFollowButton());
 
-        await waitForPromises();
+          await waitForPromises();
 
-        expect(findUnfollowButton()).not.toBe(null);
-        expect(UsersCache.updateById).toHaveBeenCalledWith(userId, { is_followed: true });
+          expect(findUnfollowButton()).not.toBe(null);
+          expect(UsersCache.updateById).toHaveBeenCalledWith(userId, { is_followed: true });
 
-        triggerEvent('click', findUnfollowButton());
+          triggerEvent('click', findUnfollowButton());
 
-        await waitForPromises();
+          await waitForPromises();
 
-        expect(findFollowButton()).not.toBe(null);
-        expect(UsersCache.updateById).toHaveBeenCalledWith(userId, { is_followed: false });
+          expect(findFollowButton()).not.toBe(null);
+          expect(UsersCache.updateById).toHaveBeenCalledWith(userId, { is_followed: false });
+        });
       });
     });
   });

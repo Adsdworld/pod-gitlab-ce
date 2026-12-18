@@ -26,29 +26,46 @@ RSpec.describe Projects::MoveAccessService, feature_category: :groups_and_projec
 
   describe '#execute' do
     shared_examples 'move the accesses' do
-      it 'moves the accesses', :sidekiq_inline do
-        expect(project_with_access.project_members.count).to eq 4
-        expect(project_with_access.project_group_links.count).to eq 3
-        expect(project_with_access.authorized_users.count).to eq 4
+      context 'when the refresh queue replaces the projects Sidekiq refresh' do
+        include_context 'with only the refresh queue writing project authorizations'
 
-        subject.execute(project_with_access)
+        let(:users) { [user, maintainer_user, developer_user, reporter_user] }
 
-        expect(project_with_access.project_members.count).to eq 0
-        expect(project_with_access.project_group_links.count).to eq 0
-        expect(project_with_access.authorized_users.count).to eq 1
-        expect(target_project.project_members.count).to eq 4
-        expect(target_project.project_group_links.count).to eq 3
-        expect(target_project.authorized_users.count).to eq 4
+        it 'leaves moving the authorizations to the refresh queue' do
+          expect(Projects::MoveProjectAuthorizationsService).not_to receive(:new)
+
+          refresh_through_queue { subject.execute(project_with_access) }
+
+          expect(project_with_access.authorized_users.count).to eq 1
+          expect(target_project.authorized_users.count).to eq 4
+        end
       end
 
-      it 'rollbacks if an exception is raised' do
-        allow(subject).to receive(:success).and_raise(StandardError)
+      context 'when the projects Sidekiq refresh is on' do
+        it 'moves the accesses', :sidekiq_inline do
+          expect(project_with_access.project_members.count).to eq 4
+          expect(project_with_access.project_group_links.count).to eq 3
+          expect(project_with_access.authorized_users.count).to eq 4
 
-        expect { subject.execute(project_with_groups) }.to raise_error(StandardError)
+          subject.execute(project_with_access)
 
-        expect(project_with_access.project_members.count).to eq 4
-        expect(project_with_access.project_group_links.count).to eq 3
-        expect(project_with_access.authorized_users.count).to eq 4
+          expect(project_with_access.project_members.count).to eq 0
+          expect(project_with_access.project_group_links.count).to eq 0
+          expect(project_with_access.authorized_users.count).to eq 1
+          expect(target_project.project_members.count).to eq 4
+          expect(target_project.project_group_links.count).to eq 3
+          expect(target_project.authorized_users.count).to eq 4
+        end
+
+        it 'rollbacks if an exception is raised' do
+          allow(subject).to receive(:success).and_raise(StandardError)
+
+          expect { subject.execute(project_with_access) }.to raise_error(StandardError)
+
+          expect(project_with_access.project_members.count).to eq 4
+          expect(project_with_access.project_group_links.count).to eq 3
+          expect(project_with_access.authorized_users.count).to eq 4
+        end
       end
     end
 

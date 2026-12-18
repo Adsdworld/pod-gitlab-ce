@@ -33,6 +33,17 @@ RSpec.describe Ci::PipelineTriggers::DestroyService, feature_category: :continuo
     end
 
     context 'when user has permission' do
+      context 'when only delete_trigger is denied' do
+        before do
+          allow(Ability).to receive(:allowed?).and_call_original
+          allow(Ability).to receive(:allowed?).with(user, :delete_trigger, pipeline_trigger).and_return(false)
+        end
+
+        it 'returns an error' do
+          expect(service.execute).to be_error
+        end
+      end
+
       it 'deletes the pipeline trigger token' do
         response = service.execute
 

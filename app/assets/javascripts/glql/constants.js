@@ -14,6 +14,10 @@ export const DISPLAY_TYPES = {
   DIVERGING_BAR_CHART: 'divergingBarChart',
 };
 
+// Display types that size to the dashboard tile holding them. Each one has to give its chart a
+// definite-height chain.
+export const PANEL_FITTED_DISPLAY_TYPES = new Set([DISPLAY_TYPES.COLUMN_CHART]);
+
 export const MODE_STANDARD = 'standard';
 export const MODE_ANALYTICS = 'analytics';
 

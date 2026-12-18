@@ -85,3 +85,5 @@ module Integrations
     end
   end
 end
+
+Integrations::UpdateService.prepend_mod

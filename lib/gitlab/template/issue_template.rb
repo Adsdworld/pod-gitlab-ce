@@ -13,7 +13,7 @@ module Gitlab
         end
 
         def finder(project)
-          Gitlab::Template::Finders::RepoTemplateFinder.new(project, self.base_dir, self.extension, self.categories)
+          Gitlab::Template::Finders::RepoTemplateFinder.new(project, base_dir, extension, categories)
         end
 
         def template_names(project)

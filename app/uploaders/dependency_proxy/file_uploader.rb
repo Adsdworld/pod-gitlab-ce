@@ -3,6 +3,7 @@
 class DependencyProxy::FileUploader < GitlabUploader
   extend Workhorse::UploadPath
   include ObjectStorage::Concern
+  include ObjectStorage::CDN::Concern
 
   before :cache, :set_content_type
   storage_location :dependency_proxy

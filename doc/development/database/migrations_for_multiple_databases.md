@@ -168,10 +168,11 @@ class UpdateProjectsArchivedState < Gitlab::Database::Migration[2.1]
   restrict_gitlab_migration gitlab_schema: :gitlab_main_org
 
   class Project < MigrationRecord
+    include EachBatch
   end
 
   def up
-    Project.where(archived: false).each_batch of |batch|
+    Project.where(archived: false).each_batch do |batch|
       batch.update_all(archived: true)
     end
   end

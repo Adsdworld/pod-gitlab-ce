@@ -64,11 +64,34 @@ module Groups
         params: descendants_params
       ).execute
 
-      preload_max_member_access_for_collection(Project, descendants.select { |child| child.is_a?(Project) })
+      projects = descendants.select { |child| child.is_a?(Project) }
+      preload_max_member_access_for_collection(Project, projects)
+      preload_project_policy_data(projects)
 
       descendants
     end
     strong_memoize_attr :children
+
+    def preload_project_policy_data(projects)
+      return if projects.empty?
+
+      Preloaders::ProjectPolicyPreloader.new(projects, current_user).execute
+      return unless current_user
+
+      # Only Project#member reads this association here, so it holds the current user's row alone.
+      ActiveRecord::Associations::Preloader.new(
+        records: projects,
+        associations: :project_members,
+        scope: ProjectMember.with_user(current_user)
+      ).call
+
+      # ProjectMemberPolicy reads both (ProjectMember#project is `source`), so reuse the loaded records.
+      ActiveRecord::Associations::Preloader.new(
+        records: projects.flat_map(&:project_members),
+        associations: [:source, :user],
+        available_records: [*projects, current_user]
+      ).call
+    end
 
     def descendants_params
       safe_params.merge(

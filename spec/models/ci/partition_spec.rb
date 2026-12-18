@@ -239,6 +239,48 @@ RSpec.describe Ci::Partition, feature_category: :ci_scaling do
     end
   end
 
+  describe '.cached_current_id' do
+    subject(:cached_current_id) { described_class.cached_current_id }
+
+    context 'when no ci_partition is marked as current' do
+      it { is_expected.to be_nil }
+
+      it 'does not cache the missing partition' do
+        cached_current_id
+
+        ci_partition.update!(status: described_class.statuses[:current])
+
+        expect(described_class.cached_current_id).to eq(ci_partition.id)
+      end
+    end
+
+    context 'when a given ci_partition is marked as current' do
+      before do
+        ci_partition.update!(status: described_class.statuses[:current])
+      end
+
+      it { is_expected.to eq(ci_partition.id) }
+
+      it 'reads the database once within the cache TTL' do
+        cached_current_id
+
+        expect { described_class.cached_current_id }.not_to exceed_all_query_limit(0)
+      end
+
+      it 'reads the database again once the cache TTL has passed' do
+        cached_current_id
+        ci_partition.update!(status: described_class.statuses[:active])
+        next_partition = create(:ci_partition, id: ci_partition.id.next, status: described_class.statuses[:current])
+
+        expect(described_class.cached_current_id).to eq(ci_partition.id)
+
+        travel(described_class::CURRENT_ID_CACHE_TTL + 1.second) do
+          expect(described_class.cached_current_id).to eq(next_partition.id)
+        end
+      end
+    end
+  end
+
   describe 'state machine' do
     context 'when transitioning from prepare to ready' do
       before do

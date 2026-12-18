@@ -10,11 +10,18 @@ external_docs: https://docs.gitlab.com/api/packages/debian_group_distributions/
 > for manual consumption.
 
 Use this API to manage [Debian distributions](../../../../doc/user/packages/debian_repository/_index.md)
-for groups and projects, and to publish and retrieve Debian packages. The distribution endpoints are
-behind a feature flag that is disabled by default. To use them, enable the
+for groups and projects, and to publish and retrieve Debian packages. The distribution and package
+endpoints are behind feature flags that are disabled by default. Debian group repository support is
+still a work in progress. To use the endpoints, a GitLab administrator with access to the GitLab
+Rails console must enable the
 [group](../../../../doc/api/packages/debian_group_distributions.md#enable-the-debian-group-api) or
 [project](../../../../doc/api/packages/debian_project_distributions.md#enable-the-debian-api)
 Debian API.
+
+The Release file and package index endpoints have identical routes at two levels. Use the
+project-level prefix `/projects/:id/packages/debian` to make requests in a single project's scope,
+and the group-level prefix `/groups/:id/-/packages/debian` to make requests in a single group's
+scope.
 
 > [!note]
 > These endpoints do not adhere to the standard API authentication methods. For the supported headers

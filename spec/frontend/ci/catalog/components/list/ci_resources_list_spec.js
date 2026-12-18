@@ -63,7 +63,7 @@ describe('CiResourcesList', () => {
     ${false}        | ${true}     | ${1}
     ${true}         | ${true}     | ${2}
     ${true}         | ${false}    | ${3}
-  `('when on page $pageText', ({ currentPage, hasPreviousPage, hasNextPage }) => {
+  `('when on page $currentPage', ({ currentPage, hasPreviousPage, hasNextPage }) => {
     const { nodes, pageInfo } = catalogResponseBody.data.ciCatalogResources;
 
     const previousPageState = hasPreviousPage ? 'enabled' : 'disabled';
@@ -109,14 +109,38 @@ describe('CiResourcesList', () => {
       createComponent();
     });
 
-    it.each`
+    describe.each`
       btnText       | elFinder       | eventName
       ${'previous'} | ${findPrevBtn} | ${'on-prev-page'}
       ${'next'}     | ${findNextBtn} | ${'on-next-page'}
-    `('emits $eventName when clicking on the $btnText button', async ({ elFinder, eventName }) => {
-      await elFinder().vm.$emit('click');
+    `('when clicking on the $btnText button', ({ elFinder, eventName }) => {
+      beforeEach(async () => {
+        await elFinder().vm.$emit('click');
+      });
 
-      expect(wrapper.emitted(eventName)).toHaveLength(1);
+      it(`emits ${eventName}`, () => {
+        expect(wrapper.emitted(eventName)).toHaveLength(1);
+      });
+    });
+  });
+
+  describe('stats and author', () => {
+    it('shows them on the list items by default', () => {
+      createComponent();
+
+      expect(findResourcesListItems().at(0).props()).toMatchObject({
+        showStats: true,
+        showAuthor: true,
+      });
+    });
+
+    it('hides them on the GitLab-maintained tab', () => {
+      createComponent({ props: { currentTab: 'gitlab_maintained' } });
+
+      expect(findResourcesListItems().at(0).props()).toMatchObject({
+        showStats: false,
+        showAuthor: false,
+      });
     });
   });
 

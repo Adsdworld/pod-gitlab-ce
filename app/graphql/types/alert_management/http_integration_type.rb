@@ -9,6 +9,7 @@ module Types
       implements Types::AlertManagement::IntegrationType
 
       authorize :read_http_integration
+      authorize_granular_token permissions: :read_http_integration, boundary: :project, boundary_type: :project
     end
   end
 end

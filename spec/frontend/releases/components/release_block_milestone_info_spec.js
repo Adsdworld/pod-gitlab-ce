@@ -114,15 +114,26 @@ describe('Release block milestone info', () => {
       expect(milestoneListText()).toContain(`Milestones ${abbreviatedListString} • show 10 more`);
     });
 
-    it('renders all milestones when "show more" is clicked', async () => {
-      await clickShowMoreFewerButton();
-      expect(milestoneListText()).toContain(`Milestones ${fullListString} • show fewer`);
-    });
+    describe('when "show more" is clicked', () => {
+      beforeEach(async () => {
+        await clickShowMoreFewerButton();
+      });
 
-    it('returns to the original view when "show fewer" is clicked', async () => {
-      await clickShowMoreFewerButton();
-      await clickShowMoreFewerButton();
-      expect(milestoneListText()).toContain(`Milestones ${abbreviatedListString} • show 10 more`);
+      it('renders all milestones', () => {
+        expect(milestoneListText()).toContain(`Milestones ${fullListString} • show fewer`);
+      });
+
+      describe('when "show fewer" is clicked', () => {
+        beforeEach(async () => {
+          await clickShowMoreFewerButton();
+        });
+
+        it('returns to the original view', () => {
+          expect(milestoneListText()).toContain(
+            `Milestones ${abbreviatedListString} • show 10 more`,
+          );
+        });
+      });
     });
 
     it('re-initializes popovers after showing more milestones', async () => {

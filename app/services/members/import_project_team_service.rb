@@ -51,8 +51,8 @@ module Members
     end
 
     def check_user_permissions!
-      return if can?(current_user, :read_project_member, source_project) &&
-        can?(current_user, :import_project_members_from_another_project, target_project)
+      return if Ability.allowed?(current_user, :read_project_member, source_project) &&
+        Ability.allowed?(current_user, :import_project_members_from_another_project, target_project)
 
       raise ImportProjectTeamForbiddenError, 'Forbidden'
     end

@@ -46,10 +46,20 @@ module Groups
 
     def destroy_deletion_schedule!
       ApplicationRecord.transaction do
-        raise DeletionScheduleDestroyingFailedError unless resource.cancel_deletion(transition_user: current_user)
+        raise DeletionScheduleDestroyingFailedError unless cancel_deletion
         next if resource.deletion_schedule.nil?
         raise DeletionScheduleDestroyingFailedError unless resource.deletion_schedule.destroy
       end
+    end
+
+    def parent_deletion_schedule_propagates?
+      return false unless resource.parent
+      return false unless Feature.enabled?(:namespace_state_propagation_outbox, resource.root_ancestor)
+
+      # A parent restore that commits after the read below would skip the group, which still has its deletion date.
+      resource.acquire_state_propagation_lock(resource.traversal_ids.first)
+
+      Group.id_in(resource.parent_id).with_state(:deletion_scheduled).exists?
     end
   end
 end

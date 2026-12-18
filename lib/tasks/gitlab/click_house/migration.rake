@@ -54,6 +54,14 @@ namespace :gitlab do
           migrate(:down, database)
         end
       end
+
+      namespace :mark_migration_complete do
+        desc "GitLab | ClickHouse | Mark a #{database} database migration as complete without running it"
+        task database, [:version] => :environment do |_t, args|
+          enable_clickhouse_connectivity!
+          mark_click_house_migration_complete(database, args[:version])
+        end
+      end
     end
 
     desc 'GitLab | ClickHouse | Migrate the databases (options: VERSION=x, VERBOSE=false, SCOPE=y)'
@@ -127,6 +135,52 @@ namespace :gitlab do
       ENV['VERSION'].to_i if ENV['VERSION'] && !ENV['VERSION'].empty?
     end
 
+    # @note Named apart from gitlab:db's mark_migration_complete because rake helpers share one global namespace.
+    def mark_click_house_migration_complete(database, version)
+      require_relative '../../../../lib/click_house/migration_support/schema_migration'
+      require_relative '../../../../lib/click_house/migration_support/migrator'
+
+      unless /\A[1-9]\d*\z/.match?(version.to_s)
+        puts Rainbow('Must give a version argument that is a non-zero integer').red
+        exit 1
+      end
+
+      unless click_house_migration_file?(database, version)
+        puts Rainbow("No ClickHouse migration with version '#{version}' exists for the #{database} database").red
+        exit 1
+      end
+
+      schema_migration = ClickHouse::MigrationSupport::SchemaMigration.new(::ClickHouse::Connection.new(database))
+      schema_migration.ensure_table
+
+      if schema_migration.all_versions.include?(version)
+        puts Rainbow("Migration version '#{version}' is already marked complete on ClickHouse database #{database}")
+          .yellow
+        return
+      end
+
+      schema_migration.create!(version: version)
+
+      puts Rainbow("Successfully marked '#{version}' as complete on ClickHouse database #{database}").green
+    end
+
+    def click_house_migration_file?(database, version)
+      # SKIP_POST_DEPLOYMENT_MIGRATIONS only decides what `migrate` runs; the post-deployment
+      # migration being skipped here must still be found.
+      paths = Array(
+        ::ClickHouse::MigrationSupport::Migrator.migrations_paths(database, include_post_deployment: true)
+      )
+
+      Dir[*paths.map { |path| "#{path}/**/#{version}_*.rb" }].any?
+    end
+
+    def save_schema_after_migration(connection, database)
+      return unless ActiveRecord.dump_schema_after_migration
+
+      ClickHouse::SchemaMigrations.touch_all(connection, database)
+      Rake::Task["gitlab:clickhouse:schema:dump:#{database}"].invoke unless Rails.env.test?
+    end
+
     def migrate(direction, database)
       require_relative '../../../../lib/click_house/migration_support/schema_migration'
       require_relative '../../../../lib/click_house/migration_support/migration_context'
@@ -158,10 +212,7 @@ namespace :gitlab do
         scope.blank? || scope == migration.scope
       end
 
-      # Save migration files reflecting current migration state
-      # This ensures files are added for new migrations and removed for rolled back ones
-      ClickHouse::SchemaMigrations.touch_all(connection, database)
-      Rake::Task["gitlab:clickhouse:schema:dump:#{database}"].invoke unless Rails.env.test?
+      save_schema_after_migration(connection, database)
     ensure
       ClickHouse::Migration.verbose = verbose_was
     end

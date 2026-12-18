@@ -93,13 +93,11 @@ See <https://design.gitlab.com/tailwind-documentation/text-color> for available 
 
 #### Building the Tailwind CSS bundle
 
-When using Rspack with the GitLab Development Kit, Tailwind CSS watches for file changes to
-build detected utilities on the fly.
+Rspack builds the Tailwind CSS bundle along with the other stylesheets, and rebuilds the
+detected utilities on the fly when its dev server is running.
 
-To build a fresh Tailwind CSS bundle, run `yarn tailwindcss:build`. This is the script that gets
-called internally when building production assets with `bundle exec rake gitlab:assets:compile`.
-
-However the bundle gets built, the output is saved to `app/assets/builds/tailwind.css`.
+Vite and Storybook use a separate bundle. To build it, run `yarn tailwindcss:build`.
+The output is saved to `app/assets/builds/tailwind.css`.
 
 #### Tailwind CSS autocomplete
 

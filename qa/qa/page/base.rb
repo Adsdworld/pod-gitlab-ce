@@ -497,7 +497,7 @@ module QA
         end
 
         def check_selectors?
-          @check_selectors.nil? ? true : @check_selectors
+          @check_selectors.nil? || @check_selectors
         end
 
         def path

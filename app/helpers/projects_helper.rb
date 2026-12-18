@@ -95,8 +95,7 @@ module ProjectsHelper
         author_html,
         user_path(author),
         class: inject_classes,
-        title: title,
-        data: { container: 'body' }
+        title: title
       ).html_safe
     end
   end
@@ -574,11 +573,22 @@ module ProjectsHelper
     project.persisted? && can?(current_user, :archive_project, project)
   end
 
+  # For people who can't push to the default branch of an empty repository
+  def empty_repository_first_files_description(project)
+    return _('Files cannot be added while this project is read-only.') if empty_repository_read_only?(project)
+
+    link = link_to(_('Who can add the first files?'),
+      help_page_path('user/project/repository/branches/default.md', anchor: 'protect-initial-default-branches'),
+      target: '_blank', rel: 'noopener noreferrer', class: 'gl-link-inline')
+
+    safe_join([empty_repository_first_files_message(project), link], ' ')
+  end
+
   def show_dormant_project_deletion_banner?(project)
     return false unless project
     return false unless delete_dormant_projects?
 
-    project.persisted? && project.dormant?
+    project.persisted? && ::Projects::Dormancy.new(project).dormant?
   end
 
   def dormant_project_deletion_date(project)
@@ -663,7 +673,7 @@ module ProjectsHelper
       'has-tooltip gl-border-0 gl-bg-transparent gl-p-0 gl-leading-0 gl-text-inherit',
       css_class
     ].compact.join(' ')
-    data = { container: 'body', placement: 'top' }
+    data = { placement: 'top' }
 
     content_tag(
       :button,
@@ -713,7 +723,7 @@ module ProjectsHelper
       resource_type: 'project',
       resource_id: project.id,
       resource_path: project_path(project),
-      marked_for_deletion: project.scheduled_for_deletion_in_hierarchy_chain?.to_s,
+      marked_for_deletion: project.deletion_in_progress_or_scheduled_in_hierarchy_chain?.to_s,
       help_path: help_page_path('user/project/working_with_projects.md', anchor: 'archive-a-project')
     }
   end
@@ -749,6 +759,20 @@ module ProjectsHelper
   end
 
   private
+
+  def empty_repository_read_only?(project)
+    show_archived_banner?(project) || deletion_in_progress_or_scheduled_in_hierarchy_chain?(project)
+  end
+
+  def empty_repository_first_files_message(project)
+    protection = Gitlab::Access::DefaultBranchProtection.new(project.namespace.default_branch_protection_settings)
+
+    if protection.can_initial_push?(Gitlab::Access::DEVELOPER)
+      _('Files appear here after someone with the Developer, Maintainer, or Owner role adds them.')
+    else
+      _('Files appear here after someone with the Maintainer or Owner role adds them.')
+    end
+  end
 
   def issues_help_page_path(project)
     help_page_path('user/work_items/_index.md')

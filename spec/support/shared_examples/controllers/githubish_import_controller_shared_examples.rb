@@ -56,7 +56,6 @@ RSpec.shared_examples 'a GitHub-ish import controller: GET new' do
 
   it "redirects to status if we already have a token" do
     assign_session_token(provider)
-    allow(controller).to receive(:logged_in_with_provider?).and_return(false)
 
     get :new
 

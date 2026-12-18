@@ -98,10 +98,14 @@ describe('PasskeyAuthentication', () => {
       expect(findForm().attributes('action')).toBe('/users/passkeys/sign_in#L7');
     });
 
-    it('leaves the action unchanged when there is no fragment', () => {
-      createComponent();
+    describe('when there is no fragment', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findForm().attributes('action')).toBe('/users/passkeys/sign_in');
+      it('leaves the action unchanged', () => {
+        expect(findForm().attributes('action')).toBe('/users/passkeys/sign_in');
+      });
     });
   });
 

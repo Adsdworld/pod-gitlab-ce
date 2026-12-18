@@ -30,6 +30,21 @@ const testCases = [
     args: ['o/acme/foo/bar'],
     baseExpected: '/o/acme/foo/bar/edit',
   },
+  {
+    pathHelperName: 'projectMilestonePath',
+    args: ['foo/bar/baz', 5],
+    baseExpected: '/foo/bar/baz/-/milestones/5',
+  },
+  {
+    pathHelperName: 'projectMilestonePath',
+    args: ['foo/bar/baz', { id: 5 }, { format: 'json' }],
+    baseExpected: '/foo/bar/baz/-/milestones/5.json',
+  },
+  {
+    pathHelperName: 'projectSettingsIntegrationHookLogPath',
+    args: ['o/acme/foo/bar', 'slack', 7],
+    baseExpected: '/o/acme/foo/bar/-/settings/integrations/slack/hook_logs/7',
+  },
 ];
 
 sharedPathHelperTests({

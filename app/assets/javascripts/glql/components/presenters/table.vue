@@ -1,5 +1,6 @@
 <script>
 import { GlIcon, GlSkeletonLoader } from '@gitlab/ui';
+import { CHART_STYLER_INJECT } from '~/explore/analytics_dashboards/components/visualizations/chart_styles';
 import { sortBy } from '../../core/sorter';
 import { labelWithParameter } from '../../utils/chart_data';
 import ThResizable from '../common/th_resizable.vue';
@@ -20,6 +21,7 @@ export default {
   },
   inject: {
     getVisualizationTitle: { default: () => () => '' },
+    styler: CHART_STYLER_INJECT,
   },
   props: {
     data: {
@@ -56,6 +58,9 @@ export default {
     };
   },
   computed: {
+    softChrome() {
+      return this.styler.softChrome;
+    },
     visualizationTitle() {
       return this.getVisualizationTitle();
     },
@@ -132,7 +137,6 @@ export default {
     <p v-if="description" class="gl-mb-3 gl-px-5 gl-pt-3 gl-text-subtle" data-testid="description">
       {{ description }}
     </p>
-    <!-- Set from the wrapper: editing the table tag re-flags it in the Pajamas adoption scan. -->
     <div
       class="gl-table-shadow"
       :class="{ '[&>table]:gl-w-full [&>table]:gl-table-fixed': hasColumnWidths }"
@@ -171,12 +175,14 @@ export default {
           <tr
             v-for="(item, itemIndex) in items"
             :key="item.id"
+            :class="{ 'gl-group': softChrome }"
             :data-testid="`table-row-${itemIndex}`"
           >
             <td
               v-for="field in columns"
               :key="field.key"
               class="!gl-border-l-0 !gl-border-r-0 gl-bg-default !gl-px-5 !gl-py-3"
+              :class="{ 'gl-transition-background group-hover:gl-bg-subtle': softChrome }"
             >
               <table-cell
                 :item="item"

@@ -33,19 +33,6 @@ export default {
     RefSelector,
   },
   mixins: [GlToastMixin],
-  i18n: {
-    sourceBranchOrTagLabel: __('Source (branch or tag)'),
-    targetBranchLabel: __('Target branch'),
-    newBranchLabel: __('Branch name'),
-    sourceBranchLabel: __('Source branch name'),
-    createBranch: __('Create branch'),
-    cancelLabel: __('Cancel'),
-    createMergeRequest: __('Create merge request'),
-    branchNameExists: __('Branch is already taken'),
-    branchNameAvailable: __('Branch name is available'),
-    branchNameIsRequired: __('Branch name is required'),
-    checkingBranchValidity: __('Checking branch validity'),
-  },
   createMRModalId: 'create-merge-request-modal',
   mergeRequestHelpPagePath: helpPagePath('user/project/merge_requests/_index.md'),
   inject: ['groupPath'],
@@ -82,7 +69,7 @@ export default {
       default: false,
     },
   },
-  emits: ['error', 'fetched-permissions', 'hide-modal'],
+  emits: ['fetched-permissions', 'hide-modal'],
   data() {
     return {
       isLoading: false,
@@ -110,10 +97,6 @@ export default {
       skip() {
         return !this.workItemFullPath;
       },
-      error(e) {
-        this.$emit('error', this.$options.i18n.fetchError);
-        this.error = e.message || this.$options.i18n.fetchError;
-      },
     },
   },
   computed: {
@@ -124,29 +107,23 @@ export default {
       return this.projectId.split('/').at(-1);
     },
     refSelectorFieldLabel() {
-      return this.showBranchFlow
-        ? this.$options.i18n.sourceBranchOrTagLabel
-        : this.$options.i18n.targetBranchLabel;
+      return this.showBranchFlow ? __('Source (branch or tag)') : __('Target branch');
     },
     branchNameFieldLabel() {
-      return this.showBranchFlow
-        ? this.$options.i18n.newBranchLabel
-        : this.$options.i18n.sourceBranchLabel;
+      return this.showBranchFlow ? __('Branch name') : __('Source branch name');
     },
     createButtonText() {
-      return this.showBranchFlow
-        ? this.$options.i18n.createBranch
-        : this.$options.i18n.createMergeRequest;
+      return this.showBranchFlow ? __('Create branch') : __('Create merge request');
     },
     branchFeedback() {
       const branchErrors = findInvalidBranchNameCharacters(this.branchName);
       if (!this.branchName.length) {
-        return this.$options.i18n.branchNameIsRequired;
+        return __('Branch name is required');
       }
       if (branchErrors.length) {
         return humanizeBranchValidationErrors(branchErrors);
       }
-      return this.$options.i18n.branchNameExists;
+      return __('Branch is already taken');
     },
     modalTitle() {
       return this.createButtonText;
@@ -175,7 +152,7 @@ export default {
     },
     cancelButtonAction() {
       return {
-        text: this.$options.i18n.cancelLabel,
+        text: __('Cancel'),
       };
     },
     newForkPath() {
@@ -302,6 +279,11 @@ export default {
         return;
       }
 
+      if (!this.projectFullPath) {
+        this.checkingBranchValidity = false;
+        return;
+      }
+
       this.markBranchValidityCheckPending();
 
       const cancelToken = axios.CancelToken.source();
@@ -415,7 +397,7 @@ export default {
           :description="checkingBranchValidity ? branchDescription : ''"
           :invalid-feedback="checkingBranchValidity || isLoading ? '' : branchFeedback"
           :valid-feedback="
-            checkingBranchValidity || isLoading ? '' : $options.i18n.branchNameAvailable
+            checkingBranchValidity || isLoading ? '' : __('Branch name is available')
           "
           :state="branchName ? !invalidBranch : false"
         >

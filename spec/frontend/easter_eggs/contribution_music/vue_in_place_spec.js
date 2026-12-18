@@ -176,14 +176,20 @@ describe('initVueInPlacePlayer', () => {
         );
       });
 
-      it('measures the columns again when the grid resizes mid-song', () => {
-        const last = songWeeks() - 1;
+      describe('when the grid resizes mid-song', () => {
+        let last;
 
-        callbacks.onPosition(last / songWeeks());
-        column = 20;
-        triggerResize(findGrid().element);
+        beforeEach(() => {
+          last = songWeeks() - 1;
 
-        expect(parseFloat(findPlayhead().element.style.left)).toBeCloseTo(OFFSET + last * 20 - 1);
+          callbacks.onPosition(last / songWeeks());
+          column = 20;
+          triggerResize(findGrid().element);
+        });
+
+        it('measures the columns again', () => {
+          expect(parseFloat(findPlayhead().element.style.left)).toBeCloseTo(OFFSET + last * 20 - 1);
+        });
       });
     });
 
@@ -288,11 +294,15 @@ describe('initVueInPlacePlayer', () => {
         });
       });
 
-      it('stops the song when the full player opens', () => {
-        stopInPlace();
+      describe('when the full player opens', () => {
+        beforeEach(() => {
+          stopInPlace();
+        });
 
-        expect(player.stop).toHaveBeenCalled();
-        expect(findPlayButton().exists()).toBe(true);
+        it('stops the song', () => {
+          expect(player.stop).toHaveBeenCalled();
+          expect(findPlayButton().exists()).toBe(true);
+        });
       });
     });
   });

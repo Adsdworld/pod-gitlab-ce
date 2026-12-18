@@ -49,6 +49,8 @@ The secrets page is a Vue application with Vue Router and Apollo at `ee/app/asse
 `index.js` mounts `components/secrets_app.vue`, which owns the shared state and provides it to the feature components.
 
 - `components/secrets_table/`, `components/secret_form/`, and `components/secret_details/` hold the feature components.
+- `components/ci_variables_migration/` holds the CI/CD variable import: the import page and its section on the secrets list.
+  The import is project-only, so only the project context has a `ciVariablesMigration` entry, and components check for the entry, not `contextConfig.type`.
 - `graphql/queries/`, `graphql/mutations/`, and `graphql/fragments/` hold the GraphQL documents, colocated with the app.
 - `router.js` defines the routes. `constants.js` holds shared constants and copy.
 - `context_config.js` holds everything that differs between a group and a project.
@@ -97,10 +99,10 @@ The secrets manager also appears on pages it does not own, as a card or banner t
 The vulnerability details sidebar shows one for secret-detection findings, and the CI/CD variable drawer shows one for masked variables.
 These surfaces share one contract, and a new one should follow it.
 
-- A Rails helper in `ee/app/helpers/secrets_helper.rb` builds a small payload of facts: whether the user can open the secrets page, whether they can start a trial, and the paths for each. The helper checks the destination page's ability, not availability, so a link never leads to a page the user cannot open.
+- A Rails helper in `ee/app/helpers/secrets_helper.rb` builds a small payload of facts: whether the user can open the secrets page, whether they can start a trial, and the paths for each. The helper checks the destination page's ability, not availability, so a link never leads to a page the user cannot open. A personal project is the exception: it keeps `read_project_secrets` on GitLab Self-Managed but can never be provisioned, so the helper offers **View** only when the project already has a secrets manager.
 - An empty payload hides the card. The helper returns nothing when the feature is not offered at all, for example an unlicensed group or a personal namespace, because there is nobody the user could ask.
 - The component derives the variant from the facts: **View** when the user can open the page, **Try** when they can start a trial, and otherwise **Request**, which opens a modal naming who to ask. The payload never carries a variant name.
-- Each surface has its own feature flag, so a card can roll out on its own and be turned off without touching the secrets page.
+- A new surface rolls out behind its own feature flag, so it can be turned off without touching the secrets page.
 - Links out of a form open in a new tab, so an unsaved form is not lost.
 
 The host page owns the component's placement and events. The payload and the variant rules belong to the secrets manager.
@@ -224,6 +226,8 @@ Do not derive beta behavior from enrollment or dates on the frontend.
 
 A user can hold the role the page requires and still have no OpenBao grant, because grants are managed separately in the permissions table.
 When the secrets manager is active and `userPermissions.readMetadata` is false, `secrets_app.vue` skips the secrets queries and shows the empty state with an alert that asks the user to contact the group or project owner for permissions.
+The CI/CD variable import is hidden from them too, because its candidates and their count come from the OpenBao list.
+The import section doesn't render, and the import page redirects to the secrets list.
 
 The alert waits for the OpenBao health check to succeed before it renders.
 The capabilities lookup also returns all-false when OpenBao is down, and in that case the unhealthy warning is the right message, not a permissions message.
@@ -231,7 +235,8 @@ This is the pattern for every all-false or `null` answer: decide whether it mean
 
 ### Asynchronous processes must stay visible
 
-Provisioning is a queued job. It can take seconds, or it can wait behind a database health check for half an hour.
+Provisioning is a queued job. It usually takes seconds.
+It can take minutes when Sidekiq is backed up, or when the job fails and the maintenance tasks cron worker retries it.
 Deprovisioning, the trial chain, and the add-on chain are also asynchronous.
 
 While a process runs, the page should show that it is running, and that state should survive a page refresh.
@@ -243,8 +248,44 @@ A user who watched provisioning finish but holds no create grant sees an alert t
 Only users who can create secrets are taken to the secret form when provisioning completes.
 Everyone else stays on the list, because a page the user is moved to must be one they can use.
 
+The CI/CD variable import is a queued process too.
+`secrets_app.vue` polls the import run and provides it to both the import page and the progress section on the secrets list, so they share one query.
+The import page waits for the run query to answer before it loads the candidates, because a running import shows step 3 instead.
+A run that ended stays on the list until the user dismisses it, but only if the app saw it running, so an old run does not reappear on every visit.
+
 Polling for a status change should stop on a terminal state and on error.
-Both polling sites, in `secrets_app.vue` and in the settings block, do this.
+Every polling site, in `secrets_app.vue`, the settings block, and the CI/CD variable import page, does this.
+
+While the Secret Detection scan runs, step 1 of the import page shows a loading state instead of the candidates.
+Rows that the scan adds would otherwise appear between the ones already listed, unselected when the selection is at its limit.
+When the first page of candidates says the scan is running, the page loads no more pages, because each page lists the secrets in OpenBao.
+It polls `scanStatus` alone, which lists no secrets in OpenBao, and loads every page after the status changes.
+The poll is a smart query that runs through `setupQueryPollingByVisibility`, like the run query, so it pauses while the tab is hidden.
+It runs every two seconds without backing off, because the user waits on it and the wait is capped.
+After two minutes, longer than the scan's 90-second limit, the page loads every page anyway and says that some variables might be missing.
+It doesn't tell the user to reload, because a lost scan job keeps the status at `SCANNING` for as long as the scan is read.
+When the status is `FAILED`, step 1 also says that some variables might be missing, because a failed first scan has no rule matches.
+Apollo writes polled results to the cache whatever the fetch policy, so the app's cache merges `ProjectSecretsManager` and `CiVariablesSecretsMigration`, which have no ID.
+
+The import page loads every page of candidates, up to 10 pages of 100, with `this.$apollo.query` and `no-cache`, and shows the list after the last page loads.
+The API returns the newest first, and the list sorts by key, so a partial list would change order as pages arrive.
+The page selects, in list order, as many variables as `remainingSecrets` allows, and at most 1,000, the start mutation's limit.
+The other checkboxes are disabled, and an alert says why.
+
+The review step lists, for each variable, the jobs that use it (`jobNames`).
+A timed-out CI/CD configuration load isn't cached.
+When the first page returns `null` job names, the page leaves `jobNames` out of the later pages.
+When `duoAvailable` is true and a selected variable has jobs, or its jobs are unknown, it also offers a GitLab Duo draft merge request that updates those jobs, and the start then uses the `ciVariablesSecretsMigrationStartWithDuo` mutation.
+The create step lists the run's GitLab Duo sessions, with their status and the draft merge request each opened.
+`duo_sessions.vue` loads them with its own query, polled through `setupQueryPollingByVisibility` while the run or a session is active, and for `WAITING_SESSION_MS` after the run stops, or after the page opens on a stopped run that has no session yet, because the job that finishes the run records its session.
+Like the run, the poll backs off from two to 30 seconds while the sessions do not change, starts at two seconds again when the run stops, and stops on error.
+After a start with GitLab Duo, it shows a waiting session until the first one is recorded, and for at most 30 seconds after the run stops running.
+After the run stops, the page offers **Retry** for each failed secret.
+It sends `retryItemIds` to the start mutation, or to `ciVariablesSecretsMigrationStartWithDuo` when the page started the run with GitLab Duo or the run has sessions, so the retried secrets get their own session.
+The tooltip of the **Failed** badge reads the `failureReason` of the secret, and for `SECRET_EXISTS` and `VARIABLE_CHANGED` it names what to fix before a retry.
+**Retry** and the sessions' **Try again** show only when `canCreateSecret` is true.
+For a session that didn't start, the row maps its `errorReason` to the page's own copy, which says what to fix before **Try again**.
+A reason without copy gets the link to the GitLab Duo troubleshooting page instead.
 
 ### One alert slot per concern
 
@@ -322,8 +363,9 @@ When you add a flag that affects the frontend, add it here. When you remove a fl
 
 | Flag | What it changes in the frontend |
 |------|--------------------------------|
-| `secrets_manager_vulnerability_cta` | Whether the vulnerability details sidebar renders the secrets manager card. Checked per project in `secrets_helper.rb`. |
 | `secrets_manager_api_access` | Whether the non-CI/CD token endpoint accepts requests. The permissions UI offers the **Read value** grant regardless, so a grant can exist before the flag lets it be used. |
+| `secrets_manager_ci_variables_migration_phase1` | Whether the project secrets list offers the CI/CD variable import, and whether the import page opens. With it off, the project app gets no `ciVariablesMigration` configuration, so it sends no import queries, the import section stays hidden, and the import page redirects to the secrets list. The resolvers also return `null` and the start mutation refuses. |
+| `secrets_manager_pat_rotation` | Whether the vulnerability details page offers to rotate a leaked personal access token into a secret. Pushed to the frontend per top-level group and read as `glFeatures.secretsManagerPatRotation` in `vulnerability_actions.vue`. |
 
 Flags that only change the backend, such as the entitlement resolver's fallback behavior, are not listed here. Their effect reaches the frontend as a different state, not as different code.
 

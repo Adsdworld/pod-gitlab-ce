@@ -14,6 +14,13 @@ module Ci
     DEFAULT_LIMIT_PIPELINES = 100
 
     def execute(optional_commit_status_params:)
+      # These checks do not depend on concurrent updates, so they run before the lock.
+      return not_found('Commit') if commit.blank?
+      return bad_request('State is required') if params[:state].blank?
+
+      # A request for a given pipeline never creates one, so its validation is safe outside the lock.
+      return validate if params[:pipeline_id] && validate&.error?
+
       in_lock(pipeline_lock_key, **pipeline_lock_params) do
         @optional_commit_status_params = optional_commit_status_params
         unsafe_execute
@@ -32,7 +39,7 @@ module Ci
     attr_reader :pipeline, :stage, :commit_status, :optional_commit_status_params
 
     def unsafe_execute
-      result = validate
+      result = validate || validate_job_limit
       return result if result&.error?
 
       @pipeline = find_or_create_pipeline
@@ -51,18 +58,22 @@ module Ci
     end
 
     def validate
-      return not_found('Commit') if commit.blank?
-      return bad_request('State is required') if params[:state].blank?
       return not_found('References for commit') if ref.blank?
 
       return unless params[:pipeline_id]
 
       return not_found("Pipeline for pipeline_id, sha and ref") unless first_matching_pipeline
 
-      if first_matching_pipeline.config_error?
-        return bad_request("Cannot add status to pipeline with configuration errors")
-      end
+      return unless first_matching_pipeline.config_error?
 
+      bad_request("Cannot add status to pipeline with configuration errors")
+    end
+    strong_memoize_attr :validate
+
+    # @note Runs inside the lock. Outside it, an update could be rejected just before a waiting
+    #   request creates the status it updates, and that status would stay pending.
+    def validate_job_limit
+      return unless params[:pipeline_id]
       return if can_append_jobs_to_existing_pipeline?
 
       error("The number of jobs has exceeded the limit", :unprocessable_entity)
@@ -98,7 +109,8 @@ module Ci
 
     def first_matching_pipeline
       limit = params[:pipeline_id] ? nil : DEFAULT_LIMIT_PIPELINES
-      pipelines = project.ci_pipelines.newest_first(sha: sha, limit: limit)
+      # `newest_first` limits in a subquery, so the conditions below only apply to the newest pipelines.
+      pipelines = ::Ci::ProjectPipelines.new(project).ci_pipelines(sha: sha).newest_first(limit: limit)
       pipelines = pipelines.not_archived
       pipelines = pipelines.for_ref(params[:ref]) if params[:ref]
       pipelines = pipelines.id_in(params[:pipeline_id]) if params[:pipeline_id]
@@ -118,7 +130,8 @@ module Ci
     end
 
     def create_pipeline
-      project.ci_pipelines.build(
+      ::Ci::Pipeline.new(
+        project: project,
         source: :external,
         sha: sha,
         ref: ref,
@@ -201,14 +214,15 @@ module Ci
       "api:commit_statuses:project:#{project.id}:sha:#{params[:sha]}"
     end
 
+    # @return [Hash]
     def pipeline_lock_params
+      # A short, random sleep takes the lock soon after release and keeps requests that
+      # arrived together from retrying in step. 64 retries, the helper's cap, keep the
+      # wait before a conflict at about 10 seconds.
       {
         ttl: 1.minute,
-        # Retry over 10 seconds since the lock is long but the p99 is ~2 seconds
-        # We need to balance not keeping requests open with avoiding returning 409 which
-        # can result in a job stuck in running or pending
-        sleep_sec: 0.5.seconds,
-        retries: 20
+        sleep_sec: ->(_attempts) { rand(0.1..0.2) },
+        retries: 64
       }
     end
 

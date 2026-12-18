@@ -34,23 +34,44 @@ RSpec.describe Projects::TerraformHelper do
       expect(subject[:terraform_api_url]).to eq("#{Settings.gitlab.url}/api/v4/projects/#{project.id}/terraform/state")
     end
 
-    it 'indicates the user is a terraform admin' do
-      expect(subject[:terraform_admin]).to be(true)
+    flags = %i[can_lock_terraform_state can_unlock_terraform_state can_delete_terraform_state
+      can_restore_terraform_state]
+
+    it 'allows every terraform state action for a maintainer' do
+      expect(subject.values_at(*flags)).to all(be(true))
     end
 
-    context 'when current_user is not a terraform admin' do
+    context 'when current_user is not a project member' do
       let(:current_user) { build_stubbed(:user) }
 
-      it 'indicates the user is not an admin' do
-        expect(subject[:terraform_admin]).to be(false)
+      it 'allows no terraform state action' do
+        expect(subject.values_at(*flags)).to all(be(false))
       end
     end
 
     context 'when current_user is missing' do
       let(:current_user) { nil }
 
-      it 'indicates the user is not an admin' do
-        expect(subject[:terraform_admin]).to be(false)
+      it 'allows no terraform state action' do
+        expect(subject.values_at(*flags)).to all(be(false))
+      end
+    end
+
+    {
+      lock_terraform_state: :can_lock_terraform_state,
+      unlock_terraform_state: :can_unlock_terraform_state,
+      delete_terraform_state: :can_delete_terraform_state,
+      restore_terraform_state: :can_restore_terraform_state
+    }.each do |permission, flag|
+      context "when #{permission} is denied" do
+        before do
+          stub_ability(current_user, project, permission => false)
+        end
+
+        it "sets only #{flag} to false" do
+          expect(subject[flag]).to be(false)
+          expect(subject.values_at(*(flags - [flag]))).to all(be(true))
+        end
       end
     end
   end

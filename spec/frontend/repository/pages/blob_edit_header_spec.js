@@ -525,6 +525,64 @@ describe('BlobEditHeader', () => {
         });
       });
 
+      describe('when editing at a commit SHA', () => {
+        const sha = 'b83d6e391c22777fca1ed3012fce84f633d7fed0';
+
+        const submitAtSha = async ({ createMergeRequest }) => {
+          createWrapper({ provided: { originalBranch: sha, canPushToBranch: false } });
+          await clickCommitChangesButton();
+          mock.onPost().replyOnce(HTTP_STATUS_OK, { branch: 'new-branch' });
+
+          const formData = new FormData();
+          formData.append('commit_message', 'Test commit');
+          formData.append('branch_name', 'new-branch');
+          formData.append('original_branch', sha);
+          if (createMergeRequest) formData.append('create_merge_request', '1');
+
+          findCommitChangesModal().vm.$emit('submit-form', formData);
+          await axios.waitForAll();
+        };
+
+        it('commits to a new branch in the project, started from the commit', async () => {
+          await submitAtSha({ createMergeRequest: true });
+
+          expect(mock.history.put).toHaveLength(0);
+          expect(mock.history.post[0].url).toBe('/api/v4/projects/123/repository/commits');
+          const data = JSON.parse(mock.history.post[0].data);
+          expect(data).toMatchObject({ branch: 'new-branch', start_sha: sha });
+          expect(data).not.toHaveProperty('start_branch');
+        });
+
+        it('redirects to merge request creation in the project, not a fork', async () => {
+          await submitAtSha({ createMergeRequest: true });
+
+          expect(redirectUtils.redirectToCreateMergeRequest).toHaveBeenCalledWith({
+            newMergeRequestPath: 'merge_request/new/123',
+            sourceBranch: 'new-branch',
+          });
+          expect(redirectUtils.redirectToForkMergeRequest).not.toHaveBeenCalled();
+        });
+
+        it('redirects to the new branch when no merge request is requested', async () => {
+          await submitAtSha({ createMergeRequest: false });
+
+          expect(redirectUtils.redirectToBlobWithAlert).toHaveBeenCalledWith(
+            expect.objectContaining({ resultingBranch: 'new-branch', isNewBranch: true }),
+          );
+          expect(redirectUtils.redirectToForkMergeRequest).not.toHaveBeenCalled();
+        });
+
+        it('says the merge request goes into the default branch', async () => {
+          await submitAtSha({ createMergeRequest: false });
+
+          const { successMessageFn } = redirectUtils.redirectToBlobWithAlert.mock.calls[0][0];
+
+          expect(successMessageFn(true, true)).toContain(
+            'You can now submit a merge request to get this change into the default branch.',
+          );
+        });
+      });
+
       describe('when working on a fork', () => {
         beforeEach(async () => {
           createWrapper({

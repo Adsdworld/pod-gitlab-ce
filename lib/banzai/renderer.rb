@@ -35,9 +35,7 @@ module Banzai
     # of HTML. This method is analogous to calling render(object.field), but it
     # can cache the rendered HTML in the object, rather than Redis.
     def self.render_field(object, field, context = {})
-      unless object.respond_to?(:cached_markdown_fields)
-        return cacheless_render_field(object, field, context)
-      end
+      return cacheless_render_field(object, field, context) unless object.respond_to?(:cached_markdown_fields)
 
       object.refresh_stale_markdown_cache unless object.cached_html_up_to_date?(field)
 
@@ -231,9 +229,7 @@ module Banzai
           logger = Logger.new($stdout)
           logger.debug "#{duration_str} (#{pipeline_timing_str}): #{filter_name} [#{pipeline_name}]"
 
-          if payload[:context][:debug]
-            logger.debug(payload)
-          end
+          logger.debug(payload) if payload[:context][:debug]
         end
       end
 

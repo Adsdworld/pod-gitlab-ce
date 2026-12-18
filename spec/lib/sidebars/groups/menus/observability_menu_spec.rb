@@ -9,14 +9,19 @@ RSpec.describe Sidebars::Groups::Menus::ObservabilityMenu, feature_category: :ob
 
   let(:context) { Sidebars::Groups::Context.new(current_user: user, container: group) }
 
+  let(:own_setting) { instance_double(Observability::GroupO11ySetting, persisted?: true, group: group, group_id: group.id) }
+
   subject(:observability_menu) { described_class.new(context) }
+
+  def stub_observability_setting(setting)
+    allow(Observability::GroupO11ySetting).to receive(:observability_setting_for).with(group).and_return(setting)
+  end
 
   shared_context 'with observability sass features enabled and setting persisted' do
     before do
       stub_feature_flags(observability_sass_features: group)
       stub_member_access_level(group, developer: user)
-      allow(group).to receive(:observability_group_o11y_setting).and_return(instance_double(
-        Observability::GroupO11ySetting, persisted?: true))
+      stub_observability_setting(own_setting)
       observability_menu.configure_menu_items
     end
   end
@@ -27,11 +32,10 @@ RSpec.describe Sidebars::Groups::Menus::ObservabilityMenu, feature_category: :ob
         stub_feature_flags(observability_sass_features: group)
       end
 
-      context 'when observability_group_o11y_setting is persisted' do
+      context 'when the group has its own observability setting' do
         before do
           stub_member_access_level(group, developer: user)
-          allow(group).to receive(:observability_group_o11y_setting).and_return(instance_double(
-            Observability::GroupO11ySetting, persisted?: true))
+          stub_observability_setting(own_setting)
         end
 
         it 'adds all observability menu items' do
@@ -56,11 +60,10 @@ RSpec.describe Sidebars::Groups::Menus::ObservabilityMenu, feature_category: :ob
         end
       end
 
-      context 'when observability_group_o11y_setting is not persisted' do
+      context 'when no observability setting covers the group' do
         before do
           stub_member_access_level(group, developer: user)
-          allow(group).to receive(:observability_group_o11y_setting).and_return(instance_double(
-            Observability::GroupO11ySetting, persisted?: false))
+          stub_observability_setting(nil)
         end
 
         it 'does not add observability menu items' do
@@ -95,8 +98,7 @@ RSpec.describe Sidebars::Groups::Menus::ObservabilityMenu, feature_category: :ob
       before do
         stub_feature_flags(observability_sass_features: group)
         stub_member_access_level(group, developer: user)
-        allow(group).to receive(:observability_group_o11y_setting).and_return(instance_double(
-          Observability::GroupO11ySetting, persisted?: true))
+        stub_observability_setting(own_setting)
       end
 
       it 'returns menu items when logged in and features enabled' do
@@ -113,8 +115,7 @@ RSpec.describe Sidebars::Groups::Menus::ObservabilityMenu, feature_category: :ob
 
       before do
         stub_feature_flags(observability_sass_features: group)
-        allow(group).to receive(:observability_group_o11y_setting).and_return(instance_double(
-          Observability::GroupO11ySetting, persisted?: true))
+        stub_observability_setting(own_setting)
       end
 
       it 'returns false and does not add any menu items when not logged in' do
@@ -221,11 +222,98 @@ RSpec.describe Sidebars::Groups::Menus::ObservabilityMenu, feature_category: :ob
     end
   end
 
+  describe 'setup menu item title' do
+    before do
+      stub_feature_flags(observability_sass_features: group)
+      stub_member_access_level(group, developer: user)
+    end
+
+    def setup_item
+      observability_menu.renderable_items.find { |i| i.item_id == :setup }
+    end
+
+    it 'asks to enable Observability when no setting covers the group' do
+      stub_observability_setting(nil)
+
+      expect(setup_item.title).to eq(s_('Observability|Enable Observability'))
+    end
+
+    it 'shows the configuration title when the group has its own setting', :aggregate_failures do
+      stub_observability_setting(own_setting)
+
+      expect(setup_item.title).to eq(s_('Observability|Observability configuration'))
+      expect(setup_item.description).to eq(s_('Observability|Set up observability'))
+      expect(setup_item.library_icon).to eq('setup')
+    end
+  end
+
+  describe 'subgroup covered by a parent group setting' do
+    let_it_be(:parent) { build_stubbed(:group, :private) }
+    let_it_be(:group) { build_stubbed(:group, :private, parent: parent) }
+
+    let(:parent_setting) { instance_double(Observability::GroupO11ySetting, persisted?: true, group: parent, group_id: parent.id) }
+
+    before do
+      stub_feature_flags(observability_sass_features: parent)
+      stub_member_access_level(group, developer: user)
+      stub_observability_setting(parent_setting)
+    end
+
+    def item_ids
+      observability_menu.renderable_items.map(&:item_id)
+    end
+
+    def setup_item
+      observability_menu.renderable_items.find { |i| i.item_id == :setup }
+    end
+
+    context 'when the user can access the parent group' do
+      before do
+        stub_member_access_level(parent, developer: user)
+      end
+
+      it 'shows the full menu with the configuration title', :aggregate_failures do
+        expect(item_ids).to include(:logs_explorer, :traces_explorer, :setup)
+        expect(setup_item.title).to eq(s_('Observability|Observability configuration'))
+      end
+    end
+
+    context 'when the user is only a member of the subgroup' do
+      it 'shows only the setup item with the configuration title', :aggregate_failures do
+        expect(item_ids).to eq([:setup])
+        expect(setup_item.title).to eq(s_('Observability|Observability configuration'))
+      end
+    end
+
+    context 'when the feature flag is enabled only for the subgroup' do
+      before do
+        stub_feature_flags(observability_sass_features: group)
+      end
+
+      it 'checks the flag against the group that owns the setting' do
+        expect(observability_menu.configure_menu_items).to be false
+      end
+    end
+
+    context 'when the subgroup has its own setting' do
+      let(:subgroup_setting) { instance_double(Observability::GroupO11ySetting, persisted?: true, group: group, group_id: group.id) }
+
+      before do
+        stub_feature_flags(observability_sass_features: group)
+        stub_observability_setting(subgroup_setting)
+      end
+
+      it 'uses the subgroup setting and shows the full menu', :aggregate_failures do
+        expect(item_ids).to include(:logs_explorer, :setup)
+        expect(setup_item.title).to eq(s_('Observability|Observability configuration'))
+      end
+    end
+  end
+
   describe 'Feature Library metadata' do
     before do
       stub_feature_flags(observability_sass_features: group)
-      allow(group).to receive(:observability_group_o11y_setting).and_return(instance_double(
-        Observability::GroupO11ySetting, persisted?: true))
+      stub_observability_setting(own_setting)
     end
 
     it 'gives every item a description and a unique library_icon', :aggregate_failures do

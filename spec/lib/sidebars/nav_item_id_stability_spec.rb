@@ -137,11 +137,13 @@ KNOWN_STABLE_CE_IDS = %i[
 KNOWN_STABLE_EE_IDS = %i[
   agents_runs
   ai_agents
+  ai_catalog
   ai_catalog_agents
   ai_catalog_mcp_servers
   ai_catalog_skills
   ai_flow_triggers
   ai_flows
+  ai_integrations
   artifact_registry_repositories
   audit_events
   compliance

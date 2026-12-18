@@ -156,6 +156,49 @@ RSpec.shared_examples 'resolvable discussions API' do |parent_type, noteable_typ
       expect(json_response['resolved']).to be(true)
     end
 
+    it 'returns unresolved note when resolved parameter is false' do
+      note.resolve!(user)
+
+      put api("/#{parent_type}/#{parent.id}/#{noteable_type}/#{noteable[id_name]}/"\
+              "discussions/#{note.discussion_id}/notes/#{note.id}", user), params: { resolved: false }
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(json_response['resolved']).to be(false)
+    end
+
+    context 'when the note is a reply and the first note is unresolved' do
+      let(:reply) do
+        create(:discussion_note_on_merge_request, noteable: noteable, project: parent, author: user, in_reply_to: note)
+      end
+
+      let(:reply_path) do
+        "/#{parent_type}/#{parent.id}/#{noteable_type}/#{noteable[id_name]}/" \
+          "discussions/#{note.discussion_id}/notes/#{reply.id}"
+      end
+
+      it 'resolves the whole thread' do
+        put api(reply_path, user), params: { resolved: true }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['resolved']).to be(true)
+        expect(note.reload).to be_resolved
+      end
+
+      context 'when resolve_note_resolves_thread is disabled' do
+        before do
+          stub_feature_flags(resolve_note_resolves_thread: false)
+        end
+
+        it 'resolves only the reply' do
+          put api(reply_path, user), params: { resolved: true }
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(json_response['resolved']).to be(true)
+          expect(note.reload).not_to be_resolved
+        end
+      end
+    end
+
     it 'returns a 404 error when note id not found' do
       put api("/#{parent_type}/#{parent.id}/#{noteable_type}/#{noteable[id_name]}/"\
               "discussions/#{note.discussion_id}/notes/#{non_existing_record_id}", user), params: { body: 'Hello!' }

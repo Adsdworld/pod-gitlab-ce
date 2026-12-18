@@ -1,6 +1,7 @@
 import { GlAlert } from '@gitlab/ui';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
 import DbInformationCard from '~/admin/database_diagnostics/components/db_information_card.vue';
+import DbPendingMigrationsSection from '~/admin/database_diagnostics/components/db_pending_migrations_section.vue';
 import DbPlannerStatisticsSection from '~/admin/database_diagnostics/components/db_planner_statistics_section.vue';
 import DbTimeoutsSection from '~/admin/database_diagnostics/components/db_timeouts_section.vue';
 import { databaseInformationResults, databaseInformationWithDatabaseError } from '../mock_data';
@@ -11,6 +12,7 @@ describe('DbInformationCard component', () => {
   const findAlert = () => wrapper.findComponent(GlAlert);
   const findTimeoutsSection = () => wrapper.findComponent(DbTimeoutsSection);
   const findPlannerStatisticsSection = () => wrapper.findComponent(DbPlannerStatisticsSection);
+  const findPendingMigrationsSection = () => wrapper.findComponent(DbPendingMigrationsSection);
 
   const createComponent = ({ props = {} } = {}) => {
     wrapper = mountExtended(DbInformationCard, {
@@ -44,11 +46,20 @@ describe('DbInformationCard component', () => {
     );
   });
 
+  it('renders the pending migrations section with the payload pending migrations', () => {
+    createComponent();
+
+    expect(findPendingMigrationsSection().props('pendingMigrations')).toEqual(
+      databaseInformationResults.databases.main.pending_migrations,
+    );
+  });
+
   it('does not render the check sections when the payload has no check results', () => {
     createComponent({ props: { payload: {} } });
 
     expect(findTimeoutsSection().exists()).toBe(false);
     expect(findPlannerStatisticsSection().exists()).toBe(false);
+    expect(findPendingMigrationsSection().exists()).toBe(false);
   });
 
   describe('when the payload has an error', () => {
@@ -61,6 +72,7 @@ describe('DbInformationCard component', () => {
       expect(findAlert().text()).toBe('connection refused');
       expect(findTimeoutsSection().exists()).toBe(false);
       expect(findPlannerStatisticsSection().exists()).toBe(false);
+      expect(findPendingMigrationsSection().exists()).toBe(false);
     });
   });
 });

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Notifications::MobileDevicePushSubscriptions::UnregisterService, feature_category: :notifications do
+RSpec.describe Notifications::MobileDevicePushSubscriptions::UnregisterService, feature_category: :mobile do
   let_it_be(:user) { create(:user) }
   let_it_be(:other_user) { create(:user) }
 

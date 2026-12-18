@@ -192,7 +192,6 @@ export default {
           mutation: updateWorkItemMutation,
           variables: {
             input: { id: child.id, hierarchyWidget: { parentId: null } },
-            useWorkItemFeatures: true,
           },
           update: (cache) =>
             removeHierarchyChild({
@@ -227,7 +226,6 @@ export default {
           mutation: updateWorkItemMutation,
           variables: {
             input: { id: child.id, hierarchyWidget: { parentId: this.workItemId } },
-            useWorkItemFeatures: true,
           },
           update: (cache) =>
             addHierarchyChild({
@@ -256,7 +254,6 @@ export default {
           variables: {
             fullPath: this.fullPath,
             iid,
-            useWorkItemFeatures: true,
           },
           update(data) {
             return data.namespace?.workItem;
@@ -282,7 +279,6 @@ export default {
         query: getWorkItemTreeQuery,
         variables: {
           id,
-          useWorkItemFeatures: true,
         },
         update: (data) => findHierarchyWidgetChildren(data?.workItem),
         result({ data }) {
@@ -404,7 +400,6 @@ export default {
               id: targetItem.id,
               ...hierarchyWidgetParams,
             },
-            useWorkItemFeatures: true,
           },
           update: async (
             cache,
@@ -429,7 +424,6 @@ export default {
                 query: getWorkItemTreeQuery,
                 variables: {
                   id: fromParentId,
-                  useWorkItemFeatures: true,
                 },
               };
               const sourceData = cache.readQuery(queryArgs);
@@ -486,7 +480,6 @@ export default {
                 workItem: {
                   ...targetItem,
                   userPermissions: optimisticUserPermissions,
-                  widgets: [],
                   features: {
                     __typename: 'WorkItemFeatures',
                     hierarchy: targetHierarchy,
@@ -499,7 +492,6 @@ export default {
                   confidential: this.toParent.confidential || this.parent.confidential,
                   title: toParentTitle,
                   workItemType: this.toParent.workItemType || this.parent.workItemType,
-                  widgets: [],
                   features: {
                     __typename: 'WorkItemFeatures',
                     hierarchy: parentHierarchy,

@@ -23,7 +23,9 @@ namespace :import do
     get :status
     get :details
     get :callback
-    get :realtime_changes
+    # Drawn once: polled with etag caching, whose key is the request path, so
+    # the resource must have a single URL. See doc/development/polling.md.
+    get :realtime_changes unless @organization_scoped_routes
     get :failures
     post :cancel
     post :cancel_all
@@ -33,20 +35,26 @@ namespace :import do
   resource :gitea, only: [:create, :new], controller: :gitea do
     post :personal_access_token
     get :status
-    get :realtime_changes
+    # Drawn once: polled with etag caching, whose key is the request path, so
+    # the resource must have a single URL. See doc/development/polling.md.
+    get :realtime_changes unless @organization_scoped_routes
   end
 
   resource :bitbucket, only: [:create], controller: :bitbucket do
     get :status
     get :callback
-    get :realtime_changes
+    # Drawn once: polled with etag caching, whose key is the request path, so
+    # the resource must have a single URL. See doc/development/polling.md.
+    get :realtime_changes unless @organization_scoped_routes
   end
 
   resource :bitbucket_server, only: [:create, :new], controller: :bitbucket_server do
     post :configure
     get :status
     get :callback
-    get :realtime_changes
+    # Drawn once: polled with etag caching, whose key is the request path, so
+    # the resource must have a single URL. See doc/development/polling.md.
+    get :realtime_changes unless @organization_scoped_routes
   end
 
   resource :fogbugz, only: [:create, :new], controller: :fogbugz do

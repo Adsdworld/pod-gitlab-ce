@@ -88,8 +88,9 @@ RSpec.describe Import::SourceUser, feature_category: :importers do
     end
 
     context 'for validate_source_hostname' do
-      let(:namespace) { create(:namespace) }
-      let(:placeholder_user) { create(:import_source_user, namespace: namespace).placeholder_user }
+      let_it_be(:namespace) { create(:namespace) }
+      let_it_be(:placeholder_user) { create(:import_source_user, namespace: namespace).placeholder_user }
+
       let(:import_source_user) do
         build(:import_source_user, placeholder_user: placeholder_user, namespace: namespace,
           source_hostname: 'example.com')
@@ -213,8 +214,8 @@ RSpec.describe Import::SourceUser, feature_category: :importers do
     describe '.for_reassign_to_user' do
       it 'only returns source users for the given reassign to user' do
         reassign_to_user = create(:user)
-        source_user = create(:import_source_user, :completed, reassign_to_user: reassign_to_user)
-        create(:import_source_user, :completed)
+        source_user = create(:import_source_user, :completed, namespace: namespace, reassign_to_user: reassign_to_user)
+        create(:import_source_user, :completed, namespace: namespace)
 
         expect(described_class.for_reassign_to_user(reassign_to_user)).to match_array([source_user])
       end
@@ -233,7 +234,6 @@ RSpec.describe Import::SourceUser, feature_category: :importers do
 
     describe '.reassigned' do
       it 'returns source users with a reassigned status' do
-        namespace = create(:namespace)
         completed_assignment_user = create(:import_source_user, :completed, namespace: namespace)
         placeholder_user = create(:import_source_user, :keep_as_placeholder, namespace: namespace)
         revoked_user = create(:import_source_user, :revoked, namespace: namespace)
@@ -292,7 +292,7 @@ RSpec.describe Import::SourceUser, feature_category: :importers do
     end
 
     context 'when retrying a failed reassignment' do
-      subject(:source_user) { create(:import_source_user, :failed) }
+      let_it_be_with_reload(:source_user) { create(:import_source_user, :failed) }
 
       it 'transitions from failed to reassignment_in_progress' do
         expect { source_user.retry_reassignment }.to change {
@@ -329,8 +329,9 @@ RSpec.describe Import::SourceUser, feature_category: :importers do
       let_it_be(:reassign_to_user) { create(:user) }
       let_it_be(:reassigned_by_user) { create(:user, :admin) }
       let_it_be(:namespace) { create(:namespace) }
-
-      subject(:source_user) { create(:import_source_user, :pending_reassignment, namespace: namespace) }
+      let_it_be_with_reload(:source_user) do
+        create(:import_source_user, :pending_reassignment, namespace: namespace)
+      end
 
       before do
         source_user.reassign_to_user = reassign_to_user

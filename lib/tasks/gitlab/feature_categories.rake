@@ -22,7 +22,7 @@ namespace :gitlab do
       endpoints = Gitlab::RequestEndpoints.all_api_endpoints.each_with_object({}) do |route, hash|
         klass = route.app.options[:for]
         path = API::Base.path_for_app(route.app)
-        feature_category = klass.feature_category_for_action(path).to_s
+        feature_category = klass.feature_category_for_app(route.app).to_s
 
         hash[feature_category] ||= []
         hash[feature_category] << {

@@ -3,7 +3,8 @@ import { GlLink } from '@gitlab/ui';
 import HiddenBadge from '~/issuable/components/hidden_badge.vue';
 import LockedBadge from '~/issuable/components/locked_badge.vue';
 import ArchivedBadge from '~/issuable/components/archived_badge.vue';
-import { NAMESPACE_PROJECT } from '~/issues/constants';
+import { TYPENAME_GROUP } from '~/graphql_shared/constants';
+import { NAMESPACE_GROUP, NAMESPACE_PROJECT } from '~/issues/constants';
 import ConfidentialityBadge from '~/vue_shared/components/confidentiality_badge.vue';
 import ImportedBadge from '~/vue_shared/components/imported_badge.vue';
 import SafeHtml from '~/vue_shared/directives/safe_html';
@@ -56,9 +57,13 @@ export default {
     workItemState() {
       return this.workItem.state;
     },
+    workspaceType() {
+      return this.workItem.namespace?.id?.includes(TYPENAME_GROUP)
+        ? NAMESPACE_GROUP
+        : NAMESPACE_PROJECT;
+    },
   },
-  NAMESPACE_PROJECT,
-  TITLE_CLASS: 'gl-mr-auto gl-block gl-truncate gl-pr-3 gl-font-bold gl-text-strong',
+  TITLE_CLASS: 'gl-mr-auto gl-block gl-truncate gl-pr-3 gl-font-bold gl-text-heading',
   titleInLinkSafeHtmlConfig,
 };
 </script>
@@ -76,7 +81,7 @@ export default {
     <confidentiality-badge
       v-if="workItem.confidential"
       :issuable-type="workItemType"
-      :workspace-type="$options.NAMESPACE_PROJECT"
+      :workspace-type="workspaceType"
       hide-text-in-small-screens
     />
     <locked-badge v-if="isDiscussionLocked" :issuable-type="workItemType" />

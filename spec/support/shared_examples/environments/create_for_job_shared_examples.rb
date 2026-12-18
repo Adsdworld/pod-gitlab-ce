@@ -51,8 +51,9 @@ RSpec.shared_examples 'create environment for job' do
         end
 
         it 'returns the existing environment object' do
-          expect { subject }.not_to change { Environment.count }
-          expect { subject }.not_to change { environment.auto_stop_at }
+          expect { subject }
+            .to not_change { Environment.count }
+            .and not_change { environment.auto_stop_at }
 
           expect(subject).to be_persisted
           expect(subject).to eq(environment)

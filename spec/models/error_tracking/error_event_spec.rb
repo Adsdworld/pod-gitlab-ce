@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ErrorTracking::ErrorEvent do
+RSpec.describe ErrorTracking::ErrorEvent, feature_category: :observability do
   include AfterNextHelpers
 
   let_it_be(:event) { create(:error_tracking_error_event) }

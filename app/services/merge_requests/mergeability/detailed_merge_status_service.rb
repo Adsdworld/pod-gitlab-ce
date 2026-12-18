@@ -15,6 +15,9 @@ module MergeRequests
 
       def execute
         return :preparing if preparing?
+        # Automatic checks skip these, so their merge status can stay unchecked. A check would
+        # end on :not_open anyway, because the open check fails first.
+        return :not_open if merge_request.skip_mergeability_check?
         return :checking if checking?
         return :unchecked if unchecked?
         return ci_status unless unsuccessful_check

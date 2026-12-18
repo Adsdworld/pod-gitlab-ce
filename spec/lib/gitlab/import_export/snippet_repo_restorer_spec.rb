@@ -121,7 +121,7 @@ RSpec.describe Gitlab::ImportExport::SnippetRepoRestorer, :clean_gitlab_redis_sh
       it 'returns false and deletes the repository from disk and the database' do
         gitlab_shell = Gitlab::Shell.new
         shard_name = snippet.repository.shard
-        path = snippet.disk_path + '.git'
+        path = "#{snippet.disk_path}.git"
         error_response = ServiceResponse.error(message: 'Foo', http_status: 400)
 
         allow_next_instance_of(Snippets::RepositoryValidationService) do |instance|

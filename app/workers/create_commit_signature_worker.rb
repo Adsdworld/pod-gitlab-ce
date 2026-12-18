@@ -7,7 +7,7 @@ class CreateCommitSignatureWorker
 
   sidekiq_options retry: 3
 
-  feature_category :source_code_management
+  feature_category :repository_services
   weight 2
   idempotent!
   loggable_arguments 0

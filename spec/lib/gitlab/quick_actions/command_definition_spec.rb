@@ -269,6 +269,51 @@ RSpec.describe Gitlab::QuickActions::CommandDefinition do
         end
       end
 
+      context 'when the command is only for work items' do
+        let(:options) { ActiveSupport::InheritableOptions.new(quick_action_target: target) }
+
+        before do
+          subject.types = [WorkItem]
+        end
+
+        context 'when the target is an issue' do
+          let(:target) { build(:issue) }
+
+          it 'returns the issue-specific message' do
+            expect(subject.execute_message(options, nil)).to eq('The command command is not available for this issue.')
+          end
+        end
+
+        context 'when the target is a work item' do
+          let(:target) { build(:work_item) }
+
+          it 'returns the generic error message' do
+            expect(subject.execute_message(options, nil)).to eq('Could not apply command command.')
+          end
+        end
+
+        context 'when the target is a merge request' do
+          let(:target) { build(:merge_request) }
+
+          it 'returns the generic error message' do
+            expect(subject.execute_message(options, nil)).to eq('Could not apply command command.')
+          end
+        end
+      end
+
+      context 'when the command is for issues and work items' do
+        let(:options) { ActiveSupport::InheritableOptions.new(quick_action_target: build(:issue)) }
+
+        before do
+          subject.types = [Issue, WorkItem]
+          subject.execution_message = 'Done'
+        end
+
+        it 'returns the execution message' do
+          expect(subject.execute_message(options, nil)).to eq('Done')
+        end
+      end
+
       context "when the command is available" do
         context 'when the execution_message is a static string' do
           before do

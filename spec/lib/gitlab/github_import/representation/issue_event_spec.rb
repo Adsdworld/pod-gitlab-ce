@@ -171,7 +171,7 @@ RSpec.describe Gitlab::GithubImport::Representation::IssueEvent, feature_categor
       event_resource = Struct.new(
         :id, :node_id, :url, :actor, :user, :event, :commit_id, :commit_url, :label, :rename, :milestone, :state, :body,
         :source, :assignee, :requested_reviewer, :review_requester, :issue, :created_at, :updated_at, :submitted_at,
-        :performed_via_github_app,
+        :performed_via_github_app, :dismissed_review,
         keyword_init: true
       )
       user_resource = Struct.new(:id, :login, keyword_init: true)
@@ -222,6 +222,27 @@ RSpec.describe Gitlab::GithubImport::Representation::IssueEvent, feature_categor
         expect(issue_event.actor.id).to eq(4)
         expect(issue_event.actor.login).to eq('alice')
       end
+    end
+
+    context 'when the event dismisses a review' do
+      before do
+        response.dismissed_review = {
+          state: 'approved', review_id: 42, dismissal_message: 'Outdated', dismissal_commit_id: 'abc123', extra: 'x'
+        }
+      end
+
+      it 'includes the dismissed review details, and keeps them after serialization' do
+        issue_event = described_class.from_api_response(response)
+        expected = { state: 'approved', review_id: 42, dismissal_message: 'Outdated', dismissal_commit_id: 'abc123' }
+
+        expect(issue_event.dismissed_review).to eq(expected)
+        expect(described_class.from_json_hash(issue_event.to_hash.deep_stringify_keys).dismissed_review)
+          .to eq(expected)
+      end
+    end
+
+    it 'has no dismissed review for other events' do
+      expect(described_class.from_api_response(response).dismissed_review).to be_nil
     end
   end
 

@@ -2,7 +2,7 @@
 
 FactoryBot.define do
   factory :deployment_cluster, class: 'DeploymentCluster' do
-    cluster
+    cluster { association(:cluster, projects: [deployment.environment.project]) }
     deployment
     kubernetes_namespace { 'the-namespace' }
   end

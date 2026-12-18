@@ -26,7 +26,9 @@ class Oauth::ApplicationsController < Doorkeeper::ApplicationsController
     set_index_vars
   end
 
-  def show; end
+  def show
+    @application.preload_granular_scopes if Feature.enabled?(:granular_oauth_tokens, current_user)
+  end
 
   def create
     @application = Applications::CreateService.new(current_user, request, application_params).execute

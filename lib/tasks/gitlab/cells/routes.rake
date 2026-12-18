@@ -86,6 +86,9 @@ namespace :gitlab do
 
             git fetch origin master && git rebase origin/master
 
+          In a merge train, the diff can also come from merge requests ahead of yours
+          that are not on master yet. Wait for them to merge, then rebase and regenerate.
+
           Diff:
           #{diff}
 

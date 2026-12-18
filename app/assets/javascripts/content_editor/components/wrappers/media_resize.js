@@ -60,7 +60,7 @@ export default function mediaResize(
       document.addEventListener('mouseup', this.onDragEnd);
       this.$el.addEventListener('dragstart', this.onNativeDragStart);
     },
-    destroyed() {
+    unmounted() {
       document.removeEventListener('mousemove', this.onDrag);
       document.removeEventListener('mouseup', this.onDragEnd);
       this.$el.removeEventListener('dragstart', this.onNativeDragStart);

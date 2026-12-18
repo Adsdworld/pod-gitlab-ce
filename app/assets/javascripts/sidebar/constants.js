@@ -178,3 +178,18 @@ export const MR_WORK_ITEM_RELATIONSHIP_OPTIONS = [
   { value: MR_WORK_ITEM_RELATIONSHIP_TYPES.closing, text: s__('WorkItem|Closes') },
   { value: MR_WORK_ITEM_RELATIONSHIP_TYPES.related, text: s__('WorkItem|Relates to') },
 ];
+
+export const DUO_CODE_REVIEW_LEVELS = {
+  LITE: {
+    text: s__('DuoCodeReview|Lite'),
+    description: s__('DuoCodeReview|Fast review for routine changes'),
+    reRequestReview: s__('DuoCodeReview|Re-request Lite review'),
+  },
+  STANDARD: {
+    text: s__('DuoCodeReview|Standard'),
+    description: s__(
+      'DuoCodeReview|Thorough review for complex changes, including more of the codebase',
+    ),
+    reRequestReview: s__('DuoCodeReview|Re-request Standard review'),
+  },
+};

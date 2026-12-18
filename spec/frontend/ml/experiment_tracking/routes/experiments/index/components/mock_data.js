@@ -8,7 +8,7 @@ export const firstExperiment = {
   creator: {
     id: 'gid://gitlab/User/9998',
     name: 'Jane Doe',
-    webUrl: 'jane/web/url',
+    webPath: '/jane',
     avatarUrl: 'jane/avatar/url',
   },
 };
@@ -23,7 +23,7 @@ export const secondExperiment = {
   creator: {
     id: 'gid://gitlab/User/9999',
     name: 'John Doe',
-    webUrl: 'john/web/url',
+    webPath: '/john',
     avatarUrl: 'john/avatar/url',
   },
 };

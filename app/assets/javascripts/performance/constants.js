@@ -89,12 +89,22 @@ export const REPO_TREE_LOAD_START = 'repository-tree-load-start';
 export const REPO_TREE_FIRST_ROW_RENDERED = 'repository-tree-first-row-rendered';
 export const REPO_BLOB_LOAD_START = 'repository-blob-load-start';
 export const REPO_BLOB_FIRST_HIGHLIGHTED_CONTENT = 'repository-blob-first-highlighted-content';
+export const REPO_TREE_ALL_ROWS_RENDERED = 'repository-tree-all-rows-rendered';
+export const REPO_BLOB_FULL_HIGHLIGHTED_CONTENT = 'repository-blob-full-highlighted-content';
+export const REPO_LAST_COMMIT_RENDERED = 'repository-last-commit-rendered';
+export const REPO_CODE_OWNERS_RENDERED = 'repository-code-owners-rendered';
 
 // Measures
 export const REPO_BLOB_LOAD_VIEWER = 'Repository File Viewer: loading the viewer';
 export const REPO_BLOB_SWITCH_VIEWER = 'Repository File Viewer: switching the viewer';
 export const REPO_TREE_FIRST_ROW = 'Repository File List: First row';
 export const REPO_BLOB_FIRST_CONTENT = 'Repository File Viewer: First highlighted content';
+export const REPO_TREE_ALL_ROWS = 'Repository File List: All rows';
+export const REPO_BLOB_FULL_CONTENT = 'Repository File Viewer: Full highlighted content';
+export const REPO_TREE_LAST_COMMIT = 'Repository File List: Last commit';
+export const REPO_BLOB_LAST_COMMIT = 'Repository File Viewer: Last commit';
+export const REPO_TREE_CODE_OWNERS = 'Repository File List: Code owners';
+export const REPO_BLOB_CODE_OWNERS = 'Repository File Viewer: Code owners';
 
 //
 // DESIGN MANAGEMENT NAMESPACE

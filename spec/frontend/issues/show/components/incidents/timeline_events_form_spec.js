@@ -8,7 +8,6 @@ import MarkdownField from '~/vue_shared/components/markdown/field.vue';
 import {
   timelineFormI18n,
   TIMELINE_EVENT_TAGS,
-  timelineEventTagsI18n,
 } from '~/issues/show/components/incidents/constants';
 import { createAlert } from '~/alert';
 import { useFakeDate } from 'helpers/fake_date';
@@ -21,7 +20,8 @@ const fakeDate = '2020-07-08T00:00:00.000Z';
 
 const mockInputDate = new Date('2021-08-12');
 
-const mockTags = TIMELINE_EVENT_TAGS;
+const startTimeTag = { text: '시작 시간', value: 'Start time' };
+const mockTags = [startTimeTag, ...TIMELINE_EVENT_TAGS.slice(1)];
 
 describe('Timeline events form', () => {
   // July 8 2020
@@ -126,10 +126,10 @@ describe('Timeline events form', () => {
         expect(findTagsListbox().props('toggleText')).toBe(timelineFormI18n.selectTags);
       });
 
-      it('should show the tag, when one is selected', async () => {
+      it('shows the translated label when one tag is selected', async () => {
         await selectOneTag();
 
-        expect(findTagsListbox().props('toggleText')).toBe(timelineEventTagsI18n.startTime);
+        expect(findTagsListbox().props('toggleText')).toBe(startTimeTag.text);
       });
 
       it('should show the number of selected tags, when more than one is selected', async () => {
@@ -149,12 +149,12 @@ describe('Timeline events form', () => {
         expect(findTagsListbox().props('selected')).toEqual([]);
       });
 
-      it('should populate incident note with tags if a note was empty', async () => {
+      it('populates an empty note with the tag labels', async () => {
         await selectTags(mockTags);
 
         expect(findTextareaValue()).toBe(
           `${timelineFormI18n.areaDefaultMessage} ${mockTags
-            .map((x) => x.value.toLowerCase())
+            .map(({ text }) => text.toLowerCase())
             .join(', ')}`,
         );
       });
@@ -214,6 +214,22 @@ describe('Timeline events form', () => {
       });
     });
 
+    it('saves the canonical tag name and the localized generated note', async () => {
+      await selectOneTag();
+      await submitForm();
+
+      expect(wrapper.emitted('save-event')).toEqual([
+        [
+          {
+            note: 'Incident 시작 시간',
+            occurredAt: fakeDate,
+            timelineEventTags: ['Start time'],
+          },
+          false,
+        ],
+      ]);
+    });
+
     it('should save event on "submit and add another"', async () => {
       await submitFormAndAddAnother();
       expect(wrapper.emitted()).toEqual({
@@ -252,6 +268,25 @@ describe('Timeline events form', () => {
 
       expect(findSubmitButton().props('disabled')).toBe(false);
       expect(findSubmitAndAddButton().props('disabled')).toBe(false);
+    });
+  });
+
+  describe('editing existing tags', () => {
+    const previousNote = 'Existing incident note';
+
+    it.each([
+      ['START TIME', startTimeTag.value, startTimeTag.text],
+      ['Custom tag', 'Custom tag', 'Custom tag'],
+    ])('selects and preserves the tag for %s', async (name, value, label) => {
+      mountComponent({}, { isEditing: true, previousNote, previousTags: [{ name }] });
+
+      expect(findTagsListbox().props('selected')).toEqual([value]);
+      expect(findTagsListbox().props('toggleText')).toBe(label);
+      await submitForm();
+
+      expect(wrapper.emitted('save-event')).toEqual([
+        [{ note: previousNote, occurredAt: fakeDate, timelineEventTags: [value] }, false],
+      ]);
     });
   });
 

@@ -42,7 +42,7 @@ RSpec.describe Gitlab::Encryption::DbKeyBaseRotation::TableReencryptor, feature_
       end
 
       it 're-encrypts the old rows and skips the current ones', :aggregate_failures do
-        expect(run(described_class.new(table))).to eq(reencrypted: 1, skipped: 1, conflict: 0, error: 0)
+        expect(run(described_class.new(table))).to eq(reencrypted: 1, skipped: 1, conflict: 0, error: 0, rejected: 0)
         expect(readable_with_new_key_only?(old_hook)).to be(true)
         expect(WebHook.find(old_hook.id).url).to eq('https://example.com/hook')
       end
@@ -62,13 +62,14 @@ RSpec.describe Gitlab::Encryption::DbKeyBaseRotation::TableReencryptor, feature_
 
         expect(WebHook).not_to receive(:transaction)
 
-        expect(run(described_class.new(table))).to eq(reencrypted: 1, skipped: 1, conflict: 0, error: 0)
+        expect(run(described_class.new(table))).to eq(reencrypted: 1, skipped: 1, conflict: 0, error: 0, rejected: 0)
       end
 
       it 'only counts the rows in a dry run', :aggregate_failures do
         encrypted_url = WebHook.where(id: old_hook.id).pick(:encrypted_url)
 
-        expect(run(described_class.new(table, dry_run: true))).to eq(reencrypted: 1, skipped: 1, conflict: 0, error: 0)
+        expect(run(described_class.new(table, dry_run: true)))
+          .to eq(reencrypted: 1, skipped: 1, conflict: 0, error: 0, rejected: 0)
         expect(WebHook.where(id: old_hook.id).pick(:encrypted_url)).to eq(encrypted_url)
       end
     end
@@ -82,7 +83,7 @@ RSpec.describe Gitlab::Encryption::DbKeyBaseRotation::TableReencryptor, feature_
 
       it 'only re-encrypts the rows of the relation', :aggregate_failures do
         expect(run(described_class.new(table), WebHook.where(id: hooks.first.id)))
-          .to eq(reencrypted: 1, skipped: 0, conflict: 0, error: 0)
+          .to eq(reencrypted: 1, skipped: 0, conflict: 0, error: 0, rejected: 0)
         expect(WebHook.find(hooks.second.id).attr_encrypted_encrypted_with(:url)).to eq(:previous)
       end
 
@@ -90,7 +91,7 @@ RSpec.describe Gitlab::Encryption::DbKeyBaseRotation::TableReencryptor, feature_
         sub_batch_model = Class.new(ApplicationRecord) { self.table_name = 'web_hooks' }
 
         expect(run(described_class.new(table), sub_batch_model.all))
-          .to eq(reencrypted: 2, skipped: 0, conflict: 0, error: 0)
+          .to eq(reencrypted: 2, skipped: 0, conflict: 0, error: 0, rejected: 0)
       end
     end
 
@@ -106,7 +107,7 @@ RSpec.describe Gitlab::Encryption::DbKeyBaseRotation::TableReencryptor, feature_
           method.call(*args).tap { WebHook.find(hook.id).update!(url: 'https://example.com/edited') }
         end
 
-        expect(run(described_class.new(table))).to eq(reencrypted: 0, skipped: 0, conflict: 1, error: 0)
+        expect(run(described_class.new(table))).to eq(reencrypted: 0, skipped: 0, conflict: 1, error: 0, rejected: 0)
         expect(WebHook.find(hook.id).url).to eq('https://example.com/edited')
       end
     end
@@ -127,7 +128,7 @@ RSpec.describe Gitlab::Encryption::DbKeyBaseRotation::TableReencryptor, feature_
             table_name: 'web_hooks', record_id: hook.id, columns: token_column.columns
           )
 
-        expect(run(described_class.new(table))).to eq(reencrypted: 0, skipped: 0, conflict: 0, error: 1)
+        expect(run(described_class.new(table))).to eq(reencrypted: 0, skipped: 0, conflict: 0, error: 1, rejected: 0)
         expect(WebHook.find(hook.id).attr_encrypted_encrypted_with(:url)).to eq(:current)
       end
 
@@ -168,7 +169,7 @@ RSpec.describe Gitlab::Encryption::DbKeyBaseRotation::TableReencryptor, feature_
             table_name: 'web_hooks', record_id: hook.id, columns: url_variables_column.columns
           )
 
-        expect(run(described_class.new(table))).to eq(reencrypted: 0, skipped: 0, conflict: 0, error: 1)
+        expect(run(described_class.new(table))).to eq(reencrypted: 0, skipped: 0, conflict: 0, error: 1, rejected: 0)
       end
     end
 
@@ -198,7 +199,7 @@ RSpec.describe Gitlab::Encryption::DbKeyBaseRotation::TableReencryptor, feature_
             table_name: 'ci_triggers', record_id: duplicate.id, columns: %w[token_encrypted]
           )
 
-        expect(run(described_class.new(table))).to eq(reencrypted: 1, skipped: 1, conflict: 0, error: 1)
+        expect(run(described_class.new(table))).to eq(reencrypted: 1, skipped: 1, conflict: 0, error: 1, rejected: 1)
         expect(Ci::Trigger.where(id: other.id).pick(:token_encrypted))
           .to eq(Authn::TokenField::EncryptionHelper.encrypt_token(other.token))
       end
@@ -230,7 +231,7 @@ RSpec.describe Gitlab::Encryption::DbKeyBaseRotation::TableReencryptor, feature_
       end
 
       with_them do
-        it 'reports it without the values and counts an error', :aggregate_failures do
+        it 'reports it without the values and counts a rejected error', :aggregate_failures do
           raise_on_write(error_class.new(database_message), cause: cause_class&.new(database_message))
 
           expect(Gitlab::ErrorTracking).to receive(:track_exception)
@@ -241,7 +242,7 @@ RSpec.describe Gitlab::Encryption::DbKeyBaseRotation::TableReencryptor, feature_
               columns: match_array(url_column.columns + token_column.columns)
             )
 
-          expect(run(described_class.new(table))).to eq(reencrypted: 0, skipped: 0, conflict: 0, error: 1)
+          expect(run(described_class.new(table))).to eq(reencrypted: 0, skipped: 0, conflict: 0, error: 1, rejected: 1)
           expect(WebHook.find(hook.id).attr_encrypted_encrypted_with(:url)).to eq(:previous)
         end
       end
@@ -275,24 +276,219 @@ RSpec.describe Gitlab::Encryption::DbKeyBaseRotation::TableReencryptor, feature_
       end
     end
 
-    context 'with job tokens' do
-      let_it_be(:pipeline) { create(:ci_pipeline, project: project) }
+    context 'with Active Record Encryption columns' do
+      # Read before any example stubs the keys
+      let!(:old_ar_key) { ActiveRecord::Encryption.key_provider.encryption_key }
+      let(:new_ar_key) { new_active_record_encryption_key }
 
-      let(:table) do
-        Gitlab::Encryption::DbKeyBaseRotation::Table.new('p_ci_builds', CommitStatus,
-          [Gitlab::Encryption::DbKeyBaseRotation::TokenColumn.new(:token)])
+      let(:access_token_column) do
+        Gitlab::Encryption::DbKeyBaseRotation::ActiveRecordEncryptedColumn.new(Import::UserCredential, :access_token)
       end
 
-      it 'only re-encrypts the tokens of unfinished builds', :aggregate_failures do
-        running = create_with_key(old_key) { create(:ci_build, :running, pipeline: pipeline) }
-        finished = create_with_key(old_key) { create(:ci_build, :success, pipeline: pipeline) }
-        stub_db_key_base_keys(old_key, new_key)
-        finished_token = Ci::Build.where(id: finished.id).pick(:token_encrypted)
+      let(:refresh_token_column) do
+        Gitlab::Encryption::DbKeyBaseRotation::ActiveRecordEncryptedColumn.new(Import::UserCredential, :refresh_token)
+      end
 
-        expect(run(described_class.new(table))).to eq(reencrypted: 1, skipped: 0, conflict: 0, error: 0)
-        expect(Ci::Build.where(id: running.id).pick(:token_encrypted))
-          .to eq(Authn::TokenField::EncryptionHelper.encrypt_token(running.token))
-        expect(Ci::Build.where(id: finished.id).pick(:token_encrypted)).to eq(finished_token)
+      let(:table) do
+        Gitlab::Encryption::DbKeyBaseRotation::Table.new('import_user_credentials', Import::UserCredential,
+          [access_token_column, refresh_token_column])
+      end
+
+      def create_credential(key, refresh_token: 'ghr_refresh')
+        create_with_active_record_encryption_key(key) do
+          create(:import_user_credential, access_token: 'gho_access', refresh_token: refresh_token)
+        end
+      end
+
+      def key_ids(credential)
+        Import::UserCredential.where(id: credential.id)
+          .pick(Arel.sql("access_token->'h'->>'i'"), Arel.sql("refresh_token->'h'->>'i'"))
+      end
+
+      def tokens_with_new_key_only(credential)
+        stub_active_record_encryption_keys(new_ar_key)
+
+        Import::UserCredential.find(credential.id).then { |reloaded| [reloaded.access_token, reloaded.refresh_token] }
+      end
+
+      context 'with rows on the old key and on the current key' do
+        let!(:old_credential) { create_credential(old_ar_key) }
+        let!(:new_credential) { create_credential(new_ar_key) }
+
+        before do
+          stub_active_record_encryption_keys(old_ar_key, new_ar_key)
+        end
+
+        it 're-encrypts the old rows and skips the current ones', :aggregate_failures do
+          expect(run(described_class.new(table))).to eq(reencrypted: 1, skipped: 1, conflict: 0, error: 0, rejected: 0)
+          expect(key_ids(old_credential)).to eq([Base64.strict_encode64(new_ar_key.id)] * 2)
+          expect(tokens_with_new_key_only(old_credential)).to eq(%w[gho_access ghr_refresh])
+        end
+
+        it 'skips the rows once re-encrypted' do
+          run(described_class.new(table))
+
+          expect(run(described_class.new(table))).to eq(reencrypted: 0, skipped: 2, conflict: 0, error: 0, rejected: 0)
+        end
+      end
+
+      context 'when the row changes after it is read' do
+        let!(:credential) { create_credential(old_ar_key) }
+
+        before do
+          stub_active_record_encryption_keys(old_ar_key, new_ar_key)
+        end
+
+        it 'leaves the concurrent edit and counts a conflict', :aggregate_failures do
+          allow(access_token_column).to receive(:reencrypt).and_wrap_original do |method, *args|
+            method.call(*args).tap { Import::UserCredential.find(credential.id).update!(access_token: 'gho_edited') }
+          end
+
+          expect(run(described_class.new(table))).to eq(reencrypted: 0, skipped: 0, conflict: 1, error: 0, rejected: 0)
+          expect(Import::UserCredential.find(credential.id).access_token).to eq('gho_edited')
+        end
+      end
+
+      context 'when no key decrypts a column' do
+        let!(:credentials) { Array.new(2) { create_credential(new_active_record_encryption_key, refresh_token: nil) } }
+
+        before do
+          stub_active_record_encryption_keys(old_ar_key, new_ar_key)
+        end
+
+        it 'reports it once without the value and counts an error for each row' do
+          expect(Gitlab::ErrorTracking).to receive(:track_exception).once
+            .with(
+              an_instance_of(described_class::ColumnError).and(having_attributes(
+                message: "import_user_credentials couldn't re-encrypt access_token " \
+                  "(ActiveRecord::Encryption::Errors::Decryption)"
+              )),
+              table_name: 'import_user_credentials', record_id: credentials.first.id, columns: %w[access_token]
+            )
+
+          expect(run(described_class.new(table))).to eq(reencrypted: 0, skipped: 0, conflict: 0, error: 2, rejected: 0)
+        end
+      end
+    end
+
+    context 'when a column to re-encrypt is stored as NULL' do
+      let(:table) do
+        Gitlab::Encryption::DbKeyBaseRotation::Table.new('application_settings', ApplicationSetting, [
+          Gitlab::Encryption::DbKeyBaseRotation::AttrEncryptedColumn.new(ApplicationSetting, :asset_proxy_secret_key)
+        ])
+      end
+
+      let!(:setting) do
+        create(:application_setting).tap do |setting|
+          options = ApplicationSetting.attr_encrypted_encrypted_attributes[:asset_proxy_secret_key]
+          old_secret = create_with_key(old_key) { Gitlab::Encryption::KeyProvider[options[:key]].encryption_key.secret }
+          encrypted = ApplicationSetting.attr_encrypted_encrypt(
+            :asset_proxy_secret_key, 'secret', options.merge(key: old_secret))
+
+          # Without an IV, as attr_encrypted reads it
+          ApplicationSetting.where(id: setting.id)
+            .update_all(encrypted_asset_proxy_secret_key: encrypted, encrypted_asset_proxy_secret_key_iv: nil)
+        end
+      end
+
+      before do
+        stub_db_key_base_keys(old_key, new_key)
+      end
+
+      it 'matches it with IS NULL in the compare-and-swap', :aggregate_failures do
+        expect(run(described_class.new(table))).to eq(reencrypted: 1, skipped: 0, conflict: 0, error: 0, rejected: 0)
+        expect(ApplicationSetting.where(id: setting.id).pick(:encrypted_asset_proxy_secret_key_iv)).to be_present
+
+        stub_db_key_base_keys(new_key)
+
+        expect(ApplicationSetting.find(setting.id).asset_proxy_secret_key).to eq('secret')
+      end
+    end
+
+    context 'with an Active Record Encryption column that is also normalized' do
+      let!(:old_ar_key) { ActiveRecord::Encryption.key_provider.encryption_key }
+      let(:new_ar_key) { new_active_record_encryption_key }
+      let(:model) { Notifications::MobileDevicePushSubscription }
+      let(:device_token_column) do
+        Gitlab::Encryption::DbKeyBaseRotation::ActiveRecordEncryptedColumn.new(model, :device_token)
+      end
+
+      let(:table) { Gitlab::Encryption::DbKeyBaseRotation::Table.new(model.table_name, model, [device_token_column]) }
+      let(:device_token) { 'abcdef0123456789' }
+
+      let!(:subscription) do
+        create_with_active_record_encryption_key(old_ar_key) do
+          create(:mobile_device_push_subscription, device_token: device_token)
+        end
+      end
+
+      before do
+        stub_active_record_encryption_keys(old_ar_key, new_ar_key)
+      end
+
+      it 're-encrypts the stored value without normalizing it', :aggregate_failures do
+        expect(run(described_class.new(table))).to eq(reencrypted: 1, skipped: 0, conflict: 0, error: 0, rejected: 0)
+        expect(model.where(id: subscription.id).pick(Arel.sql("device_token->'h'->>'i'")))
+          .to eq(Base64.strict_encode64(new_ar_key.id))
+
+        stub_active_record_encryption_keys(new_ar_key)
+
+        expect(model.find(subscription.id).device_token).to eq(device_token)
+      end
+
+      it 'leaves a concurrent edit and counts a conflict', :aggregate_failures do
+        allow(device_token_column).to receive(:reencrypt).and_wrap_original do |method, *args|
+          method.call(*args).tap { model.find(subscription.id).update!(device_token: '0123456789abcdef') }
+        end
+
+        expect(run(described_class.new(table))).to eq(reencrypted: 0, skipped: 0, conflict: 1, error: 0, rejected: 0)
+        expect(model.find(subscription.id).device_token).to eq('0123456789abcdef')
+      end
+    end
+
+    context 'with attr_encrypted and Active Record Encryption columns in the same table' do
+      let!(:old_ar_key) { ActiveRecord::Encryption.key_provider.encryption_key }
+      let(:new_ar_key) { new_active_record_encryption_key }
+
+      let(:table) do
+        Gitlab::Encryption::DbKeyBaseRotation::Table.new('application_settings', ApplicationSetting, [
+          Gitlab::Encryption::DbKeyBaseRotation::AttrEncryptedColumn.new(ApplicationSetting, :slack_app_secret),
+          Gitlab::Encryption::DbKeyBaseRotation::ActiveRecordEncryptedColumn.new(ApplicationSetting,
+            :o11y_provisioner_api_key)
+        ])
+      end
+
+      let!(:setting) do
+        create_with_key(old_key) do
+          create_with_active_record_encryption_key(old_ar_key) do
+            create(:application_setting, slack_app_secret: 'slack-secret', o11y_provisioner_api_key: 'o11y-key')
+          end
+        end
+      end
+
+      before do
+        stub_db_key_base_keys(old_key, new_key)
+        stub_active_record_encryption_keys(old_ar_key, new_ar_key)
+      end
+
+      it 're-encrypts both kinds of column in one write', :aggregate_failures do
+        counts = nil
+        recorder = ActiveRecord::QueryRecorder.new { counts = run(described_class.new(table)) }
+
+        expect(counts).to eq(reencrypted: 1, skipped: 0, conflict: 0, error: 0, rejected: 0)
+        updates = recorder.log.select { |query| query.start_with?('UPDATE') }
+        expect(updates).to contain_exactly(
+          a_string_including('"encrypted_slack_app_secret" =', '"o11y_provisioner_api_key" ='))
+        expect(ApplicationSetting.where(id: setting.id).pick(Arel.sql("o11y_provisioner_api_key->'h'->>'i'")))
+          .to eq(Base64.strict_encode64(new_ar_key.id))
+
+        stub_db_key_base_keys(new_key)
+        stub_active_record_encryption_keys(new_ar_key)
+        reloaded = ApplicationSetting.find(setting.id)
+
+        expect(reloaded.attr_encrypted_encrypted_with(:slack_app_secret)).to eq(:current)
+        expect(reloaded.slack_app_secret).to eq('slack-secret')
+        expect(reloaded.o11y_provisioner_api_key).to eq('o11y-key')
       end
     end
   end

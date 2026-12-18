@@ -260,6 +260,134 @@ RSpec.shared_examples 'broadcasting issuable labels updates' do
   end
 end
 
+# Requires `issuable`, `assignable_label`, and `update_issuable_with(params)`. The params can include
+# `lock_version`, `title`, `description`, `add_label_ids`, and `state_event`.
+RSpec.shared_examples_for 'issuable update service checking lock_version' do
+  let!(:read_lock_version) { issuable.lock_version }
+
+  def edit_concurrently
+    issuable.class.find(issuable.id).update!(description: 'concurrent edit')
+  end
+
+  def lock_version_in_db
+    issuable.class.where(id: issuable.id).pick(:lock_version)
+  end
+
+  def description_in_db
+    issuable.class.where(id: issuable.id).pick(:description)
+  end
+
+  context 'when lock_version is not provided' do
+    it 'updates the issuable after a concurrent edit' do
+      edit_concurrently
+      issuable.reload
+
+      update_issuable_with(description: 'new description')
+
+      expect(description_in_db).to eq('new description')
+    end
+
+    it 'raises when the issuable changed after it was loaded' do
+      edit_concurrently
+
+      expect { update_issuable_with(description: 'new description') }.to raise_error(ActiveRecord::StaleObjectError)
+      expect(description_in_db).to eq('concurrent edit')
+    end
+  end
+
+  context 'when lock_version matches' do
+    it 'updates the description and increments lock_version' do
+      update_issuable_with(description: 'new description', lock_version: read_lock_version)
+
+      expect(description_in_db).to eq('new description')
+      expect(lock_version_in_db).to eq(read_lock_version + 1)
+    end
+
+    it 'updates the description and labels' do
+      update_issuable_with(
+        description: 'new description', add_label_ids: [assignable_label.id], lock_version: read_lock_version
+      )
+
+      expect(description_in_db).to eq('new description')
+      expect(issuable.reload.label_ids).to include(assignable_label.id)
+    end
+
+    it 'raises when the issuable changed after it was loaded' do
+      edit_concurrently
+
+      expect { update_issuable_with(description: 'new description', lock_version: read_lock_version) }
+        .to raise_error(ActiveRecord::StaleObjectError)
+      expect(description_in_db).to eq('concurrent edit')
+    end
+  end
+
+  context 'when lock_version is stale' do
+    before do
+      edit_concurrently
+      issuable.reload
+    end
+
+    it 'raises when changing the description' do
+      expect { update_issuable_with(description: 'new description', lock_version: read_lock_version) }
+        .to raise_error(ActiveRecord::StaleObjectError)
+      expect(description_in_db).to eq('concurrent edit')
+    end
+
+    it 'raises when changing the title' do
+      expect { update_issuable_with(title: 'new title', lock_version: read_lock_version) }
+        .to raise_error(ActiveRecord::StaleObjectError)
+    end
+
+    it 'raises when also changing the state' do
+      expect do
+        update_issuable_with(state_event: 'close', description: 'new description', lock_version: read_lock_version)
+      end.to raise_error(ActiveRecord::StaleObjectError)
+      expect(description_in_db).to eq('concurrent edit')
+    end
+
+    it 'raises when the description closes the issuable with a quick action' do
+      expect { update_issuable_with(description: "new description\n/close", lock_version: read_lock_version) }
+        .to raise_error(ActiveRecord::StaleObjectError)
+      expect(description_in_db).to eq('concurrent edit')
+    end
+
+    it 'updates labels without writing the stale lock_version' do
+      update_issuable_with(add_label_ids: [assignable_label.id], lock_version: read_lock_version)
+
+      expect(issuable.reload.label_ids).to include(assignable_label.id)
+      expect(lock_version_in_db).to eq(read_lock_version + 1)
+    end
+
+    it 'does not write the stale lock_version when the description is unchanged' do
+      update_issuable_with(description: 'concurrent edit', lock_version: read_lock_version)
+
+      expect(lock_version_in_db).to eq(read_lock_version + 1)
+    end
+
+    it 'still raises on a later description change with the same stale lock_version' do
+      update_issuable_with(add_label_ids: [assignable_label.id], lock_version: read_lock_version)
+      issuable.reload
+
+      expect { update_issuable_with(description: 'new description', lock_version: read_lock_version) }
+        .to raise_error(ActiveRecord::StaleObjectError)
+      expect(description_in_db).to eq('concurrent edit')
+    end
+
+    it 'raises for a blank lock_version' do
+      expect { update_issuable_with(description: 'new description', lock_version: '') }
+        .to raise_error(ActiveRecord::StaleObjectError)
+    end
+  end
+
+  context 'when lock_version is ahead of the issuable' do
+    it 'does not write it' do
+      update_issuable_with(add_label_ids: [assignable_label.id], lock_version: read_lock_version + 5)
+
+      expect(lock_version_in_db).to eq(read_lock_version)
+    end
+  end
+end
+
 RSpec.shared_examples_for 'issuable update service updating last_edited_at values' do
   context 'when updating the title of the issuable' do
     let(:update_params) { { title: 'updated title' } }

@@ -6,7 +6,7 @@ import { DEFAULT_PAGE_SIZE } from '~/vue_shared/issuable/list/constants';
 import { urlSortParams } from '~/work_items/list/constants';
 import { planningViewAllItemsFilters } from '~/work_items/pages/planning_view_state';
 
-import { ROUTES, WORK_ITEM_TYPE_NAME_TICKET } from '../constants';
+import { ROUTES, WORK_ITEM_TYPE_NAME_TEST_CASE, WORK_ITEM_TYPE_NAME_TICKET } from '../constants';
 
 export default {
   name: 'WorkItemBreadcrumb',
@@ -28,18 +28,25 @@ export default {
     isServiceDeskList() {
       return this.workItemType === WORK_ITEM_TYPE_NAME_TICKET;
     },
+    isTestCaseList() {
+      return this.workItemType === WORK_ITEM_TYPE_NAME_TEST_CASE;
+    },
     listName() {
       if (this.isServiceDeskList) {
         return __('Service Desk');
       }
-
+      if (this.isTestCaseList) {
+        return __('Test cases');
+      }
       return s__('WorkItem|Work items');
     },
     breadcrumbType() {
       if (this.isServiceDeskList) {
         return 'service_desk';
       }
-
+      if (this.isTestCaseList) {
+        return 'test_cases';
+      }
       return 'work_items';
     },
     crumbs() {

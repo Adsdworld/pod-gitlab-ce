@@ -1,6 +1,6 @@
-import kontraLogo from 'images/vulnerability/kontra-logo.svg?raw';
-import scwLogo from 'images/vulnerability/scw-logo.svg?raw';
-import secureflagLogo from 'images/vulnerability/secureflag-logo.svg?raw';
+import kontraLogo from 'images/vulnerability/kontra-logo.svg?url';
+import scwLogo from 'images/vulnerability/scw-logo.svg?url';
+import secureflagLogo from 'images/vulnerability/secureflag-logo.svg?url';
 import { __, s__ } from '~/locale';
 import { helpPagePath } from '~/helpers/help_page_helper';
 
@@ -95,15 +95,9 @@ export const AUTO_DEVOPS_ENABLED_ALERT_DISMISSED_STORAGE_KEY =
 // Fetch the svg path from the GraphQL query once this issue is resolved
 // https://gitlab.com/gitlab-org/gitlab/-/issues/346899
 export const TEMP_PROVIDER_LOGOS = {
-  Kontra: {
-    svg: kontraLogo,
-  },
-  [__('Secure Code Warrior')]: {
-    svg: scwLogo,
-  },
-  SecureFlag: {
-    svg: secureflagLogo,
-  },
+  Kontra: kontraLogo,
+  [__('Secure Code Warrior')]: scwLogo,
+  SecureFlag: secureflagLogo,
 };
 
 // Use the `url` field from the GraphQL query once this issue is resolved

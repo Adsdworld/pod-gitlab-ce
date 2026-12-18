@@ -3,7 +3,7 @@
 module API
   module Entities
     class Membership < Grape::Entity
-      expose :source_id
+      expose :source_id, documentation: { type: 'Integer', format: 'int64' }
       expose :source_name do |member|
         member.source.name
       end

@@ -31,7 +31,7 @@ module Mutations
         required: false,
         description: 'Mapping of Jira to GitLab users.'
 
-      def resolve(project_path:, jira_project_key:, users_mapping:) # rubocop: disable GraphQL/UnusedArgument -- `jira_project_name` must be deprecated before we can remove it
+      def resolve(project_path:, jira_project_key:, users_mapping: []) # rubocop: disable GraphQL/UnusedArgument -- `jira_project_name` must be deprecated before we can remove it
         project = authorized_find!(project_path)
         mapping = users_mapping.to_ary.map(&:to_hash)
 

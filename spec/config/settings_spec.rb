@@ -205,7 +205,7 @@ RSpec.describe Settings, feature_category: :system_access do
 
   describe '.repositories' do
     it 'sets up storage settings' do
-      described_class.repositories.storages.each do |_, storage|
+      described_class.repositories.storages.each_value do |storage|
         expect(storage).to be_a Gitlab::GitalyClient::StorageSettings
       end
     end

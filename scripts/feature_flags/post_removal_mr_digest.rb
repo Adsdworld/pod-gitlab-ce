@@ -8,8 +8,8 @@ module FeatureFlags
   # Posts one note on the tracking issue listing the merge requests the feature flag removal keep
   # opened recently, so the MRs stay visible without anyone writing the note by hand.
   #
-  # Meant to run after the housekeeper job in the same scheduled pipeline; that CI job lives with
-  # the scheduled-pipeline configuration and is added separately from this script. Run by hand with:
+  # Runs after the keep in the scheduled `housekeeper:delete-old-feature-flags` job in
+  # .gitlab/ci/housekeeping.gitlab-ci.yml. Run by hand with:
   #
   # ```
   # bundle exec ruby scripts/feature_flags/post_removal_mr_digest.rb
@@ -17,7 +17,7 @@ module FeatureFlags
   class PostRemovalMrDigest
     SOURCE_PROJECT = 'gitlab-org/gitlab'
     TRACKING_ISSUE_URL =
-      'https://gitlab.com/gitlab-org/quality/engineering-productivity/team/-/work_items/597'
+      'https://gitlab.com/gitlab-org/gitlab/-/work_items/639081'
     LABEL = 'automation:feature-flag-removal'
     DEFAULT_LOOKBACK_DAYS = 7
     API_HOST = 'https://gitlab.com/api/v4'
@@ -122,8 +122,6 @@ module FeatureFlags
       "#{API_HOST}/projects/#{CGI.escape(matches[:project_path])}/issues/#{matches[:iid]}"
     end
 
-    # Posting on the tracking issue needs write access to a different project than the keeps read
-    # from, so this takes its own token rather than the QA-scoped default.
     def api_helper
       @api_helper ||= ::Keeps::Helpers::GitlabApiHelper.new(
         token: ENV['FEATURE_FLAG_REMOVAL_API_TOKEN'] || ENV['HOUSEKEEPER_GITLAB_API_TOKEN']

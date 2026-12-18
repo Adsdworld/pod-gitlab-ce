@@ -9,6 +9,7 @@ module Resolvers
 
       authorizes_object!
       authorize :read_ci_cd_analytics
+      authorize_granular_token permissions: :read_ci_cd_analytics, boundary: :itself, boundary_type: :project
 
       extras [:lookahead]
 

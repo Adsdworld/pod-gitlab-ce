@@ -21,7 +21,7 @@ RSpec.describe API::Helpers::Authentication do
       end
 
       it 'sets namespace_inheritable :authentication correctly when body is empty' do
-        subject.authenticate_with { |allow| }
+        subject.authenticate_with { |_allow| nil }
 
         expect(inheritable_setting.namespace_inheritable[:authentication]).to eq({})
       end
@@ -161,13 +161,19 @@ RSpec.describe API::Helpers::Authentication do
 
       context 'when a resolver raises UnauthorizedError' do
         let(:locators) { [double(extract: double(password: nil))] }
-        let(:resolvers) do
-          r = double
-          expect(r).to receive(:resolve).and_raise(Gitlab::Auth::UnauthorizedError)
-          r
+        let(:resolver) { double }
+        let(:resolvers) { [resolver] }
+
+        before do
+          allow(resolver).to receive(:resolve).and_raise(Gitlab::Auth::UnauthorizedError)
         end
 
         it_behaves_like 'an unauthorized request'
+
+        it 'calls the resolver' do
+          expect { subject }.to raise_error('401')
+          expect(resolver).to have_received(:resolve)
+        end
       end
 
       context 'with a valid located token' do
@@ -225,6 +231,27 @@ RSpec.describe API::Helpers::Authentication do
           expect(PersonalAccessTokens::LastUsedService).not_to receive(:new)
 
           subject
+        end
+      end
+
+      context 'when token is an IAM OAuth token' do
+        include_context 'with IAM authentication setup'
+
+        let(:iam_token) do
+          Authn::Tokens::IamOauthToken.from_jwt(
+            create_iam_access_token(user: user, issuer: iam_issuer, private_key: private_key, kid: kid, scopes: %w[api])
+          )
+        end
+
+        before do
+          allow(object).to receive(:token_from_namespace_inheritable).and_return(iam_token)
+        end
+
+        it 'returns the token without calling PersonalAccessTokens::LastUsedService', :aggregate_failures do
+          expect(PersonalAccessTokens::LastUsedService).not_to receive(:new)
+
+          expect(subject).to be_a(Authn::Tokens::IamOauthToken)
+          expect(subject).to be(iam_token)
         end
       end
     end

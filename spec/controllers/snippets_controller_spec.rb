@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe SnippetsController do
+RSpec.describe SnippetsController, feature_category: :source_code_management do
   let_it_be(:user) { create(:user) }
   let_it_be(:other_user) { create(:user) }
   let_it_be(:public_snippet) { create(:personal_snippet, :public, :repository, author: user) }
@@ -397,7 +397,7 @@ RSpec.describe SnippetsController do
     end
   end
 
-  context 'award emoji on snippets' do
+  context 'for award emoji on snippets' do
     let(:personal_snippet) { public_snippet }
 
     before do
@@ -456,6 +456,19 @@ RSpec.describe SnippetsController do
 
         expect(response).to have_gitlab_http_status(:ok)
         expect(json_response['body']).not_to include('class="gfm')
+      end
+    end
+
+    context 'with a user alias in the current organization' do
+      let(:org_user_detail) { create(:organization_user_detail, organization: user.organization) }
+
+      it 'links the alias to its user' do
+        sign_in(user)
+
+        post :preview_markdown, params: { text: "Hey #{org_user_detail.to_reference}" }
+
+        link = Nokogiri::HTML5.fragment(json_response['body']).at_css('a.gfm')
+        expect(link['href']).to eq(Gitlab::Routing.url_helpers.user_path(org_user_detail.user))
       end
     end
   end

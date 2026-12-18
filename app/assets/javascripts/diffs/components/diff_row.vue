@@ -257,7 +257,6 @@ export default {
         </div>
         <div
           :title="coverageStateLeft.text"
-          :data-tooltip-custom-class="coverageStateLeft.class"
           :class="[parallelViewLeftLineType, coverageStateLeft.class]"
           class="diff-td line-coverage left-side has-tooltip"
         ></div>
@@ -368,7 +367,6 @@ export default {
         </div>
         <div
           :title="coverageStateRight.text"
-          :data-tooltip-custom-class="coverageStateRight.class"
           :class="[line.right.type, coverageStateRight.class, ...classNameMapCellRight]"
           class="diff-td line-coverage right-side has-tooltip"
         ></div>

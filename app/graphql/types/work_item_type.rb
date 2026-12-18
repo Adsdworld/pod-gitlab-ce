@@ -67,7 +67,8 @@ module Types
     field :lock_version,
       GraphQL::Types::Int,
       null: false,
-      description: 'Lock version of the work item. Incremented each time the work item is updated.'
+      description: 'Version of the title and description of the work item, incremented when either changes. ' \
+        'Pass it as `lockVersion` when updating the work item to detect concurrent edits.'
     field :namespace, Types::NamespaceType, null: true,
       scopes: [:api, :read_api, :ai_workflows],
       description: 'Namespace the work item belongs to.',
@@ -109,7 +110,8 @@ module Types
       [Types::WorkItems::WidgetInterface],
       null: true,
       scopes: [:api, :read_api, :ai_workflows],
-      description: 'Collection of widgets that belong to the work item.' do
+      description: 'Collection of widgets that belong to the work item.',
+      deprecated: { reason: 'Use `features`', milestone: '19.7' } do
       argument :except_types, [::Types::WorkItems::WidgetTypeEnum],
         required: false,
         default_value: nil,
@@ -127,8 +129,7 @@ module Types
       null: false,
       scopes: [:api, :read_api, :ai_workflows],
       description: 'Features of the work item.',
-      method: :itself,
-      experiment: { milestone: '18.9' }
+      method: :itself
 
     field :work_item_type, Types::WorkItems::TypeType, null: false,
       scopes: [:api, :read_api, :ai_workflows],

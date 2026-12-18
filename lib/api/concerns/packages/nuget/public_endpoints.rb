@@ -136,6 +136,9 @@ module API
                   'document. This endpoint can be accessed without authentication. ' \
                   'This feature was introduced in GitLab 16.3'
                 success code: 200
+                failure [
+                  { code: 404, message: 'Not Found' }
+                ]
                 tags %w[packages_nuget]
               end
 

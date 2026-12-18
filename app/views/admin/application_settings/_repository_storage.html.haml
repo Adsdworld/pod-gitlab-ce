@@ -6,11 +6,11 @@
       %h4= _('Hashed repository storage paths')
       .form-group
         - repository_storage_help_link_url = help_page_path('administration/repository_storage_paths.md')
-        - repository_storage_help_link_start = '<a href="%{url}" target="_blank" rel="noopener noreferrer">'.html_safe % { url: repository_storage_help_link_url }
+        - repository_storage_help_link = link_to('', repository_storage_help_link_url, target: '_blank', rel: 'noopener noreferrer')
         = f.gitlab_ui_checkbox_component :hashed_storage_enabled,
            _('Use hashed storage'),
            checkbox_options: { disabled: @application_setting.hashed_storage_enabled? },
-           help_text: _('Use hashed storage paths for newly created and renamed repositories. Always enabled since 13.0. %{link_start}Learn more.%{link_end}').html_safe % { link_start: repository_storage_help_link_start, link_end: '</a>'.html_safe }
+           help_text: safe_format(_('Use hashed storage paths for newly created and renamed repositories. Always enabled since 13.0. %{link_start}Learn more%{link_end}.'), tag_pair(repository_storage_help_link, :link_start, :link_end))
 
     .sub-section
       %h4= _("Storage nodes for new repositories")

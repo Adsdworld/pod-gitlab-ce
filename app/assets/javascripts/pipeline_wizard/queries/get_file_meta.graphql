@@ -1,3 +1,4 @@
+# @feature_category: pipeline_composition
 query GetFileMetadata($fullPath: ID!, $filePath: String!, $ref: String) {
   project(fullPath: $fullPath) {
     id

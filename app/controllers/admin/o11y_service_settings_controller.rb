@@ -112,8 +112,7 @@ module Admin
       params.require(:observability_group_o11y_setting).permit(*permitted_setting_attributes)
     end
 
-    # On the hosted service the URL is always derived from the service name, so
-    # permitting it here would let a crafted request store an arbitrary host.
+    # @note Security: on the hosted service, permitting `o11y_service_url` lets a request store an arbitrary host.
     def permitted_setting_attributes
       attributes = [:o11y_service_name, :o11y_service_user_email, :o11y_service_password,
         :o11y_service_post_message_encryption_key, :o11y_otel_url, :o11y_mcp_url]

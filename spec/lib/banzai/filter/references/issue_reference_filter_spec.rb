@@ -14,10 +14,7 @@ RSpec.describe Banzai::Filter::References::IssueReferenceFilter, feature_categor
   let_it_be_with_reload(:issue) { create(:issue, project: project) }
   let(:issue_path) { ::Gitlab::UrlBuilder.instance.issue_path(issue) }
   let(:issue_url) { ::Gitlab::UrlBuilder.instance.issue_url(issue) }
-
-  before do
-    stub_feature_flags(work_item_legacy_url: true)
-  end
+  let(:legacy_issue_url) { Gitlab::Routing.url_helpers.project_issue_url(issue.project, issue) }
 
   shared_examples 'a reference with issue type information' do
     it 'contains issue-type as a data attribute' do
@@ -48,6 +45,80 @@ RSpec.describe Banzai::Filter::References::IssueReferenceFilter, feature_categor
       control = ActiveRecord::QueryRecorder.new { reference_filter(single_reference).to_html }
 
       expect { reference_filter(multiple_references).to_html }.not_to exceed_query_limit(control)
+    end
+  end
+
+  context 'when the render timeout fires while a node is being replaced' do
+    let(:doc) { Nokogiri::HTML.fragment("<p>Fixed #{issue.to_reference}</p><p>Closes #{issue.to_reference}</p>") }
+    let(:first_text_node) { doc.xpath('.//text()').first }
+    let(:result) { {} }
+
+    before do
+      in_timeout = false
+
+      allow(Gitlab::RenderTimeout).to receive(:timeout).and_wrap_original do |original, **kwargs, &block|
+        original.call(**kwargs) do
+          in_timeout = true
+          block.call
+        ensure
+          in_timeout = false
+        end
+      end
+
+      # Nokogiri detaches the node before inserting the replacement, so a timeout here
+      # left a detached node for the next filter (gitlab-org/gitlab#642096).
+      # Outside the timed block nothing is raised.
+      allow(first_text_node).to receive(:replace).and_wrap_original do |original, *args|
+        created = original.call(*args)
+        raise Timeout::Error if in_timeout
+
+        created
+      end
+
+      allow(Gitlab::ErrorTracking).to receive(:track_exception)
+    end
+
+    it 'leaves the document and the shared nodes consistent', :aggregate_failures do
+      filter(doc, {}, result)
+
+      expect(doc.css('a').length).to eq 2
+      expect(doc.css('p').map(&:text)).to eq(["Fixed #{issue.to_reference}", "Closes #{issue.to_reference}"])
+
+      nodes = result[:reference_filter_nodes]
+      expect(nodes).to all(have_attributes(parent: be_present))
+      expect(nodes.map(&:text)).to eq(['Fixed ', 'Closes '])
+      expect(Gitlab::ErrorTracking).not_to have_received(:track_exception)
+    end
+  end
+
+  context 'when the render timeout fires between two references' do
+    let(:doc) { Nokogiri::HTML.fragment("<p>Fixed #{issue.to_reference}</p><p>Closes #{issue.to_reference}</p>") }
+    let(:result) { {} }
+
+    before do
+      calls = 0
+
+      allow_next_instance_of(described_class) do |instance|
+        allow(instance).to receive(:object_link_filter).and_wrap_original do |original, *args, **kwargs|
+          calls += 1
+          raise Timeout::Error if calls == 2
+
+          original.call(*args, **kwargs)
+        end
+      end
+    end
+
+    it 'applies the replacements computed before the timeout', :aggregate_failures do
+      expect(Gitlab::ErrorTracking).to receive(:track_exception).once
+
+      filter(doc, {}, result)
+
+      expect(doc.css('a').length).to eq 1
+      expect(doc.css('p').map(&:text)).to eq(["Fixed #{issue.to_reference}", "Closes #{issue.to_reference}"])
+
+      nodes = result[:reference_filter_nodes]
+      expect(nodes).to all(have_attributes(parent: be_present))
+      expect(nodes.map(&:text)).to eq(['Fixed ', "Closes #{issue.to_reference}"])
     end
   end
 
@@ -168,21 +239,21 @@ RSpec.describe Banzai::Filter::References::IssueReferenceFilter, feature_categor
     end
 
     it 'includes a data-reference-format attribute for URL references' do
-      doc = reference_filter("Issue #{issue_url}+")
+      doc = reference_filter("Issue #{legacy_issue_url}+")
       link = doc.css('a').first
 
       expect(link).to have_attribute('data-reference-format')
       expect(link.attr('data-reference-format')).to eq('+')
-      expect(link.attr('href')).to eq(issue_url)
+      expect(link.attr('href')).to eq(legacy_issue_url)
     end
 
     it 'includes a data-reference-format attribute for extended summary URL references' do
-      doc = reference_filter("Issue #{issue_url}+s")
+      doc = reference_filter("Issue #{legacy_issue_url}+s")
       link = doc.css('a').first
 
       expect(link).to have_attribute('data-reference-format')
       expect(link.attr('data-reference-format')).to eq('+s')
-      expect(link.attr('href')).to eq(issue_url)
+      expect(link.attr('href')).to eq(legacy_issue_url)
     end
 
     it 'supports an :only_path context' do
@@ -386,7 +457,7 @@ RSpec.describe Banzai::Filter::References::IssueReferenceFilter, feature_categor
   end
 
   context 'cross-project URL reference' do
-    let(:reference) { issue_url + "#note_123" }
+    let(:reference) { legacy_issue_url + "#note_123" }
     let(:issue)     { create(:issue, project: project2) }
     let(:project2)  { create(:project, :public, namespace: namespace) }
     let(:namespace) { create(:namespace, name: 'cross-reference') }
@@ -403,7 +474,7 @@ RSpec.describe Banzai::Filter::References::IssueReferenceFilter, feature_categor
     end
 
     it 'link with trailing slash' do
-      doc = reference_filter("Fixed (#{issue_url + '/'}.)")
+      doc = reference_filter("Fixed (#{legacy_issue_url + '/'}.)")
 
       expect(doc.to_html).to match(%r{\(<a.+>#{Regexp.escape(issue.to_reference(project))}</a>\.\)})
     end
@@ -454,7 +525,7 @@ RSpec.describe Banzai::Filter::References::IssueReferenceFilter, feature_categor
 
   context 'cross-project URL in link href' do
     let(:reference_link) { %(<a href="#{reference}">Reference</a>) }
-    let(:reference) { (issue_url + "#note_123").to_s }
+    let(:reference) { (legacy_issue_url + "#note_123").to_s }
     let(:issue)     { create(:issue, project: project2) }
     let(:project2)  { create(:project, :public, namespace: namespace) }
     let(:namespace) { create(:namespace, name: 'cross-reference') }
@@ -467,7 +538,7 @@ RSpec.describe Banzai::Filter::References::IssueReferenceFilter, feature_categor
       doc = reference_filter("See #{reference_link}")
 
       expect(doc.css('a').first.attr('href'))
-        .to eq issue_url + "#note_123"
+        .to eq reference
     end
 
     it 'links with adjacent text' do
@@ -549,23 +620,23 @@ RSpec.describe Banzai::Filter::References::IssueReferenceFilter, feature_categor
     end
 
     it 'links to a valid reference for url cross-reference' do
-      reference = issue_url + "#note_123"
+      reference = legacy_issue_url + "#note_123"
 
       doc = reference_filter("See #{reference}", context)
 
       link = doc.css('a').first
-      expect(link.attr('href')).to eq(issue_url + "#note_123")
+      expect(link.attr('href')).to eq(reference)
       expect(link.text).to include("#{project.full_path}##{issue.iid}")
     end
 
     it 'links to a valid reference for cross-reference in link href' do
-      reference = (issue_url + "#note_123").to_s
+      reference = (legacy_issue_url + "#note_123").to_s
       reference_link = %(<a href="#{reference}">Reference</a>)
 
       doc = reference_filter("See #{reference_link}", context)
 
       link = doc.css('a').first
-      expect(link.attr('href')).to eq(issue_url + "#note_123")
+      expect(link.attr('href')).to eq(reference)
       expect(link.text).to include('Reference')
     end
 
@@ -615,7 +686,7 @@ RSpec.describe Banzai::Filter::References::IssueReferenceFilter, feature_categor
     subject { filter_instance }
 
     context 'the link does not go to the designs tab' do
-      let(:input_text) { ::Gitlab::UrlBuilder.instance.issue_url(issue) }
+      let(:input_text) { legacy_issue_url }
 
       it 'does not include designs' do
         expect(extras).not_to include('designs')

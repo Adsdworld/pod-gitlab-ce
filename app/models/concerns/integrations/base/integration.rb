@@ -6,6 +6,8 @@ module Integrations
       extend ActiveSupport::Concern
       extend Gitlab::Utils::Override
 
+      include Integrations::FilterRulesValidatable
+
       UnknownType = Class.new(StandardError)
 
       INTEGRATION_NAMES = %w[
@@ -227,6 +229,7 @@ module Integrations
           names.concat(project_specific_integration_names) if include_project_specific
           names.concat(dev_integration_names) if include_dev
           names.concat(instance_specific_integration_names) if include_instance_specific
+          names.concat(group_specific_integration_names) if include_group_specific
 
           if include_project_specific || include_group_specific
             names.concat(project_and_group_specific_integration_names)
@@ -263,6 +266,11 @@ module Integrations
 
         def project_specific_integration_names
           PROJECT_LEVEL_ONLY_INTEGRATION_NAMES.dup
+        end
+
+        # Integrations that can only be enabled on the group-level.
+        def group_specific_integration_names
+          []
         end
 
         def project_and_group_specific_integration_names
@@ -312,6 +320,7 @@ module Integrations
 
         def build_from_integration(integration, project_id: nil, group_id: nil)
           new_integration = integration.dup
+          new_integration.copied_source_filter = integration.filter
 
           new_integration.instance = false
           new_integration.organization_id = nil
@@ -334,7 +343,10 @@ module Integrations
         end
 
         def default_integration(type, scope)
-          closest_group_integration(type, scope) || instance_level_integration(type, scope.organization_id)
+          integration =
+            closest_group_integration(type, scope) || instance_level_integration(type, scope.organization_id)
+
+          integration if integration&.propagatable?
         end
 
         def closest_group_integration(type, scope)
@@ -375,14 +387,18 @@ module Integrations
           default_integrations(
             owner,
             active.where.not(type: instance_specific_integration_types)
-          ).count { |_type, integration| build_from_integration(integration, association => owner.id).save }
+          ).count do |_type, integration|
+            integration.propagatable? && build_from_integration(integration, association => owner.id).save
+          end
         end
 
         def create_from_default_instance_specific_integrations(owner, association)
           default_integrations(
             owner,
             where(type: instance_specific_integration_types)
-          ).count { |_type, integration| build_from_integration(integration, association => owner.id).save }
+          ).count do |_type, integration|
+            integration.propagatable? && build_from_integration(integration, association => owner.id).save
+          end
         end
 
         def descendants_from_self_or_ancestors_from(integration)
@@ -424,6 +440,11 @@ module Integrations
 
         def instance_specific?
           false
+        end
+
+        # Whether the integration can be configured on the given group.
+        def available_for_group?(_group)
+          true
         end
 
         def pluck_group_id
@@ -536,6 +557,7 @@ module Integrations
         validates :type, uniqueness: { scope: :project_id }, if: :project_level?
         validates :type, uniqueness: { scope: :group_id }, if: :group_level?
         validates :filter, json_schema: { filename: 'filter', size_limit: 8.kilobytes }
+        validate :validate_filter_rules, if: :validate_filter_rules?
         validates_with ExactlyOnePresentValidator, fields: [:project_id, :group_id, :organization_id]
         validate :validate_encrypted_properties_size_limit, if: :encrypted_properties_changed?
 
@@ -635,6 +657,11 @@ module Integrations
         instance_level? || group_level?
       end
 
+      # Whether descendant groups and projects can receive or inherit the settings.
+      def propagatable?
+        true
+      end
+
       def activated?
         active
       end
@@ -706,6 +733,11 @@ module Integrations
 
       def filter
         normalize_filter_value(read_attribute(:filter))
+      end
+
+      # The filter scope an event with this object_kind is evaluated against.
+      def filter_scope_for(object_kind)
+        object_kind
       end
 
       def filter=(value)
@@ -907,7 +939,6 @@ module Integrations
       # the payload alone that `#execute` would do nothing.
       def skip_enqueue?(data)
         return false if should_enqueue?(data)
-        return false unless Feature.enabled?(:skip_noop_integration_jobs, project || group)
 
         Gitlab::Metrics.counter(
           :gitlab_integrations_enqueue_skipped_total,
@@ -978,6 +1009,15 @@ module Integrations
           event: data[:object_kind],
           enforced: enforced
         )
+      end
+
+      # normalize_filter rewrites a string-valued column on every save, which marks
+      # the attribute dirty, so compare against the normalized previous value rather
+      # than trusting filter_changed? alone.
+      def validate_filter_rules?
+        return false unless filter_changed?
+
+        filter != normalize_filter_value(filter_was)
       end
 
       def normalize_filter_value(value)

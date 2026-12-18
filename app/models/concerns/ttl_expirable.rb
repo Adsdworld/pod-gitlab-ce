@@ -14,6 +14,6 @@ module TtlExpirable
   end
 
   def read!
-    self.update(read_at: Time.zone.now)
+    update(read_at: Time.zone.now)
   end
 end

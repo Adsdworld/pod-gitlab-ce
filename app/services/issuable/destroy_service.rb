@@ -2,11 +2,16 @@
 
 module Issuable
   class DestroyService < IssuableBaseService
+    include Gitlab::HandlesRemovalOf
+
+    # Deleted by EE. Without EE the table stays empty.
+    handles_removal_of :merge_request_code_owner_rule_syncs, by: :delete_code_owner_rule_sync
+
     BATCH_SIZE = 100
 
     # TODO: this is to be removed once we get to rename the IssuableBaseService project param to container
     def initialize(container:, current_user: nil, params: {})
-      super(container: container, current_user: current_user, params: params)
+      super
     end
 
     def execute(issuable)

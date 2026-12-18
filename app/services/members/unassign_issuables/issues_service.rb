@@ -13,11 +13,14 @@ module Members
         :issue_id
       end
 
-      def payload(processed:, skipped:, still_assigned:)
+      def payload(processed:, skipped:, still_assigned:, batches:, lookup_duration_s:, update_duration_s:)
         {
           processed_issues_count: processed,
           skipped_issues_count: skipped,
-          still_assigned_issues_count: still_assigned
+          still_assigned_issues_count: still_assigned,
+          issues_batches_count: batches,
+          issues_lookup_duration_s: lookup_duration_s,
+          issues_update_duration_s: update_duration_s
         }
       end
 

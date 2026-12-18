@@ -36,7 +36,7 @@ describe('TimelineEventsTab', () => {
       provide: {
         fullPath: 'group/project',
         issuableId: '1',
-        canUpdateTimelineEvent: true,
+        canCreateTimelineEvent: true,
         ...provide,
       },
       apolloProvider: mockApollo,
@@ -126,14 +126,14 @@ describe('TimelineEventsTab', () => {
       await waitForPromises();
     });
 
-    it('should show a button when user can update', () => {
+    it('should show a button when user can create timeline events', () => {
       expect(findAddEventButton().exists()).toBe(true);
     });
 
-    it('should not show a button when user cannot update', () => {
+    it('should not show a button when user cannot create timeline events', () => {
       mountComponent({
         mockApollo: createMockApolloProvider(emptyResponse),
-        provide: { canUpdateTimelineEvent: false },
+        provide: { canCreateTimelineEvent: false },
       });
 
       expect(findAddEventButton().exists()).toBe(false);

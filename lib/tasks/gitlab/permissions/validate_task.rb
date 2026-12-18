@@ -6,7 +6,6 @@ module Tasks
       class ValidateTask < ::Tasks::Gitlab::Permissions::BaseValidateTask
         PERMISSION_DIR = ::Authz::Permission::BASE_PATH
         PERMISSION_TODO_FILE = "#{PERMISSION_DIR}/definitions_todo.txt".freeze
-        JSON_SCHEMA_FILE = 'config/authz/permissions/type_schema.json'
         PERMISSION_NAME_REGEX = ::Authz::Validation::PERMISSION_NAME_REGEX
         DISALLOWED_ACTIONS = ::Authz::Validation::DISALLOWED_ACTIONS
 

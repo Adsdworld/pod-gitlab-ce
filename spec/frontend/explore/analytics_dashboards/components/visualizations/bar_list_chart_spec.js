@@ -1,4 +1,4 @@
-import { markRaw, nextTick } from 'vue';
+import { computed, markRaw, nextTick, reactive } from 'vue';
 import * as echarts from 'echarts';
 import { GlChart, GlChartLegend } from '@gitlab/ui/src/charts';
 import {
@@ -8,6 +8,10 @@ import {
 } from '@gitlab/ui/src/tokens/build/js/tokens';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import BarListChart from '~/explore/analytics_dashboards/components/visualizations/bar_list_chart.vue';
+import {
+  CHART_STYLER_INJECTION_KEY,
+  createStyler,
+} from '~/explore/analytics_dashboards/components/visualizations/chart_styles';
 
 describe('BarListChart', () => {
   /** @type {import('helpers/vue_test_utils_helper').ExtendedWrapper} */
@@ -662,6 +666,152 @@ describe('BarListChart', () => {
       createWrapper();
 
       expect(findChart().props('accessibleTitle')).toBe('');
+    });
+  });
+
+  describe('chart style', () => {
+    let dashboard;
+
+    const createStyled = (style, props = {}) => {
+      dashboard = reactive({ style });
+      wrapper = shallowMountExtended(BarListChart, {
+        propsData: { data: rows, color: 'blue', ...props },
+        provide: {
+          [CHART_STYLER_INJECTION_KEY]: computed(() => createStyler(dashboard.style)),
+        },
+      });
+    };
+
+    const stackedRow = (segments) => [{ name: 'Claude', segments }];
+
+    it('redraws its bars when the dashboard switches style', async () => {
+      createStyled('classic');
+
+      expect(firstSeries()).toMatchObject({ barWidth: 7, itemStyle: { borderRadius: 0 } });
+
+      dashboard.style = 'modern';
+      await nextTick();
+
+      expect(firstSeries()).toMatchObject({ barWidth: 16, itemStyle: { borderRadius: 8 } });
+      expect(firstSeries().itemStyle.color.type).toBe('linear');
+    });
+
+    it('resets the hover emphasis and corners when the dashboard switches back to classic', async () => {
+      createStyled('modern');
+      dashboard.style = 'classic';
+      await nextTick();
+
+      expect(firstSeries()).toMatchObject({
+        emphasis: { disabled: false },
+        itemStyle: { borderRadius: 0 },
+        backgroundStyle: { borderRadius: 0 },
+      });
+    });
+
+    it.each`
+      shape        | props
+      ${'single'}  | ${{}}
+      ${'stacked'} | ${{ data: stackedRow([{ name: 'Code', value: 3 }]) }}
+    `(
+      'resets the motion of a $shape bar list when the dashboard switches back to classic',
+      async ({ props }) => {
+        createStyled('modern', props);
+        dashboard.style = 'classic';
+        await nextTick();
+
+        expect(chartOptions()).toMatchObject(createStyler('classic').animation());
+        expect(firstSeries().animationDelay).toBe(0);
+      },
+    );
+
+    it('rounds the track in the modern style', () => {
+      createStyled('modern');
+
+      expect(firstSeries().backgroundStyle.borderRadius).toBe(8);
+    });
+
+    it.each`
+      style        | emphasis
+      ${'classic'} | ${{ disabled: false }}
+      ${'modern'}  | ${{ disabled: true }}
+    `('sets the hover emphasis to $emphasis in the $style style', ({ style, emphasis }) => {
+      createStyled(style);
+
+      expect(firstSeries().emphasis).toEqual(emphasis);
+    });
+
+    it('draws the bars one after another in the modern style', () => {
+      createStyled('modern');
+
+      expect(firstSeries().animationDelay(2)).toBe(80);
+    });
+
+    it('draws the bars together for people who ask for reduced motion', () => {
+      jest.spyOn(window, 'matchMedia').mockReturnValue({ matches: true });
+      createStyled('modern');
+
+      expect(firstSeries().animationDelay).toBe(0);
+    });
+
+    describe('stacked rows', () => {
+      const radiusOf = (series) => chartOptions().series[series].data[0].itemStyle.borderRadius;
+
+      it('rounds only the outer ends of a row', () => {
+        createStyled('modern', {
+          data: stackedRow([
+            { name: 'Chat', value: 6 },
+            { name: 'Review', value: 4 },
+          ]),
+        });
+
+        expect(radiusOf(0)).toEqual([8, 0, 0, 8]);
+        expect(radiusOf(1)).toEqual([0, 8, 8, 0]);
+      });
+
+      it('rounds both ends of a row with one segment', () => {
+        createStyled('modern', { data: stackedRow([{ name: 'Chat', value: 6 }]) });
+
+        expect(radiusOf(0)).toEqual([8, 8, 8, 8]);
+      });
+
+      it('turns off the hover emphasis on every segment in the modern style', () => {
+        createStyled('modern', {
+          data: stackedRow([
+            { name: 'Chat', value: 6 },
+            { name: 'Review', value: 4 },
+          ]),
+        });
+
+        expect(chartOptions().series.map(({ emphasis }) => emphasis)).toEqual([
+          { disabled: true },
+          { disabled: true },
+        ]);
+      });
+
+      it('rounds the new outer end when the outer series is hidden', async () => {
+        createStyled('modern', {
+          data: stackedRow([
+            { name: 'Chat', share: 60 },
+            { name: 'Review', share: 40 },
+          ]),
+        });
+        let onLegendChange;
+        const dom = document.createElement('div');
+        const chart = markRaw({
+          getDom: () => dom,
+          on: (event, handler) => {
+            onLegendChange = handler;
+          },
+          off: () => {},
+        });
+        jest.spyOn(echarts, 'getInstanceByDom').mockReturnValue(chart);
+        findChart().vm.$emit('created', chart);
+
+        onLegendChange({ selected: { Chat: true, Review: false } });
+        await nextTick();
+
+        expect(radiusOf(0)).toEqual([8, 8, 8, 8]);
+      });
     });
   });
 });

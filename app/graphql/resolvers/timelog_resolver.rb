@@ -41,6 +41,8 @@ module Resolvers
       default_value: :spent_at_asc
 
     before_connection_authorization do |timelogs, current_user|
+      # The granular token check of a timelog reads its namespace, which the boundary preloader skips.
+      ActiveRecord::Associations::Preloader.new(records: timelogs, associations: :namespace).call
       ::Ability.preload_for_batch_checks(current_user, timelogs)
     end
 

@@ -8,7 +8,7 @@ module Banzai
       def records_for_nodes(nodes)
         @work_items_for_nodes ||= grouped_objects_for_nodes(
           nodes,
-          WorkItem.all.includes(node_includes),
+          reference_resolver.records(WorkItem).includes(node_includes),
           self.class.data_attribute
         )
       end

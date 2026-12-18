@@ -4,7 +4,7 @@
   .form-group.gl-col-md-6
     - if hosted_service
       = f.label :o11y_service_name, s_('Observability|Service name'), class: 'label-bold'
-      = f.text_field :o11y_service_name, class: 'form-control', placeholder: 'your-o11y-instance-name'
+      = f.text_field :o11y_service_name, class: 'form-control', placeholder: 'your-o11y-instance-name', value: f.object.form_o11y_service_name
       %span.form-text.gl-text-subtle
         = s_('Observability|The name of your o11y service instance.')
     - else
@@ -40,7 +40,7 @@
       - if hosted_service
         = s_('Observability|Optional. Overrides the default OTel endpoint for exported telemetry.')
       - else
-        = s_('Observability|Required. Must be an HTTPS endpoint. The default does not point to your instance, and telemetry sent to it is lost.')
+        = s_('Observability|Required. Must be an HTTPS endpoint.')
 
   .form-group.gl-col-md-6
     = f.label :o11y_mcp_url, s_('Observability|MCP URL override'), class: 'label-bold'

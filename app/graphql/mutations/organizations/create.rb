@@ -5,6 +5,8 @@ module Mutations
     class Create < Base
       graphql_name 'OrganizationCreate'
 
+      include Mutations::RateLimitable
+
       authorize :create_organization
       authorize_granular_token permissions: :create_organization, boundary: :instance, boundary_type: :instance,
         assignable_when: [:saas]
@@ -26,6 +28,8 @@ module Mutations
 
         return error_feature_flag unless ::Organizations::Release.enabled?(:org_creation, current_user)
 
+        verify_rate_limit!
+
         result = ::Organizations::CreateService.new(
           current_user: current_user,
           params: args
@@ -35,6 +39,13 @@ module Mutations
       end
 
       private
+
+      def verify_rate_limit!
+        return unless Feature.enabled?(:organization_rate_limit, current_user)
+
+        # Shared with the REST API so the same action has one limit.
+        raise_if_rate_limited!(:create_organization_api, scope: { user: current_user })
+      end
 
       def error_feature_flag
         # Don't translate feature flag error because it's temporary.

@@ -1,5 +1,4 @@
 import Ajv from 'ajv';
-import AjvFormats from 'ajv-formats';
 
 const JSON_SCHEMA = {
   type: 'object',
@@ -17,7 +16,6 @@ const ajv = new Ajv({
   allowMatchingProperties: true,
 });
 
-AjvFormats(ajv);
 const schema = ajv.compile(JSON_SCHEMA);
 
 describe('custom matcher toValidateJsonSchema', () => {

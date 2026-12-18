@@ -240,7 +240,7 @@ RSpec.describe Environments::CreateService, :with_current_organization, feature_
         response = subject
 
         expect(response).to be_error
-        expect(response.message).to match_array("'invalid' is not a valid auto_stop_setting")
+        expect(response.message).to contain_exactly(start_with("'invalid' is not a valid auto_stop_setting"))
         expect(response.payload[:environment]).to be_nil
       end
     end

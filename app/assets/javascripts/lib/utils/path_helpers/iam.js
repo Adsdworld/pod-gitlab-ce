@@ -81,3 +81,28 @@ export const iamConsentPath = /*#__PURE__*/ (...args) => {
   return _iamConsentPath(...routeArgs);
 };
 
+/**
+ * Generates the Rails route:
+ *
+ * - href: `/-/federated/sign_in(.:format)`
+ * - Path helper: `federated_sign_in_path`
+ * - URL helper: `federated_sign_in_url`
+ * - controller#action: `federated/sessions#new`
+ *
+ * @param {object | undefined} options
+ * @param {string | null | undefined} options.organizationPath Path of organization to nest under. Pass `null` to remove path from URL params when outside of an organization data context.
+ * @returns {string} route path
+ */
+export const federatedSignInPath = /*#__PURE__*/ (...args) => {
+  const _organizationFederatedSignInPath = /*#__PURE__*/ __jsr.r({"organization_path":{"r":true},"format":{}}, [2,[7,"/"],[2,[6,"o"],[2,[7,"/"],[2,[3,"organization_path"],[2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"federated"],[2,[7,"/"],[2,[6,"sign_in"],[1,[2,[8,"."],[3,"format"]]]]]]]]]]]]]);
+  const _federatedSignInPath = /*#__PURE__*/ __jsr.r({"format":{}}, [2,[7,"/"],[2,[6,"-"],[2,[7,"/"],[2,[6,"federated"],[2,[7,"/"],[2,[6,"sign_in"],[1,[2,[8,"."],[3,"format"]]]]]]]]]);
+
+  const { organizationPath, routeArgs } = resolveOrganizationScope(args);
+
+  if (organizationPath) {
+    return _organizationFederatedSignInPath(organizationPath, ...routeArgs);
+  }
+
+  return _federatedSignInPath(...routeArgs);
+};
+

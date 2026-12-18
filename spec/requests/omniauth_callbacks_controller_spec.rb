@@ -51,6 +51,87 @@ RSpec.describe OmniauthCallbacksController, :with_current_organization, :aggrega
     end
   end
 
+  describe 'GET /users/auth/jwt/callback with an IAM login challenge' do
+    let(:user) { create(:omniauth_user, provider: 'jwt', extern_uid: extern_uid) }
+    let(:valid_challenge) { 'a' * 64 }
+    let(:iam_redirect_url) { "https://iam.example.com/oauth2/authorize?client_id=test-app&login_verifier=#{'b' * 64}" }
+    let(:accept_result) { ServiceResponse.success(payload: { redirect_to: iam_redirect_url }) }
+    let(:accept_service) { instance_double(Authn::IamService::AcceptLoginChallengeService, execute: accept_result) }
+
+    around do |example|
+      with_omniauth_full_host { example.run }
+    end
+
+    before do
+      stub_feature_flags(iam_svc_login: true)
+      allow(Authn::IamAuthService).to receive(:enabled?).and_return(true)
+      allow(Authn::IamService::AcceptLoginChallengeService).to receive(:new).and_return(accept_service)
+      mock_auth_hash('jwt', extern_uid, user.email)
+    end
+
+    def sign_in_with_jwt_within_iam_challenge_flow
+      get new_user_session_path, params: { login_challenge: valid_challenge, client_id: 'test-app' }
+      get user_jwt_omniauth_callback_path
+    end
+
+    it 'accepts the challenge and redirects to IAM' do
+      sign_in_with_jwt_within_iam_challenge_flow
+
+      expect(response).to redirect_to(iam_redirect_url)
+      expect(Authn::IamService::AcceptLoginChallengeService).to have_received(:new)
+        .with(challenge: valid_challenge, user: user, client_id: 'test-app', signed_in_at: nil)
+      expect(session[:login_challenge]).to be_nil
+      expect(session[:login_challenge_client_id]).to be_nil
+    end
+
+    it 'redirects to the default path without a login challenge' do
+      get user_jwt_omniauth_callback_path
+
+      expect(response).to redirect_to(root_path)
+      expect(Authn::IamService::AcceptLoginChallengeService).not_to have_received(:new)
+    end
+
+    context 'when the IAM service returns an error' do
+      let(:accept_result) { ServiceResponse.error(message: 'unavailable', reason: :service_unavailable) }
+
+      it 'falls back to the default path with a flash alert' do
+        sign_in_with_jwt_within_iam_challenge_flow
+
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq(_('An error occurred. Please try again.'))
+      end
+    end
+
+    context 'when IAM asks for a new sign-in' do
+      let(:accept_result) { ServiceResponse.success(payload: { reauthenticate: true }) }
+
+      it 'signs the user out and returns to sign-in with the challenge' do
+        stub_application_setting(notify_on_unknown_sign_in: true)
+
+        sign_in_with_jwt_within_iam_challenge_flow
+
+        expect(response).to redirect_to(
+          new_user_session_path(login_challenge: valid_challenge, client_id: 'test-app')
+        )
+        expect(request.env['warden'].authenticated?(:user)).to be(false)
+        expect(response.cookies['known_sign_in']).to be_present
+      end
+    end
+
+    context 'when IAM login is turned off after the challenge is stored' do
+      it 'redirects to the default path without calling IAM' do
+        get new_user_session_path, params: { login_challenge: valid_challenge, client_id: 'test-app' }
+        expect(session[:login_challenge]).to eq(valid_challenge)
+
+        stub_feature_flags(iam_svc_login: false)
+        get user_jwt_omniauth_callback_path
+
+        expect(response).to redirect_to(root_path)
+        expect(Authn::IamService::AcceptLoginChallengeService).not_to have_received(:new)
+      end
+    end
+  end
+
   describe '#atlassian_oauth2' do
     describe 'omniauth with strategies for atlassian_oauth2 when the user and identity already exist' do
       shared_context 'with sign_up' do
@@ -108,6 +189,15 @@ RSpec.describe OmniauthCallbacksController, :with_current_organization, :aggrega
       expect(flash[:notice]).to include('Sign in with your existing credentials to connect your')
     end
 
+    it 'clears a sign-in time held by an earlier link flow', :clean_gitlab_redis_sessions do
+      stub_session(session_data: { login_challenge_signed_in_at: 1.day.ago.iso8601(6) })
+
+      post '/users/auth/atlassian_oauth2/callback'
+
+      expect(session['identity_link_state']).to be_present
+      expect(session[:login_challenge_signed_in_at]).to be_nil
+    end
+
     it 'lands on the identity authorization page once the user signs in' do
       post '/users/auth/atlassian_oauth2/callback'
 
@@ -122,6 +212,61 @@ RSpec.describe OmniauthCallbacksController, :with_current_organization, :aggrega
       expect(session['identity_link_provider']).to eq('atlassian_oauth2')
       expect(session['identity_link_extern_uid']).to eq(extern_uid)
       expect(session['identity_link_user_id']).to eq(existing_user.id)
+    end
+
+    context 'with a pending IAM login challenge' do
+      let(:valid_challenge) { 'a' * 64 }
+      let(:iam_redirect_url) { "https://iam.example.com/oauth2/authorize?login_verifier=#{'b' * 64}" }
+      let(:accept_service) do
+        instance_double(
+          Authn::IamService::AcceptLoginChallengeService,
+          execute: ServiceResponse.success(payload: { redirect_to: iam_redirect_url })
+        )
+      end
+
+      before do
+        stub_feature_flags(iam_svc_login: true)
+        allow(Authn::IamAuthService).to receive(:enabled?).and_return(true)
+        allow(Authn::IamService::AcceptLoginChallengeService).to receive(:new).and_return(accept_service)
+        get new_user_session_path, params: { login_challenge: valid_challenge, client_id: 'test-app' }
+      end
+
+      def sign_in_to_link_identity
+        post '/users/auth/atlassian_oauth2/callback'
+
+        expect(response).to redirect_to(new_user_session_path(login_challenge: valid_challenge, client_id: 'test-app'))
+
+        get response.location
+        post user_session_path(user: { login: existing_user.username, password: existing_user.password })
+
+        expect(response).to redirect_to(new_user_settings_identities_path(state: session['identity_link_state']))
+        expect(Authn::IamService::AcceptLoginChallengeService).not_to have_received(:new)
+      end
+
+      it 'accepts the challenge with the fresh sign-in time after the user authorizes the link', :freeze_time do
+        existing_user.update_column(:current_sign_in_at, 2.days.ago)
+
+        sign_in_to_link_identity
+
+        expect { post user_settings_identities_path }.to change { existing_user.identities.count }.by(1)
+        expect(response).to redirect_to(iam_redirect_url)
+        expect(Authn::IamService::AcceptLoginChallengeService).to have_received(:new)
+          .with(challenge: valid_challenge, user: existing_user, client_id: 'test-app', signed_in_at: Time.current)
+        expect(session[:login_challenge_signed_in_at]).to be_nil
+      end
+
+      it 'accepts the challenge when the user cancels the link' do
+        sign_in_to_link_identity
+        get response.location
+
+        cancel_path = new_user_session_path(login_challenge: valid_challenge, client_id: 'test-app')
+        expect(response.body).to include(ERB::Util.html_escape(cancel_path))
+
+        get cancel_path
+
+        expect(response).to redirect_to(iam_redirect_url)
+        expect(existing_user.identities.count).to eq(0)
+      end
     end
 
     context 'when the failure is not an email collision' do

@@ -28,6 +28,12 @@ module API
         desc "List all project #{eventable_name} milestone events" do
           detail "Lists all milestone events for a specified #{eventable_name}."
           success Entities::ResourceMilestoneEvent
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           is_array true
           tags resource_milestone_events_tags
         end

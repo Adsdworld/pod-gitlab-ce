@@ -332,29 +332,32 @@ describe('Pipeline Editor | Commit section', () => {
       expect(wrapper.emitted('commit')).toHaveLength(1);
     });
 
-    it('does not trigger commit message reset when commit fails', async () => {
+    describe('when commit fails', () => {
       const errorMessage = 'Commit failed';
-      mockMutateCommitData.mockResolvedValue({
-        data: {
-          commitCreate: {
-            __typename: 'CommitCreatePayload',
-            errors: [errorMessage],
-            commit: null,
-            commitPipelinePath: null,
+
+      beforeEach(async () => {
+        mockMutateCommitData.mockResolvedValue({
+          data: {
+            commitCreate: {
+              __typename: 'CommitCreatePayload',
+              errors: [errorMessage],
+              commit: null,
+              commitPipelinePath: null,
+            },
           },
-        },
+        });
+
+        await submitCommit();
       });
 
-      await submitCommit();
+      it('does not trigger commit message reset', () => {
+        expect(wrapper.emitted('show-error')).toHaveLength(1);
+        expect(wrapper.emitted('show-error')[0]).toEqual([
+          { type: 'COMMIT_FAILURE', reasons: [errorMessage] },
+        ]);
 
-      // Verify error event is emitted instead of commit success
-      expect(wrapper.emitted('show-error')).toHaveLength(1);
-      expect(wrapper.emitted('show-error')[0]).toEqual([
-        { type: 'COMMIT_FAILURE', reasons: [errorMessage] },
-      ]);
-
-      // Verify no commit event was emitted
-      expect(wrapper.emitted('commit')).toBeUndefined();
+        expect(wrapper.emitted('commit')).toBeUndefined();
+      });
     });
 
     it('triggers reset for both new file creation and existing file updates', async () => {
@@ -393,20 +396,22 @@ describe('Pipeline Editor | Commit section', () => {
       ]);
     });
 
-    it('does not trigger reset when GraphQL mutation throws an error', async () => {
-      const networkError = new Error('Network error');
-      mockMutateCommitData.mockRejectedValue(networkError);
+    describe('when GraphQL mutation throws an error', () => {
+      beforeEach(async () => {
+        const networkError = new Error('Network error');
+        mockMutateCommitData.mockRejectedValue(networkError);
 
-      await submitCommit();
+        await submitCommit();
+      });
 
-      // Verify error event is emitted
-      expect(wrapper.emitted('show-error')).toHaveLength(1);
-      expect(wrapper.emitted('show-error')[0]).toEqual([
-        { type: 'COMMIT_FAILURE', reasons: ['Network error'] },
-      ]);
+      it('does not trigger reset', () => {
+        expect(wrapper.emitted('show-error')).toHaveLength(1);
+        expect(wrapper.emitted('show-error')[0]).toEqual([
+          { type: 'COMMIT_FAILURE', reasons: ['Network error'] },
+        ]);
 
-      // Verify no commit event was emitted
-      expect(wrapper.emitted('commit')).toBeUndefined();
+        expect(wrapper.emitted('commit')).toBeUndefined();
+      });
     });
   });
 });

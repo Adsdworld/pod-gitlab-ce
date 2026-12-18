@@ -180,7 +180,7 @@ export default {
         <info-app :current-request="currentRequest" />
         <span
           v-if="simulateSaas"
-          v-gl-tooltip.viewport
+          v-gl-tooltip
           class="view gl-text-sm !gl-text-neutral-0"
           data-testid="simulate-saas-indicator"
           :title="s__('PerformanceBar|GitLab running in SaaS mode')"
@@ -209,7 +209,7 @@ export default {
         </div>
         <div v-if="showFlamegraphButtons" id="peek-flamegraph" class="view">
           <gl-link
-            v-gl-tooltip.viewport
+            v-gl-tooltip
             class="gl-text-sm !gl-text-neutral-0"
             :href="flamegraphPath('wall', currentRequestId)"
             :title="s__('PerformanceBar|Wall flamegraph')"
@@ -217,7 +217,7 @@ export default {
           >
           /
           <gl-link
-            v-gl-tooltip.viewport
+            v-gl-tooltip
             class="gl-text-sm !gl-text-neutral-0"
             :href="flamegraphPath('cpu', currentRequestId)"
             :title="s__('PerformanceBar|CPU flamegraph')"
@@ -225,7 +225,7 @@ export default {
           >
           /
           <gl-link
-            v-gl-tooltip.viewport
+            v-gl-tooltip
             class="gl-text-sm !gl-text-neutral-0"
             :href="flamegraphPath('object', currentRequestId)"
             :title="s__('PerformanceBar|Object flamegraph')"
@@ -239,7 +239,7 @@ export default {
           <gl-link
             v-if="currentRequest.details"
             id="peek-download"
-            v-gl-tooltip.viewport
+            v-gl-tooltip
             class="view gl-text-sm !gl-text-neutral-0"
             is-unsafe-link
             :download="downloadName"
@@ -250,7 +250,7 @@ export default {
           <gl-link
             v-if="showMemoryReportButton"
             id="peek-memory-report"
-            v-gl-tooltip.viewport
+            v-gl-tooltip
             class="view gl-text-sm !gl-text-neutral-0"
             :href="memoryReportPath"
             :title="s__('PerformanceBar|Download memory report')"
@@ -258,7 +258,7 @@ export default {
           >
           <gl-link
             v-if="statsUrl"
-            v-gl-tooltip.viewport
+            v-gl-tooltip
             class="view gl-text-sm !gl-text-neutral-0"
             :href="statsUrl"
             :title="s__('PerformanceBar|Show stats')"

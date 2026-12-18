@@ -459,6 +459,17 @@ RSpec.describe BlobPresenter, feature_category: :source_code_management do
 
       it { is_expected.to be_nil }
     end
+
+    context 'when blob is a GeoJSON file' do
+      let_it_be(:geojson_project) do
+        create(:project, :custom_repo, files: { 'map.geojson' => '{"type":"FeatureCollection","features":[]}' })
+      end
+
+      let(:repository) { geojson_project.repository }
+      let(:blob) { repository.blob_at(geojson_project.default_branch_or_main, 'map.geojson') }
+
+      it { is_expected.to eq('json') }
+    end
   end
 
   describe '#base64_encoded_blob' do

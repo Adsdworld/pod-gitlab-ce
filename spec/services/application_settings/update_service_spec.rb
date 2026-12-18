@@ -5,7 +5,7 @@ require 'spec_helper'
 RSpec.describe ApplicationSettings::UpdateService, feature_category: :shared do
   include ExternalAuthorizationServiceHelpers
 
-  let(:application_settings) { ::Gitlab::CurrentSettings.current_application_settings }
+  let(:application_settings) { ::Gitlab::CurrentSettings.writable_application_settings }
   let(:admin) { create(:user, :admin) }
   let(:params) { {} }
 
@@ -277,9 +277,7 @@ RSpec.describe ApplicationSettings::UpdateService, feature_category: :shared do
       it 'adds errors to the model for invalid params' do
         expect(subject.execute).to eq(expected_valid)
 
-        unless expected_valid
-          expect(application_settings.errors[:performance_bar_allowed_group_id]).to be_present
-        end
+        expect(application_settings.errors[:performance_bar_allowed_group_id]).to be_present unless expected_valid
       end
     end
 

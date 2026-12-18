@@ -26,6 +26,37 @@ RSpec.describe Integrations::HasWebHook, feature_category: :webhooks do
     it { expect(integration.hook_ssl_verification).to be true }
   end
 
+  describe '#update_web_hook!' do
+    let(:integration) { create(:datadog_integration) }
+
+    # The delivery logging settings are stored only on the hook, so rebuilding it must keep them.
+    it 'keeps the delivery logging settings of the hook when it saves the hook', :aggregate_failures do
+      integration.service_hook.update!(log_successful_deliveries: false, log_failed_deliveries: false)
+      integration.datadog_site = 'datadoghq.eu'
+
+      expect { integration.update_web_hook! }.to change { integration.service_hook.reload.url }
+
+      expect(integration.service_hook)
+        .to have_attributes(log_successful_deliveries: false, log_failed_deliveries: false)
+    end
+
+    it 'does not log successful deliveries for a new hook', :aggregate_failures do
+      hook = integration.service_hook
+
+      expect(hook.read_attribute(:log_successful_deliveries)).to be(false)
+      expect(hook.read_attribute(:log_failed_deliveries)).to be_nil
+    end
+
+    it 'keeps an existing hook that has no delivery logging settings', :aggregate_failures do
+      integration.service_hook.update_columns(log_successful_deliveries: nil)
+      integration.datadog_site = 'datadoghq.eu'
+
+      expect { integration.update_web_hook! }.to change { integration.service_hook.reload.url }
+
+      expect(integration.service_hook.read_attribute(:log_successful_deliveries)).to be_nil
+    end
+  end
+
   context 'when assigning a webhook sharding key' do
     before do
       allow(integration).to receive(:update_web_hook!).and_call_original

@@ -126,13 +126,15 @@ describe('AvatarUploadDropzone', () => {
   describe('avatar validation', () => {
     const sizeErrorMessage = 'The file is too large. The maximum file size allowed is 200 KiB.';
     const typeErrorMessage =
-      'The file format is not supported. Please try one of the following formats: png, jpg, jpeg, gif, bmp, tiff, ico, webp';
+      'The file format is not supported. Please try one of the following formats: ' +
+      'png, jpg, jpeg, gif, bmp, tiff, ico, webp, avif';
 
     it.each`
       description                                       | fileName     | fileType        | fileSize      | expectedError
       ${'a file over the size limit'}                   | ${'big.png'} | ${'image/png'}  | ${201 * 1024} | ${sizeErrorMessage}
       ${'a disallowed MIME type and extension'}         | ${'foo.txt'} | ${'text/plain'} | ${10}         | ${typeErrorMessage}
       ${'an allowed MIME type'}                         | ${'foo'}     | ${'image/png'}  | ${10}         | ${null}
+      ${'an AVIF image'}                                | ${'x.avif'}  | ${'image/avif'} | ${10}         | ${null}
       ${'a disallowed MIME type but allowed extension'} | ${'foo.jpg'} | ${'text/plain'} | ${10}         | ${null}
       ${'a file at exactly the size limit'}             | ${'ok.png'}  | ${'image/png'}  | ${200 * 1024} | ${null}
     `(
@@ -154,18 +156,24 @@ describe('AvatarUploadDropzone', () => {
       },
     );
 
-    it('clears the error when a subsequent file is valid', async () => {
-      const invalidFile = new File([new Uint8Array(10)], 'foo.txt', { type: 'text/plain' });
-      const validFile = new File([new Uint8Array(10)], 'foo.png', { type: 'image/png' });
-      createComponent();
+    describe('when an invalid file is selected', () => {
+      beforeEach(async () => {
+        const invalidFile = new File([new Uint8Array(10)], 'foo.txt', { type: 'text/plain' });
+        createComponent();
 
-      findUploadDropzone().vm.$emit('change', invalidFile);
-      await nextTick();
-      expect(findError().exists()).toBe(true);
+        findUploadDropzone().vm.$emit('change', invalidFile);
+        await nextTick();
+      });
 
-      findUploadDropzone().vm.$emit('change', validFile);
-      await nextTick();
-      expect(findError().exists()).toBe(false);
+      it('clears the error after a valid file is selected', async () => {
+        const validFile = new File([new Uint8Array(10)], 'foo.png', { type: 'image/png' });
+
+        expect(findError().exists()).toBe(true);
+
+        findUploadDropzone().vm.$emit('change', validFile);
+        await nextTick();
+        expect(findError().exists()).toBe(false);
+      });
     });
 
     it('announces the error to screen readers', async () => {
@@ -179,34 +187,40 @@ describe('AvatarUploadDropzone', () => {
     });
 
     describe('when `UploadDropzone` emits `error` without a validation error', () => {
-      it('renders a generic upload error', async () => {
+      beforeEach(async () => {
         createComponent();
 
         findUploadDropzone().vm.$emit('error');
         await nextTick();
+      });
 
+      it('renders a generic upload error', () => {
         expect(findError().text()).toBe('Failed to upload avatar. Please try again.');
       });
     });
 
     describe('when a re-selection fails while a file is staged', () => {
-      it('discards the staged file so it matches the cleared native input', async () => {
+      beforeEach(async () => {
         createComponent({ propsData: { value: file } });
 
         findUploadDropzone().vm.$emit('error');
         await nextTick();
+      });
 
+      it('discards the staged file so it matches the cleared native input', () => {
         expect(wrapper.emitted('input')).toEqual([[null]]);
       });
     });
 
     describe('when an error occurs without a staged file', () => {
-      it('does not emit `input`', async () => {
+      beforeEach(async () => {
         createComponent();
 
         findUploadDropzone().vm.$emit('error');
         await nextTick();
+      });
 
+      it('does not emit `input`', () => {
         expect(wrapper.emitted('input')).toBeUndefined();
       });
     });
@@ -224,37 +238,50 @@ describe('AvatarUploadDropzone', () => {
       clearInputFiles.mockClear();
     });
 
-    it('clears the dropzone file input when the value is discarded', async () => {
-      createComponent({ stubs: { UploadDropzone: UploadDropzoneStub } });
+    describe('when a file is staged', () => {
+      beforeEach(async () => {
+        createComponent({ stubs: { UploadDropzone: UploadDropzoneStub } });
 
-      wrapper.setProps({ value: file });
-      await nextTick();
-      expect(clearInputFiles).not.toHaveBeenCalled();
+        wrapper.setProps({ value: file });
+        await nextTick();
+      });
 
-      wrapper.setProps({ value: null });
-      await nextTick();
-      expect(clearInputFiles).toHaveBeenCalled();
+      it('clears the dropzone file input after the value is discarded', async () => {
+        expect(clearInputFiles).not.toHaveBeenCalled();
+
+        wrapper.setProps({ value: null });
+        await nextTick();
+        expect(clearInputFiles).toHaveBeenCalled();
+      });
     });
 
-    it('clears the dropzone file input when a selected file fails validation', async () => {
-      // `acceptAnyFile` bypasses UploadDropzone's internal validation (and its
-      // input clearing), so rejecting the file here must clear the input.
-      const invalidFile = new File([new Uint8Array(10)], 'foo.txt', { type: 'text/plain' });
-      createComponent({ stubs: { UploadDropzone: UploadDropzoneStub } });
+    describe('when a selected file fails validation', () => {
+      beforeEach(async () => {
+        // `acceptAnyFile` bypasses UploadDropzone's internal validation (and its
+        // input clearing), so rejecting the file here must clear the input.
+        const invalidFile = new File([new Uint8Array(10)], 'foo.txt', { type: 'text/plain' });
+        createComponent({ stubs: { UploadDropzone: UploadDropzoneStub } });
 
-      wrapper.findComponent(UploadDropzoneStub).vm.$emit('change', invalidFile);
-      await nextTick();
+        wrapper.findComponent(UploadDropzoneStub).vm.$emit('change', invalidFile);
+        await nextTick();
+      });
 
-      expect(clearInputFiles).toHaveBeenCalled();
+      it('clears the dropzone file input', () => {
+        expect(clearInputFiles).toHaveBeenCalled();
+      });
     });
 
-    it('clears the dropzone file input when the dropzone reports an error', async () => {
-      createComponent({ stubs: { UploadDropzone: UploadDropzoneStub } });
+    describe('when the dropzone reports an error', () => {
+      beforeEach(async () => {
+        createComponent({ stubs: { UploadDropzone: UploadDropzoneStub } });
 
-      wrapper.findComponent(UploadDropzoneStub).vm.$emit('error');
-      await nextTick();
+        wrapper.findComponent(UploadDropzoneStub).vm.$emit('error');
+        await nextTick();
+      });
 
-      expect(clearInputFiles).toHaveBeenCalled();
+      it('clears the dropzone file input', () => {
+        expect(clearInputFiles).toHaveBeenCalled();
+      });
     });
   });
 

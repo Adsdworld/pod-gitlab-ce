@@ -14,7 +14,6 @@ describe('~/vue_merge_request_widget/components/widget/widget_content_row.vue', 
   const createComponent = ({ propsData, slots } = {}) => {
     wrapper = shallowMountExtended(WidgetContentRow, {
       propsData: {
-        widgetName: 'MyWidget',
         level: 2,
         ...propsData,
       },

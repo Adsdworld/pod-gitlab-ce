@@ -23,6 +23,12 @@ export default {
     featureFlagIssuesEndpoint: {
       default: '',
     },
+    canCreateFeatureFlagIssueLink: {
+      default: false,
+    },
+    canDeleteFeatureFlagIssueLink: {
+      default: false,
+    },
   },
   props: {
     active: {
@@ -88,6 +94,10 @@ export default {
     },
     showRelatedIssues() {
       return Boolean(this.featureFlagIssuesEndpoint);
+    },
+    // The related issues widget has one flag for both its add and remove buttons.
+    canAdminRelatedIssues() {
+      return this.canCreateFeatureFlagIssueLink && this.canDeleteFeatureFlagIssueLink;
     },
   },
   methods: {
@@ -171,7 +181,7 @@ export default {
       <related-issues-root
         v-if="showRelatedIssues"
         :endpoint="featureFlagIssuesEndpoint"
-        :can-admin="true"
+        :can-admin="canAdminRelatedIssues"
         :show-categorized-issues="false"
         class="!gl-mt-0"
       />

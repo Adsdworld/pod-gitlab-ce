@@ -59,9 +59,6 @@ module Milestoneable
       project&.ancestors_upto&.compact&.include?(milestone&.group)
   end
 
-  ##
-  # Overridden on EE module
-  #
   def supports_milestone?
     respond_to?(:milestone_id)
   end

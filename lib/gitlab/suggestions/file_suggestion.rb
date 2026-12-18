@@ -7,9 +7,7 @@ module Gitlab
 
       SuggestionForDifferentFileError = Class.new(StandardError)
 
-      attr_reader :file_path
-      attr_reader :blob
-      attr_reader :suggestions
+      attr_reader :file_path, :blob, :suggestions
 
       def initialize(file_path, suggestions)
         @file_path = file_path

@@ -72,7 +72,7 @@ export default {
       <button
         v-for="(color, index) in suggestedColors"
         :key="index"
-        v-gl-tooltip:tooltipcontainer
+        v-gl-tooltip
         type="button"
         class="gl-block gl-h-7 gl-w-7 gl-rounded-base gl-border-0 gl-p-0 focus-visible:gl-focus"
         :style="getStyle(color)"

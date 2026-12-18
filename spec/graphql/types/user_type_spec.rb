@@ -463,7 +463,7 @@ RSpec.describe GitlabSchema.types['User'], feature_category: :user_profile do
   end
 
   describe 'fields with :ai_workflows scope' do
-    %w[username name].each do |field_name|
+    %w[username name human].each do |field_name|
       it "includes :ai_workflows scope for the #{field_name} field" do
         field = Types::UserType.fields[field_name]
         expect(field.instance_variable_get(:@scopes)).to include(:ai_workflows),

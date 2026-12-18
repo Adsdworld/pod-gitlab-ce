@@ -20,7 +20,7 @@ RSpec.describe 'Branch rule callout', feature_category: :source_code_management 
   end
 
   it 'displays callout on repository settings page' do
-    expect(page).to have_content callout_message
+    expect(page).to have_text callout_message
     expect(page).to have_link('How do I use branch rules',
       href: help_page_path('user/project/repository/branches/branch_rules.md', anchor: 'create-a-branch-rule'))
   end
@@ -32,7 +32,7 @@ RSpec.describe 'Branch rule callout', feature_category: :source_code_management 
     end
 
     it 'does not display callout' do
-      expect(page).not_to have_content callout_message
+      expect(page).to have_no_text callout_message
     end
   end
 end

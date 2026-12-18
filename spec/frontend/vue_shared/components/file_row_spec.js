@@ -48,6 +48,22 @@ describe('File row component', () => {
     expect(wrapper.find('button').exists()).toBe(true);
   });
 
+  it.each`
+    type      | active   | ariaCurrent
+    ${'blob'} | ${true}  | ${'true'}
+    ${'blob'} | ${false} | ${undefined}
+    ${'tree'} | ${true}  | ${undefined}
+  `(
+    'sets aria-current to $ariaCurrent for an active: $active $type',
+    ({ type, active, ariaCurrent }) => {
+      createComponent({
+        file: { ...file('t4'), type, active, opened: false, tree: [] },
+        level: 0,
+      });
+      expect(findFileButton().attributes('aria-current')).toBe(ariaCurrent);
+    },
+  );
+
   it('renders the full path as title', () => {
     const filePath = 'path/to/file/with a very long folder name/';
     const fileName = 'foo.txt';
@@ -175,16 +191,18 @@ describe('File row component', () => {
   });
 
   describe('accessible name', () => {
-    it('uses the file name by default', () => {
+    it('does not set aria-label by default', () => {
       createComponent({ file: file('t4'), level: 0 });
 
-      expect(findFileButton().attributes('aria-label')).toBe('t4');
+      expect(findFileButton().attributes('aria-label')).toBeUndefined();
     });
 
-    it('uses the ariaLabel prop when set', () => {
-      createComponent({ file: file('t4'), level: 0, ariaLabel: 't4, has a conflict' });
+    it('renders the default slot inside the file link', () => {
+      createComponent({ file: file('t4'), level: 0 }, undefined, {
+        default: '<span data-testid="default-slot">has a conflict</span>',
+      });
 
-      expect(findFileButton().attributes('aria-label')).toBe('t4, has a conflict');
+      expect(findFileButton().find('[data-testid="default-slot"]').exists()).toBe(true);
     });
   });
 
@@ -200,21 +218,30 @@ describe('File row component', () => {
   describe('Show more button', () => {
     const findShowMoreButton = () => wrapper.findComponent(GlButton);
 
-    it('renders show more button when file.isShowMore is true', () => {
-      createComponent({ file: { isShowMore: true, loading: false }, level: 0 });
+    describe('when file.isShowMore is true', () => {
+      beforeEach(() => {
+        createComponent({ file: { isShowMore: true, loading: false }, level: 0 });
+      });
 
-      const showMoreButton = findShowMoreButton();
-      expect(showMoreButton.props('category')).toBe('tertiary');
-      expect(showMoreButton.props('loading')).toBe(false);
-      expect(showMoreButton.text().trim()).toBe('Show more');
+      it('renders show more button', () => {
+        const showMoreButton = findShowMoreButton();
+
+        expect(showMoreButton.props('category')).toBe('tertiary');
+        expect(showMoreButton.props('loading')).toBe(false);
+        expect(showMoreButton.text().trim()).toBe('Show more');
+      });
     });
 
-    it('emits show-more event when show more button is clicked', () => {
-      createComponent({ file: { isShowMore: true, loading: false }, level: 0 });
+    describe('when show more button is clicked', () => {
+      beforeEach(() => {
+        createComponent({ file: { isShowMore: true, loading: false }, level: 0 });
 
-      findShowMoreButton().vm.$emit('click');
+        findShowMoreButton().vm.$emit('click');
+      });
 
-      expect(wrapper.emitted('show-more')).toHaveLength(1);
+      it('emits show-more event', () => {
+        expect(wrapper.emitted('show-more')).toHaveLength(1);
+      });
     });
 
     it('shows loading state on show more button', () => {
@@ -225,32 +252,42 @@ describe('File row component', () => {
   });
 
   describe('Skeleton loader', () => {
-    it('renders skeleton loader when file.isSkeleton is true', () => {
-      createComponent({ file: { isSkeleton: true, level: 0 }, level: 0 });
+    describe('when file.isSkeleton is true', () => {
+      beforeEach(() => {
+        createComponent({ file: { isSkeleton: true, level: 0 }, level: 0 });
+      });
 
-      const container = findFileRowContainer();
-      expect(container.exists()).toBe(true);
-      expect(container.find('.gl-animate-skeleton-loader').exists()).toBe(true);
+      it('renders skeleton loader', () => {
+        const container = findFileRowContainer();
+        expect(container.exists()).toBe(true);
+        expect(container.find('.gl-animate-skeleton-loader').exists()).toBe(true);
+      });
+
+      it('does not render file row content', () => {
+        expect(findFileButton().exists()).toBe(false);
+      });
     });
 
-    it('does not render file row content when file.isSkeleton is true', () => {
-      createComponent({ file: { isSkeleton: true, level: 0 }, level: 0 });
+    describe('when showTreeToggle is true', () => {
+      beforeEach(() => {
+        createComponent({ file: { isSkeleton: true, level: 0 }, level: 0, showTreeToggle: true });
+      });
 
-      expect(findFileButton().exists()).toBe(false);
+      it('applies alignment class', () => {
+        expect(findFileRowContainer().classes()).toContain('before:!gl-left-[calc(0.75rem-0.5px)]');
+      });
     });
 
-    it('applies alignment class when showTreeToggle is true', () => {
-      createComponent({ file: { isSkeleton: true, level: 0 }, level: 0, showTreeToggle: true });
+    describe('when showTreeToggle is false', () => {
+      beforeEach(() => {
+        createComponent({ file: { isSkeleton: true, level: 0 }, level: 0, showTreeToggle: false });
+      });
 
-      expect(findFileRowContainer().classes()).toContain('before:!gl-left-[calc(0.75rem-0.5px)]');
-    });
-
-    it('does not apply alignment class when showTreeToggle is false', () => {
-      createComponent({ file: { isSkeleton: true, level: 0 }, level: 0, showTreeToggle: false });
-
-      expect(findFileRowContainer().classes()).not.toContain(
-        'before:!gl-left-[calc(0.75rem-0.5px)]',
-      );
+      it('does not apply alignment class', () => {
+        expect(findFileRowContainer().classes()).not.toContain(
+          'before:!gl-left-[calc(0.75rem-0.5px)]',
+        );
+      });
     });
 
     it('sets --level style to file.level', () => {
@@ -271,14 +308,18 @@ describe('File row component', () => {
       expect(findFileButton().attributes('tabindex')).toBe('0');
     });
 
-    it('sets tabindex to -1 when rovingTabindex is true', () => {
-      createComponent({
-        file: file('test.txt'),
-        level: 0,
-        rovingTabindex: true,
+    describe('when rovingTabindex is true', () => {
+      beforeEach(() => {
+        createComponent({
+          file: file('test.txt'),
+          level: 0,
+          rovingTabindex: true,
+        });
       });
 
-      expect(findFileButton().attributes('tabindex')).toBe('-1');
+      it('sets tabindex to -1', () => {
+        expect(findFileButton().attributes('tabindex')).toBe('-1');
+      });
     });
   });
 
@@ -327,21 +368,29 @@ describe('File row component', () => {
       expect(findFileRowContainer().classes()).toContain('before:!gl-left-[calc(0.75rem-0.5px)]');
     });
 
-    it('does not apply alignment class when showTreeToggle is false', () => {
-      createComponent({ file: mockFile, level: 0, showTreeToggle: false });
+    describe('when showTreeToggle is false', () => {
+      beforeEach(() => {
+        createComponent({ file: mockFile, level: 0, showTreeToggle: false });
+      });
 
-      expect(findFileRowContainer().classes()).not.toContain(
-        'before:!gl-left-[calc(0.75rem-0.5px)]',
-      );
+      it('does not apply alignment class', () => {
+        expect(findFileRowContainer().classes()).not.toContain(
+          'before:!gl-left-[calc(0.75rem-0.5px)]',
+        );
+      });
     });
 
-    it('renders chevron button for trees and emits toggle-tree when clicked', () => {
-      findChevronButton().vm.$emit('click', { stopPropagation: jest.fn() });
+    describe('when clicked', () => {
+      beforeEach(() => {
+        findChevronButton().vm.$emit('click', { stopPropagation: jest.fn() });
+      });
 
-      expect(wrapper.emitted('toggle-tree')).toHaveLength(1);
+      it('emits toggle-tree', () => {
+        expect(wrapper.emitted('toggle-tree')).toHaveLength(1);
+      });
     });
 
-    it('does not render when showTreeToggle is false', () => {
+    it('does not render the chevron button with showTreeToggle set to false', () => {
       createComponent({
         file: mockFile,
         level: 0,
@@ -352,58 +401,76 @@ describe('File row component', () => {
     });
   });
 
-  it('renders as button element when file does not have href', () => {
-    createComponent({
-      file: file('test.rb'),
-      level: 0,
+  describe('when file does not have href', () => {
+    beforeEach(() => {
+      createComponent({
+        file: file('test.rb'),
+        level: 0,
+      });
     });
 
-    expect(findFileButton().element.tagName).toBe('BUTTON');
-    expect(findFileButton().attributes('href')).toBeUndefined();
+    it('renders as button element', () => {
+      expect(findFileButton().element.tagName).toBe('BUTTON');
+      expect(findFileButton().attributes('href')).toBeUndefined();
+    });
   });
 
-  it('renders as link when file has href', () => {
-    createComponent({
-      file: {
-        name: 'Readme.md',
-        href: '/gitlab-org/gitlab/-/tree/readme.md',
-      },
-      level: 0,
+  describe('when file has href', () => {
+    beforeEach(() => {
+      createComponent({
+        file: {
+          name: 'Readme.md',
+          href: '/gitlab-org/gitlab/-/tree/readme.md',
+        },
+        level: 0,
+      });
     });
 
-    expect(findFileButton().element.tagName).toBe('A');
-    expect(findFileButton().attributes('href')).toBe('/gitlab-org/gitlab/-/tree/readme.md');
+    it('renders as link', () => {
+      expect(findFileButton().element.tagName).toBe('A');
+      expect(findFileButton().attributes('href')).toBe('/gitlab-org/gitlab/-/tree/readme.md');
+    });
   });
 
-  it('prevents default when clicking link when file has href', () => {
-    createComponent({
-      file: {
-        name: 'Readme.md',
-        href: '/gitlab-org/gitlab/-/tree/readme.md',
-      },
-      level: 0,
+  describe('when a file with href is clicked', () => {
+    let preventDefaultSpy;
+
+    beforeEach(() => {
+      createComponent({
+        file: {
+          name: 'Readme.md',
+          href: '/gitlab-org/gitlab/-/tree/readme.md',
+        },
+        level: 0,
+      });
+
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+      preventDefaultSpy = jest.spyOn(event, 'preventDefault');
+
+      findFileButton().element.dispatchEvent(event);
     });
 
-    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
-    const preventDefaultSpy = jest.spyOn(event, 'preventDefault');
-
-    findFileButton().element.dispatchEvent(event);
-
-    expect(preventDefaultSpy).toHaveBeenCalled();
+    it('prevents default', () => {
+      expect(preventDefaultSpy).toHaveBeenCalled();
+    });
   });
 
-  it('emits click-row and click-file when clicking blob', () => {
-    createComponent({
-      file: {
-        ...file('test.rb'),
-        type: 'blob',
-      },
-      level: 0,
+  describe('when clicking blob', () => {
+    beforeEach(() => {
+      createComponent({
+        file: {
+          ...file('test.rb'),
+          type: 'blob',
+        },
+        level: 0,
+      });
+
+      findFileButton().trigger('click');
     });
 
-    findFileButton().trigger('click');
-
-    expect(wrapper.emitted('click-row')).toHaveLength(1);
-    expect(wrapper.emitted('click-file')).toHaveLength(1);
+    it('emits click-row and click-file', () => {
+      expect(wrapper.emitted('click-row')).toHaveLength(1);
+      expect(wrapper.emitted('click-file')).toHaveLength(1);
+    });
   });
 });

@@ -8,6 +8,9 @@ module Authz
     class DeclareService
       include Gitlab::Utils::StrongMemoize
 
+      # The consent screen checks each declared group or project the user may not view, so this bounds that cost
+      MAX_RESOURCES = 20
+
       # @param current_user [User] the actor
       # @param application [Authn::OauthApplication] persisted; saved again to sync its scopes column
       # @param inputs [Array<Hash>] see Authz::GranularScopes::Builder; an empty array clears the set
@@ -24,9 +27,10 @@ module Authz
         return dynamic_application_error if application.dynamic?
         return forbidden_error unless authorized?
         return access_not_allowed_error unless inputs.all? { |input| boundary_rule.allowed_access?(input[:access]) }
+        return too_many_resources_error if resource_count > MAX_RESOURCES
 
         scopes_per_input = inputs.map { |input| GranularScopes::Builder.new([input], boundary_rule: boundary_rule).build }
-        # Only a selected_memberships input can yield no scope: the Builder drops IDs that match no record
+        # Only a selected_memberships input that names no group or project yields no scope
         return no_resources_error if scopes_per_input.any?(&:empty?)
 
         scopes = scopes_per_input.flatten
@@ -37,7 +41,8 @@ module Authz
         escalation_check = Tokens::PrivilegeEscalationCheck.new(scopes, access_token).execute
         return escalation_check if escalation_check.error?
 
-        replace_scopes(scopes)
+        previous_signature = replace_scopes(scopes)
+        record_amendment(previous_signature, GranularScopes::SetSignature.for(scopes))
 
         ServiceResponse.success(payload: { granular_scopes: scopes, warnings: warnings(scopes) })
       rescue GranularScopes::Builder::ResourceNotAllowedError
@@ -62,17 +67,25 @@ module Authz
         Ability.allowed?(current_user, :update_oauth_application_granular_scope, application)
       end
 
+      def resource_count
+        inputs.sum { |input| Array(input[:group_ids]).size + Array(input[:project_ids]).size }
+      end
+
       def boundary_rule
         case owner
         when nil then GranularScopes::InstanceBoundaryRule.new
         when ::Group then GranularScopes::GroupBoundaryRule.new(owner)
-        else GranularScopes::ReadBoundaryRule.new(owner)
+        else GranularScopes::UserApplicationBoundaryRule.new(owner)
         end
       end
       strong_memoize_attr :boundary_rule
 
+      # @return [Array<Array>] the signature of the set that was replaced
       def replace_scopes(scopes)
-        OauthApplicationGranularScope.transaction do
+        # Locked, so that of two concurrent amendments the second compares against what the first declared
+        application.with_lock do
+          previous_signature = GranularScopes::SetSignature.for(application.granular_scopes)
+
           scopes.each { |scope| scope.organization_id = application.organization_id }
 
           # Rails deletes only the join rows of dropped scopes; the AFTER DELETE trigger removes
@@ -82,6 +95,52 @@ module Authz
           # The join rows never touch the application row; its before_validation sync of the
           # granular marker in the scopes column only runs on a save
           application.save!
+
+          previous_signature
+        end
+      end
+
+      def record_amendment(previous_signature, new_signature)
+        return if previous_signature == new_signature
+
+        audit(previous_signature, new_signature)
+        # A first declaration has no consent grants to revoke
+        revoke_outdated_consent_grants if previous_signature.any?
+      end
+
+      def revoke_outdated_consent_grants
+        # Consent grants copy the declared set, so their users have to consent to the new one
+        application_id = application.id
+        user_id = current_user.id
+
+        ActiveRecord.after_all_transactions_commit do
+          OauthConsentGrants::RevokeForApplicationWorker.perform_async(application_id, user_id)
+        end
+      end
+
+      def audit(previous_signature, new_signature)
+        ::Gitlab::Audit::Auditor.audit(
+          name: 'oauth_application_granular_scopes_updated',
+          author: current_user,
+          # Instance applications have no owner, and an audit event needs a user, group or project scope
+          scope: owner || current_user,
+          target: application,
+          target_details: application.name,
+          message: 'OAuth application granular scopes updated',
+          additional_details: {
+            application_id: application.id,
+            application_name: application.name,
+            application_owner_type: application.owner_type,
+            application_owner_id: application.owner_id,
+            previous_granular_scopes: scope_details(previous_signature),
+            granular_scopes: scope_details(new_signature)
+          }
+        )
+      end
+
+      def scope_details(signature)
+        signature.map do |access, namespace_id, permissions|
+          { access: access, namespace_id: namespace_id, permissions: permissions }
         end
       end
 
@@ -112,6 +171,11 @@ module Authz
       def no_resources_error
         error(s_('OAuthApplication|Selected memberships access requires at least one group or project.'),
           :no_resources)
+      end
+
+      def too_many_resources_error
+        error(format(s_('OAuthApplication|An application can declare at most %{count} groups and projects.'),
+          count: MAX_RESOURCES), :too_many_resources)
       end
 
       def resource_not_allowed_error

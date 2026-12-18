@@ -3,8 +3,6 @@
 module Gitlab
   module Diff
     class SuggestionDiff
-      include Gitlab::Utils::StrongMemoize
-
       delegate :from_content, :to_content, :from_line, to: :@suggestible
 
       def initialize(suggestible)

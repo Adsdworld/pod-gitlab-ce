@@ -19,14 +19,9 @@ FactoryBot.define do
     end
 
     trait :with_build do
-      # rubocop:disable RSpec/FactoryBot/StrategyInCallback -- https://gitlab.com/gitlab-org/gitlab/-/issues/493949
-      after :create do |package|
-        user = package.project.creator
-        pipeline = create(:ci_pipeline, project: package.project, user: user)
-        create(:ci_build, user: user, pipeline: pipeline)
-        create :package_build_info, package: package, pipeline: pipeline
+      build_infos do
+        [association(:package_build_info, :with_pipeline, package: instance)]
       end
-      # rubocop:enable RSpec/FactoryBot/StrategyInCallback
     end
 
     trait :with_metadatum do

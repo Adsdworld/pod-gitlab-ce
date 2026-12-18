@@ -2,7 +2,6 @@
 import { mapActions } from 'pinia';
 import { GlButton } from '@gitlab/ui';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
-import { s__ } from '~/locale';
 
 import { reloadPage, persistBaseUrl, retrieveBaseUrl } from '~/jira_connect/subscriptions/utils';
 import { updateInstallation, setApiBaseURL } from '~/jira_connect/subscriptions/api';
@@ -69,18 +68,13 @@ export default {
       this.$emit('error');
     },
   },
-  i18n: {
-    title: s__('JiraConnect|Welcome to GitLab for Jira'),
-    signInSubtitle: s__('JiraConnect|Sign in to GitLab to link groups.'),
-    changeVersionButtonText: s__('JiraConnect|Change GitLab version'),
-  },
 };
 </script>
 
 <template>
   <div>
     <div class="gl-text-center">
-      <h2>{{ $options.i18n.title }}</h2>
+      <h2>{{ s__('JiraConnect|Welcome to GitLab for Jira') }}</h2>
     </div>
 
     <version-select-form
@@ -92,7 +86,7 @@ export default {
 
     <template v-else>
       <div class="gl-text-center">
-        <p data-testid="subtitle">{{ $options.i18n.signInSubtitle }}</p>
+        <p data-testid="subtitle">{{ s__('JiraConnect|Sign in to GitLab to link groups.') }}</p>
         <sign-in-oauth-button
           class="gl-mb-5"
           :gitlab-base-path="gitlabBasePath"
@@ -102,7 +96,7 @@ export default {
 
         <div>
           <gl-button category="tertiary" variant="confirm" @click="resetGitlabBasePath">
-            {{ $options.i18n.changeVersionButtonText }}
+            {{ s__('JiraConnect|Change GitLab version') }}
           </gl-button>
         </div>
       </div>

@@ -1,46 +1,32 @@
-import Vue from 'vue';
-import VueApollo from 'vue-apollo';
 import { GlEmptyState, GlIcon, GlLoadingIcon, GlTableLite, GlTruncate } from '@gitlab/ui';
+import { nextTick } from 'vue';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
+import setWindowLocation from 'helpers/set_window_location_helper';
+import { scrollToElement } from '~/lib/utils/scroll_utils';
 import CiResourceComponents from '~/ci/catalog/components/details/ci_resource_components.vue';
 import Markdown from '~/vue_shared/components/markdown/non_gfm_markdown.vue';
-import getCiCatalogResourceComponents from '~/ci/catalog/graphql/queries/get_ci_catalog_resource_components.query.graphql';
-import createMockApollo from 'helpers/mock_apollo_helper';
-import waitForPromises from 'helpers/wait_for_promises';
-import { createAlert } from '~/alert';
-import { mockComponents, mockComponentsEmpty } from '../../mock';
+import { mockComponents } from '../../mock';
 
-Vue.use(VueApollo);
-jest.mock('~/alert');
+jest.mock('~/lib/utils/scroll_utils');
 
 describe('CiResourceComponents', () => {
   let wrapper;
-  let mockComponentsResponse;
 
   const components = mockComponents.data.ciCatalogResource.versions.nodes[0].components.nodes;
 
-  const resourcePath = 'twitter/project-1';
-  const version = '1.0.0';
-
-  const defaultProps = { resourcePath, version };
-
-  const createComponent = async () => {
-    const handlers = [[getCiCatalogResourceComponents, mockComponentsResponse]];
-    const mockApollo = createMockApollo(handlers);
-
+  const createComponent = (props = {}, { attachTo } = {}) => {
     wrapper = mountExtended(CiResourceComponents, {
+      attachTo,
       propsData: {
-        ...defaultProps,
+        components,
+        ...props,
       },
-      apolloProvider: mockApollo,
       stubs: {
         HelpIcon: true,
         GlIcon: true,
         GlTruncate: true,
       },
     });
-
-    await waitForPromises();
   };
 
   const findEmptyState = () => wrapper.findComponent(GlEmptyState);
@@ -63,14 +49,9 @@ describe('CiResourceComponents', () => {
   const findComponentDescriptions = () => wrapper.findAllByTestId('component-description');
   const findInputDescriptions = () => wrapper.findAllByTestId('input-description');
 
-  beforeEach(() => {
-    mockComponentsResponse = jest.fn();
-    mockComponentsResponse.mockResolvedValue(mockComponents);
-  });
-
-  describe('when queries are loading', () => {
+  describe('when components are loading', () => {
     beforeEach(() => {
-      createComponent();
+      createComponent({ components: [], isLoading: true });
     });
 
     it('render a loading icon', () => {
@@ -80,42 +61,33 @@ describe('CiResourceComponents', () => {
     it('does not render components', () => {
       expect(findComponents()).toHaveLength(0);
     });
+  });
 
-    it('does not throw an error', () => {
-      expect(createAlert).not.toHaveBeenCalled();
+  describe('when the URL has a component hash', () => {
+    beforeEach(() => {
+      setWindowLocation(`#${encodeURIComponent(components[0].name)}`);
     });
 
-    it('calls query with the correct variables', () => {
-      expect(mockComponentsResponse).toHaveBeenCalledWith({
-        fullPath: resourcePath,
-        version,
-      });
+    it('scrolls to the component once the components arrive', async () => {
+      createComponent({ components: [], isLoading: true }, { attachTo: document.body });
+      await nextTick();
+
+      expect(scrollToElement).not.toHaveBeenCalled();
+
+      await wrapper.setProps({ components, isLoading: false });
+      await nextTick();
+
+      expect(scrollToElement).toHaveBeenCalledWith(
+        wrapper.findAllByTestId('component-section').at(0).element,
+        { behavior: 'smooth' },
+      );
     });
   });
 
-  describe('when components query throws an error', () => {
-    beforeEach(async () => {
-      mockComponentsResponse.mockRejectedValue();
-      await createComponent();
-    });
-
-    it('calls createAlert with the correct message', () => {
-      expect(createAlert).toHaveBeenCalled();
-      expect(createAlert).toHaveBeenCalledWith({
-        message: "There was an error fetching this resource's components",
-      });
-    });
-
-    it('does not render the loading state', () => {
-      expect(findLoadingIcon().exists()).toBe(false);
-    });
-  });
-
-  describe('when queries have loaded', () => {
+  describe('when components have loaded', () => {
     describe('and there is no metadata', () => {
-      beforeEach(async () => {
-        mockComponentsResponse.mockResolvedValue(mockComponentsEmpty);
-        await createComponent();
+      beforeEach(() => {
+        createComponent({ components: [] });
       });
 
       it('renders the empty state', () => {
@@ -129,8 +101,8 @@ describe('CiResourceComponents', () => {
     });
 
     describe('and there is metadata', () => {
-      beforeEach(async () => {
-        await createComponent();
+      beforeEach(() => {
+        createComponent();
       });
 
       it('does not render the empty state', () => {
@@ -310,40 +282,19 @@ describe('CiResourceComponents', () => {
     });
 
     describe('when component has no description', () => {
-      const mockComponentsWithoutDescription = {
-        data: {
-          ciCatalogResource: {
-            __typename: 'CiCatalogResource',
-            id: 'gid://gitlab/CiCatalogResource/1',
-            webPath: '/twitter/project-1',
-            versions: {
-              __typename: 'CiCatalogResourceVersionConnection',
-              nodes: [
-                {
-                  id: 'gid://gitlab/Version/1',
-                  components: {
-                    __typename: 'CiComponentConnection',
-                    nodes: [
-                      {
-                        id: 'gid://gitlab/Ci::Component/1',
-                        name: 'Component without description',
-                        description: null,
-                        includePath: 'gitlab.com/org/project@~latest',
-                        last30DayUsageCount: 5,
-                        inputs: [],
-                      },
-                    ],
-                  },
-                },
-              ],
+      beforeEach(() => {
+        createComponent({
+          components: [
+            {
+              id: 'gid://gitlab/Ci::Component/1',
+              name: 'Component without description',
+              description: null,
+              includePath: 'gitlab.com/org/project@~latest',
+              last30DayUsageCount: 5,
+              inputs: [],
             },
-          },
-        },
-      };
-
-      beforeEach(async () => {
-        mockComponentsResponse.mockResolvedValue(mockComponentsWithoutDescription);
-        await createComponent();
+          ],
+        });
       });
 
       it('does not render the description element', () => {

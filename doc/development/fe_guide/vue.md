@@ -24,7 +24,7 @@ To better explain this, let's imagine the page that has one toggle, and toggling
 
 1. Create a new folder in `app/assets/javascripts` for your Vue application.
 1. Add [page-specific JavaScript](performance.md#page-specific-javascript) to load your application.
-1. You can use the [`initSimpleApp helper](#the-initsimpleapp-helper) to simplify [passing data from HAML to JS](#providing-data-from-haml-to-javascript).
+1. You can use the [`initSimpleApp` helper](#the-initsimpleapp-helper) to simplify [passing data from HAML to JS](#providing-data-from-haml-to-javascript).
 
 ### What are some flags signaling that you might need a Vue application?
 
@@ -318,7 +318,7 @@ a Rails form to Vue, or when [integrating components](https://gitlab.com/gitlab-
 The [`parseRailsFormFields`](https://gitlab.com/gitlab-org/gitlab/-/blob/fe88797f682c7ff0b13f2c2223a3ff45ada751c1/app/assets/javascripts/lib/utils/forms.js#L107) utility function can be used to parse the generated form input attributes so they can be passed to the Vue application.
 This enables us to integrate Vue components without changing how the form submits.
 
-```ruby
+```haml
 -# form.html.haml
 = form_for user do |form|
   .js-user-form
@@ -511,8 +511,9 @@ If you need to programmatically dismiss an alert, you can use the [`dismissGloba
 ### A folder for Components
 
 This folder holds all components that are specific to this new feature.
-To use or create a component that is likely to be used somewhere
-else, refer to `vue_shared/components`.
+To use a component that other features already use, check `vue_shared/components`.
+Do not add new components to `vue_shared`.
+For more information, see [add a file to `vue_shared`](package_boundaries.md#add-a-file-to-vue_shared).
 
 A good guideline to know when you should create a component is to think if
 it could be reusable elsewhere.
@@ -654,7 +655,7 @@ for best practices while writing and testing your Vue components and templates.
 
 ## Composition API
 
-With Vue 2.7 it is possible to use [Composition API](https://vuejs.org/guide/introduction.html#api-styles) in Vue components and as standalone composables.
+You can use [Composition API](https://vuejs.org/guide/introduction.html#api-styles) in Vue components and as standalone composables.
 
 ### Prefer `<script>` over `<script setup>`
 
@@ -980,24 +981,6 @@ You should only apply to be a Vue.js expert when your own merge requests and you
 - Vue and [Pinia](pinia.md) code are structured according to both official and our guidelines
 - Full understanding of testing Vue components and Pinia stores
 - Knowledge about the existing Vue and Pinia applications and existing reusable components
-
-## Vue 2 -> Vue 3 Migration
-
-{{< history >}}
-
-- This section is added temporarily to support the efforts to migrate the codebase from Vue 2.x to Vue 3.x
-
-{{< /history >}}
-
-We recommend minimizing the addition of certain features to the codebase to prevent increasing
-the tech debt for the eventual migration:
-
-- filters
-- event buses
-- functional templates
-- `slot` attributes
-
-You can find more details on [Migration to Vue 3](vue3_migration.md)
 
 ## Appendix - Vue component subject under test
 

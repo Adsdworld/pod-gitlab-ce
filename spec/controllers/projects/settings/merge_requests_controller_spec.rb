@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Projects::Settings::MergeRequestsController do
+RSpec.describe Projects::Settings::MergeRequestsController, feature_category: :code_review_workflow do
   let(:project) { create(:project_empty_repo, :public) }
   let(:user) { create(:user) }
 
@@ -50,7 +50,7 @@ RSpec.describe Projects::Settings::MergeRequestsController do
         }
 
         expect(response).to render_template :show
-        expect(flash[:alert]).to eq('Some error has occurred')
+        expect(controller).to set_flash.now[:alert].to('Some error has occurred')
       end
     end
 

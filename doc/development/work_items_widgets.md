@@ -15,16 +15,16 @@ GraphQL (Vue Apollo) constitutes the core of work items widgets' stack.
 ### Retrieve widget information for work items
 
 To display a work item page, the frontend must know which widgets are available
-on the work item it is attempting to display. To do so, it needs to fetch the
-list of widgets, using a query like this:
+on the work item it is attempting to display. To do so, it queries the `features`
+field, which has one field for each widget. A widget that the work item type does
+not support returns `null`:
 
 ```plaintext
 query workItem($workItemId: WorkItemID!) {
   workItem(id: $workItemId) {
     id
-    widgets {
-      ... on WorkItemWidgetAssignees {
-        type
+    features {
+      assignees {
         assignees {
           nodes {
             name
@@ -53,8 +53,8 @@ query workItem($fullPath: ID!, $iid: String!) {
     workItem(iid: $iid) {
       id
       iid
-      widgets {
-        ... on WorkItemWidgetDescription {
+      features {
+        description {
           description
           descriptionHtml
         }
@@ -193,7 +193,8 @@ if (this.workItemId === newWorkItemId(this.workItemType)) {
         assignees: this.localAssignees,
       },
     },
-});
+  });
+}
 ```
 
 ### Support new work item widget in local mutation
@@ -202,7 +203,7 @@ if (this.workItemId === newWorkItemId(this.workItemType)) {
 
 Example if you want add `parent` which has the name and ID of the parent of the work item
 
-```javascript
+```graphql
 input LocalParentWidgetInput {
   id: String
   name: String
@@ -238,21 +239,20 @@ this.$apollo.mutate({
 })
 ```
 
-1. Support the update in the [graphql resolver](https://gitlab.com/gitlab-org/gitlab/-/blob/master/app/assets/javascripts/work_items/graphql/resolvers.js) and add the logic to update the new work item cache
+1. Support the update in the [GraphQL resolver](https://gitlab.com/gitlab-org/gitlab/-/blob/master/app/assets/javascripts/work_items/graphql/resolvers.js) and add the logic to update the new work item cache.
+   Add an entry to `widgetUpdates`, which writes the value to the matching field under `features` in the draft.
+   If the widget type is not in `WIDGET_TYPE_TO_FEATURE_ATTRIBUTE` in the same file, add it with the name of its
+   `features` field. Otherwise, `updateFeatures` skips the update without an error.
 
 ```javascript
-  const { parent } = input;
-
-  if (parent) {
-      const parentWidget = findWidget(WIDGET_TYPE_PARENT, draftData?.namespace?.workItem);
-      parentWidget.parent = parent;
-
-      const parentWidgetIndex = draftData.namespace.workItem.widgets.findIndex(
-        (widget) => widget.type === WIDGET_TYPE_PARENT,
-      );
-      draftData.namespace.workItem.widgets[parentWidgetIndex] = parentWidget;
-  }
-
+  const widgetUpdates = [
+    // ...
+    {
+      widgetType: WIDGET_TYPE_HIERARCHY,
+      newData: parent,
+      nodePath: 'parent',
+    },
+  ];
 ```
 
 1. Get the value of the draft in the [create work item view](https://gitlab.com/gitlab-org/gitlab/-/blob/master/app/assets/javascripts/work_items/components/create_work_item.vue)
@@ -307,6 +307,33 @@ To add a widget to a work item type, add the widget type string to the
 a `designs` widget to the Ticket type, add `'designs'` to the array
 returned by `Definitions::Ticket.widgets`. No database migration is
 needed.
+
+### Add the status widget to a work item type
+
+Status filters stay fast only when every item of a type has a `work_item_current_statuses` row.
+With the `work_item_status_single_column_filter` feature flag on, custom status filters and board
+status columns only include types in `WorkItems::Statuses::RowBackfill::BACKFILLED_BASE_TYPES`.
+A type with status appears in these filters and columns only after you backfill its rows
+and add the type to that list.
+If you add the type earlier, custom status filters hide its items that have no row.
+System-defined statuses, used by namespaces without custom lifecycles, are unaffected.
+
+To add the `status` widget to a work item type:
+
+1. Add `status` to the type's `Definitions::<Type>.widgets`, add the type to `work_item_base_types`
+   in `WorkItems::Statuses::SystemDefined::Lifecycle`, and add it to
+   `WorkItems::Statuses::Availability::LIFECYCLE_MASKED_BASE_TYPES`.
+1. Gate status for the type behind a rollout feature flag in
+   `WorkItems::Statuses::Availability.status_enabled_for_base_type?`.
+   While the flag is on, new items get a status row when they are created.
+1. After the flag is enabled by default, queue a batched background migration that writes
+   the missing rows for the type.
+   Use `BackfillMissingTicketStatusRows` as the template.
+   If you queue it earlier, items created while the flag is off on an instance have no rows.
+1. After the migration completes on GitLab.com, finalize it in the first minor release after the next
+   [required stop](database/required_stops.md).
+1. Add the type to `WorkItems::Statuses::RowBackfill::BACKFILLED_BASE_TYPES`.
+   Its items then appear in status filters and board status columns.
 
 ## Backend architecture
 

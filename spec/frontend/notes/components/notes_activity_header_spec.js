@@ -25,7 +25,7 @@ describe('~/notes/components/notes_activity_header.vue', () => {
         notesFilters,
         ...props,
       },
-      pinia,
+      global: { plugins: [pinia] },
       ...options,
     });
   };
@@ -57,6 +57,16 @@ describe('~/notes/components/notes_activity_header.vue', () => {
     it('does not render timeline toggle', () => {
       expect(wrapper.findComponent(TimelineToggle).exists()).toBe(false);
     });
+
+    it('adds top padding', () => {
+      expect(wrapper.classes()).toContain('gl-pt-5');
+    });
+  });
+
+  it('with inDetailLayout injected, does not add top padding', () => {
+    createComponent({ provide: { inDetailLayout: true } });
+
+    expect(wrapper.classes()).not.toContain('gl-pt-5');
   });
 
   it('with notesFilterValue prop, passes to discussion filter', () => {

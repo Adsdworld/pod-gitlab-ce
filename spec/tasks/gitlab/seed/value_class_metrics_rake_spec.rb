@@ -22,7 +22,7 @@ RSpec.describe 'gitlab:seed:value_class_metrics', :silence_stdout, feature_categ
     report_file.close!
   end
 
-  def finding(table:, column:, seeded: true, missing: %w[glyphs], covered: %w[ascii])
+  def finding(table:, column:, seeded: true, missing: %w[empty], covered: %w[present])
     Quality::ValueClassCoverage::Finding.new(
       table: table, column: column, type: :string, seeded: seeded,
       covered: covered, missing: missing
@@ -86,15 +86,15 @@ RSpec.describe 'gitlab:seed:value_class_metrics', :silence_stdout, feature_categ
   it 'reports what every checked column covers and misses, so two runs can be compared' do
     stub_findings([
       finding(table: 'projects', column: 'name', missing: []),
-      finding(table: 'projects', column: 'path', missing: %w[empty glyphs]),
+      finding(table: 'projects', column: 'path', missing: %w[empty null]),
       finding(table: 'users', column: 'name', seeded: false, covered: [], missing: %w[null])
     ])
 
     run_rake_task('gitlab:seed:value_class_metrics')
 
     expect(File.read(report_file.path)).to eq(<<~REPORT)
-      projects.name string seeded ascii -
-      projects.path string seeded ascii empty,glyphs
+      projects.name string seeded present -
+      projects.path string seeded present empty,null
       users.name string empty - null
     REPORT
   end

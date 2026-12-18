@@ -41,3 +41,5 @@ module Groups
     strong_memoize_attr :group_hierarchy_users
   end
 end
+
+Groups::ParticipantsService.prepend_mod_with('Groups::ParticipantsService')

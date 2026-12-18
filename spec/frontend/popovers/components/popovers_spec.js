@@ -51,10 +51,14 @@ describe('popovers/components/popovers.vue', () => {
     });
 
     describe('title', () => {
-      it('does not render an empty header when there is no title', async () => {
-        const target = createPopoverTarget({ title: '' });
-        await buildWrapper(target);
-        expect(wrapper.find('.popover-header').exists()).toBe(false);
+      describe('when there is no title', () => {
+        beforeEach(async () => {
+          await buildWrapper(createPopoverTarget({ title: '' }));
+        });
+
+        it('does not render an empty header', () => {
+          expect(wrapper.find('.popover-header').exists()).toBe(false);
+        });
       });
     });
 
@@ -75,25 +79,33 @@ describe('popovers/components/popovers.vue', () => {
       });
     });
 
-    it.each`
+    describe.each`
       option         | value
       ${'placement'} | ${'bottom'}
       ${'triggers'}  | ${'manual'}
-    `('sets $option to $value when data-$option is set in target', async ({ option, value }) => {
-      await buildWrapper(createPopoverTarget({ [option]: value }));
+    `('when data-$option is set in target', ({ option, value }) => {
+      beforeEach(async () => {
+        await buildWrapper(createPopoverTarget({ [option]: value }));
+      });
 
-      expect(wrapper.findComponent(GlPopover).props(option)).toBe(value);
+      it(`sets ${option} to ${value}`, () => {
+        expect(wrapper.findComponent(GlPopover).props(option)).toBe(value);
+      });
     });
   });
 
   describe('dispose', () => {
-    it('removes all popovers when elements is nil', async () => {
-      await buildWrapper(createPopoverTarget(), createPopoverTarget());
+    describe('when elements is nil', () => {
+      beforeEach(async () => {
+        await buildWrapper(createPopoverTarget(), createPopoverTarget());
 
-      wrapper.vm.dispose();
-      await nextTick();
+        wrapper.vm.dispose();
+        await nextTick();
+      });
 
-      expect(allPopovers()).toHaveLength(0);
+      it('removes all popovers', () => {
+        expect(allPopovers()).toHaveLength(0);
+      });
     });
 
     it('removes the popovers that target the elements specified', async () => {
@@ -109,24 +121,28 @@ describe('popovers/components/popovers.vue', () => {
   });
 
   describe('observe', () => {
-    it('removes popover when target is removed from the document', async () => {
-      const target = createPopoverTarget();
-      await buildWrapper(target);
+    describe('when target is removed from the document', () => {
+      beforeEach(async () => {
+        const target = createPopoverTarget();
+        await buildWrapper(target);
 
-      wrapper.vm.addPopovers([target, createPopoverTarget()]);
-      await nextTick();
+        wrapper.vm.addPopovers([target, createPopoverTarget()]);
+        await nextTick();
 
-      triggerMutate(document.body, {
-        entry: { removedNodes: [target] },
-        options: { childList: true },
+        triggerMutate(document.body, {
+          entry: { removedNodes: [target] },
+          options: { childList: true },
+        });
+        await nextTick();
       });
-      await nextTick();
 
-      expect(allPopovers()).toHaveLength(1);
+      it('removes popover', () => {
+        expect(allPopovers()).toHaveLength(1);
+      });
     });
   });
 
-  it('disconnects mutation observer on beforeDestroy', async () => {
+  it('disconnects mutation observer on beforeUnmount', async () => {
     const disconnectSpy = jest.fn();
 
     jest.spyOn(global, 'MutationObserver').mockImplementation(() => ({

@@ -88,7 +88,7 @@ export default {
         <gl-link
           v-for="(color, index) in suggestedColors"
           :key="index"
-          v-gl-tooltip:tooltipcontainer
+          v-gl-tooltip
           :style="{ backgroundColor: getColorCode(color) }"
           :title="getColorName(color)"
           @click.prevent="handleColorClick(color)"

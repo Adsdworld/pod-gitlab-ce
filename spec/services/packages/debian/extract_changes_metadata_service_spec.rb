@@ -11,18 +11,20 @@ RSpec.describe Packages::Debian::ExtractChangesMetadataService, feature_category
 
     let_it_be_with_reload(:source_file) { incoming.package_files.find_by(file_name: 'sample_1.2.3~alpha2.tar.xz') }
     let_it_be_with_reload(:dsc_file) { incoming.package_files.find_by(file_name: 'sample_1.2.3~alpha2.dsc') }
-    let_it_be_with_reload(:changes_file) { temp_package.package_files.find_by(file_name: 'sample_1.2.3~alpha2_amd64.changes') }
+    let_it_be_with_reload(:changes_file) do
+      temp_package.package_files.find_by(file_name: 'sample_1.2.3~alpha2_amd64.changes')
+    end
 
-    subject(:service) { described_class.new(changes_file).execute }
+    subject(:changes_metadata) { described_class.new(changes_file).execute }
 
     context 'with valid package file' do
       it 'extract metadata', :aggregate_failures do
         expected_fields = { 'Architecture' => 'source amd64', 'Binary' => 'libsample0 sample-dev sample-udeb' }
 
-        expect(subject[:file_type]).to eq(:changes)
-        expect(subject[:architecture]).to be_nil
-        expect(subject[:fields]).to include(expected_fields)
-        expect(subject[:files].count).to eq(7)
+        expect(changes_metadata[:file_type]).to eq(:changes)
+        expect(changes_metadata[:architecture]).to be_nil
+        expect(changes_metadata[:fields]).to include(expected_fields)
+        expect(changes_metadata[:files].count).to eq(7)
       end
     end
 
@@ -30,7 +32,7 @@ RSpec.describe Packages::Debian::ExtractChangesMetadataService, feature_category
       let_it_be(:changes_file) { incoming.package_files.find_by(file_name: 'sample-dev_1.2.3~binary_amd64.deb') }
 
       it 'raise ArgumentError', :aggregate_failures do
-        expect { subject }.to raise_error(described_class::ExtractionError, "is not a changes file")
+        expect { changes_metadata }.to raise_error(described_class::ExtractionError, "is not a changes file")
       end
     end
 
@@ -57,7 +59,7 @@ RSpec.describe Packages::Debian::ExtractChangesMetadataService, feature_category
         let(:md5s) { nil }
 
         it 'raise ArgumentError', :aggregate_failures do
-          expect { subject }.to raise_error(described_class::ExtractionError, "Files field is missing")
+          expect { changes_metadata }.to raise_error(described_class::ExtractionError, "Files field is missing")
         end
       end
 
@@ -65,7 +67,8 @@ RSpec.describe Packages::Debian::ExtractChangesMetadataService, feature_category
         let(:sha1s) { nil }
 
         it 'raise ArgumentError', :aggregate_failures do
-          expect { subject }.to raise_error(described_class::ExtractionError, "Checksums-Sha1 field is missing")
+          expect { changes_metadata }
+            .to raise_error(described_class::ExtractionError, "Checksums-Sha1 field is missing")
         end
       end
 
@@ -73,7 +76,8 @@ RSpec.describe Packages::Debian::ExtractChangesMetadataService, feature_category
         let(:sha256s) { nil }
 
         it 'raise ArgumentError', :aggregate_failures do
-          expect { subject }.to raise_error(described_class::ExtractionError, "Checksums-Sha256 field is missing")
+          expect { changes_metadata }
+            .to raise_error(described_class::ExtractionError, "Checksums-Sha256 field is missing")
         end
       end
 
@@ -81,7 +85,10 @@ RSpec.describe Packages::Debian::ExtractChangesMetadataService, feature_category
         let(:md5_dsc) { '' }
 
         it 'raise ArgumentError', :aggregate_failures do
-          expect { subject }.to raise_error(described_class::ExtractionError, "sample_1.2.3~alpha2.dsc is listed in Checksums-Sha1 but not in Files")
+          expect { changes_metadata }.to raise_error(
+            described_class::ExtractionError,
+            "sample_1.2.3~alpha2.dsc is listed in Checksums-Sha1 but not in Files"
+          )
         end
       end
 
@@ -89,7 +96,10 @@ RSpec.describe Packages::Debian::ExtractChangesMetadataService, feature_category
         let(:sha1_dsc) { "#{dsc_file.file_sha1} 42 sample_1.2.3~alpha2.dsc" }
 
         it 'raise ArgumentError', :aggregate_failures do
-          expect { subject }.to raise_error(described_class::ExtractionError, "Size for sample_1.2.3~alpha2.dsc in Files and Checksums-Sha1 differ")
+          expect { changes_metadata }.to raise_error(
+            described_class::ExtractionError,
+            "Size for sample_1.2.3~alpha2.dsc in Files and Checksums-Sha1 differ"
+          )
         end
       end
 
@@ -98,7 +108,10 @@ RSpec.describe Packages::Debian::ExtractChangesMetadataService, feature_category
         let(:sha1_dsc) { '' }
 
         it 'raise ArgumentError', :aggregate_failures do
-          expect { subject }.to raise_error(described_class::ExtractionError, "sample_1.2.3~alpha2.dsc is listed in Checksums-Sha256 but not in Files")
+          expect { changes_metadata }.to raise_error(
+            described_class::ExtractionError,
+            "sample_1.2.3~alpha2.dsc is listed in Checksums-Sha256 but not in Files"
+          )
         end
       end
 
@@ -106,7 +119,10 @@ RSpec.describe Packages::Debian::ExtractChangesMetadataService, feature_category
         let(:sha256_dsc) { "#{dsc_file.file_sha256} 42 sample_1.2.3~alpha2.dsc" }
 
         it 'raise ArgumentError', :aggregate_failures do
-          expect { subject }.to raise_error(described_class::ExtractionError, "Size for sample_1.2.3~alpha2.dsc in Files and Checksums-Sha256 differ")
+          expect { changes_metadata }.to raise_error(
+            described_class::ExtractionError,
+            "Size for sample_1.2.3~alpha2.dsc in Files and Checksums-Sha256 differ"
+          )
         end
       end
 
@@ -114,7 +130,8 @@ RSpec.describe Packages::Debian::ExtractChangesMetadataService, feature_category
         let(:sha1_dsc) { '' }
 
         it 'raise ArgumentError', :aggregate_failures do
-          expect { subject }.to raise_error(described_class::ExtractionError, "Validation failed: Sha1sum can't be blank")
+          expect { changes_metadata }
+            .to raise_error(described_class::ExtractionError, "Validation failed: Sha1sum can't be blank")
         end
       end
 
@@ -122,7 +139,8 @@ RSpec.describe Packages::Debian::ExtractChangesMetadataService, feature_category
         let(:sha256_dsc) { '' }
 
         it 'raise ArgumentError', :aggregate_failures do
-          expect { subject }.to raise_error(described_class::ExtractionError, "Validation failed: Sha256sum can't be blank")
+          expect { changes_metadata }
+            .to raise_error(described_class::ExtractionError, "Validation failed: Sha256sum can't be blank")
         end
       end
 
@@ -130,7 +148,11 @@ RSpec.describe Packages::Debian::ExtractChangesMetadataService, feature_category
         let(:md5_dsc) { '1234567890123456789012345678012 671 libs optional sample_1.2.3~alpha2.dsc' }
 
         it 'raise ArgumentError', :aggregate_failures do
-          expect { subject }.to raise_error(described_class::ExtractionError, "Validation failed: Md5sum mismatch for sample_1.2.3~alpha2.dsc: #{dsc_file.file_md5} != 1234567890123456789012345678012")
+          expect { changes_metadata }.to raise_error(
+            described_class::ExtractionError,
+            "Validation failed: " \
+              "Md5sum mismatch for sample_1.2.3~alpha2.dsc: #{dsc_file.file_md5} != 1234567890123456789012345678012"
+          )
         end
       end
 
@@ -138,15 +160,27 @@ RSpec.describe Packages::Debian::ExtractChangesMetadataService, feature_category
         let(:sha1_dsc) { '1234567890123456789012345678901234567890 671 sample_1.2.3~alpha2.dsc' }
 
         it 'raise ArgumentError', :aggregate_failures do
-          expect { subject }.to raise_error(described_class::ExtractionError, "Validation failed: Sha1sum mismatch for sample_1.2.3~alpha2.dsc: #{dsc_file.file_sha1} != 1234567890123456789012345678901234567890")
+          expect { changes_metadata }.to raise_error(
+            described_class::ExtractionError,
+            "Validation failed: " \
+              "Sha1sum mismatch for sample_1.2.3~alpha2.dsc: " \
+              "#{dsc_file.file_sha1} != 1234567890123456789012345678901234567890"
+          )
         end
       end
 
       context 'with invalid SHA256' do
-        let(:sha256_dsc) { '1234567890123456789012345678901234567890123456789012345678901234 671 sample_1.2.3~alpha2.dsc' }
+        let(:sha256_dsc) do
+          '1234567890123456789012345678901234567890123456789012345678901234 671 sample_1.2.3~alpha2.dsc'
+        end
 
         it 'raise ArgumentError', :aggregate_failures do
-          expect { subject }.to raise_error(described_class::ExtractionError, "Validation failed: Sha256sum mismatch for sample_1.2.3~alpha2.dsc: #{dsc_file.file_sha256} != 1234567890123456789012345678901234567890123456789012345678901234")
+          expect { changes_metadata }.to raise_error(
+            described_class::ExtractionError,
+            "Validation failed: " \
+              "Sha256sum mismatch for sample_1.2.3~alpha2.dsc: " \
+              "#{dsc_file.file_sha256} != 1234567890123456789012345678901234567890123456789012345678901234"
+          )
         end
       end
     end
@@ -160,7 +194,10 @@ RSpec.describe Packages::Debian::ExtractChangesMetadataService, feature_category
       end
 
       it 'raise ArgumentError' do
-        expect { subject }.to raise_error(described_class::ExtractionError, "#{missing_file_name} is listed in Files but was not uploaded")
+        expect { changes_metadata }.to raise_error(
+          described_class::ExtractionError,
+          "#{missing_file_name} is listed in Files but was not uploaded"
+        )
       end
     end
   end

@@ -29,7 +29,7 @@ module Gitlab
 
           ^<[^>]+?>\n
           .+?
-          \n<\/[^>]+?>$
+          \n</[^>]+?>$
         )
       }mix
 
@@ -182,7 +182,7 @@ module Gitlab
               # Command such as:
               # /close
 
-              ^\/
+              ^/
               (?<cmd>#{Regexp.new(Regexp.union(names).source, Regexp::IGNORECASE)})
               (?:
                 [ ]
@@ -195,7 +195,7 @@ module Gitlab
               # Substitution such as:
               # /shrug
 
-              ^\/
+              ^/
               (?<substitution>#{Regexp.new(Regexp.union(sub_names).source, Regexp::IGNORECASE)})
               (?:
                 [ ]
@@ -210,9 +210,7 @@ module Gitlab
         command_definitions.flat_map do |command|
           next if command.noop?
 
-          if limit_to_commands && (command.all_names & limit_to_commands).empty?
-            next
-          end
+          next if limit_to_commands && (command.all_names & limit_to_commands).empty?
 
           command.all_names
         end.compact

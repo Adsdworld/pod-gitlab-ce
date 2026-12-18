@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe API::Validations::Validators::IntegerOrCustomValue do
+RSpec.describe API::Validations::Validators::IntegerOrCustomValue, feature_category: :api do
   include ApiValidatorsHelpers
 
   let(:custom_values) { %w[None Any Started Current] }

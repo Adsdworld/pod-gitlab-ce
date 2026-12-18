@@ -78,7 +78,7 @@ module Namespaces
         return false unless resource
         return true if skip_owner_check?
 
-        can?(current_user, :create_service_account, resource)
+        Ability.allowed?(current_user, :create_service_account, resource)
       end
 
       def skip_owner_check?

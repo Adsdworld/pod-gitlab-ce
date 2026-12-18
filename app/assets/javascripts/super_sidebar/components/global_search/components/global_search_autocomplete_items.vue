@@ -2,6 +2,7 @@
 import {
   GlAvatar,
   GlAlert,
+  GlIcon,
   GlLoadingIcon,
   GlDisclosureDropdownGroup,
   GlDisclosureDropdownItem,
@@ -12,10 +13,7 @@ import { s__ } from '~/locale';
 import { InternalEvents } from '~/tracking';
 import HighlightedText from '~/vue_shared/components/highlighted_text.vue';
 import { AVATAR_SHAPE_OPTION_RECT, AVATAR_SHAPE_OPTION_CIRCLE } from '~/vue_shared/constants';
-import {
-  AUTOCOMPLETE_ERROR_MESSAGE,
-  NO_SEARCH_RESULTS,
-} from '~/vue_shared/global_search/constants';
+import { AUTOCOMPLETE_ERROR_MESSAGE } from '~/vue_shared/global_search/constants';
 import {
   EVENT_CLICK_PROJECT_RESULT_IN_COMMAND_PALETTE,
   EVENT_CLICK_GROUP_RESULT_IN_COMMAND_PALETTE,
@@ -48,7 +46,6 @@ export default {
   name: 'GlobalSearchAutocompleteItems',
   i18n: {
     AUTOCOMPLETE_ERROR_MESSAGE,
-    NO_SEARCH_RESULTS,
     OVERLAY_GOTO,
     OVERLAY_PROFILE,
     OVERLAY_PROJECT,
@@ -58,14 +55,11 @@ export default {
     ISSUES_GROUP_TITLE,
     PAGES_GROUP_TITLE,
     GROUPS_GROUP_TITLE,
-    MERGE_REQUESTS_GROUP_TITLE: s__('GlobalSearch|Merge requests'),
-    RECENT_ISSUES_GROUP_TITLE: s__('GlobalSearch|Recent issues'),
-    RECENT_EPICS_GROUP_TITLE: s__('GlobalSearch|Recent epics'),
-    RECENT_MERGE_REQUESTS_GROUP_TITLE: s__('GlobalSearch|Recent merge requests'),
   },
   components: {
     GlAvatar,
     GlAlert,
+    GlIcon,
     GlLoadingIcon,
     GlDisclosureDropdownGroup,
     GlDisclosureDropdownItem,
@@ -87,6 +81,7 @@ export default {
             return {
               ...item,
               extraAttrs: {
+                ...(item.target && { target: item.target, rel: 'noopener noreferrer' }), // eslint-disable-line @gitlab/require-i18n-strings
                 class: 'show-focus-layover gl-flex gl-items-center gl-justify-between',
               },
             };
@@ -132,7 +127,7 @@ export default {
           this.trackEvent(EVENT_CLICK_GROUP_RESULT_IN_COMMAND_PALETTE);
           break;
         }
-        case this.$options.i18n.MERGE_REQUESTS_GROUP_TITLE: {
+        case s__('GlobalSearch|Merge requests'): {
           this.trackEvent(EVENT_CLICK_MERGE_REQUEST_RESULT_IN_COMMAND_PALETTE);
           break;
         }
@@ -140,15 +135,15 @@ export default {
           this.trackEvent(EVENT_CLICK_ISSUE_RESULT_IN_COMMAND_PALETTE);
           break;
         }
-        case this.$options.i18n.RECENT_ISSUES_GROUP_TITLE: {
+        case s__('GlobalSearch|Recent issues'): {
           this.trackEvent(EVENT_CLICK_RECENT_ISSUE_RESULT_IN_COMMAND_PALETTE);
           break;
         }
-        case this.$options.i18n.RECENT_EPICS_GROUP_TITLE: {
+        case s__('GlobalSearch|Recent epics'): {
           this.trackEvent(EVENT_CLICK_RECENT_EPIC_RESULT_IN_COMMAND_PALETTE);
           break;
         }
-        case this.$options.i18n.RECENT_MERGE_REQUESTS_GROUP_TITLE: {
+        case s__('GlobalSearch|Recent merge requests'): {
           this.trackEvent(EVENT_CLICK_RECENT_MERGE_REQUEST_RESULT_IN_COMMAND_PALETTE);
           break;
         }
@@ -213,6 +208,13 @@ export default {
                     : $options.AVATAR_SHAPE_OPTION_RECT
                 "
                 aria-hidden="true"
+              />
+              <gl-icon
+                v-else-if="item.icon"
+                :name="item.icon"
+                class="gl-shrink-0"
+                aria-hidden="true"
+                data-testid="autocomplete-item-icon"
               />
               <span class="gl-flex gl-flex-row gl-items-center gl-gap-2 gl-truncate">
                 <highlighted-text

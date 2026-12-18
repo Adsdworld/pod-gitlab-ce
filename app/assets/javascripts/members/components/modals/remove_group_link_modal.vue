@@ -19,9 +19,6 @@ export default {
     },
   },
   csrf,
-  i18n: {
-    modalBody: s__('Members|Are you sure you want to remove "%{groupName}"?'),
-  },
   modalId: REMOVE_GROUP_LINK_MODAL_ID,
   components: { GlModal, GlSprintf, GlForm },
   inject: ['namespace'],
@@ -75,7 +72,9 @@ export default {
   >
     <gl-form ref="form" :action="groupLinkPath" method="post">
       <p>
-        <gl-sprintf :message="$options.i18n.modalBody">
+        <gl-sprintf
+          :message="s__('Members|Are you sure you want to remove &quot;%{groupName}&quot;?')"
+        >
           <template #groupName>{{ groupName }}</template>
         </gl-sprintf>
       </p>

@@ -62,15 +62,6 @@ export default {
   },
   i18n: {
     title: s__('MergeTopics|Merge topics'),
-    body: s__(
-      'MergeTopics|Move all assigned projects from the source topic to the target topic and remove the source topic.',
-    ),
-    sourceTopic: s__('MergeTopics|Source topic'),
-    targetTopic: s__('MergeTopics|Target topic'),
-    warningTitle: s__('MergeTopics|Merging topics will cause the following:'),
-    warningBody: s__('MergeTopics|This action cannot be undone.'),
-    warningRemoveTopic: s__('MergeTopics|%{sourceTopic} will be removed'),
-    warningMoveProjects: s__('MergeTopics|All assigned projects will be moved to %{targetTopic}'),
   },
   formId,
   modal: {
@@ -97,40 +88,48 @@ export default {
       :modal-id="$options.modal.id"
       size="sm"
     >
-      <p>{{ $options.i18n.body }}</p>
+      <p>
+        {{
+          s__(
+            'MergeTopics|Move all assigned projects from the source topic to the target topic and remove the source topic.',
+          )
+        }}
+      </p>
       <topic-select
         :selected-topic="sourceTopic"
-        :label-text="$options.i18n.sourceTopic"
+        :label-text="s__('MergeTopics|Source topic')"
         @click="selectSourceTopic"
       />
       <topic-select
         :selected-topic="targetTopic"
-        :label-text="$options.i18n.targetTopic"
+        :label-text="s__('MergeTopics|Target topic')"
         @click="selectTargetTopic"
       />
       <gl-alert
         v-if="validSelectedTopics"
-        :title="$options.i18n.warningTitle"
+        :title="s__('MergeTopics|Merging topics will cause the following:')"
         :dismissible="false"
         variant="danger"
       >
         <ul>
           <li>
-            <gl-sprintf :message="$options.i18n.warningRemoveTopic">
+            <gl-sprintf :message="s__('MergeTopics|%{sourceTopic} will be removed')">
               <template #sourceTopic>
                 <strong>{{ sourceTopic.name }}</strong>
               </template>
             </gl-sprintf>
           </li>
           <li>
-            <gl-sprintf :message="$options.i18n.warningMoveProjects">
+            <gl-sprintf
+              :message="s__('MergeTopics|All assigned projects will be moved to %{targetTopic}')"
+            >
               <template #targetTopic>
                 <strong>{{ targetTopic.name }}</strong>
               </template>
             </gl-sprintf>
           </li>
         </ul>
-        {{ $options.i18n.warningBody }}
+        {{ s__('MergeTopics|This action cannot be undone.') }}
       </gl-alert>
       <form :id="$options.formId" method="post" :action="path">
         <input type="hidden" name="_method" value="post" />

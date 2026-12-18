@@ -24,6 +24,12 @@ RSpec.describe Subscriptions::Notes::Updated, feature_category: :team_planning d
         expect(subscription).to be_nil
       end
 
+      context 'when noteable ID is omitted' do
+        it 'raises an unauthorized error' do
+          expect { resolver.resolve_with_support }.to raise_error(GraphQL::ExecutionError)
+        end
+      end
+
       context 'when user is unauthorized' do
         let(:current_user) { unauthorized_user }
 

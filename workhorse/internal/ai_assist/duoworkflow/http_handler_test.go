@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
@@ -207,12 +209,13 @@ func TestBuildHTTP_StartRequest(t *testing.T) {
 			expectStatus: http.StatusBadRequest,
 		},
 		{
-			name: "drops the capabilities and tools the caller asked for",
+			name: "drops the capabilities, tools and agent mode the caller asked for",
 			body: `{
 				"goal": "fix the pipeline",
 				"clientCapabilities": ["shell_command", "read_file_chunked"],
 				"mcpTools": [{"name": "smuggled_tool"}],
-				"preapprovedTools": ["smuggled_tool"]
+				"preapprovedTools": ["smuggled_tool"],
+				"agent_mode": "AGENT_MODE_AUTO"
 			}`,
 			assertStart: func(t *testing.T, startReq *pb.StartWorkflowRequest) {
 				// Only the capabilities Rails reported survive, because
@@ -221,6 +224,7 @@ func TestBuildHTTP_StartRequest(t *testing.T) {
 				require.Equal(t, []string{"job_trace_pagination"}, startReq.ClientCapabilities)
 				require.Empty(t, startReq.McpTools)
 				require.Empty(t, startReq.PreapprovedTools)
+				require.Nil(t, startReq.AgentMode)
 			},
 			expectStatus: http.StatusOK,
 		},
@@ -287,6 +291,16 @@ func TestBuildHTTP_FailuresBeforeTheFirstAction(t *testing.T) {
 		{
 			name:         "quota exceeded",
 			recvErr:      status.Error(codes.ResourceExhausted, "USAGE_QUOTA_EXCEEDED: out of credits"),
+			expectStatus: http.StatusForbidden,
+		},
+		{
+			name:         "permission denied by Duo Workflow Service",
+			recvErr:      status.Error(codes.PermissionDenied, "Unauthorized to execute chat"),
+			expectStatus: http.StatusForbidden,
+		},
+		{
+			name:         "usage quota check unavailable fails closed",
+			recvErr:      status.Error(codes.PermissionDenied, "Usage quota check is temporarily unavailable. Error code: USAGE_QUOTA_UNAVAILABLE"),
 			expectStatus: http.StatusForbidden,
 		},
 		{
@@ -477,4 +491,53 @@ func TestBuildHTTP_PropagatesPreAuthorizationFailure(t *testing.T) {
 	resp := postStartRequest(t, server, `{"goal": "fix the pipeline"}`)
 
 	require.Equal(t, http.StatusForbidden, resp.statusCode)
+}
+
+func TestBuildHTTP_LabelsAPermissionDenial(t *testing.T) {
+	hook := newLogHook(t)
+
+	grpcServer := setupTestServer(t)
+	grpcServer.execWorkflowHandler = func(stream pb.DuoWorkflow_ExecuteWorkflowServer) error {
+		if _, err := recvStartRequest(stream); err != nil {
+			return err
+		}
+
+		return status.Error(codes.PermissionDenied, "Workflow token is not authorized for the requested flow")
+	}
+
+	resp := postStartRequest(t, setupExecuteHandler(t, grpcServer), `{"goal": "fix the pipeline"}`)
+
+	require.Equal(t, http.StatusForbidden, resp.statusCode)
+	require.True(t, hasErrorTypeEntry(hook, errorTypePermissionDenied))
+}
+
+func TestBuildHTTP_LogsADenialAfterTheResponseWasCommitted(t *testing.T) {
+	hook := newLogHook(t)
+
+	grpcServer := setupTestServer(t)
+	grpcServer.execWorkflowHandler = func(stream pb.DuoWorkflow_ExecuteWorkflowServer) error {
+		if _, err := recvStartRequest(stream); err != nil {
+			return err
+		}
+
+		if err := stream.Send(checkpointAction("req-1")); err != nil {
+			return err
+		}
+
+		return status.Error(codes.PermissionDenied, "Restricted model denied")
+	}
+
+	resp := postStartRequest(t, setupExecuteHandler(t, grpcServer), `{"goal": "fix the pipeline"}`)
+
+	require.Equal(t, http.StatusOK, resp.statusCode)
+	require.True(t, hasErrorTypeEntry(hook, errorTypePermissionDenied))
+}
+
+func hasErrorTypeEntry(hook *logrustest.Hook, errorType string) bool {
+	for _, e := range hook.AllEntries() {
+		if e.Level == logrus.ErrorLevel && e.Data["error_type"] == errorType {
+			return true
+		}
+	}
+	return false
 }

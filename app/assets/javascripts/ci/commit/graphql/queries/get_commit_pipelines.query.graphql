@@ -9,11 +9,12 @@ query getCommitPipelines(
   $last: Int
   $after: String
   $before: String
+  $countLimit: Int
 ) {
   project(fullPath: $fullPath) {
     id
     pipelines(sha: $sha, first: $first, last: $last, after: $after, before: $before) {
-      count
+      count(limit: $countLimit)
       nodes {
         ...CommitPipelineListItem
       }

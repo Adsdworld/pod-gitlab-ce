@@ -65,7 +65,7 @@ const getEntityName = (item, searchContext) => {
 };
 
 export const getFormattedItem = (item, searchContext) => {
-  const { id, category, value, label, url: href, avatar_url, name } = item;
+  const { id, category, value, label, url: href, avatar_url, name, icon, target } = item;
   let namespace;
   const text = value || label || name;
   if (value) {
@@ -94,6 +94,8 @@ export const getFormattedItem = (item, searchContext) => {
       href,
       avatar_url,
       avatar_size: avatarSize,
+      icon,
+      target,
       namespace,
       entity_id: entityId,
       entity_name: entityName,

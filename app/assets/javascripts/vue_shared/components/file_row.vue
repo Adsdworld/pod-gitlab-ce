@@ -39,11 +39,6 @@ export default {
       required: false,
       default: true,
     },
-    ariaLabel: {
-      type: String,
-      required: false,
-      default: null,
-    },
   },
   emits: ['click-file', 'click-row', 'click-submodule', 'click-tree', 'show-more', 'toggle-tree'],
   computed: {
@@ -172,7 +167,7 @@ export default {
       :data-file-row="file.fileHash"
       data-testid="file-row"
       :aria-expanded="file.type === 'tree' ? file.opened.toString() : undefined"
-      :aria-label="ariaLabel || file.name"
+      :aria-current="isBlob && file.active ? 'true' : undefined"
       :tabindex="buttonTabindex"
       @click="clickFile"
     >
@@ -225,8 +220,8 @@ export default {
   display: flex;
   align-items: center;
   height: var(--file-row-height, 32px);
-  padding: 4px 8px;
-  margin-left: -8px;
+  padding: 4px var(--file-row-padding-x, var(--gl-spacing-scale-3));
+  margin-left: calc(-1 * var(--file-row-padding-x, var(--gl-spacing-scale-3)));
   border-radius: 3px;
   text-align: left;
   cursor: pointer;

@@ -382,8 +382,6 @@ RSpec.describe WithUploads, feature_category: :groups_and_projects do
     end
 
     it 'deletes remote files after the model is destroyed' do
-      group.avatar.migrate!(ObjectStorage::Store::REMOTE) if group.avatar.present?
-
       # Create a remote mounted upload for the group
       create(:upload, :object_storage, model: group,
         uploader: 'AvatarUploader', mount_point: :avatar)

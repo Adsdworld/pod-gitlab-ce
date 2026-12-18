@@ -52,6 +52,7 @@ module API
       end
 
       params :optional_params_ee do
+        # Overridden in EE
       end
 
       params :optional_update_params do
@@ -68,6 +69,7 @@ module API
       end
 
       params :optional_update_params_ee do
+        # Overridden in EE
       end
 
       params :optional_params do
@@ -76,9 +78,11 @@ module API
       end
 
       params :optional_projects_params_ee do
+        # Overridden in EE
       end
 
       params :optional_group_list_params_ee do
+        # Overridden in EE
       end
 
       params :optional_projects_params do

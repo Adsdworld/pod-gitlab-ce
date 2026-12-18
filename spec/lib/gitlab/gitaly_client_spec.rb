@@ -13,8 +13,10 @@ RSpec.describe Gitlab::GitalyClient, feature_category: :gitaly do
 
   around do |example|
     described_class.clear_stubs!
+    described_class.instance_variable_set(:@client_name, nil)
     example.run
     described_class.clear_stubs!
+    described_class.instance_variable_set(:@client_name, nil)
   end
 
   describe '.query_time', :request_store do
@@ -581,6 +583,84 @@ RSpec.describe Gitlab::GitalyClient, feature_category: :gitaly do
       end
     end
 
+    context 'when the route_gitaly_through_gitway_for_project feature flag is enabled for a project' do
+      let_it_be(:project) { create(:project) }
+      let_it_be(:other_project) { create(:project) }
+
+      before do
+        stub_storage_settings('default' => { 'gitaly_address' => gitaly_address, 'gitway_address' => gitway_address })
+        stub_feature_flags(route_gitaly_through_gitway: false, route_gitaly_through_gitway_for_project: project)
+      end
+
+      it 'routes the address handed out for that project through gitway' do
+        expect(described_class.address('default', container: project)).to eq(gitway_address)
+        expect(described_class.connection_data('default', container: project)).to include('address' => gitway_address)
+      end
+
+      it 'routes a design repository of that project through gitway' do
+        design_repository = create(:design_management_repository, project: project)
+
+        expect(described_class.address('default', container: design_repository)).to eq(gitway_address)
+      end
+
+      it 'does not route another project, or a container that is not a project, through gitway' do
+        expect(described_class.address('default', container: other_project)).to eq(gitaly_address)
+        expect(described_class.address('default', container: project.wiki)).to eq(gitaly_address)
+        expect(described_class.address('default')).to eq(gitaly_address)
+      end
+
+      it "routes Rails' own calls for that project through gitway" do
+        project_actor = Feature::Gitaly.project_actor(project)
+
+        described_class.with_feature_flag_actors(project: project_actor) do
+          expect(described_class.address('default')).to eq(gitway_address)
+        end
+      end
+
+      it 'prefers the container passed in over the call in flight' do
+        project_actor = Feature::Gitaly.project_actor(project)
+
+        described_class.with_feature_flag_actors(project: project_actor) do
+          expect(described_class.address('default', container: other_project)).to eq(gitaly_address)
+        end
+      end
+
+      it 'does not query the database for a design repository whose project is not loaded' do
+        design_repository = DesignManagement::Repository.find(create(:design_management_repository, project: project).id)
+
+        recorder = ActiveRecord::QueryRecorder.new do
+          described_class.address('default', container: design_repository)
+        end
+
+        expect(recorder.count).to eq(0)
+      end
+
+      it "routes a real call through a client service for that project through gitway" do
+        dialled_addresses = []
+        allow(described_class).to receive(:execute) do |*, resolved_address:, **|
+          dialled_addresses << resolved_address
+          instance_double(GRPC::ActiveCall::Operation, execute: Gitaly::RepositoryExistsResponse.new(exists: true),
+            trailing_metadata: {})
+        end
+
+        project.repository.raw.gitaly_repository_client.exists?
+
+        expect(dialled_addresses).to eq([gitway_address])
+      end
+
+      context 'when the storage has no gitway_address' do
+        before do
+          stub_storage_settings('default' => { 'gitaly_address' => gitaly_address })
+        end
+
+        it 'does not evaluate the flag' do
+          expect(Feature).not_to receive(:enabled?).with(:route_gitaly_through_gitway_for_project, any_args)
+
+          expect(described_class.address('default', container: project)).to eq(gitaly_address)
+        end
+      end
+    end
+
     context 'when the storage has a gitway_address and the features table is unavailable' do
       before do
         stub_storage_settings('default' => { 'gitaly_address' => gitaly_address, 'gitway_address' => gitway_address })
@@ -794,10 +874,36 @@ RSpec.describe Gitlab::GitalyClient, feature_category: :gitaly do
     end
   end
 
+  describe '.client_name' do
+    it 'is gitlab-web outside Sidekiq' do
+      allow(Gitlab::Runtime).to receive(:sidekiq?).and_return(false)
+
+      expect(described_class.client_name).to eq('gitlab-web')
+    end
+
+    it 'is gitlab-sidekiq in a Sidekiq server' do
+      allow(Gitlab::Runtime).to receive(:sidekiq?).and_return(true)
+
+      expect(described_class.client_name).to eq('gitlab-sidekiq')
+    end
+
+    it 'identifies the runtime once per process' do
+      expect(Gitlab::Runtime).to receive(:sidekiq?).once.and_return(false)
+
+      2.times { described_class.client_name }
+    end
+  end
+
   describe '.request_kwargs' do
     it 'sets the gitaly-session-id in the metadata' do
       results = described_class.request_kwargs('default', timeout: 1)
       expect(results[:metadata]).to include('gitaly-session-id')
+    end
+
+    it 'sets the client name in the metadata' do
+      allow(described_class).to receive(:client_name).and_return('gitlab-sidekiq')
+
+      expect(described_class.request_kwargs('default', timeout: 1)[:metadata]['client_name']).to eq('gitlab-sidekiq')
     end
 
     context 'with gitaly_context' do
@@ -1087,7 +1193,7 @@ RSpec.describe Gitlab::GitalyClient, feature_category: :gitaly do
       end
 
       it 'does not limit calls in sidekiq', quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/9511' do
-        expect(Sidekiq).to receive(:server?).and_return(true)
+        allow(Sidekiq).to receive(:server?).and_return(true)
 
         kword_args = described_class.request_kwargs('default', timeout: 6.hours.to_i)
 
@@ -1096,7 +1202,7 @@ RSpec.describe Gitlab::GitalyClient, feature_category: :gitaly do
       end
 
       it 'does not limit calls in sidekiq when allowed unlimited' do
-        expect(Sidekiq).to receive(:server?).and_return(true)
+        allow(Sidekiq).to receive(:server?).and_return(true)
 
         kword_args = described_class.request_kwargs('default', timeout: 0)
 

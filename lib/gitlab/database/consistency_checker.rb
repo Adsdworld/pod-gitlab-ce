@@ -46,8 +46,7 @@ module Gitlab
         end
 
         result[:mismatches] = result[:mismatches_details].length
-        metrics_counter.increment({ source_table: source_model.table_name, result: "match" }, result[:matches])
-        metrics_counter.increment({ source_table: source_model.table_name, result: "mismatch" }, result[:mismatches])
+        increment_metrics
 
         build_result(next_start_id: current_start_id > max_id ? min_id : current_start_id)
       end
@@ -56,6 +55,13 @@ module Gitlab
 
       attr_reader :source_model, :target_model, :source_columns, :target_columns,
         :source_sort_column, :target_sort_column, :start_time, :result
+
+      def increment_metrics
+        labels = { source_table: source_model.table_name, target_table: target_model.table_name }
+
+        metrics_counter.increment(labels.merge(result: "match"), result[:matches])
+        metrics_counter.increment(labels.merge(result: "mismatch"), result[:mismatches])
+      end
 
       def build_result(next_start_id:)
         { next_start_id: next_start_id }.merge(result)

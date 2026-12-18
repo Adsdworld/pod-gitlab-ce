@@ -334,7 +334,9 @@ module GraphqlHelpers
   end
 
   def graphql_mutation(name, input, fields = nil, excluded = [], operation_name = nil, &block)
-    raise ArgumentError, 'Please pass either `fields` parameter or a block to `#graphql_mutation`, but not both.' if fields.present? && block
+    if fields.present? && block
+      raise ArgumentError, 'Please pass either `fields` parameter or a block to `#graphql_mutation`, but not both.'
+    end
 
     name = name.graphql_name if name.respond_to?(:graphql_name)
     mutation_name = GraphqlHelpers.fieldnamerize(name)
@@ -383,7 +385,7 @@ module GraphqlHelpers
   # prepare_variables({ nested: { hash_values: { are_supported: true } } })
   #   => { 'nested' => { 'hashValues' => { 'areSupported' => true } } }
   def prepare_variables(input)
-    return input.map { prepare_variables(_1) } if input.is_a?(Array)
+    return input.map { |item| prepare_variables(item) } if input.is_a?(Array)
     return input.to_s if input.is_a?(GlobalID) || input.is_a?(Symbol)
     return input unless input.is_a?(Hash)
 
@@ -481,9 +483,13 @@ module GraphqlHelpers
     'agentPlan', # FieldCallCount limit
     'aiCatalogItems', # FieldCallCount limit
     'conflictFiles', # FieldCallCount limit
+    'duoCodeReviewDefaultLevel', # FieldCallCount limit
+    'governSettingsPreview', # FieldCallCount limit
     'isEnabledInManagedByProject',
     'linkedWorkItems', # FieldCallCount limit
     'itemCounts', # FieldCallCount limit
+    'securityCategories', # raises without read_security_attribute
+    'mergePipeline', # FieldCallCount limit
     'unprotectedBranches' # FieldCallCount limit
   ].freeze
 
@@ -845,9 +851,7 @@ module GraphqlHelpers
       variables: variables
     )
 
-    if raise_on_error && r.to_h['errors'].present?
-      raise NoData, r.to_h['errors']
-    end
+    raise NoData, r.to_h['errors'] if raise_on_error && r.to_h['errors'].present?
 
     r
   end
@@ -912,7 +916,7 @@ module GraphqlHelpers
   def a_graphql_entity_for(model = nil, *fields, **attrs)
     raise ArgumentError, 'model is nil' if model.nil? && fields.any?
 
-    attrs.transform_keys! { GraphqlHelpers.fieldnamerize(_1) }
+    attrs.transform_keys! { |key| GraphqlHelpers.fieldnamerize(key) }
     attrs['id'] = global_id_of(model).to_s if model
     fields.each do |name|
       attrs[GraphqlHelpers.fieldnamerize(name)] = model.public_send(name)

@@ -541,6 +541,32 @@ RSpec.describe Projects::ForkService, feature_category: :source_code_management 
           end
         end
 
+        context 'when the repositories use different object formats' do
+          let_it_be(:sha256_project) do
+            create(:project, :public, :empty_repo, object_format: Repository::FORMAT_SHA256).tap do |p|
+              p.add_developer(user)
+            end
+          end
+
+          it 'does not create fork relation', :aggregate_failures do
+            response = service.execute(sha256_project)
+
+            expect(response).to be_error
+            expect(response.reason).to eq(:object_format_mismatch)
+            expect(response.message).to eq('Target project must use the same object format as source project: sha1')
+            expect(forked_from_project(sha256_project.reload)).to be_nil
+          end
+        end
+
+        context 'when the repositories use the same object format' do
+          let_it_be(:sha1_project) { create(:project, :public, :empty_repo).tap { |p| p.add_developer(user) } }
+
+          it 'creates fork relation' do
+            expect(service.execute(sha1_project)).to be_success
+            expect(forked_from_project(sha1_project.reload)).to eq(project)
+          end
+        end
+
         context 'if project is not forked' do
           it 'creates fork relation' do
             expect(unlinked_fork.forked?).to be_falsy

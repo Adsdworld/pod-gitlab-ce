@@ -9,7 +9,7 @@ query getModelVersion($modelId: MlModelID!, $modelVersionId: MlModelVersionID!) 
         id
         name
         avatarUrl
-        webUrl
+        webPath
       }
       version
       packageId
@@ -53,7 +53,7 @@ query getModelVersion($modelId: MlModelID!, $modelVersionId: MlModelVersionID!) 
             user {
               id
               avatarUrl
-              webUrl
+              webPath
               username
               name
             }
@@ -62,7 +62,7 @@ query getModelVersion($modelId: MlModelID!, $modelVersionId: MlModelVersionID!) 
                 id
                 iid
                 title
-                webUrl
+                webPath
               }
             }
           }

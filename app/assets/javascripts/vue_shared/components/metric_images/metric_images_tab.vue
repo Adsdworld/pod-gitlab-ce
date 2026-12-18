@@ -1,7 +1,6 @@
 <script>
 import { GlLoadingIcon } from '@gitlab/ui';
 import { mapState, mapActions } from 'pinia';
-import { s__ } from '~/locale';
 import { useMetricImages } from '~/vue_shared/components/metric_images/store';
 import UploadDropzone from '~/vue_shared/components/upload_dropzone/upload_dropzone.vue';
 import MetricImagesTable from '~/vue_shared/components/metric_images/metric_images_table.vue';
@@ -44,11 +43,6 @@ export default {
       this.currentFiles = files;
     },
   },
-  i18n: {
-    dropDescription: s__(
-      'Incidents|Drop or %{linkStart}upload%{linkEnd} a metric screenshot to attach it to the incident',
-    ),
-  },
 };
 </script>
 
@@ -65,7 +59,11 @@ export default {
     <metric-images-table v-for="metric in metricImages" :key="metric.id" v-bind="metric" />
     <upload-dropzone
       v-if="canUpdate"
-      :drop-description-message="$options.i18n.dropDescription"
+      :drop-description-message="
+        s__(
+          'Incidents|Drop or %{linkStart}upload%{linkEnd} a metric screenshot to attach it to the incident',
+        )
+      "
       @change="openMetricDialog"
     />
   </div>

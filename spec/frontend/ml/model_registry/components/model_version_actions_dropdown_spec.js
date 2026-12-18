@@ -23,27 +23,39 @@ describe('ml/model_registry/components/model_version_actions_dropdown', () => {
   const findDeleteModelVersionItem = () =>
     wrapper.findComponent(DeleteModelVersionDisclosureDropdownItem);
 
-  it('renders delete model version item when canWriteModelRegistry is true', () => {
-    createWrapper();
-
-    expect(findDeleteModelVersionItem().exists()).toBe(true);
-  });
-
-  it('does not render delete model version item when canWriteModelRegistry is false', () => {
-    createWrapper({
-      provide: {
-        canWriteModelRegistry: false,
-      },
+  describe('when canWriteModelRegistry is true', () => {
+    beforeEach(() => {
+      createWrapper();
     });
 
-    expect(findDeleteModelVersionItem().exists()).toBe(false);
+    it('renders delete model version item', () => {
+      expect(findDeleteModelVersionItem().exists()).toBe(true);
+    });
   });
 
-  it('emits delete-model-version event when delete button is clicked', () => {
-    createWrapper();
+  describe('when canWriteModelRegistry is false', () => {
+    beforeEach(() => {
+      createWrapper({
+        provide: {
+          canWriteModelRegistry: false,
+        },
+      });
+    });
 
-    findDeleteModelVersionItem().vm.$emit('delete-model-version');
+    it('does not render delete model version item', () => {
+      expect(findDeleteModelVersionItem().exists()).toBe(false);
+    });
+  });
 
-    expect(wrapper.emitted('delete-model-version')).toHaveLength(1);
+  describe('when delete button is clicked', () => {
+    beforeEach(() => {
+      createWrapper();
+
+      findDeleteModelVersionItem().vm.$emit('delete-model-version');
+    });
+
+    it('emits delete-model-version event', () => {
+      expect(wrapper.emitted('delete-model-version')).toHaveLength(1);
+    });
   });
 });

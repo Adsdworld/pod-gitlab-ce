@@ -10,7 +10,7 @@ module Integrations
 
       # Workspace keys in the URL must be between 3 and 32 characters long and
       # contain only lowercase letters, numbers, and hyphens.
-      LINEAR_WORKSPACE_URI_REGEX = %r{\Ahttps://linear\.app/[a-z0-9\-]{3,32}/?\z}
+      LINEAR_WORKSPACE_URI_REGEX = %r{\Ahttps://linear\.app/[a-z0-9-]{3,32}/?\z}
 
       # References like FEAT-123.
       # The project key part is between one and 7 characters long and uppercase letters + digits

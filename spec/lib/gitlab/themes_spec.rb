@@ -29,18 +29,27 @@ RSpec.describe Gitlab::Themes, :lib, feature_category: :design_system do
       expect(described_class.default.id).to eq 2
     end
 
-    it 'prevents an infinite loop when configuration default is invalid',
-      quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/450515' do
-      default = described_class::APPLICATION_DEFAULT
-      themes  = described_class.available_themes
+    context 'when configuration default is invalid' do
+      before do
+        described_class.instance_variable_set(:@default_id, nil)
+      end
 
-      config = double(default_theme: 0).as_null_object
-      allow(Gitlab).to receive(:config).and_return(config)
-      expect(described_class.default.id).to eq default
+      after do
+        described_class.instance_variable_set(:@default_id, nil)
+      end
 
-      config = double(default_theme: themes.size + 5).as_null_object
-      allow(Gitlab).to receive(:config).and_return(config)
-      expect(described_class.default.id).to eq default
+      it 'prevents an infinite loop when the default is 0' do
+        stub_config_setting(default_theme: 0)
+
+        expect(described_class.default.id).to eq described_class::APPLICATION_DEFAULT
+      end
+
+      it 'prevents an infinite loop when the default is out of range' do
+        out_of_range_id = described_class.valid_ids.max + 1
+        stub_config_setting(default_theme: out_of_range_id)
+
+        expect(described_class.default.id).to eq described_class::APPLICATION_DEFAULT
+      end
     end
   end
 

@@ -3,6 +3,13 @@
 require 'spec_helper'
 
 RSpec.describe Ci::JobMessage, feature_category: :continuous_integration do
+  describe 'associations' do
+    it 'belongs to a job through composite keys' do
+      is_expected.to belong_to(:job).class_name('Ci::Processable').inverse_of(:job_messages)
+        .with_query_constraints([:job_id, :partition_id]).with_primary_key([:id, :partition_id])
+    end
+  end
+
   describe 'validations' do
     it { is_expected.to validate_presence_of(:project_id) }
 
@@ -44,21 +51,6 @@ RSpec.describe Ci::JobMessage, feature_category: :continuous_integration do
           expect(job_message).to be_error
         end
       end
-    end
-  end
-
-  describe 'partitioning' do
-    include Ci::PartitioningHelpers
-
-    let(:job) { create(:ci_build) }
-    let(:job_message) { create(:ci_job_message, job: job) }
-
-    before do
-      stub_current_partition_id(ci_testing_partition_id)
-    end
-
-    it 'assigns the same partition id as the one that job has' do
-      expect(job_message.partition_id).to eq(ci_testing_partition_id)
     end
   end
 end

@@ -32,8 +32,8 @@ module Rack
             unless safe_object?(value)
               # rubocop:disable Gitlab/DocumentationLinks/HardcodedUrl
               raise "Session attempted to store type #{value.class} with key '#{key}': #{value.inspect}.\n" \
-                    "Serializing novel Ruby objects can cause uninitialized constants in mixed deployments.\n" \
-                    "See https://docs.gitlab.com/ee/development/multi_version_compatibility.html"
+                "Serializing novel Ruby objects can cause uninitialized constants in mixed deployments.\n" \
+                "See https://docs.gitlab.com/ee/development/multi_version_compatibility.html"
               # rubocop:enable Gitlab/DocumentationLinks/HardcodedUrl
             end
 

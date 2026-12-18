@@ -2,8 +2,6 @@
 
 module NamespaceSettings
   class AssignAttributesService
-    include ::Gitlab::Allowable
-
     attr_reader :current_user, :group, :settings_params
 
     def initialize(current_user, group, settings)
@@ -54,10 +52,10 @@ module NamespaceSettings
 
       return if settings_params[default_branch_key].blank?
 
-      unless Gitlab::GitRefValidator.validate(settings_params[default_branch_key])
-        settings_params.delete(default_branch_key)
-        group.namespace_settings.errors.add(default_branch_key, _('is invalid.'))
-      end
+      return if Gitlab::GitRefValidator.validate(settings_params[default_branch_key])
+
+      settings_params.delete(default_branch_key)
+      group.namespace_settings.errors.add(default_branch_key, _('is invalid.'))
     end
 
     def handle_default_branch_protection
@@ -107,10 +105,10 @@ module NamespaceSettings
     def validate_settings_param_for_admin(param_key:, user_policy:)
       return if settings_params[param_key].nil?
 
-      unless can?(current_user, user_policy, group)
-        settings_params.delete(param_key)
-        group.namespace_settings.errors.add(param_key, _('can only be changed by a group admin.'))
-      end
+      return if Ability.allowed?(current_user, user_policy, group)
+
+      settings_params.delete(param_key)
+      group.namespace_settings.errors.add(param_key, _('can only be changed by a group admin.'))
     end
 
     def validate_settings_param_for_root_group(param_key:, user_policy:)
@@ -118,10 +116,10 @@ module NamespaceSettings
 
       validate_settings_param_for_admin(param_key: param_key, user_policy: user_policy)
 
-      unless group.root?
-        settings_params.delete(param_key)
-        group.namespace_settings.errors.add(param_key, _('only available on top-level groups.'))
-      end
+      return if group.root?
+
+      settings_params.delete(param_key)
+      group.namespace_settings.errors.add(param_key, _('only available on top-level groups.'))
     end
   end
 end

@@ -5,7 +5,7 @@ module Projects
     class BranchRulesController < Projects::ApplicationController
       before_action :authorize_read_branch_rule!
 
-      feature_category :source_code_management
+      feature_category :repository_services
 
       def index; end
     end

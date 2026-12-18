@@ -5,6 +5,13 @@ replication_targets:
   - name: clickhouse_main
     target: siphon_issue_metrics
     priority: 103
+    consistency_checks:
+      - identifier: issue_metrics
+        columns:
+          - id
+          - issue_id
+          - namespace_id
+          - updated_at
     dedup_by:
       - id
     reconcile:

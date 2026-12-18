@@ -23,7 +23,7 @@ RSpec.describe 'Commit > User views commits', feature_category: :source_code_man
             visit project_commits_path(project)
 
             expect(page).to have_title('Not Found')
-            expect(page).to have_content('Page not found')
+            expect(page).to have_text('Page not found')
           end
         end
       end
@@ -35,7 +35,7 @@ RSpec.describe 'Commit > User views commits', feature_category: :source_code_man
       visit project_commits_path(project)
       wait_for_requests
 
-      expect(page).to have_selector(
+      expect(page).to have_css(
         'li[data-testid="daily-commits"]:nth-child(2) > ul.daily-commits-item',
         count: 1
       )

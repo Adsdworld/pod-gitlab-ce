@@ -57,6 +57,8 @@ class MergeRequestDiffCommit < ApplicationRecord
 
   # Deprecated; use `bulk_insert!` from `BulkInsertSafe` mixin instead.
   # cf. https://gitlab.com/gitlab-org/gitlab/issues/207989 for progress
+  #
+  # @return [Integer] the number of rows inserted
   def self.create_bulk(merge_request_diff_id, commits, project, skip_commit_data: false)
     organization_id = project.organization_id
     commit_hashes, user_triples = prepare_commits_for_bulk_insert(commits, organization_id)
@@ -100,9 +102,11 @@ class MergeRequestDiffCommit < ApplicationRecord
 
     transaction do
       rows.each_slice(BULK_INSERT_BATCH_SIZE) do |batch|
-        ApplicationRecord.legacy_bulk_insert(self.table_name, batch) # rubocop:disable Gitlab/BulkInsert
+        ApplicationRecord.legacy_bulk_insert(table_name, batch) # rubocop:disable Gitlab/BulkInsert
       end
     end
+
+    rows.size
   end
 
   def self.prepare_commits_for_bulk_insert(commits, organization_id)
@@ -159,7 +163,7 @@ class MergeRequestDiffCommit < ApplicationRecord
     # raw SQL in pluck() bypass ActiveRecord's type casting, so encode() is needed to convert bytea to hex
     shas_sql = Arel.sql("encode(COALESCE(merge_request_commits_metadata.sha, merge_request_diff_commits.sha), 'hex')")
 
-    relation = self.joins(self.sanitize_sql_array([metadata_join_sql, project_id])).order(:relative_order)
+    relation = joins(sanitize_sql_array([metadata_join_sql, project_id])).order(:relative_order)
 
     relation = relation.limit(limit) if limit
 
@@ -308,11 +312,7 @@ class MergeRequestDiffCommit < ApplicationRecord
   private
 
   def fetch_message
-    if ::Feature.enabled?(:disable_message_attribute_on_mr_diff_commits, project)
-      ""
-    else
-      has_commit_metadata? ? merge_request_commits_metadata.message : read_attribute("message")
-    end
+    has_commit_metadata? ? merge_request_commits_metadata.message : read_attribute("message")
   end
 
   # As of %17.10, we still don't have `project_id` on merge_request_diff_commit
@@ -326,7 +326,7 @@ class MergeRequestDiffCommit < ApplicationRecord
   def has_commit_metadata?
     merge_request_commits_metadata_id.present?
   rescue ActiveModel::MissingAttributeError => e
-    Gitlab::ErrorTracking.track_exception(e, self.attributes)
+    Gitlab::ErrorTracking.track_exception(e, attributes)
 
     false
   end

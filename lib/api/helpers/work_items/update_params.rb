@@ -94,6 +94,24 @@ module API
           optional :confidential, type: Boolean, desc: 'Whether the work item is confidential.'
           optional :state_event, type: String, values: %w[close reopen],
             desc: 'Close or reopen the work item. Supported values: close, reopen.'
+          optional :lock_version, type: Integer, allow_blank: false, values: 0..::Gitlab::Database::MAX_INT_VALUE,
+            desc: 'The `lock_version` of the work item when it was last read. If the title or description changed ' \
+              'after that, updates that change the title or description return `409 Conflict`. ' \
+              'If omitted, no check is performed.'
+          optional :work_item_type_name, type: String, allow_blank: false, limit: 255,
+            desc: 'Name of the work item type to change the work item to, matched case-insensitively. ' \
+              'Custom types are supported. Cannot be used with `title`, `confidential`, `state_event`, ' \
+              'or `features`. Legacy personal access tokens and OAuth tokens must have the `api` scope. ' \
+              'Requires permission to create work items of the target type. If the current status is not ' \
+              "in the target type's lifecycle, the status changes to that lifecycle's default status. " \
+              'Introduced in GitLab 19.7.'
+          optional :work_item_type_id, type: Integer, allow_blank: false,
+            desc: 'ID of the work item type to change the work item to. Cannot be used with `title`, ' \
+              '`confidential`, `state_event`, or `features`. Legacy personal access tokens and OAuth ' \
+              'tokens must have the `api` scope. Requires permission to create work items of the target type. ' \
+              "If the current status is not in the target type's lifecycle, the status changes to that " \
+              "lifecycle's default status. Introduced in GitLab 19.7."
+          mutually_exclusive :work_item_type_name, :work_item_type_id
 
           use :work_item_update_features
         end

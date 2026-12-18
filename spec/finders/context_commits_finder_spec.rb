@@ -25,6 +25,15 @@ RSpec.describe ContextCommitsFinder, feature_category: :code_review_workflow do
       expect(commits).to be_empty
     end
 
+    it 'does not look up already included commit ids when the search returns no commits' do
+      expect(merge_request).not_to receive(:commits)
+      expect(merge_request).not_to receive(:context_commits)
+
+      commits = described_class.new(project, merge_request, { search: 'zzz' }).execute
+
+      expect(commits).to be_empty
+    end
+
     it 'returns commits based in author filter' do
       params = { author: 'Job van der Voort' }
       commits = described_class.new(project, merge_request, params).execute
@@ -50,6 +59,13 @@ RSpec.describe ContextCommitsFinder, feature_category: :code_review_workflow do
       expect(commits.length).to eq(37)
       expect(commits[0].id).to eq('b83d6e391c22777fca1ed3012fce84f633d7fed0')
       expect(commits[1].id).to eq('498214de67004b1da3d820901307bed2a68a8ef6')
+    end
+
+    it 'computes already included commit ids once when filtering results' do
+      expect(merge_request).to receive(:commits).once.and_call_original
+      expect(merge_request).to receive(:context_commits).once.and_call_original
+
+      described_class.new(project, merge_request).execute
     end
 
     describe 'limit' do

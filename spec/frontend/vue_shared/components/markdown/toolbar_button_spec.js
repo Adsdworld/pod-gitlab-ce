@@ -28,39 +28,50 @@ describe('toolbar_button', () => {
   const getButtonShortcutsAttr = () => findToolbarButton().attributes('data-md-shortcuts');
 
   describe('keyboard shortcuts', () => {
-    it.each`
+    describe.each`
       shortcutsProp              | mdShortcutsAttr
       ${undefined}               | ${JSON.stringify([])}
       ${[]}                      | ${JSON.stringify([])}
       ${'command+b'}             | ${JSON.stringify(['command+b'])}
       ${['command+b', 'ctrl+b']} | ${JSON.stringify(['command+b', 'ctrl+b'])}
-    `(
-      'adds the attribute data-md-shortcuts="$mdShortcutsAttr" to the button when the shortcuts prop is $shortcutsProp',
-      ({ shortcutsProp, mdShortcutsAttr }) => {
+    `('when the shortcuts prop is $shortcutsProp', ({ shortcutsProp, mdShortcutsAttr }) => {
+      beforeEach(() => {
         createComponent({ shortcuts: shortcutsProp });
+      });
 
+      it(`adds the attribute data-md-shortcuts="${mdShortcutsAttr}" to the button`, () => {
         expect(getButtonShortcutsAttr()).toBe(mdShortcutsAttr);
-      },
-    );
+      });
+    });
   });
 
-  it('adds tracking attributes to the button when `trackingProperty` prop is defined', () => {
+  describe('with a trackingProperty prop', () => {
     const buttonType = 'bold';
 
-    createComponent({ trackingProperty: buttonType });
+    beforeEach(() => {
+      createComponent({ trackingProperty: buttonType });
+    });
 
-    expect(findToolbarButton().attributes('data-track-action')).toBe(
-      TOOLBAR_CONTROL_TRACKING_ACTION,
-    );
-    expect(findToolbarButton().attributes('data-track-label')).toBe(MARKDOWN_EDITOR_TRACKING_LABEL);
-    expect(findToolbarButton().attributes('data-track-property')).toBe(buttonType);
+    it('adds tracking attributes to the button', () => {
+      expect(findToolbarButton().attributes('data-track-action')).toBe(
+        TOOLBAR_CONTROL_TRACKING_ACTION,
+      );
+      expect(findToolbarButton().attributes('data-track-label')).toBe(
+        MARKDOWN_EDITOR_TRACKING_LABEL,
+      );
+      expect(findToolbarButton().attributes('data-track-property')).toBe(buttonType);
+    });
   });
 
-  it('does not add tracking attributes to the button when `trackingProperty` prop is undefined', () => {
-    createComponent();
+  describe('without a trackingProperty prop', () => {
+    beforeEach(() => {
+      createComponent();
+    });
 
-    ['data-track-action', 'data-track-label', 'data-track-property'].forEach((dataAttribute) => {
-      expect(findToolbarButton().attributes(dataAttribute)).toBeUndefined();
+    it('does not add tracking attributes to the button', () => {
+      ['data-track-action', 'data-track-label', 'data-track-property'].forEach((dataAttribute) => {
+        expect(findToolbarButton().attributes(dataAttribute)).toBeUndefined();
+      });
     });
   });
 });

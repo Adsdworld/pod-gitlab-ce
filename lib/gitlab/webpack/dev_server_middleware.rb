@@ -3,7 +3,6 @@
 # This Rack middleware is intended to proxy the webpack assets directory to the
 # webpack-dev-server.  It is only intended for use in development.
 
-# simplecov:disable
 module Gitlab
   module Webpack
     class DevServerMiddleware < Rack::Proxy
@@ -27,7 +26,7 @@ module Gitlab
             env['REQUEST_PATH'].sub!(/\A#{Regexp.escape(relative_url_root)}/, '')
           end
 
-          super(env)
+          super
         else
           @app.call(env)
         end
@@ -35,4 +34,3 @@ module Gitlab
     end
   end
 end
-# simplecov:enable

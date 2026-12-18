@@ -5,7 +5,7 @@ import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import {
   AUTO_RETRY_MAX_SECONDS,
   EXECUTION_QUEUE_DASHBOARD,
-  PAGINATION_PAGED,
+  PANEL_FITTED_DISPLAY_TYPES,
 } from '~/glql/constants';
 import { forget } from '~/glql/core/executor';
 import GlqlResolver from '~/glql/components/common/resolver.vue';
@@ -16,6 +16,7 @@ import {
   classifyGlqlError,
   GLQL_ERROR_GENERIC,
   GLQL_ERROR_INVALID_QUERY,
+  GLQL_ERROR_LIMIT_EXCEEDED,
   GLQL_ERROR_NO_ACCESS,
   GLQL_ERROR_NOT_CONFIGURED,
   GLQL_ERROR_QUERY_PAUSED,
@@ -43,8 +44,17 @@ const STATE_VARIANT_BY_ERROR_CATEGORY = {
   [GLQL_ERROR_QUERY_PAUSED]: PANEL_STATE_ERROR,
   // Deterministic query errors: a retry re-runs the same query and fails the same way.
   [GLQL_ERROR_INVALID_QUERY]: PANEL_STATE_ERROR_NO_RETRY,
+  // The selection is what is wrong, so a retry fails the same way.
+  [GLQL_ERROR_LIMIT_EXCEEDED]: PANEL_STATE_ERROR_NO_RETRY,
   [GLQL_ERROR_GENERIC]: PANEL_STATE_ERROR,
 };
+
+const limitExceededMessage = (error) =>
+  error.graphQLErrors?.find(
+    ({ extensions }) => extensions?.code === 'WORKFORCE_UNIT_USER_LIMIT_EXCEEDED',
+  )?.message ||
+  error.message ||
+  '';
 
 export default {
   name: 'GlqlVisualization',
@@ -56,6 +66,10 @@ export default {
     ViewSourceModal,
   },
   mixins: [GlToastMixin],
+  // Only this wrapper provides it, so GLQL in issues and comments keeps its fixed chart height.
+  provide: {
+    fitChartToPanel: true,
+  },
   // Pages that time their load provide this: a panel registers per query, settles on its result.
   inject: {
     glqlPanelLoad: { default: null },
@@ -118,11 +132,13 @@ export default {
     compactState() {
       return this.resolverResult?.config?.display === 'stat';
     },
-    // Only a paged table takes the panel's full height, to pin its controls to the tile bottom.
-    // The panel merges `gl-overflow-y-hidden` onto this root, so a full-height root would clip
-    // a chart or list taller than the tile instead of letting the panel body scroll.
+    // The panel merges `gl-overflow-y-hidden` onto this root, so filling it clips anything taller
+    // than the tile. Only a paged table or a fitted chart fills; a chart scrolls in the resolver.
     fillsPanel() {
-      return this.resolverResult?.pagination === PAGINATION_PAGED;
+      return (
+        Boolean(this.resolverResult?.isPaged) ||
+        PANEL_FITTED_DISPLAY_TYPES.has(this.resolverResult?.config?.display)
+      );
     },
     emptyStateTitle() {
       return this.options.emptyState?.title ?? '';
@@ -197,29 +213,46 @@ export default {
   mounted() {
     this.glqlPanelLoad?.register(this.$el);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     clearTimeout(this.autoRetryTimeout);
   },
   methods: {
     bindingsFor(dateRangeBinding) {
-      const { groups = [], projects = [] } = this.filters;
+      const {
+        groups = [],
+        projects = [],
+        workforceUnits = [],
+        organization = false,
+      } = this.filters;
 
       const scopeBindings = [
         ['group', groups],
         ['project', projects],
+        ['workforceUnit', workforceUnits],
       ]
         .filter(([, paths]) => paths.length)
         .map(([field, paths]) => ({
           target: { kind: 'filter', field },
           value: { kind: 'list', values: paths },
         }));
+      const filterBindings = this.options.filterBindings ?? [];
 
-      if (!dateRangeBinding) return scopeBindings;
+      // A blank value scopes to the current organization, and the scope is then no groups or
+      // projects: the picker makes them exclusive.
+      if (organization) {
+        scopeBindings.push({
+          target: { kind: 'filter', field: 'organization' },
+          value: { kind: 'string', value: '' },
+        });
+      }
+
+      if (!dateRangeBinding) return [...scopeBindings, ...filterBindings];
 
       const { field, from, to } = dateRangeBinding;
 
       return [
         ...scopeBindings,
+        ...filterBindings,
         { target: { kind: 'filter', field }, value: { kind: 'range', from, to } },
       ];
     },
@@ -229,48 +262,41 @@ export default {
       this.stateVariant = null;
       this.stateDescription = '';
     },
-    handleResolverChange({ data, config, fields, pagination, error, loading }) {
-      this.resolverResult = { data, config, fields, pagination };
+    handleResolverChange({ data, config, fields, isPaged, error, pageError, loading }) {
+      this.resolverResult = { data, config, fields, isPaged };
 
       if (this.glqlPanelLoad && !loading && this.settledResolverKey !== this.resolverKey) {
         this.settledResolverKey = this.resolverKey;
         this.glqlPanelLoad.settle(this.$el);
       }
 
+      const failure = error || pageError;
+      const category = failure ? classifyGlqlError(failure) : null;
+      // Access, availability and query mistakes are expected states; only unexpected failures
+      // are errors worth reporting.
+      if (category === GLQL_ERROR_GENERIC) Sentry.captureException(failure);
+
       const actions = [];
       if (error) {
-        const category = classifyGlqlError(error);
-        // Access, availability and query mistakes are expected states; only
-        // unexpected failures are errors worth reporting.
-        if (category === GLQL_ERROR_GENERIC) Sentry.captureException(error);
+        this.stateVariant = STATE_VARIANT_BY_ERROR_CATEGORY[category];
+        this.stateDescription = this.errorDescription(category, error);
 
-        // Rows already on screen (a failed continuation page) stay visible;
-        // replacing them with an error state would destroy loaded data.
-        this.stateVariant = data?.nodes?.length ? null : STATE_VARIANT_BY_ERROR_CATEGORY[category];
-
-        if (category === GLQL_ERROR_TIMEOUT) {
-          this.stateDescription = s__(
-            'Analytics|The query timed out. Select a shorter date range and try again.',
-          );
-        } else if (category === GLQL_ERROR_RATE_LIMITED) {
-          this.stateDescription = s__('Analytics|The query was rate limited. Try again later.');
-          // Not over loaded rows: a retry remounts the resolver, which would drop them.
-          if (this.stateVariant) this.scheduleAutoRetry(error);
-        } else if (category === GLQL_ERROR_QUERY_PAUSED) {
-          this.stateDescription = s__(
-            'Analytics|The query timed out too often and is paused for up to 15 minutes. Select a shorter date range, or try again later.',
-          );
-        } else if (category === GLQL_ERROR_INVALID_QUERY) {
-          // The message is the only way a dashboard author can fix their query.
-          this.stateDescription = error.message || '';
-        } else {
-          this.stateDescription = '';
-        }
+        if (category === GLQL_ERROR_RATE_LIMITED) this.scheduleAutoRetry(error);
       } else {
         this.stateVariant = null;
         this.stateDescription = '';
-        // Each automatic retry needs a success in between, so it cannot loop.
-        if (!loading) this.autoRetried = false;
+        // Each automatic retry needs a success in between, so it cannot loop. A failed page turn
+        // is not a success.
+        if (!loading && !pageError) this.autoRetried = false;
+
+        // A failed page turn keeps its rows on screen, so it gets a toast instead of a panel
+        // state. The rows and actions stay, and the user can turn the page again.
+        if (pageError) {
+          this.$toast.show(
+            this.errorDescription(category, pageError) ||
+              s__("Analytics|The next page couldn't be loaded. Try again."),
+          );
+        }
 
         actions.push(
           { text: __('View source'), action: () => this.viewSource() },
@@ -298,6 +324,27 @@ export default {
       this.resetState();
       this.retryCount += 1;
     },
+    // The panel state's description for a failure. Empty when the variant's own copy fits.
+    errorDescription(category, error) {
+      switch (category) {
+        case GLQL_ERROR_TIMEOUT:
+          return s__('Analytics|The query timed out. Select a shorter date range and try again.');
+        case GLQL_ERROR_RATE_LIMITED:
+          return s__('Analytics|The query was rate limited. Try again later.');
+        case GLQL_ERROR_QUERY_PAUSED:
+          return s__(
+            'Analytics|The query timed out too often and is paused for up to 15 minutes. Select a shorter date range, or try again later.',
+          );
+        case GLQL_ERROR_LIMIT_EXCEEDED:
+          // The backend message names the limit.
+          return limitExceededMessage(error);
+        case GLQL_ERROR_INVALID_QUERY:
+          // The message is the only way a dashboard author can fix their query.
+          return error.message || '';
+        default:
+          return '';
+      }
+    },
     scheduleAutoRetry(error) {
       const seconds = retryAfterSeconds(error);
       if (this.autoRetried || seconds === null || seconds > AUTO_RETRY_MAX_SECONDS) return;
@@ -318,18 +365,14 @@ export default {
     async copySource() {
       try {
         await copyQuerySource(this.data);
-        this.$toast.show(this.$options.i18n.copySuccess);
+        this.$toast.show(__('Source copied to clipboard'));
       } catch {
-        this.$toast.show(this.$options.i18n.copyError);
+        this.$toast.show(__('Failed to copy source to clipboard'));
       }
     },
     async copyAsGFM() {
       await copyGLQLContents({ ...this.resolverResult, el: this.$refs.resolver.$el });
     },
-  },
-  i18n: {
-    copySuccess: __('Source copied to clipboard'),
-    copyError: __('Failed to copy source to clipboard'),
   },
 };
 </script>

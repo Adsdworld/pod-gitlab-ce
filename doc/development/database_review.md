@@ -77,9 +77,12 @@ A database **reviewer**'s role is to:
 
 - Ensure the [required](#required) artifacts are provided and in the proper format. If they are not, reassign the merge request back to the author.
 - Perform a first-pass review on the MR and suggest improvements to the author.
+- Don't block the merge request on a problem that it doesn't add or make worse.
+  Mention the problem, and suggest a follow-up issue.
 - Once satisfied, relabel the MR with ~"database::reviewed", approve it, and
   request a review from the database **maintainer** suggested by Reviewer
-  Roulette.
+  Roulette. In the approval note, list what you checked, for example the SQL,
+  the plans on the worst-case keys, and the effect of table growth.
 
 A database **maintainer**'s role is to:
 
@@ -89,6 +92,12 @@ A database **maintainer**'s role is to:
 - Finally approve the MR and relabel the MR with ~"database::approved"
 - Merge the MR if no other approvals are pending or pass it on to
   other maintainers as required (frontend, backend, documentation).
+
+If a database reviewer or maintainer can't decide a question,
+they ask another database maintainer in the thread or in the `#database_maintainers` Slack channel.
+If the database maintainer who opened a blocking thread isn't available,
+they ask another available database maintainer to decide the thread.
+A blocking database thread stays open until a database maintainer agrees with the resolution in the thread.
 
 ### Distributing review workload
 
@@ -130,62 +139,113 @@ If the suggested database reviewer is no longer available when you request the r
 
 ### Automated database review
 
-The Database MR Reviewer is a GitLab Duo Agent Platform flow.
-It reviews the database side of a merge request and posts one internal, advisory note.
+The Database MR Reviewer is two GitLab Duo Agent Platform flows.
+Each flow reviews one part of the database side of a merge request and posts one internal, advisory
+note.
 The note lists the problems a database maintainer would block the merge request for, and the missing
 artifacts.
 
-The flow does not replace the human database review.
+The flows do not replace the human database review.
 The database reviewer and maintainer still review and approve the merge request.
 
-The flow is the [Database MR Reviewer](https://gitlab.com/explore/ai-catalog/flows/1020673) item
-in the AI Catalog.
-Its definition lives in the [`gitlab-org/ai/flows`](https://gitlab.com/gitlab-org/ai/flows) project,
-in `flows/db-review.yml`.
+| Flow | Reviews | Service account |
+|------|---------|-----------------|
+| [Database MR Reviewer: Queries](https://gitlab.com/explore/ai-catalog/flows/1021020) | Queries, query plans, bulk writes, locks, workers, feature flag rollout, and specs | `@ai-database-mr-reviewer-queries-gitlab-org` |
+| [Database MR Reviewer: Migrations](https://gitlab.com/explore/ai-catalog/flows/1021019) | Migrations and schema changes | `@ai-database-mr-reviewer-migrations-gitlab-org` |
+
+The definitions live in the
+[`components/agents-and-flows/database-mr-reviewer`](https://gitlab.com/components/agents-and-flows/database-mr-reviewer)
+project, in `flows/db-review-queries.yml` and `flows/db-review-migrations.yml`.
 
 #### How a review starts
 
-The flow runs as the service account `@ai-database-mr-reviewer-gitlab-org`.
-A review starts when that account is mentioned, assigned, or requested as a reviewer on a merge
-request in `gitlab-org/gitlab`.
+`@gitlab-bot` starts each flow through the GitLab Duo Agent Platform API after a merge request
+pipeline finishes.
+It starts the flows only on open, non-draft merge requests in `gitlab-org/gitlab` that have the
+`~"database::review pending"` label.
+It skips community contributions, and merge requests with a `~"db-review-flow-status::*"` label
+from the previous flow.
+It starts a flow when the merge request matches the rules of that flow:
 
-To start a review, mention the service account in a comment or request a review from it in the
-merge request sidebar.
+| Flow | Changed files | Job that must succeed in the latest merge request pipeline |
+|------|---------------|-------------------------------------------------------------|
+| Queries | Ruby files outside specs under `app/`, `lib/`, `ee/app/`, or `ee/lib/` | `rspec:merge-auto-explain-logs` |
+| Migrations | `db/migrate/`, `db/post_migrate/`, `ee/db/*/migrate/`, `ee/db/*/post_migrate/`, `lib/gitlab/background_migration/`, `db/docs/`, or `db/structure.sql` | `db:check-migrations` |
 
-#### What the flow checks
+The migrations flow does not wait for `db:gitlabcom-database-testing`.
+CI does not run `db:check-migrations` for a merge request that changes only
+`lib/gitlab/background_migration/`, so that merge request gets only the queries flow.
 
-The flow runs these steps:
+Before it starts a flow, `@gitlab-bot` adds the `started` label of that flow, for example
+`~"db-review-queries::started"`.
+`@gitlab-bot` starts each flow once per merge request.
+It skips a flow when the merge request has a status label of that flow.
+When the flow submits its review, the service account of the flow becomes a reviewer of the merge
+request.
 
-1. Adds the `~"db-review-flow-status::started"` label to the merge request.
-1. Reads the merge request, its notes, the queries and plan links in the description, the
-   `db:gitlabcom-database-testing` results, and the rollout issue of each feature flag.
-1. Reads the `rspec:merge-auto-explain-logs` query log of the newest pipeline, and the
-   `db:check-migrations` output.
+To run a flow again, re-request a review from its service account.
+To start a review yourself, request a review from the service account in the merge request sidebar,
+or mention the service account in a comment.
+
+#### What the flows check
+
+Each flow keeps one internal note per merge request.
+A later run replies in the thread of that note.
+The reply lists the findings that are fixed, still open, new, or closed, and then the full review.
+A reply from the author or a reviewer that explains a finding closes it.
+
+Each run also sets the reviewer state of the flow: `requested_changes` when the review has a
+blocking finding, and `reviewed` when it has none.
+
+The queries flow runs these steps:
+
+1. Adds the `~"db-review-queries::started"` label to the merge request.
+1. Reads the merge request, its notes, the queries and plan links in the description, and the
+   rollout issue of each feature flag.
+1. Reads the `rspec:merge-auto-explain-logs` query log of the newest pipeline.
 1. Maps the callers of each changed query: the query shape, the request or Sidekiq context, and the
    feature flag branch.
-1. Reviews the queries, plans, bulk writes, locks, workers, flag rollout, specs, and migrations.
-1. Checks each finding against the code, then posts one internal note.
-1. Adds the `~"db-review-flow-status::completed"` label.
+1. Reviews the queries, plans, bulk writes, locks, workers, flag rollout, and specs.
+1. Checks each finding against the code, then posts the internal note or a reply in its thread.
+1. Adds the `~"db-review-queries::completed"` label.
    A run that fails keeps the `started` label.
 
-The review prompts read the distilled database principles in the `.ai/principles/distilled/`
-directory of `gitlab-org/gitlab`: `database-fundamentals.md`, `database-queries.md`,
-`database-schema.md`, `database-migrations.md`, `testing-migrations.md`, and `workers.md`.
+The migrations flow runs these steps:
+
+1. Adds the `~"db-review-migrations::started"` label to the merge request.
+1. Reads the merge request, the `db:gitlabcom-database-testing` results, the migration output in the
+   description, and the release of each changed migration.
+1. Reads the `db:check-migrations` and `db:check-schema` jobs of the newest pipeline.
+1. Reviews migration timing, reversibility, indexes, foreign keys, new tables, partitioning, and
+   edited migrations.
+1. Checks each finding against the code, then posts the internal note or a reply in its thread.
+1. Adds the `~"db-review-migrations::completed"` label.
+   A run that fails keeps the `started` label.
+
+The review prompts read the distilled database principles from the target branch of the merge
+request, in the `.ai/principles/distilled/` directory: `database-fundamentals.md`,
+`database-queries.md`, `database-schema.md`, `database-migrations.md`, `testing-migrations.md`,
+and `workers.md`.
+
+The review checklist of each flow is in the `.ai/database-review/` directory: `queries.md` and
+`migrations.md`.
+The flows do not read these files yet.
+Each review prompt keeps its own copy of the checklist steps.
 
 #### Limits
 
-The flow cannot:
+The flows cannot:
 
 - Run Database Lab plans.
   The note lists the plans for a human reviewer to run, and marks index and rewrite suggestions as
   untested.
 - Open `console.postgres.ai` links.
-  The flow reads only plan text that the author pasted into the description.
+  The flows read only plan text that the author pasted into the description.
 - Run specs.
-  The flow uses only the new queries in the CI query log, and marks the callers that the specs do
-  not cover.
+  The queries flow uses only the new queries in the CI query log, and marks the callers that the
+  specs do not cover.
 - Search the merge request branch.
-  Code search reads the default branch, so the flow adds the callers from the diff.
+  Code search reads the default branch, so the queries flow adds the callers from the diff.
 
 #### Rate a review
 
@@ -194,58 +254,55 @@ To rate a review, add one of these labels to the merge request:
 - `~"db-review-flow::helpful"`
 - `~"db-review-flow::unhelpful"`
 
-The ratings guide the next changes to the flow.
+The ratings guide the next changes to the flows.
 
-#### Contribute to the flow
+#### Contribute to the flows
 
-The flow definition is a YAML file reviewed in merge requests like any other code.
-Database maintainers own the file through `CODEOWNERS`.
+The flow definitions are YAML files reviewed in merge requests like any other code.
 
 ##### Change the review rules
 
-Some review rules come from the distilled principles files in `gitlab-org/gitlab`.
-The prompts of the flow define the rest, including the timing limits and the worst-case plans.
-To change what the flow treats as a problem, update the source documentation or the baseline file
-that the principle is distilled from.
-Do not edit the files in `.ai/principles/distilled/`, because the weekly sync overwrites them.
-After the sync merge request merges, the next review run reads the new principle.
-No flow release is needed.
+The review rules are in two sets of files in `gitlab-org/gitlab`.
 
-##### Change the flow
+The review checklists in `.ai/database-review/` define the checks of each flow, including the
+timing limits and the worst-case plans.
+To change a checklist, open a merge request in `gitlab-org/gitlab` that edits `queries.md` or
+`migrations.md`.
+A database maintainer approves it.
+The flows do not read these files yet, so make the same change in the review prompt of the flow.
+For the steps, see [Change a flow](#change-a-flow).
 
-To change the steps, the tools, or the prompts:
+The distilled principles in `.ai/principles/distilled/` hold the general database rules.
+To change a principle, update the source documentation or the baseline file that the principle is
+distilled from.
+Edit a distilled file directly only as described in the [distilled principles review guide](ai_instruction_files_review.md#distilled-principles).
+After the updated distilled file reaches the default branch, the next review run reads the new principle.
+A principle change needs no flow release.
 
-1. Clone the `gitlab-org/ai/flows` project and edit `flows/db-review.yml`.
+##### Change a flow
+
+To change the steps, the tools, the output formats, or the prompts:
+
+1. Clone the `components/agents-and-flows/database-mr-reviewer` project and edit
+   `flows/db-review-queries.yml` or `flows/db-review-migrations.yml`.
    For the YAML syntax, see the [custom flow YAML schema](../user/duo_agent_platform/flows/custom_flows_schema.md).
-1. Run `scripts/catalog-sync --check`.
-   The check verifies three things.
-   The file is a `version: v1` flow.
-   Each `context:<component>.` input names a component of the flow.
-   The `catalog.json` file maps the file to a catalog item.
-   The gateway validator does not check the component references.
+1. Keep the file under the AI Catalog size limits: 40,960 bytes of YAML, and 81,920 bytes stored.
+   The definitions are near these limits, and the CI of the project does not check them.
 1. Test the change.
    Create a private flow in a test project with the edited YAML and enable it in the project.
    Then mention its service account on a merge request with database changes.
    For the steps, see [Create a flow](../user/duo_agent_platform/flows/custom.md#create-a-flow).
 1. Open a merge request.
-   The `check` job runs the same check as step 2.
-1. After the merge request merges, the `sync` job on `main` releases a new minor version of the
-   catalog item.
-   The `gitlab-org/ai/flows` project uses the new version at once.
-   Other projects and groups, including `gitlab-org/gitlab`, keep their pinned version until a
-   Maintainer updates it.
-   For the steps, see [Update to the latest version](../user/duo_agent_platform/ai_catalog.md#update-to-the-latest-version).
-
-The sync job updates existing items only.
-To add a flow, create the catalog item once, then add its ID to `catalog.json` in the same merge
-request as the flow file.
-The project README documents the mutation to use.
+   A maintainer of the `components/agents-and-flows` group who is not the author approves it.
+1. After the merge request merges, the maintainer pushes a tag.
+   The tag runs the `catalog-sync` job, which publishes the new version and moves the pinned
+   version of each consumer, including `gitlab-org/gitlab`.
 
 ##### Report a problem
 
 To report a wrong or missing finding, open an issue in
-[`gitlab-org/ai/flows`](https://gitlab.com/gitlab-org/ai/flows/-/issues) and link the merge
-request and the note.
+[`components/agents-and-flows/database-mr-reviewer`](https://gitlab.com/components/agents-and-flows/database-mr-reviewer/-/issues)
+and link the merge request and the note.
 
 ### How to prepare the merge request for a database review
 
@@ -295,7 +352,8 @@ Include in the MR description:
 - Write the raw SQL in the MR description. Preferably formatted
   nicely with [pgFormatter](https://sqlformat.darold.net) or
   <https://paste.depesz.com> and using regular quotes
-  (for example, `"projects"."id"`) and avoiding smart quotes (for example, `“projects”.“id”`).
+  (for example, `"projects"."id"`) and avoiding smart quotes (for example, <code>&#8220;projects&#8221;.&#8220;id&#8221;</code>). <!-- markdownlint-disable-line MD044 -->
+  <!-- The line above uses HTML escape code to avoid triggering the NonStandardQuotes Vale rule. -->
 - In case of queries generated dynamically by using parameters, there should be one raw SQL query for each variation.
 
   For example, a finder for issues that may take as a parameter an optional filter on projects,
@@ -310,6 +368,12 @@ Include in the MR description:
   and with less joins should be also included, while keeping the appropriate filters for the remaining tables.
 - If a query is always used with a limit and an offset, those should always be
   included with the maximum allowed limit used and a non 0 offset.
+- Include the queries that Rails runs for the change but that the diff doesn't show,
+  such as validations and callbacks.
+  For example, each `uniqueness` validation runs one `SELECT` for each record.
+  With `case_sensitive: false`, the query compares `LOWER(column)`.
+  An index on the `scope` columns and `column` leaves `LOWER(column)` as a filter.
+  Index the `scope` columns and `LOWER(column)`, for example `(organization_id, LOWER(slug))`.
 
 ###### Tips for finding the SQL executed by the application
 
@@ -358,7 +422,22 @@ of these methods:
       - For queries involving membership of projects, `project_namespace_id` of these projects may be required to create a query plan. These are `15846663` (for `gitlab-org/gitlab`) and `15846626` (for `gitlab-org/gitlab-foss`)
     - The `gitlab-qa` user (`user_id = 1614863`), for queries involving a user.
       - Optionally, you can also use your own `user_id`, or the `user_id` of a user with a long history within the project or group being used to generate the query plan.
-  - That means that no query plan should return 0 records or less records than the provided limit (if a limit is included). If a query is used in batching, a proper example batch with adequate included results should be identified and provided.
+  - These IDs are a starting point, and they are not always the worst case.
+    Also run a value with far fewer rows.
+    If the plan checks the filtered column in `Filter` rather than `Index Cond`,
+    also run a value that matches none.
+    Include each plan whose shape differs from the first.
+  - Use the largest input the code can send,
+    such as the batch size or the number of IDs in an `IN` list.
+  - For a filter on a date or a state, use the value that matches the most rows.
+    For example, a query for snapshots that are not yet calculated
+    matches the most rows at the start of a month.
+  - Choose values that make the query read the most data,
+    not values that are cheap because the tables hold no rows for them.
+    A plan can still return 0 rows and be the worst case,
+    such as a `LIMIT` query that reads most of an index without finding a match.
+    If a query is used in batching, a proper example batch with adequate included results
+    should be identified and provided.
 
     > [!note]
     > The `UPDATE` statement always returns 0 records. To identify the rows it updates, we need to check the following lines below.
@@ -381,6 +460,13 @@ of these methods:
   - If your queries belong to a new feature in GitLab.com and thus they don't return data in production:
     - You may analyze the query and to provide the plan from a local environment.
     - [postgres.ai](https://postgres.ai/) allows updates to data (`exec UPDATE issues SET ...`) and creation of new tables and columns (`exec ALTER TABLE issues ADD COLUMN ...`).
+  - If the query reads rows in a state that is rare today, seed that state in Database Lab
+    and give the plan.
+    For example, to test a retry job after an outage, set many rows to `failed`
+    with `exec UPDATE`, and then run `exec ANALYZE <table>`.
+    A query that is fast on the current data can time out on a backlog.
+  - If the plan can change as the table grows, insert synthetic rows in Database Lab
+    up to the expected size, and give the plan again.
   - More information on how to find the number of actual returned records in [Understanding EXPLAIN plans](database/understanding_explain_plans.md)
 - For query changes, it is best to provide both the SQL queries along with the
   plan before and after the change. This helps spot differences quickly.
@@ -408,6 +494,17 @@ of these methods:
   to ensure that [upgrades complete successfully](database/dbmigrate_multi_version_upgrade_job.md),
   so it's important that new tables are always populated. The `run-dev-fixtures-ee` job fails when a
   table added by the merge request holds no rows after seeding.
+  - Seed the row shapes that GitLab.com and GitLab Self-Managed instances hold,
+    not only rows that pass validation.
+    For example, add a row with `NULL` in a column that a loose foreign key with
+    `async_nullify` sets to `NULL`.
+    The upgrade job then tests later migrations, such as a `NOT NULL` constraint, against that row.
+  - For a column that the application reads as code, such as a class name that it loads with
+    `constantize`, seed a real value.
+  - To find the value shapes a table still misses, seed the database, then run
+    `bundle exec rake "gitlab:seed:value_class_report[<table_name>]"`.
+    The task lists each column that still misses a value class,
+    with the value classes the column covers and the ones still missing.
 - Ensure that you do not use database tables to store
   [static data](cells/_index.md#static-data). Use a [fixed items model](fixed_items_model.md) instead.
 - New tables and columns are not necessarily risky, but over time some access patterns are inherently

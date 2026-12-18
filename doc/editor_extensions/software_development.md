@@ -88,7 +88,9 @@ to the first viable path to provide quick results.
 
 To use the flow:
 
-1. In your IDE, select **GitLab Duo Agent Platform** ({{< icon name="duo-agentic-chat" >}}).
+1. In your IDE, open the Agent Platform panel:
+   - In VS Code, in the Secondary Side Bar, select {{< external-ui text="GitLab Duo" >}}.
+   - In JetBrains IDEs, on the right tool window bar, select {{< external-ui text="GitLab Duo Agent Platform" >}} ({{< icon name="duo-agentic-chat" >}}).
 1. Select the **Flows** tab.
 1. In the text box, specify a code task in detail.
    - The flow is aware of all files available to Git in the project branch.
@@ -97,12 +99,10 @@ To use the flow:
    - The flow cannot access external sources or the web.
    - For example:
 
-     ```plaintext
-     I have a large Ruby class that is used in a few places and I want to break it down.
-     Analyze this class and see what sub-methods or properties can be delegated to a
-     separate class. Then, propose a transition plan to implement this new sub-class
-     and update all of the required tests.
-     ```
+     > I have a large Ruby class that is used in a few places and I want to break it down.
+     > Analyze this class and see what sub-methods or properties can be delegated to a
+     > separate class. Then, propose a transition plan to implement this new sub-class
+     > and update all of the required tests.
 
 1. Select **Start**.
 

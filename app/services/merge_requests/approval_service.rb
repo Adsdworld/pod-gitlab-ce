@@ -2,6 +2,15 @@
 
 module MergeRequests
   class ApprovalService < MergeRequests::BaseService
+    DIFF_CHANGED_MESSAGE = 'Merge request diff changed since a version with this SHA. Approve after the next ' \
+      'push, or without the SHA after reviewing the current diff.'
+
+    def initialize(reviewed_diff: nil, **)
+      super(**)
+
+      @reviewed_diff = reviewed_diff
+    end
+
     def execute(merge_request)
       unless eligible_for_approval?(merge_request)
         return already_approved_error if merge_request.approved_by?(current_user)
@@ -11,6 +20,10 @@ module MergeRequests
 
       if merge_request.merged?
         return ServiceResponse.error(message: 'Merge request is already merged', reason: :merge_request_merged)
+      end
+
+      if params[:sha].present? && merge_request.diff_changed_since_head?(params[:sha], reviewed_diff: reviewed_diff)
+        return ServiceResponse.error(message: DIFF_CHANGED_MESSAGE, reason: :diff_changed)
       end
 
       approval = merge_request.approvals.new(
@@ -56,6 +69,8 @@ module MergeRequests
     end
 
     private
+
+    attr_reader :reviewed_diff
 
     def already_approved_error
       ServiceResponse.error(message: 'Merge request is already approved by the user', reason: :already_approved)

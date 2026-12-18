@@ -179,14 +179,6 @@ RSpec.describe 'getting an issue list for a group', feature_category: :team_plan
     end
 
     it_behaves_like 'loads access for all projects at once'
-
-    context 'when resolve_project_access_from_memberships is disabled' do
-      before do
-        stub_feature_flags(resolve_project_access_from_memberships: false)
-      end
-
-      it_behaves_like 'loads access for all projects at once'
-    end
   end
 
   def issues_ids

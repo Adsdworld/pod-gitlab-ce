@@ -116,12 +116,12 @@ describe('GroupToken', () => {
           expect(groupsAutocompleteQueryHandler).toHaveBeenCalledWith({ search: searchTerm });
         });
 
-        it('sets response to `Groups` when request is successful', async () => {
+        it('sets response to `Groups`', async () => {
           await nextTick();
           expect(findBaseToken().props('suggestions')).toEqual(mockGroups);
         });
 
-        it('sets `loading` to false when request completes', async () => {
+        it('sets `loading` to false after the request completes', async () => {
           await nextTick();
           expect(findBaseToken().props('suggestionsLoading')).toBe(false);
         });
@@ -149,7 +149,7 @@ describe('GroupToken', () => {
           });
         });
 
-        it('sets `loading` to false when request completes', () => {
+        it('sets `loading` to false after the request completes', () => {
           expect(findBaseToken().props('suggestionsLoading')).toBe(false);
         });
       });
@@ -191,7 +191,7 @@ describe('GroupToken', () => {
     });
 
     describe('groups_autocomplete query', () => {
-      it('renders token item when value is selected', async () => {
+      it('renders the selected value as a token item', async () => {
         wrapper = createComponent({
           ...mockGroupToken,
           config: {
@@ -214,7 +214,7 @@ describe('GroupToken', () => {
     });
 
     describe('sub_groups query', () => {
-      it('renders token item when value is selected', async () => {
+      it('renders the selected value as a token item', async () => {
         wrapper = createComponent({
           ...mockGroupToken,
           value: { data: 'Code Suggestions Group' },

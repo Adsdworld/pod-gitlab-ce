@@ -427,18 +427,6 @@ RSpec.describe CreatePipelineWorker, :clean_gitlab_redis_shared_state, feature_c
           expect { worker.perform(*push_args) }.not_to raise_error
         end
       end
-
-      context 'when ci_create_pipeline_worker_retry_on_commit_not_found feature flag is disabled' do
-        before do
-          stub_feature_flags(ci_create_pipeline_worker_retry_on_commit_not_found: false)
-        end
-
-        it 'does not raise and logs the error instead' do
-          expect(Sidekiq.logger).to receive(:warn)
-
-          expect { worker.perform(*push_args) }.not_to raise_error
-        end
-      end
     end
   end
 

@@ -92,7 +92,7 @@ RSpec.describe IncidentManagement::TimelineEvents::UpdateService, feature_catego
 
       it 'updates attributes' do
         expect { execute }.to change { timeline_event.note }.to(params[:note])
-          .and change { timeline_event.occurred_at }.to(params[:occurred_at])
+          .and change { timeline_event.occurred_at }.to(be_like_time(params[:occurred_at]))
       end
 
       it 'creates a system note' do
@@ -112,7 +112,7 @@ RSpec.describe IncidentManagement::TimelineEvents::UpdateService, feature_catego
         end
 
         it 'updates occurred_at' do
-          expect { execute }.to change { timeline_event.occurred_at }.to(params[:occurred_at])
+          expect { execute }.to change { timeline_event.occurred_at }.to(be_like_time(params[:occurred_at]))
         end
 
         it 'updates the tags' do
@@ -301,6 +301,18 @@ RSpec.describe IncidentManagement::TimelineEvents::UpdateService, feature_catego
           end
         end
       end
+    end
+
+    context 'when the user cannot edit the timeline event' do
+      before do
+        project.add_developer(user)
+        allow(Ability).to receive(:allowed?).and_call_original
+        allow(Ability).to receive(:allowed?)
+          .with(user, :edit_incident_management_timeline_event, timeline_event).and_return(false)
+      end
+
+      it_behaves_like 'error response',
+        'You have insufficient permissions to manage timeline events for this incident'
     end
 
     context 'when user does not have permissions' do

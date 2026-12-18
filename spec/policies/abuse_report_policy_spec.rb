@@ -4,26 +4,25 @@ require 'spec_helper'
 
 RSpec.describe AbuseReportPolicy, feature_category: :insider_threat do
   let(:abuse_report) { build_stubbed(:abuse_report) }
+  let(:permissions) { %i[read_abuse_report read_note create_note update_note] }
 
   subject(:policy) { described_class.new(user, abuse_report) }
 
   context 'when the user is not an admin' do
     let(:user) { create(:user) }
 
-    it 'cannot read_abuse_report' do
-      expect(policy).to be_disallowed(:read_abuse_report)
-      expect(policy).to be_disallowed(:read_note)
-      expect(policy).to be_disallowed(:create_note)
-    end
+    it { expect_disallowed(*permissions) }
   end
 
-  context 'when the user is an admin', :enable_admin_mode do
+  context 'when the user is an admin' do
     let(:user) { create(:admin) }
 
-    it 'can read_abuse_report' do
-      expect(policy).to be_allowed(:read_abuse_report)
-      expect(policy).to be_allowed(:read_note)
-      expect(policy).to be_allowed(:create_note)
+    context 'with admin mode enabled', :enable_admin_mode do
+      it { expect_allowed(*permissions) }
+    end
+
+    context 'without admin mode enabled' do
+      it { expect_disallowed(*permissions) }
     end
   end
 end

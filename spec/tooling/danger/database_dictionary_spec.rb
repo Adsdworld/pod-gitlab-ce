@@ -108,11 +108,10 @@ RSpec.describe Tooling::Danger::DatabaseDictionary, feature_category: :shared do
 
     let(:raw_yaml) { YAML.dump(yaml) }
 
-    subject(:found) { described_class.new(database_dictionary_path) }
+    subject(:found) { described_class.new(database_dictionary_path, fake_helper) }
 
     before do
-      allow(File).to receive(:read).and_call_original
-      allow(File).to receive(:read).with(database_dictionary_path).and_return(raw_yaml)
+      allow(fake_helper).to receive(:file_content).with(database_dictionary_path).and_return(raw_yaml)
     end
 
     described_class::ATTRIBUTES.each do |attribute|

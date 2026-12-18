@@ -14,6 +14,12 @@ RSpec.describe MergeRequests::ResolveTodosAfterApprovalWorker, feature_category:
     let(:event) { approved_event }
   end
 
+  describe '#data_consistency' do
+    it 'has data_consistency sticky' do
+      expect(described_class.get_data_consistency_per_database.values).to be_present.and all(eq(:sticky))
+    end
+  end
+
   it 'calls TodoService#resolve_todos_for_target' do
     expect_next_instance_of(TodoService) do |todo_service|
       expect(todo_service)
@@ -22,6 +28,38 @@ RSpec.describe MergeRequests::ResolveTodosAfterApprovalWorker, feature_category:
     end
 
     consume_event(subscriber: described_class, event: approved_event)
+  end
+
+  context 'with a composite identity', :request_store do
+    let_it_be(:service_account) { create(:user, :service_account, composite_identity_enforced: true) }
+
+    let!(:human_todo) do
+      create(:todo, :pending, user: user, target: merge_request, project: project, author: user)
+    end
+
+    let!(:service_account_todo) do
+      create(:todo, :pending, user: service_account, target: merge_request, project: project, author: user)
+    end
+
+    before do
+      ::Gitlab::Auth::Identity.link_from_scoped_user(service_account, user, context: :authentication)
+    end
+
+    it 'resolves the service account todos and leaves the scoped user todos pending', :aggregate_failures do
+      consume_event(subscriber: described_class, event: approved_event)
+
+      expect(human_todo.reload).to be_pending
+      expect(service_account_todo.reload).to be_done
+    end
+
+    it 'resolves the scoped user todos when the feature flag is disabled', :aggregate_failures do
+      stub_feature_flags(todo_resolve_composite_identity_actor: false)
+
+      consume_event(subscriber: described_class, event: approved_event)
+
+      expect(human_todo.reload).to be_done
+      expect(service_account_todo.reload).to be_pending
+    end
   end
 
   shared_examples 'when object does not exist' do

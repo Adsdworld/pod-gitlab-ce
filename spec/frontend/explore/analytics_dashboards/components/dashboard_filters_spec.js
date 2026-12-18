@@ -1,5 +1,18 @@
-import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
+import { GlFormGroup } from '@gitlab/ui';
+import { mountExtended, shallowMountExtended } from 'helpers/vue_test_utils_helper';
+import waitForPromises from 'helpers/wait_for_promises';
 import DashboardFilters from '~/explore/analytics_dashboards/components/dashboard_filters.vue';
+import FilteredSearchFilter from '~/explore/analytics_dashboards/components/filtered_search_filter.vue';
+import {
+  CHART_STYLER_INJECTION_KEY,
+  CHART_STYLE_MODERN,
+  createStyler,
+} from '~/explore/analytics_dashboards/components/visualizations/chart_styles';
+
+// Only resolved by the test that does not stub the filter, to simulate a failed chunk load.
+jest.mock('ee_component/explore/analytics_dashboards/components/workforce_unit_filter.vue', () => {
+  throw new Error('chunk failed');
+});
 
 describe('DashboardFilters', () => {
   let wrapper;
@@ -11,6 +24,7 @@ describe('DashboardFilters', () => {
       multiSelect: Boolean,
       requirePermissions: Array,
       requireDuoAgentPlatform: Boolean,
+      showOrganization: Boolean,
     },
     template: '<div />',
   };
@@ -20,18 +34,127 @@ describe('DashboardFilters', () => {
     template: '<div />',
   };
 
-  const createComponent = ({ props = {} } = {}) => {
-    wrapper = shallowMountExtended(DashboardFilters, {
+  const WorkforceUnitFilterStub = {
+    name: 'WorkforceUnitFilter',
+    props: ['value', 'preloaded'],
+    template: '<div />',
+  };
+
+  const createComponent = ({
+    props = {},
+    provide = {},
+    stubs = { WorkforceUnitFilter: WorkforceUnitFilterStub },
+    mountFn = shallowMountExtended,
+  } = {}) => {
+    wrapper = mountFn(DashboardFilters, {
       propsData: { ...props },
+      provide,
       stubs: {
+        GlFormGroup,
         ScopePicker: ScopePickerStub,
         DateRangeFilter: DateRangeFilterStub,
+        ...stubs,
       },
     });
   };
 
   const findScopePicker = () => wrapper.findComponent(ScopePickerStub);
+  const findWorkforceUnitFilter = () => wrapper.findComponent(WorkforceUnitFilterStub);
   const findDateRangeFilter = () => wrapper.findComponent(DateRangeFilterStub);
+  const findFilteredSearch = () => wrapper.findComponent(FilteredSearchFilter);
+  const findFiltersRow = () => wrapper.findByTestId('dashboard-filters-row');
+
+  describe('workforce unit filter', () => {
+    it('is hidden unless the dashboard enables it', () => {
+      createComponent();
+
+      expect(findWorkforceUnitFilter().exists()).toBe(false);
+    });
+
+    it('is hidden when the dashboard disables it', () => {
+      createComponent({ props: { dashboardFilters: { workforceUnit: { enabled: false } } } });
+
+      expect(findWorkforceUnitFilter().exists()).toBe(false);
+    });
+
+    describe('when the dashboard enables it', () => {
+      const workforceUnits = ['gid://gitlab/Workforce::Unit/1'];
+
+      beforeEach(() => {
+        createComponent({
+          props: { dashboardFilters: { workforceUnit: { enabled: true } }, workforceUnits },
+        });
+      });
+
+      it('renders it with the current selection', () => {
+        expect(findWorkforceUnitFilter().props('value')).toEqual(workforceUnits);
+      });
+
+      it('gives the filter the units a previous load listed', () => {
+        const workforceUnitsLoaded = [{ id: 'gid://gitlab/Workforce::Unit/1' }];
+        createComponent({
+          props: {
+            dashboardFilters: { workforceUnit: { enabled: true } },
+            workforceUnitsLoaded,
+          },
+        });
+
+        expect(findWorkforceUnitFilter().props('preloaded')).toEqual(workforceUnitsLoaded);
+      });
+
+      it('forwards a change as set-workforce-units', () => {
+        const picked = ['gid://gitlab/Workforce::Unit/2'];
+        findWorkforceUnitFilter().vm.$emit('input', picked);
+
+        expect(wrapper.emitted('set-workforce-units')).toEqual([[picked]]);
+      });
+
+      it('forwards its availability as workforce-units-ready', () => {
+        const units = [{ id: 'gid://gitlab/Workforce::Unit/1' }];
+        findWorkforceUnitFilter().vm.$emit('ready', true, units);
+
+        expect(wrapper.emitted('workforce-units-ready')).toEqual([
+          [true, [{ id: 'gid://gitlab/Workforce::Unit/1' }]],
+        ]);
+        expect(wrapper.emitted('ready')).toBeUndefined();
+      });
+
+      it('forwards the units it listed as workforce-units-loaded', () => {
+        const units = [{ id: 'gid://gitlab/Workforce::Unit/1' }];
+        findWorkforceUnitFilter().vm.$emit('loaded', units);
+
+        expect(wrapper.emitted('workforce-units-loaded')).toEqual([[units]]);
+      });
+
+      it('remounts it for a new key, so that it checks the selection again', async () => {
+        const mounted = findWorkforceUnitFilter().vm;
+
+        await wrapper.setProps({ workforceUnitFilterKey: 1 });
+
+        expect(findWorkforceUnitFilter().vm).not.toBe(mounted);
+      });
+
+      it('forwards a load failure as workforce-units-error', () => {
+        const error = new Error('boom');
+        findWorkforceUnitFilter().vm.$emit('error', error, true);
+
+        expect(wrapper.emitted('workforce-units-error')).toEqual([[error, true]]);
+        expect(wrapper.emitted('error')).toBeUndefined();
+      });
+    });
+
+    it('reports a failed chunk load as workforce-units-error', async () => {
+      createComponent({
+        props: { dashboardFilters: { workforceUnit: { enabled: true } } },
+        stubs: {},
+        mountFn: mountExtended,
+      });
+      await waitForPromises();
+
+      expect(wrapper.emitted('workforce-units-error')).toEqual([[new Error('chunk failed')]]);
+      expect(wrapper.emitted('workforce-units-ready')).toBeUndefined();
+    });
+  });
 
   describe('rendering', () => {
     beforeEach(() => createComponent());
@@ -144,6 +267,56 @@ describe('DashboardFilters', () => {
     });
   });
 
+  describe('filtered search', () => {
+    const options = [{ token: 'target_branch' }, { token: 'author', operator: 'is' }];
+    const searchFilters = { 'target-branch': [{ value: 'main', operator: '=' }] };
+
+    it.each`
+      filteredSearch
+      ${undefined}
+      ${{ options }}
+      ${{ enabled: false, options }}
+    `('is hidden when the YAML has $filteredSearch', ({ filteredSearch }) => {
+      createComponent({ props: { dashboardFilters: { filteredSearch }, hasNamespace: true } });
+
+      expect(findFilteredSearch().exists()).toBe(false);
+    });
+
+    it('is hidden until a namespace is selected', () => {
+      createComponent({
+        props: { dashboardFilters: { filteredSearch: { enabled: true, options } } },
+      });
+
+      expect(findFilteredSearch().exists()).toBe(false);
+    });
+
+    describe('when the YAML enables it and a namespace is selected', () => {
+      beforeEach(() => {
+        createComponent({
+          props: {
+            dashboardFilters: { filteredSearch: { enabled: true, options } },
+            searchFilters,
+            hasNamespace: true,
+          },
+        });
+      });
+
+      it('renders it with the YAML token options and the tokens the page passes', () => {
+        expect(findFilteredSearch().props()).toEqual({
+          options,
+          initialFilterValue: searchFilters,
+          branchesFromMergeRequests: true,
+        });
+      });
+
+      it('re-emits its change as set-search-filters', () => {
+        findFilteredSearch().vm.$emit('change', searchFilters);
+
+        expect(wrapper.emitted('set-search-filters')).toEqual([[searchFilters]]);
+      });
+    });
+  });
+
   describe('when the page passes a date range, as it does from the URL params', () => {
     const dashboardFilters = { dateRange: { enabled: true, defaultOption: '30d' } };
 
@@ -239,6 +412,48 @@ describe('DashboardFilters', () => {
       findDateRangeFilter().vm.$emit('change', payload);
 
       expect(wrapper.emitted('set-date-range')).toEqual([[payload]]);
+    });
+  });
+
+  describe('the Organization option', () => {
+    it('is not offered by default', () => {
+      createComponent();
+
+      expect(findScopePicker().props('showOrganization')).toBe(false);
+    });
+
+    it('is offered when the page offers it', () => {
+      createComponent({ props: { showOrganization: true } });
+
+      expect(findScopePicker().props('showOrganization')).toBe(true);
+    });
+  });
+
+  describe('theme', () => {
+    it('labels the scope picker above it in the classic theme', () => {
+      createComponent();
+
+      expect(wrapper.findComponent(GlFormGroup).text()).toContain('Scope');
+      expect(wrapper.findComponent(GlFormGroup).findComponent(ScopePickerStub).exists()).toBe(true);
+      expect(findFiltersRow().classes()).not.toContain('dashboard-filter-group');
+    });
+
+    describe('in the modern theme', () => {
+      beforeEach(() =>
+        createComponent({
+          provide: { [CHART_STYLER_INJECTION_KEY]: createStyler(CHART_STYLE_MODERN) },
+        }),
+      );
+
+      it('drops the Scope label but keeps the picker', () => {
+        expect(wrapper.findComponent(GlFormGroup).exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('Scope');
+        expect(findScopePicker().exists()).toBe(true);
+      });
+
+      it('lays the filters out as one group, so touching borders join', () => {
+        expect(findFiltersRow().classes()).toContain('dashboard-filter-group');
+      });
     });
   });
 });

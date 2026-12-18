@@ -31,6 +31,8 @@ module MergeRequests
       )
 
       GraphqlTriggers.ci_pipeline_creation_requests_updated(merge_request)
+
+      ServiceResponse.success(payload: pipeline_creation_request['id'])
     end
 
     def create_merge_request_pipeline(merge_request)
@@ -43,8 +45,9 @@ module MergeRequests
         push_options: params[:push_options],
         pipeline_creation_request: params[:pipeline_creation_request],
         gitaly_context: params[:gitaly_context],
-        defer_request_completion: params[:defer_request_completion]
-      ).execute(:merge_request_event, merge_request: merge_request)
+        defer_request_completion: params[:defer_request_completion],
+        variables_attributes: params[:variables_attributes]
+      ).execute(:merge_request_event, merge_request: merge_request, **pipeline_execute_options)
     end
 
     def allowed?(merge_request)
@@ -56,6 +59,10 @@ module MergeRequests
     end
 
     private
+
+    def pipeline_execute_options
+      params.slice(:ignore_skip_ci, :inputs).compact
+    end
 
     def can_create_pipeline_for?(merge_request)
       ##
@@ -86,7 +93,7 @@ module MergeRequests
     def can_create_pipeline_in_target_project?(merge_request)
       target_project = merge_request.target_project
 
-      return false unless can?(current_user, :create_pipeline, target_project)
+      return false unless Ability.allowed?(current_user, :create_pipeline, target_project)
 
       if merge_request.for_fork?
         return false unless target_project.ci_allow_fork_pipelines_to_run_in_parent_project?

@@ -49,23 +49,23 @@ module API
       optional :abuse_notification_email, type: String, desc: 'If set, [abuse reports](https://docs.gitlab.com/administration/review_abuse_reports/) are sent to this address. Abuse reports are always available in the **Admin** area.'
       optional :after_sign_up_text, type: String, desc: 'Text shown after sign up.'
       optional :after_sign_out_path, type: String, desc: 'Users are redirected to this page after they sign out.'
-      optional :akismet_enabled, type: Boolean, desc: 'If `true`, helps prevent bots from creating issues. Requires `akismet_api_key`.'
+      optional :akismet_enabled, type: Boolean, desc: 'If `true`, enables Akismet spam protection, which helps prevent bots from creating issues. Requires `akismet_api_key`.'
       given akismet_enabled: ->(val) { val } do
-        requires :akismet_api_key, type: String, desc: 'Generate API key at http://www.akismet.com'
+        requires :akismet_api_key, type: String, desc: 'API key for Akismet spam protection. Generate API key at http://www.akismet.com'
       end
-      optional :asset_proxy_enabled, type: Boolean, desc: 'Enable proxying of assets'
-      optional :asset_proxy_url, type: String, desc: 'URL of the asset proxy server'
-      optional :asset_proxy_secret_key, type: String, desc: 'Shared secret with the asset proxy server'
+      optional :asset_proxy_enabled, type: Boolean, desc: 'Enable proxying of assets. Requires `asset_proxy_url` and `asset_proxy_secret_key`. GitLab restart is required to apply changes.'
+      optional :asset_proxy_url, type: String, desc: 'URL of the asset proxy server. GitLab restart is required to apply changes.'
+      optional :asset_proxy_secret_key, type: String, desc: 'Shared secret with the asset proxy server. GitLab restart is required to apply changes.'
       optional :asset_proxy_whitelist, type: Array[String], coerce_with: Validations::Types::CommaSeparatedToArray.coerce, desc: 'Assets that match these domains are not proxied. Wildcards allowed. Your GitLab installation URL is automatically allowlisted. GitLab restart is required to apply changes. Deprecated. Use `asset_proxy_allowlist` instead.'
       optional :asset_proxy_allowlist, type: Array[String], coerce_with: Validations::Types::CommaSeparatedToArray.coerce, desc: 'Assets that match these domains are not proxied. Wildcards allowed. Your GitLab installation URL is automatically allowlisted. GitLab restart is required to apply changes.'
-      optional :authn_data_retention_cleanup_enabled, type: Boolean, desc: 'If `true`, runs cleanup workers that permanently delete authentication login history older than one year, and previously revoked OAuth access tokens and grants older than one month. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/579002) in GitLab 18.7.'
+      optional :authn_data_retention_cleanup_enabled, type: Boolean, desc: 'If `true`, runs cleanup workers that permanently delete authentication login history older than one year, and previously revoked OAuth access tokens and grants older than one month. Default is `false`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/579002) in GitLab 18.7.'
       optional :container_registry_token_expire_delay, type: Integer, desc: 'Duration, in minutes, that container registry authorization tokens remain valid.'
       optional :oauth_access_token_expires_in, type: Integer, desc: 'Maximum lifetime in seconds of all new OAuth access tokens issued by the instance. Minimum value: `300` (5 minutes). Default value: `7200` (2 hours). If blank or `null`, uses default value. Does not affect existing OAuth access tokens.'
       optional :decompress_archive_file_timeout, type: Integer, desc: 'Timeout for decompressing archived files, in seconds. Set to `0` to disable the timeout.'
       optional :default_artifacts_expire_in, type: String, desc: "Set the default expiration time for each job's artifacts."
       optional :default_ci_config_path, type: String, desc: 'Default CI/CD configuration file and path for new projects. If empty, new projects use `.gitlab-ci.yml`.'
       optional :default_project_creation, type: Integer, values: ::Gitlab::Access.project_creation_values, desc: 'Default minimum role required to create projects. Can take: `0` _(No one)_, `1` _(Maintainers)_, `2` _(Developers)_, `3` _(Administrators)_, or `4` _(Owners)_.'
-      optional :default_remove_source_branch_after_merge, type: Boolean, desc: 'Enable the delete source branch option by default for new projects'
+      optional :default_remove_source_branch_after_merge, type: Boolean, desc: 'Enable the delete source branch option by default for new projects. Default is `true`.'
       optional :default_branch_protection, type: Integer, values: ::Gitlab::Access.protection_values, desc: 'Level of protection for the default branch. [Deprecated](https://gitlab.com/gitlab-org/gitlab/-/issues/408314) in GitLab 17.0. Use `default_branch_protection_defaults` instead.'
       optional :default_branch_protection_defaults, type: Hash, desc: 'Default branch protection settings. For available options, see [Options for `default_branch_protection_defaults`](https://docs.gitlab.com/api/groups/#options-for-default_branch_protection_defaults). [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/408314) in GitLab 17.0.' do
         optional :allowed_to_push, type: Array, desc: 'Array of access levels allowed to push to the default branch.' do
@@ -86,23 +86,24 @@ module API
       optional :default_project_visibility, type: String, values: Gitlab::VisibilityLevel.string_values, desc: 'What visibility level new projects receive. Default is `private`. Cannot be set to any levels in `restricted_visibility_levels`.'
       optional :default_projects_limit, type: Integer, desc: 'Maximum number of personal projects per user. Default is `100000`.'
       optional :default_snippet_visibility, type: String, values: Gitlab::VisibilityLevel.string_values, desc: 'What visibility level new snippets receive. Default is `private`.'
-      optional :dependency_management_settings, type: Hash, desc: 'Dependency management settings. Set `security_update_scheduler_max_concurrency` (integer) to cap the number of security update scheduler jobs that run concurrently across the Sidekiq fleet. Default: `30`. Capped at `200`. Set to `0` to remove the concurrency limit. Ultimate only. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/239173) in GitLab 19.1.' do
+      optional :dependency_management_settings, type: Hash, desc: 'Dependency management settings. Set `security_update_scheduler_max_concurrency` (integer) to cap the number of security update scheduler jobs that run concurrently across the Sidekiq fleet. Default: `30`. Capped at `200`. Set to `0` to remove the concurrency limit. Set `security_update_scheduler_project_period_in_seconds` (integer) to the seconds between security update scheduler runs for each project. Default: `300`. Maximum: `86400`. Set the period to `0` to remove the rate limit. Ultimate only. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/239173) in GitLab 19.1.' do
         optional :security_update_scheduler_max_concurrency, type: Integer, desc: 'Maximum number of dependency management security update scheduler jobs to run concurrently across the Sidekiq fleet.'
+        optional :security_update_scheduler_project_period_in_seconds, type: Integer, desc: 'Seconds between dependency management security update scheduler runs for each project. Default: `300`. Maximum: `86400`. Set to `0` to remove the limit.'
       end
-      optional :disable_admin_oauth_scopes, type: Boolean, desc: 'Stop administrators from connecting to non-trusted OAuth applications.'
+      optional :disable_admin_oauth_scopes, type: Boolean, desc: 'Stop administrators from connecting to non-trusted OAuth applications that have the `api`, `read_api`, `read_repository`, `write_repository`, `read_registry`, `write_registry`, `sudo`, `admin_mode`, or `read_service_ping` scopes.'
       optional :disable_feed_token, type: Boolean, desc: 'Disable display of RSS/Atom and Calendar `feed_tokens`'
       optional :disabled_oauth_sign_in_sources, type: Array[String], coerce_with: Validations::Types::CommaSeparatedToArray.coerce, desc: 'OAuth sign-in sources to disable.'
-      optional :discussions_resolve_limit, type: Integer, desc: 'Maximum number of thread resolve and unresolve requests per minute for each user. Default: `0`, which disables the rate limit. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/606720) in GitLab 19.6.'
-      optional :draft_notes_create_limit, type: Integer, desc: 'Maximum number of draft note create requests per minute for each user. Default: `0`, which disables the rate limit. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/636471) in GitLab 19.6.'
+      optional :discussions_resolve_limit, type: Integer, desc: 'Maximum number of thread resolve and unresolve requests per minute for each user. Default: `0`, which disables the rate limit. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/264595) in GitLab 19.6.'
+      optional :draft_notes_create_limit, type: Integer, desc: 'Maximum number of draft note create requests per minute for each user. Default: `0`, which disables the rate limit. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267498) in GitLab 19.6.'
       optional :domain_denylist_enabled, type: Boolean, desc: 'If `true`, enables the domain denylist for sign-ups. Requires `domain_denylist`.'
       optional :domain_denylist, type: Array[String], coerce_with: Validations::Types::CommaSeparatedToArray.coerce, desc: 'Users with e-mail addresses that match these domain(s) will NOT be able to sign-up. Wildcards allowed. Enter multiple entries on separate lines. Ex: domain.com, *.domain.com'
       optional :domain_allowlist, type: Array[String], coerce_with: Validations::Types::CommaSeparatedToArray.coerce, desc: 'Only users with email addresses that match these domains can sign up. Wildcards allowed. For example, `domain.com` or `*.domain.com`. If empty, all domains are allowed.'
       optional :outbound_local_requests_whitelist, type: Array[String], coerce_with: Validations::Types::CommaSeparatedToArray.coerce, desc: 'List of trusted domains or IP addresses to which local requests are allowed when local requests for webhooks and integrations are disabled.'
-      optional :email_otp_enabled, type: Boolean, desc: 'If `true`, enables email-based one-time passwords (OTP) as a multi-factor authentication method. Requires `require_email_verification_on_account_locked` to be `true`.'
-      optional :environment_delete_rows_limit_per_user, type: Integer, desc: 'Maximum number of deployment, job, and merge request link rows each user can delete with environments every minute.'
-      optional :iframe_rendering_enabled, type: Boolean, desc: 'If `true`, allows rendering of iframes in Markdown.'
-      optional :iframe_rendering_allowlist, type: Array[String], coerce_with: Validations::Types::CommaSeparatedToArray.coerce, desc: 'IDs of embed providers users can embed content from. Enter multiple entries separated by commas or on separate lines.'
-      optional :iframe_rendering_allowlist_raw, type: String, desc: 'Raw newline- or comma-separated list of IDs of embed providers users can embed content from.'
+      optional :email_otp_enabled, type: Boolean, desc: 'If `true`, enables email-based one-time passwords (OTP) as a multi-factor authentication method. Requires `require_email_verification_on_account_locked` to be `true`. Default is `false`.'
+      optional :environment_delete_rows_limit_per_user, type: Integer, desc: 'Maximum number of deployment, job, and merge request link rows each user can delete with environments every minute. Default: `20000`. Set to `0` to disable the rate limit. Behind a feature flag named `rate_limit_environment_delete_rows`, disabled by default. While the flag is disabled, requests over the limit are logged but not blocked. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269154) in GitLab 19.6.'
+      optional :iframe_rendering_enabled, type: Boolean, desc: 'If `true`, allows rendering of iframes. Default is `false`.'
+      optional :iframe_rendering_allowlist, type: Array[String], coerce_with: Validations::Types::CommaSeparatedToArray.coerce, desc: 'IDs of embed providers users can embed content from. Enter multiple entries separated by commas or on separate lines. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/200864) in GitLab 18.7.'
+      optional :iframe_rendering_allowlist_raw, type: String, desc: 'Raw newline- or comma-separated list of IDs of embed providers users can embed content from. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/200864) in GitLab 18.7.'
       optional :eks_integration_enabled, type: Boolean, desc: 'Enable integration with Amazon EKS'
       given eks_integration_enabled: ->(val) { val } do
         requires :eks_account_id, type: String, desc: 'Amazon account ID for EKS integration.'
@@ -112,22 +113,23 @@ module API
       optional :email_author_in_body, type: Boolean, desc: 'If `true`, includes the name of the issue, merge request, or comment author in the email body. Useful when email servers do not support overriding the sender name.'
       optional :email_confirmation_setting, type: String, values: ApplicationSetting.email_confirmation_settings.keys, desc: 'Specifies whether users must confirm their email address before signing in. `off` does not require confirmation, `soft` allows sign-in during a confirmation period, and `hard` requires confirmation before sign-in.'
       optional :enabled_git_access_protocol, type: String, values: %w[ssh http all], desc: 'Protocol allowed for Git access. Set to `all` to allow both SSH and HTTP(S).'
-      optional :gitpod_enabled, type: Boolean, desc: 'If `true`, enables [Ona integration](https://docs.gitlab.com/integration/gitpod/). Requires `gitpod_url`.'
+      optional :gitpod_enabled, type: Boolean, desc: 'If `true`, enables [Ona integration](https://docs.gitlab.com/integration/gitpod/). Default is `false`. Requires `gitpod_url`.'
       given gitpod_enabled: ->(val) { val } do
         requires :gitpod_url, type: String, desc: 'Ona instance URL for the integration.'
       end
       optional :gitaly_timeout_default, type: Integer, desc: 'Default Gitaly timeout, in seconds. Set to `0` to disable timeouts.'
       optional :gitaly_timeout_fast, type: Integer, desc: 'Gitaly fast operation timeout, in seconds. Set to 0 to disable timeouts.'
-      optional :gitaly_timeout_medium, type: Integer, desc: 'Medium Gitaly timeout, in seconds. Set to 0 to disable timeouts.'
+      optional :gitaly_timeout_medium, type: Integer, desc: 'Medium Gitaly timeout, in seconds. Must be between `gitaly_timeout_fast` and `gitaly_timeout_default`. Set to 0 to disable timeouts.'
       optional :grafana_enabled, type: Boolean, desc: 'If `true`, enables Grafana.'
       optional :grafana_url, type: String, desc: 'Grafana URL.'
+      optional :graphql_participant_fields_request_limit, type: Integer, desc: 'Maximum number of GraphQL requests per minute for each user, or for each IP address for unauthenticated requests, that resolve the `participants` and `subscribed` fields more than 20 times in total. Default: `100`. Set to `0` to disable the rate limit. Behind a feature flag named `graphql_participant_fields_rate_limit`, disabled by default. While the flag is disabled, requests over the limit are logged but not blocked. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/271502) in GitLab 19.7. This parameter is in beta and might be changed or removed without notice.'
       optional :gravatar_enabled, type: Boolean, desc: 'If `true`, enables the Gravatar service.'
       optional :help_page_hide_commercial_content, type: Boolean, desc: 'If `true`, hides marketing-related entries from help.'
       optional :help_page_support_url, type: String, desc: 'Alternate support URL for help page and help dropdown.'
       optional :help_page_documentation_base_url, type: String, desc: 'Alternate documentation pages URL.'
       optional :help_page_text, type: String, desc: 'Custom text displayed on the help page.'
       optional :home_page_url, type: String, desc: 'Users who are not signed in are redirected to this page.'
-      optional :housekeeping_enabled, type: Boolean, desc: 'Enable automatic repository housekeeping (git repack, git gc)'
+      optional :housekeeping_enabled, type: Boolean, desc: 'Enable automatic repository housekeeping (git repack, git gc). When `true`, also set either `housekeeping_optimize_repository_period` or all of `housekeeping_full_repack_period`, `housekeeping_gc_period`, and `housekeeping_incremental_repack_period`.'
       given housekeeping_enabled: ->(val) { val } do
         optional :housekeeping_full_repack_period, type: Integer, desc: 'Number of Git pushes after which a full `git repack` is run. Deprecated. Use `housekeeping_optimize_repository_period` instead.'
         optional :housekeeping_gc_period, type: Integer, desc: 'Number of Git pushes after which `git gc` is run. Deprecated. Use `housekeeping_optimize_repository_period` instead.'
@@ -143,25 +145,37 @@ module API
       optional :import_sources, type: Array[String], coerce_with: Validations::Types::CommaSeparatedToArray.coerce,
         values: %w[github bitbucket bitbucket_server fogbugz git gitlab_project gitea manifest],
         desc: 'Sources to allow project import from. OmniAuth must be configured for GitHub, Bitbucket, and GitLab.com.'
-      optional :invisible_captcha_enabled, type: Boolean, desc: 'If `true`, enables Invisible CAPTCHA spam detection during account creation.'
+      optional :invisible_captcha_enabled, type: Boolean, desc: 'If `true`, enables Invisible CAPTCHA spam detection during account creation. Default is `false`.'
       optional :max_artifacts_size, type: Integer, desc: "Maximum file size, in MB, for each job's artifacts."
       optional :max_attachment_size, type: Integer, desc: 'Maximum attachment size in MB.'
-      optional :max_export_size, type: Integer, desc: 'Maximum export size in MB'
+      optional :max_export_size, type: Integer, desc: 'Maximum export size in MB. Set to `0` for unlimited. Default is `0`.'
       optional :max_github_response_size_limit, type: Integer, desc: 'Maximum size in MB for GitHub API responses. Set to `0` for unlimited size.'
       optional :max_github_response_json_value_count, type: Integer, desc: 'Maximum object count for GitHub API responses. Set to `0` for unlimited. The count is an estimate based on the number of `:`, `,`, `{`, and `[` characters in the response.'
-      optional :max_import_size, type: Integer, desc: 'Maximum import size in MB'
+      optional :max_import_size, type: Integer, desc: 'Maximum import size in MB. Set to `0` for unlimited. Default is `0`.'
+      optional :max_import_record_size, type: Integer, desc: 'Maximum size in MiB of a single record, such as a merge request or issue, in files imported by file export, direct transfer, or offline transfer. Set to `0` for unlimited. Default is `50`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/631025) in GitLab 19.7.'
       optional :max_import_remote_file_size, type: Integer, desc: 'Maximum remote file size in MB for imports from external object storages'
       optional :max_decompressed_archive_size, type: Integer, desc: 'Maximum decompressed file size for imported archives in MB. Set to `0` for unlimited. Default is `25600`.'
       optional :max_pages_size, type: Integer, desc: 'Maximum size of each GitLab Pages site in MB. Set to `0` to allow up to 1 TB.'
       optional :max_pages_custom_domains_per_project, type: Integer, desc: 'Maximum number of GitLab Pages custom domains per project'
+      optional :max_refs_per_push, type: Integer, desc: 'Maximum number of refs (branches or tags) a single Git push can create, update, or delete. Set to `0` for unlimited. Behind a feature flag named `git_push_ref_limit_enforce`, disabled by default. While the flag is disabled, pushes over the limit are logged but not rejected. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/271573) in GitLab 19.7.'
       optional :max_terraform_state_size_bytes, type: Integer, desc: 'Maximum size of the Terraform state file in bytes. Set to `0` for unlimited size.'
-      optional :merge_requests_create_limit, type: Integer, desc: 'Maximum number of merge requests a user can create per minute. Default: `0`, which disables the rate limit. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/606714) in GitLab 19.6.'
-      optional :merge_requests_rebase_limit, type: Integer, desc: 'Maximum number of merge request rebases per minute for each user. Default: `30`. Set to `0` to disable the rate limit. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/606716) in GitLab 19.6.'
+      optional :merge_request_branches_autocomplete_request_limit, type: Integer, desc: 'Maximum number of merge request source and target branch autocomplete requests per minute for each user. Default: `300`. Set to `0` to disable the rate limit. Introduced in GitLab 19.7.'
+      optional :merge_request_branches_autocomplete_unauthenticated_request_limit, type: Integer, desc: 'Maximum number of unauthenticated merge request source and target branch autocomplete requests per minute for each IP address. Default: `10`. Set to `0` to disable the rate limit. Introduced in GitLab 19.7.'
+      optional :merge_request_closes_issues_request_limit, type: Integer, desc: 'Maximum number of requests per minute to list the issues a merge request closes, for each user, or for each IP address for unauthenticated requests. Applies to projects with an external issue tracker. Default: `2500`. Set to `0` to disable the rate limit. Introduced in GitLab 19.7.'
+      optional :merge_request_notes_index_unauthenticated_limit, type: Integer, desc: 'Maximum number of unauthenticated requests to fetch new and changed merge request comments. Requests are counted every minute for each IP address. Default: `60`. Set to `0` to disable the rate limit. Behind a feature flag named `merge_request_notes_index_unauthenticated_rate_limit`, disabled by default. While the flag is disabled, requests over the limit are logged but not blocked. Introduced in GitLab 19.7. This parameter is in beta and might be changed or removed without notice.'
+      optional :merge_requests_create_limit, type: Integer, desc: 'Maximum number of merge requests a user can create per minute. Default: `0`, which disables the rate limit. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/264619) in GitLab 19.6.'
+      optional :merge_requests_merge_ref_limit, type: Integer, desc: 'Maximum number of merge ref requests per minute for each user or IP address. Default: `0`, which disables the rate limit. Introduced in GitLab 19.7.'
+      optional :merge_requests_rebase_limit, type: Integer, desc: 'Maximum number of merge request rebases per minute for each user. Applies to the `PUT /projects/:id/merge_requests/:merge_request_iid/rebase` endpoint, rebasing from the UI, and the `/rebase` quick action. Default: `30`. Set to `0` to disable the rate limit. Behind a feature flag named `merge_requests_rebase_rate_limit`, disabled by default. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267972) in GitLab 19.6. This parameter is in beta and might be changed or removed without notice.'
+      optional :merge_requests_read_diffs_limit, type: Integer, desc: 'Maximum number of merge request changes, diffs, raw diffs, and diff version API requests per minute for each user, or for each IP address for unauthenticated requests. The endpoints share the limit. Default: `300`. Set to `0` to disable the rate limit. Behind a feature flag named `merge_requests_read_diffs_rate_limit_enforce`, disabled by default. While the flag is disabled, requests over the limit are logged but not blocked. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/270291) in GitLab 19.7. This parameter is in beta and might be changed or removed without notice.'
+      optional :project_value_stream_analytics_limit, type: Integer, desc: 'Maximum number of project value stream analytics requests per minute for each user and project, or for each IP address and project for unauthenticated requests. Default: `0`, which disables the rate limit. On GitLab.com, the limit is `60`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272568) in GitLab 19.7.'
+      optional :value_stream_stage_metrics_limit, type: Integer, desc: 'Maximum number of value stream stage metrics loaded through GraphQL per minute for each user, or for each IP address for unauthenticated requests. Each stage counts once. Default: `0`, which disables the rate limit. On GitLab.com, the limit is `150`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272568) in GitLab 19.7.'
       optional :metrics_method_call_threshold, type: Integer, desc: 'Method call is only tracked if it takes longer than this threshold, in milliseconds.'
-      optional :o11y_provisioner_api_key, type: String, limit: 510, desc: 'API key GitLab sends to the Observability provisioner. GitLab.com only. Not returned in responses.'
-      optional :o11y_provisioner_url, type: String, limit: 255, desc: 'URL of the Observability provisioner API. GitLab.com only.'
-      optional :pages_domain_create_limit, type: Integer, desc: 'Maximum number of Pages custom domains each user can create per day. Default: `20`. Set to `0` to disable the rate limit. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/635642) in GitLab 19.6.'
-      optional :pages_domain_verify_limit, type: Integer, desc: 'Maximum number of Pages custom domain verification requests per minute for each user. Default: `5`. Set to `0` to disable the rate limit. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/635642) in GitLab 19.6.'
+      optional :notes_update_limit, type: Integer, desc: 'Maximum number of note edit requests per minute for each user. Default: `300`. Set to `0` to disable the rate limit. Introduced in GitLab 19.7.'
+      optional :o11y_provisioner_api_key, type: String, limit: 510, desc: 'API key GitLab sends to the Observability provisioner. GitLab.com only. Not returned in responses. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/262322) in GitLab 19.6.'
+      optional :o11y_provisioner_url, type: String, limit: 255, desc: 'URL of the Observability provisioner API. GitLab.com only. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/262322) in GitLab 19.6.'
+      optional :pages_domain_create_limit, type: Integer, desc: 'Maximum number of Pages custom domains each user can create per day. Default: `50`. Set to `0` to disable the rate limit. Behind a feature flag named `pages_domain_rate_limits`, disabled by default. While the flag is disabled, requests over the limit are logged but not blocked. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268633) in GitLab 19.6.'
+      optional :pages_domain_verify_limit, type: Integer, desc: 'Maximum number of Pages custom domain verification requests per minute for each user. Default: `5`. Set to `0` to disable the rate limit. Behind a feature flag named `pages_domain_rate_limits`, disabled by default. While the flag is disabled, requests over the limit are logged but not blocked. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268633) in GitLab 19.6.'
+      optional :participant_walk_seconds_limit, type: Integer, desc: 'Maximum number of seconds per minute that each user, or each IP address for unauthenticated requests, can spend finding the participants of issues and work items in REST API requests. Default: `120`. Set to `0` to disable the rate limit. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/276027) in GitLab 19.7.'
       optional :password_authentication_enabled, type: Boolean, desc: 'Flag indicating if password authentication is enabled for the web interface' # support legacy names, can be removed in v5
       optional :password_authentication_enabled_for_web, type: Boolean, desc: 'If `true`, enables authentication for the web interface via a GitLab account password. Defaults to `true`.'
       mutually_exclusive :password_authentication_enabled_for_web, :password_authentication_enabled, :signin_enabled
@@ -170,12 +184,12 @@ module API
       optional :performance_bar_allowed_group_path, type: String, desc: 'Path of the group that is allowed to toggle the performance bar.'
       optional :performance_bar_enabled, type: String, desc: 'Deprecated: Pass `performance_bar_allowed_group_path: nil` instead. Allow enabling the performance.' # support legacy names, can be removed in v6
       optional :personal_access_token_prefix, type: String, desc: 'Prefix to prepend to all personal access tokens.'
-      optional :require_personal_access_token_expiry, type: Boolean, desc: 'If `true`, requires an expiration date on group and project access tokens, and on personal access tokens not owned by service accounts.'
-      optional :kroki_enabled, type: Boolean, desc: 'If `true`, enables [Kroki integration](https://docs.gitlab.com/administration/integration/kroki/). Requires `kroki_url`.'
+      optional :require_personal_access_token_expiry, type: Boolean, desc: 'If `true`, requires an expiration date on group and project access tokens, and on personal access tokens not owned by service accounts. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/470192) in GitLab 17.3.'
+      optional :kroki_enabled, type: Boolean, desc: 'If `true`, enables [Kroki integration](https://docs.gitlab.com/administration/integration/kroki/). Default is `false`. Requires `kroki_url`.'
       given kroki_enabled: ->(val) { val } do
         requires :kroki_url, type: String, desc: 'Kroki server URL.'
       end
-      optional :plantuml_enabled, type: Boolean, desc: 'If `true`, enables [PlantUML integration](https://docs.gitlab.com/administration/integration/plantuml/). Requires `plantuml_url`.'
+      optional :plantuml_enabled, type: Boolean, desc: 'If `true`, enables [PlantUML integration](https://docs.gitlab.com/administration/integration/plantuml/). Default is `false`. Requires `plantuml_url`.'
       given plantuml_enabled: ->(val) { val } do
         requires :plantuml_url, type: String, desc: 'The PlantUML server URL'
       end
@@ -190,13 +204,13 @@ module API
       optional :push_event_activities_limit, type: Integer, desc: 'Maximum number of changes (branches or tags) in a single push above which a bulk push event is created. Setting to `0` does not disable throttling.'
       optional :recaptcha_enabled, type: Boolean, desc: 'If `true`, enables reCAPTCHA. Requires `recaptcha_private_key` and `recaptcha_site_key`.'
       given recaptcha_enabled: ->(val) { val } do
-        requires :recaptcha_site_key, type: String, desc: 'Generate site key at http://www.google.com/recaptcha'
-        requires :recaptcha_private_key, type: String, desc: 'Generate private key at http://www.google.com/recaptcha'
+        requires :recaptcha_site_key, type: String, desc: 'Site key for reCAPTCHA. Generate site key at http://www.google.com/recaptcha'
+        requires :recaptcha_private_key, type: String, desc: 'Private key for reCAPTCHA. Generate private key at http://www.google.com/recaptcha'
       end
-      optional :login_recaptcha_protection_enabled, type: Boolean, desc: 'Helps prevent brute-force attacks'
+      optional :login_recaptcha_protection_enabled, type: Boolean, desc: 'If `true`, enables reCAPTCHA for login, which helps prevent brute-force attacks.'
       given login_recaptcha_protection_enabled: ->(val) { val } do
-        requires :recaptcha_site_key, type: String, desc: 'Generate site key at http://www.google.com/recaptcha'
-        requires :recaptcha_private_key, type: String, desc: 'Generate private key at http://www.google.com/recaptcha'
+        requires :recaptcha_site_key, type: String, desc: 'Site key for reCAPTCHA. Generate site key at http://www.google.com/recaptcha'
+        requires :recaptcha_private_key, type: String, desc: 'Private key for reCAPTCHA. Generate private key at http://www.google.com/recaptcha'
       end
       optional :repository_checks_enabled, type: Boolean, desc: 'If `true`, GitLab periodically runs `git fsck` in all project and wiki repositories to look for silent disk corruption issues.'
       optional :repository_storages_weighted, type: Hash, coerce_with: Validations::Types::HashOfIntegerValues.coerce, desc: 'Hash of names of storages taken from `gitlab.yml` to [weights](https://docs.gitlab.com/administration/repository_storage_paths/#configure-where-new-repositories-are-stored) ranging from 0 to 100. New projects are created in one of these stores, chosen by a weighted random selection.', documentation: { type: 'Object', additional_properties: Integer }
@@ -207,19 +221,19 @@ module API
       optional :restricted_visibility_levels, type: Array[String], coerce_with: Validations::Types::CommaSeparatedToArray.coerce, desc: 'Selected levels cannot be used by non-administrator users for groups, projects, or snippets. Can take `private`, `internal`, and `public` as a parameter. If the `public` level is restricted, user profiles are only visible to signed-in users. If empty, no levels are restricted. Cannot select levels that are set as `default_project_visibility` and `default_group_visibility`.'
       optional :session_expire_delay, type: Integer, desc: 'Session duration in minutes. Requires a GitLab restart to apply changes.'
       optional :session_expire_from_init, type: Boolean, desc: 'If `true`, sessions expire a number of minutes after the session was created rather than after the last activity. The session lifetime is defined by `session_expire_delay`.'
-      optional :shared_runners_enabled, type: Boolean, desc: 'Enable shared runners for new projects'
+      optional :shared_runners_enabled, type: Boolean, desc: 'Enable shared runners for new projects. Requires `shared_runners_text`.'
       given shared_runners_enabled: ->(val) { val } do
         requires :shared_runners_text, type: String, desc: 'Shared runners text '
       end
       optional :valid_runner_registrars, type: Array[String], desc: "List of types which are allowed to register a GitLab Runner. Can be `[]`, `['group']`, `['project']`, or `['group', 'project']`."
       optional :signin_enabled, type: Boolean, desc: 'If `true`, enables password authentication for the web interface. Deprecated. Use `password_authentication_enabled_for_web` instead.' # support legacy names, can be removed in v5
       optional :signup_enabled, type: Boolean, desc: 'If `true`, enables registration. Defaults to `true`.'
-      optional :sourcegraph_enabled, type: Boolean, desc: 'If `true`, enables Sourcegraph integration. Requires `sourcegraph_url`.'
+      optional :sourcegraph_enabled, type: Boolean, desc: 'If `true`, enables Sourcegraph integration. Default is `false`. Requires `sourcegraph_url`.'
       optional :sourcegraph_public_only, type: Boolean, desc: 'If `true`, blocks Sourcegraph from being loaded on private and internal projects. Defaults to `true`.'
       given sourcegraph_enabled: ->(val) { val } do
         requires :sourcegraph_url, type: String, desc: 'Configured Sourcegraph instance URL.'
       end
-      optional :spam_check_endpoint_enabled, type: Boolean, desc: 'Enable Spam Check via external API endpoint'
+      optional :spam_check_endpoint_enabled, type: Boolean, desc: 'Enable Spam Check via external API endpoint. Default is `false`.'
       given spam_check_endpoint_enabled: ->(val) { val } do
         requires :spam_check_endpoint_url, type: String, desc: 'URL of the external Spamcheck service endpoint. Valid URI schemes are `grpc` or `tls`. Specifying `tls` forces communication to be encrypted.'
       end
@@ -237,14 +251,17 @@ module API
         optional :snowplow_cookie_domain, type: String, desc: 'Snowplow cookie domain, for example `.gitlab.com`.'
         optional :snowplow_app_id, type: String, desc: 'Snowplow site name or application ID, for example `gitlab`.'
       end
-      optional :issues_create_limit, type: Integer, desc: "Maximum number of issue creation requests allowed per minute per user. Set to 0 for unlimited requests per minute."
+      optional :issues_create_limit, type: Integer, desc: "Maximum number of issue creation requests allowed per minute per user. Set to 0 for unlimited requests per minute. Default is `300`."
       optional :raw_blob_request_limit, type: Integer, desc: 'Maximum number of requests per minute for each raw path (default is `300`). Set to `0` to disable throttling.'
       optional :raw_blob_request_limit_unauthenticated, type: Integer, desc: 'Maximum number of unauthenticated requests per minute across all raw paths in a project (default is `800`). Set to `0` to disable throttling.'
-      optional :release_evidence_collections_limit_per_user, type: Integer, desc: 'Maximum number of release evidence collection requests a user can make per minute. Set to `0` to disable the limit.'
-      optional :release_writes_limit_per_project, type: Integer, desc: 'Maximum number of release create and update requests per minute for each project. Set to `0` to disable the limit.'
-      optional :release_writes_limit_per_user, type: Integer, desc: 'Maximum number of release create and update requests a user can make per minute. Set to `0` to disable the limit.'
+      optional :release_evidence_collections_limit_per_user, type: Integer, desc: 'Maximum number of release evidence collection requests a user can make per minute. Default: `10`. Set to `0` to disable the limit. Behind a feature flag named `rate_limit_release_evidence_collections_per_user`, disabled by default. While the flag is disabled, requests over the limit are logged but not blocked. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269672) in GitLab 19.6.'
+      optional :release_writes_limit_per_project, type: Integer, desc: 'Maximum number of release create and update requests per minute for each project. Default: `300`. Set to `0` to disable the limit. Behind a feature flag named `rate_limit_release_writes_per_project`, disabled by default. While the flag is disabled, requests over the limit are logged but not blocked. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269134) in GitLab 19.6.'
+      optional :release_writes_limit_per_user, type: Integer, desc: 'Maximum number of release create and update requests a user can make per minute. Default: `600`. Set to `0` to disable the limit. Behind a feature flag named `rate_limit_release_writes_per_user`, disabled by default. While the flag is disabled, requests over the limit are logged but not blocked. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269134) in GitLab 19.6.'
+      optional :repository_read_request_limit, type: Integer, desc: 'Maximum number of repository read requests per minute for each user (default is `0`). Set to `0` to disable throttling. Requests over the limit are logged but not rejected unless the `enforce_repository_read_rate_limit` feature flag is enabled.'
+      optional :repository_read_request_limit_unauthenticated, type: Integer, desc: 'Maximum number of unauthenticated repository read requests per minute for each IP address (default is `0`). Set to `0` to disable throttling. Requests over the limit are logged but not rejected unless the `enforce_repository_read_rate_limit` feature flag is enabled.'
+      optional :repository_read_request_limit_unauthenticated_per_namespace, type: Integer, desc: 'Maximum number of unauthenticated repository read requests per minute for each top-level namespace (default is `0`). Set to `0` to disable throttling. Requests over the limit are logged but not rejected unless the `enforce_repository_read_rate_limit` feature flag is enabled.'
       optional :wiki_page_max_content_bytes, type: Integer, desc: 'Maximum wiki page content size in bytes. Default: 5242880 bytes (5 MB). The minimum value is 1024 bytes.'
-      optional :description_and_note_max_size, type: Integer, desc: 'Maximum work item, merge request, and vulnerability description and comment content size in bytes.'
+      optional :description_and_note_max_size, type: Integer, desc: 'Maximum work item, merge request, and vulnerability description and comment content size in bytes. Default is `1048576`.'
       optional :wiki_asciidoc_allow_uri_includes, type: Boolean, desc: 'If `true`, allows URI includes for AsciiDoc wiki pages.'
       optional :require_admin_approval_after_user_signup, type: Boolean, desc: 'If `true`, requires explicit administrator approval for new signups.'
       optional :whats_new_variant, type: String, values: ApplicationSetting.whats_new_variants.keys, desc: "Which features [What's new](https://docs.gitlab.com/administration/whats-new/) shows. `all_tiers` shows features for all tiers, `current_tier` shows only features for the instance's tier, and `disabled` hides What's new."
@@ -252,7 +269,7 @@ module API
       optional :user_deactivation_emails_enabled, type: Boolean, desc: 'If `true`, sends emails to users when their account is deactivated.'
       optional :show_migrate_from_jenkins_banner, type: Boolean, desc: 'If `true`, shows the Jenkins migration banner.'
       optional :enable_artifact_external_redirect_warning_page, type: Boolean, desc: 'If `true`, shows the external redirect page that warns about user-generated content in GitLab Pages.'
-      optional :users_get_by_id_limit, type: Integer, desc: 'Maximum number of calls to the `/users/:id` API per 10 minutes per user. Set to `0` for unlimited requests.'
+      optional :users_get_by_id_limit, type: Integer, desc: 'Maximum number of calls to the `/users/:id` API per 10 minutes per user. Set to `0` for unlimited requests. Default: `300`.'
       optional :runner_token_expiration_interval, type: Integer, desc: 'Set the expiration time (in seconds) of authentication tokens of newly registered instance runners. Minimum value is 7200 seconds. For more information, see [Automatically rotate authentication tokens](https://docs.gitlab.com/ci/runners/configure_runners/#automatically-rotate-runner-authentication-tokens).'
       optional :group_runner_token_expiration_interval, type: Integer, desc: 'Set the expiration time (in seconds) of authentication tokens of newly registered group runners. Minimum value is 7200 seconds. For more information, see [Automatically rotate authentication tokens](https://docs.gitlab.com/ci/runners/configure_runners/#automatically-rotate-runner-authentication-tokens).'
       optional :project_runner_token_expiration_interval, type: Integer, desc: 'Set the expiration time (in seconds) of authentication tokens of newly registered project runners. Minimum value is 7200 seconds. For more information, see [Automatically rotate authentication tokens](https://docs.gitlab.com/ci/runners/configure_runners/#automatically-rotate-runner-authentication-tokens).'
@@ -264,16 +281,19 @@ module API
       optional :jira_connect_proxy_url, type: String, desc: "URL of the GitLab instance used as a proxy for the GitLab for Jira Cloud app."
       optional :jira_connect_domain_allowlist, type: Array[String],
         coerce_with: Validations::Types::CommaSeparatedToArray.coerce,
-        desc: 'List of Jira domains that can install the GitLab for Jira Cloud app. Applies to the Connect app only. If empty, all domains are allowed.'
+        desc: 'List of Jira domains that can install the GitLab for Jira Cloud app. Applies to the Connect app only. If empty, all domains are allowed. ' \
+          '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/256324) in GitLab 19.6.'
       optional :jira_connect_domain_allowlist_raw, type: String,
-        desc: 'Raw newline- or comma-separated list of Jira domains that can install the GitLab for Jira Cloud app. Applies to the Connect app only.'
-      optional :jira_forge_app_id, type: String, desc: "Atlassian Forge app ID (ARI) of the GitLab for Jira Cloud app, used to verify inbound Forge Invocation Tokens."
+        desc: 'Raw newline- or comma-separated list of Jira domains that can install the GitLab for Jira Cloud app. Applies to the Connect app only. ' \
+          '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/256324) in GitLab 19.6.'
+      optional :jira_forge_app_id, type: String, desc: "Atlassian Forge app IDs (ARIs) of the GitLab for Jira Cloud app, used to verify inbound Forge Invocation Tokens. Separate several IDs with commas or new lines."
       optional :bulk_import_concurrent_pipeline_batch_limit, type: Integer, desc: 'Maximum number of simultaneous direct transfer batch exports to process.'
-      optional :concurrent_relation_batch_export_limit, type: Integer, desc: 'Maximum number of simultaneous batch export jobs to process.'
-      optional :project_relations_export_limit, type: Integer, desc: 'Maximum number of project relations export requests per minute per user for each project during direct transfer migrations. Set to `0` to disable the rate limit.'
-      optional :project_relations_export_download_limit, type: Integer, desc: 'Maximum number of project relations export downloads per minute per user for each project during direct transfer migrations. Set to `0` to disable the rate limit.'
-      optional :group_relations_export_limit, type: Integer, desc: 'Maximum number of group relations export requests per minute per user for each group during direct transfer migrations. Set to `0` to disable the rate limit.'
-      optional :group_relations_export_download_limit, type: Integer, desc: 'Maximum number of group relations export downloads per minute per user for each group during direct transfer migrations. Set to `0` to disable the rate limit.'
+      optional :concurrent_relation_batch_export_limit, type: Integer, desc: 'Maximum number of simultaneous batch export jobs to process. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/169122) in GitLab 17.6.'
+      optional :project_export_limit_per_root_namespace, type: Integer, desc: 'Maximum number of project export requests every 10 minutes for each top-level group or personal namespace, across all its projects. Default: 0. Set to `0` for no limit. Behind a feature flag named `project_export_by_root_namespace_rate_limit`, disabled by default. While the flag is disabled, requests over the limit are logged but not blocked. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269619) in GitLab 19.7.'
+      optional :project_relations_export_limit, type: Integer, desc: 'Maximum number of project relations export requests per minute per user for each project during direct transfer migrations. Default: `6`. Set to `0` to disable the rate limit. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/264070) in GitLab 19.6.'
+      optional :project_relations_export_download_limit, type: Integer, desc: 'Maximum number of project relations export downloads per minute per user for each project during direct transfer migrations. Default: `100`. Set to `0` to disable the rate limit. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/264070) in GitLab 19.6.'
+      optional :group_relations_export_limit, type: Integer, desc: 'Maximum number of group relations export requests per minute per user for each group during direct transfer migrations. Default: `6`. Set to `0` to disable the rate limit. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/264070) in GitLab 19.6.'
+      optional :group_relations_export_download_limit, type: Integer, desc: 'Maximum number of group relations export downloads per minute per user for each group during direct transfer migrations. Default: `100`. Set to `0` to disable the rate limit. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/264070) in GitLab 19.6.'
       optional :bulk_import_enabled, type: Boolean, desc: 'If `true`, enables migrating GitLab groups and projects by direct transfer.'
       optional :bulk_import_max_download_file, type: Integer, desc: 'Maximum download file size, in MB, when importing from source GitLab instances by direct transfer.'
       optional :autocomplete_users_limit, type: Integer, desc: 'Maximum number of authenticated requests per minute per user to the users autocomplete endpoint.'
@@ -281,21 +301,24 @@ module API
       optional :concurrent_github_import_jobs_limit, type: Integer, desc: 'Maximum number of simultaneous import jobs for the GitHub importer. Default is `1000`.'
       optional :concurrent_bitbucket_import_jobs_limit, type: Integer, desc: 'Maximum number of simultaneous import jobs for the Bitbucket Cloud importer. Default is `100`.'
       optional :concurrent_bitbucket_server_import_jobs_limit, type: Integer, desc: 'Maximum number of simultaneous import jobs for the Bitbucket Server importer. Default is `100`.'
-      optional :concurrent_pull_request_import_jobs_limit, type: Integer, desc: 'Maximum number of simultaneous pull request import jobs for the GitHub, Bitbucket Cloud, and Bitbucket Server importers. Default is `200`.'
+      optional :bitbucket_server_import_limit, type: Integer, desc: 'Maximum number of Bitbucket Server repository list requests per minute, per user, when importing. Default: `6`. Set to `0` to disable the rate limit. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/277692) in GitLab 19.7.'
+      optional :gitea_import_limit, type: Integer, desc: 'Maximum number of Gitea repository list requests per minute, per user, when importing. Default: `6`. Set to `0` to disable the rate limit. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/277692) in GitLab 19.7.'
+      optional :concurrent_pull_request_import_jobs_limit, type: Integer, desc: 'Maximum number of simultaneous pull request import jobs for the GitHub, Bitbucket Cloud, and Bitbucket Server importers. Default is `200`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/251353) in GitLab 19.4.'
       optional :allow_runner_registration_token, type: Boolean, desc: 'If `true`, allows using a registration token to create a runner. Defaults to `true`.'
       optional :ci_max_includes, type: Integer, desc: '[Maximum number of includes](https://docs.gitlab.com/administration/cicd/limits/#maximum-number-of-includes) per pipeline. Default is `150`.'
       optional :ci_max_caches_per_job, type: Integer, desc: 'Maximum number of caches that can be defined in a single CI/CD job.'
-      optional :ci_max_runner_managers_per_runner, type: Integer, desc: 'Maximum number of runner managers for each runner. If a runner exceeds this limit, GitLab brings it back to the limit by deleting managers that have not contacted GitLab for at least two hours, starting with the most stale. Applies only when the `log_runner_manager_cap` or `enforce_runner_manager_cap` feature flag is enabled. Default: `100000`. To disable the limit, set to `0`.'
-      optional :ci_runner_manager_cap_deletions_per_run, type: Integer, desc: 'Maximum number of runner managers deleted by each run of the runner manager cap. Default: `1000`.'
-      optional :ci_runner_manager_cap_cleanup_backlog_limit, type: Integer, desc: 'Number of deleted runner manager records still waiting for background cleanup, above which the runner manager cap stops deleting. Default: `10000`.'
-      optional :ci_runner_manager_creation_ceiling, type: Integer, desc: 'Number of runner managers for each runner at which the runner cannot create new runner managers. Existing runner managers continue to work. Applies only when the `log_runner_manager_cap` or `enforce_runner_manager_ceiling` feature flag is enabled. Default: `150000`. To disable the limit, set to `0`.'
-      optional :ci_stale_runner_managers_cleanup_deletions_per_run, type: Integer, desc: 'Maximum number of stale runner managers deleted by each run of the stale runner manager cleanup. Applies only when the `stale_runner_manager_cleanup_by_partition` feature flag is enabled. Default: `500`.'
-      optional :ci_stale_runner_managers_cleanup_backlog_limit, type: Integer, desc: 'Number of deleted runner manager records still waiting for background cleanup, above which the stale runner manager cleanup stops deleting. If higher than `ci_runner_manager_cap_cleanup_backlog_limit`, that value is used instead. Applies only when the `stale_runner_manager_cleanup_by_partition` feature flag is enabled. Default: `5000`.'
-      optional :ci_lint_api_require_authentication, type: Boolean, desc: 'If `true`, `GET /projects/:id/ci/lint` requires authentication, including for public projects.'
-      optional :release_evidence_max_size_bytes, type: Integer, desc: 'Maximum size of a release evidence, in bytes. Applies only when the `release_evidence_size_limit` feature flag is enabled. Default: `2097152` (2 MiB). To disable the limit, set to `0`.'
+      optional :ci_max_job_candidates_per_pipeline, type: Integer, desc: 'Maximum number of jobs that a pipeline configuration can define, including jobs that `rules` exclude. Pipelines over the limit fail only when the `ci_pipeline_job_candidates_limit` feature flag is enabled. Must be between `0` and `10000`. Default: `0`, which disables the limit.'
+      optional :ci_max_runner_managers_per_runner, type: Integer, desc: 'Maximum number of runner managers for each runner. If a runner exceeds this limit, GitLab brings it back to the limit by deleting managers that have not contacted GitLab for at least two hours, starting with the most stale. Applies only when the `log_runner_manager_cap` or `enforce_runner_manager_cap` feature flag is enabled. Default: `100000`. To disable the limit, set to `0`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267942) in GitLab 19.6.'
+      optional :ci_runner_manager_cap_deletions_per_run, type: Integer, desc: 'Maximum number of runner managers deleted by each run of the runner manager cap. Default: `1000`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267942) in GitLab 19.6.'
+      optional :ci_runner_manager_cap_cleanup_backlog_limit, type: Integer, desc: 'Number of deleted runner manager records still waiting for background cleanup, above which the runner manager cap stops deleting. Default: `10000`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267942) in GitLab 19.6.'
+      optional :ci_runner_manager_creation_ceiling, type: Integer, desc: 'Number of runner managers for each runner at which the runner cannot create new runner managers. Existing runner managers continue to work. Applies only when the `log_runner_manager_cap` or `enforce_runner_manager_ceiling` feature flag is enabled. Default: `150000`. To disable the limit, set to `0`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268813) in GitLab 19.6.'
+      optional :ci_stale_runner_managers_cleanup_deletions_per_run, type: Integer, desc: 'Maximum number of stale runner managers deleted by each run of the stale runner manager cleanup. Default: `500`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268830) in GitLab 19.6.'
+      optional :ci_stale_runner_managers_cleanup_backlog_limit, type: Integer, desc: 'Number of deleted runner manager records still waiting for background cleanup, above which the stale runner manager cleanup stops deleting. If higher than `ci_runner_manager_cap_cleanup_backlog_limit`, that value is used instead. Default: `5000`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268830) in GitLab 19.6.'
+      optional :ci_lint_api_require_authentication, type: Boolean, desc: 'If `true`, `GET /projects/:id/ci/lint` requires authentication, including for public projects. Default is `false`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267969) in GitLab 19.6.'
+      optional :release_evidence_max_size_bytes, type: Integer, desc: 'Maximum size of a release evidence, in bytes. Behind a feature flag named `release_evidence_size_limit`, disabled by default. Default: `2097152` (2 MiB). To disable the limit, set to `0`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269740) in GitLab 19.6.'
       optional :ci_job_live_trace_enabled, type: Boolean, desc: 'If `true`, turns on incremental logging for job logs. Archived job logs are incrementally uploaded to object storage, which must be configured.'
-      optional :ci_job_trace_update_interval, type: Integer, desc: 'Job log update interval when the job log is not open, in seconds.'
-      optional :ci_job_trace_update_interval_when_being_watched, type: Integer, desc: 'Job log update interval when the job log is open, in seconds.'
+      optional :ci_job_trace_update_interval, type: Integer, desc: 'Job log update interval when the job log is not open, in seconds. Must be between `3` and `3600`. Default is `60`.'
+      optional :ci_job_trace_update_interval_when_being_watched, type: Integer, desc: 'Job log update interval when the job log is open, in seconds. Must be between `3` and `3600` and less than or equal to `ci_job_trace_update_interval`. Default is `3`.'
       optional :git_push_pipeline_limit, type: Integer, desc: 'Maximum number of branch or tag pipelines that can be triggered by a single Git push. Set to `0` to disable the limit.'
       optional :security_policy_global_group_approvers_enabled, type: Boolean, desc: 'If `true`, looks up merge request approval policy approval groups globally. If `false`, looks them up within project hierarchies.'
       optional :slack_app_enabled, type: Grape::API::Boolean, desc: 'If `true`, enables the GitLab for Slack app. Requires `slack_app_id`, `slack_app_secret`, `slack_app_signing_secret`, and `slack_app_verification_token`.'
@@ -306,30 +329,30 @@ module API
         requires :slack_app_verification_token, type: String, desc: 'Verification token of the GitLab for Slack app. This method of authentication is deprecated by Slack and used only for authenticating slash commands from the app.'
       end
       optional :namespace_aggregation_schedule_lease_duration_in_seconds, type: Integer, desc: 'Maximum duration, in seconds, between refreshes of namespace statistics. Defaults to `300`.'
-      optional :project_jobs_api_rate_limit, type: Integer, desc: 'Maximum authenticated requests to /project/:id/jobs per minute'
+      optional :project_jobs_api_rate_limit, type: Integer, desc: 'Maximum authenticated requests to /project/:id/jobs per minute. Default: `600`.'
       optional :security_txt_content, type: String, desc: 'Public security contact information made available at https://gitlab.example.com/.well-known/security.txt.'
       optional :downstream_pipeline_trigger_limit_per_project_user_sha, type: Integer, desc: '[Maximum number of downstream pipelines](https://docs.gitlab.com/administration/cicd/limits/#limit-downstream-pipeline-trigger-rate) that can be triggered per minute for a given project, user, and commit. Default: `0` (no restriction).'
-      optional :pipeline_cancel_limit_per_user_project, type: Integer, desc: 'Maximum number of pipeline cancellations allowed per minute for a given project.'
-      optional :pipeline_retry_limit_per_user_project, type: Integer, desc: 'Maximum number of pipeline retries allowed per minute for a given project.'
-      optional :runner_job_list_completed_statuses_limit_per_user, type: Integer, desc: 'Maximum number of runner job list requests filtered by a completed status allowed per minute for a given user.'
-      optional :runner_job_list_project_filtered_limit_per_user, type: Integer, desc: "Maximum number of runner job list requests filtered to the user's projects allowed per minute for a given user."
-      optional :runner_manager_list_limit_per_user, type: Integer, desc: 'Maximum number of runner managers a user can list per minute.'
-      optional :pipeline_schedule_management_limit_per_user, type: Integer, desc: 'Maximum number of pipeline schedule changes (create, update, delete, take ownership) allowed per minute for a given user.'
-      optional :pipeline_trigger_management_limit_per_user, type: Integer, desc: 'Maximum number of pipeline trigger token changes (create, update, delete) allowed per minute for a given user.'
-      optional :job_retry_limit_per_user_project, type: Integer, desc: 'Maximum number of job retries allowed per minute for a given project.'
-      optional :job_play_limit_per_user_project, type: Integer, desc: 'Maximum number of manual job runs allowed per minute for a given project.'
-      optional :pipeline_delete_limit_per_user_project, type: Integer, desc: 'Maximum number of pipeline deletions allowed per minute for a given project.'
-      optional :job_erase_limit_per_user_project, type: Integer, desc: 'Maximum number of job erasures allowed per minute for a given project.'
-      optional :job_cancel_limit_per_user_project, type: Integer, desc: 'Maximum number of job cancellations allowed per minute for a given project.'
-      optional :ai_action_api_rate_limit, type: Integer, values: 1.., desc: 'Maximum requests a user can make per 8 hours to aiAction endpoint'
+      optional :pipeline_cancel_limit_per_user_project, type: Integer, desc: 'Maximum number of pipeline cancellations allowed per minute for a given project. Default: `120`.'
+      optional :pipeline_retry_limit_per_user_project, type: Integer, desc: 'Maximum number of pipeline retries allowed per minute for a given project. Default: `200`.'
+      optional :runner_job_list_completed_statuses_limit_per_user, type: Integer, desc: 'Maximum number of runner job list requests filtered by a completed status allowed per minute for a given user. Default: `330`.'
+      optional :runner_job_list_project_filtered_limit_per_user, type: Integer, desc: "Maximum number of runner job list requests filtered to the user's projects allowed per minute for a given user. Default: `330`. Behind a feature flag named `ci_rate_limit_rest_runner_job_list_project_filtered`, disabled by default. While the flag is disabled, requests over the limit are logged but not blocked. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268997) in GitLab 19.6."
+      optional :runner_manager_list_limit_per_user, type: Integer, desc: 'Maximum number of runner managers a user can list per minute. Default: `300000`. Behind a feature flag named `ci_rate_limit_rest_runner_manager_list`, disabled by default. While the flag is disabled, requests over the limit are logged but not blocked. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269229) in GitLab 19.6.'
+      optional :pipeline_schedule_management_limit_per_user, type: Integer, desc: 'Maximum number of pipeline schedule changes (create, update, delete, take ownership) allowed per minute for a given user. Default: `300`. Behind a feature flag named `rate_limit_pipeline_schedule_management`, disabled by default. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267727) in GitLab 19.6.'
+      optional :pipeline_trigger_management_limit_per_user, type: Integer, desc: 'Maximum number of pipeline trigger token changes (create, update, delete) allowed per minute for a given user. Default: `300`. Behind a feature flag named `rate_limit_pipeline_trigger_management`, disabled by default. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268076) in GitLab 19.6.'
+      optional :job_retry_limit_per_user_project, type: Integer, desc: 'Maximum number of job retries allowed per minute for a given project. Default: `320`.'
+      optional :job_play_limit_per_user_project, type: Integer, desc: 'Maximum number of manual job runs allowed per minute for a given project. Default: `200`.'
+      optional :pipeline_delete_limit_per_user_project, type: Integer, desc: 'Maximum number of pipeline deletions allowed per minute for a given project. Default: `400`.'
+      optional :job_erase_limit_per_user_project, type: Integer, desc: 'Maximum number of job erasures allowed per minute for a given project. Default: `400`.'
+      optional :job_cancel_limit_per_user_project, type: Integer, desc: 'Maximum number of job cancellations allowed per minute for a given project. Default: `150`.'
+      optional :ai_action_api_rate_limit, type: Integer, values: 1.., desc: 'Maximum requests a user can make per 8 hours to aiAction endpoint. Default: `160`. Must be greater than `0`.'
       optional :code_suggestions_api_rate_limit, type: Integer, desc: 'Maximum number of requests a user can make to the code suggestions endpoint per minute.'
       optional :resource_usage_limits, type: JSON, desc: 'Definition for resource usage limits enforced in Sidekiq workers.'
-      optional :code_dropdown_custom_clients, type: Array, desc: 'Custom "Open with" clients shown in the project Code dropdown list' do
+      optional :code_dropdown_custom_clients, type: Array, desc: 'Custom "Open with" clients shown in the project Code dropdown list. Each entry has a `name` and at least one of `ssh_url_template` or `http_url_template`, each containing `{url}` exactly once.' do
         requires :name, type: String, desc: 'Name shown to users in the Code dropdown list'
         optional :ssh_url_template, type: String, desc: 'URL template opened for the SSH clone URL. Must contain {url} exactly once'
         optional :http_url_template, type: String, desc: 'URL template opened for the HTTPS clone URL. Must contain {url} exactly once'
       end
-      optional :vscode_extension_marketplace, type: Hash, desc: 'Settings for VS Code Extension Marketplace.' do
+      optional :vscode_extension_marketplace, type: Hash, desc: 'Settings for VS Code Extension Marketplace. Used by the Web IDE and workspaces.' do
         optional :enabled, type: Boolean, desc: 'If `true`, enables the VS Code extension marketplace for the Web IDE and Workspaces.'
         optional :preset, type: String, desc: "The preset configuration of URL's for the VS Code Extension Marketplace"
         optional :custom_values, type: Hash, desc: "VS Code Extension Marketplace URL's when preset is 'custom'"
@@ -349,7 +372,7 @@ module API
         optional :"#{type}_key_restriction",
           type: Integer,
           values: KeyRestrictionValidator.supported_key_restrictions(type),
-          desc: "Restrictions on the complexity of uploaded #{type.upcase} keys. A value of #{ApplicationSetting::FORBIDDEN_KEY_VALUE} disables all #{type.upcase} keys."
+          desc: "Minimum allowed size of uploaded #{type.upcase} keys, in bits (key length for RSA and DSA, curve size for the others). A value of #{ApplicationSetting::FORBIDDEN_KEY_VALUE} disables all #{type.upcase} keys. Default is `0` (no restriction)."
       end
 
       # The parameters below are also declared by the `optional_attributes` splat further
@@ -388,6 +411,8 @@ module API
         desc: "Specify a domain to use by default for every project's Auto Review Apps and Auto Deploy stages."
       optional :auto_devops_enabled,
         desc: 'If `true`, enables Auto DevOps for projects by default. Auto DevOps automatically builds, tests, and deploys applications based on a predefined CI/CD configuration.'
+      optional :block_jwt_for_reclaimed_paths,
+        desc: 'If `true`, blocks CI/CD JWT and OIDC token generation for projects that have reclaimed a previously used namespace path. Default is `true`. Disable only if you accept the authentication bypass risk of namespace path reclamation. GitLab Self-Managed and GitLab Dedicated only.'
       optional :bulk_import_max_download_file_size,
         desc: 'Maximum download file size when importing from source GitLab instances by direct transfer.'
       optional :can_create_group, desc: 'If `true`, users can create top-level groups. Defaults to `true`.'
@@ -400,6 +425,8 @@ module API
       optional :ci_partitions_in_seconds_limit_human_readable,
         desc: 'Time window before new CI partitions are created and the system switches to the next set of partitions. Must be between `1 month` and `6 months`. Defaults to `1 month`.'
       optional :commit_email_hostname, desc: 'Custom hostname (for private commit emails).'
+      optional :concurrent_relation_export_limit,
+        desc: 'Maximum number of simultaneous project file exports to process. Default: `25`. Behind a feature flag named `limit_concurrent_project_exports`, disabled by default. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/250244) in GitLab 19.4.'
       optional :container_expiration_policies_enable_historic_entries, desc: 'If `true`, enables [cleanup policies](https://docs.gitlab.com/user/packages/container_registry/reduce_container_registry_storage/#enable-the-cleanup-policy) for all projects.'
       optional :container_registry_cleanup_tags_service_max_list_size,
         desc: 'Maximum number of tags that can be deleted in a single execution of [cleanup policies](https://docs.gitlab.com/user/packages/container_registry/reduce_container_registry_storage/#set-cleanup-limits-to-conserve-resources).'
@@ -408,6 +435,8 @@ module API
       optional :container_registry_expiration_policies_caching,
         desc: 'If `true`, enables caching during the execution of [cleanup policies](https://docs.gitlab.com/user/packages/container_registry/reduce_container_registry_storage/#set-cleanup-limits-to-conserve-resources).'
       optional :container_registry_expiration_policies_worker_capacity, desc: 'Number of workers for [cleanup policies](https://docs.gitlab.com/user/packages/container_registry/reduce_container_registry_storage/#set-cleanup-limits-to-conserve-resources).'
+      optional :create_organization_api_limit,
+        desc: 'Maximum number of requests every minute for each user to `POST /organizations`. Default: `10`. Set to `0` to disable the rate limit.'
       optional :custom_http_clone_url_root, desc: 'Set a custom Git clone URL for HTTP(S).'
       optional :default_branch_name, desc: '[Set the initial branch name](https://docs.gitlab.com/user/project/repository/branches/default/#change-the-default-branch-name-for-new-projects-in-an-instance) for all projects in an instance.'
       optional :default_dark_syntax_highlighting_theme,
@@ -456,13 +485,14 @@ module API
       optional :failed_login_attempts_unlock_period_in_minutes,
         desc: 'Time period in minutes after which the user is unlocked when maximum number of failed sign-in ' \
           'attempts reached.'
-      optional :feature_flag_user_list_write_bytes_limit_per_user, type: Integer, desc: 'Maximum number of bytes of feature flag user lists a user can write per minute.'
+      optional :feature_flag_user_list_write_bytes_limit_per_user, type: Integer, desc: 'Maximum number of bytes of feature flag user lists a user can write per minute. Default: `16777216`. Set to `0` to disable the rate limit. Behind a feature flag named `rate_limit_feature_flag_user_list_write_bytes`, disabled by default. While the flag is disabled, requests over the limit are logged but not blocked. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269126) in GitLab 19.6.'
       optional :first_day_of_week,
         desc: 'Start day of the week for calendar views and date pickers. Valid values are `0` (default) for Sunday, ' \
           '`1` for Monday, and `6` for Saturday.'
       optional :git_push_per_project_limit, type: Integer,
         desc: 'Maximum number of Git pushes every minute to one project, over HTTPS and SSH. ' \
           'Default: `600`. Set to `0` to disable the limit. ' \
+          'Behind a feature flag named `rate_limit_git_push_per_project`, disabled by default. ' \
           '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269867) in GitLab 19.6. ' \
           'This attribute is in beta and might be changed or removed without notice.'
       optional :github_gists_import_limit,
@@ -477,16 +507,44 @@ module API
       optional :gitlab_shell_operation_per_actor_limit, type: Integer,
         desc: 'Maximum number of Git operations one user or deploy key can perform every minute ' \
           'across all repositories. Default: `6000`. Set to `0` to disable the limit. ' \
+          'Behind a feature flag named `rate_limit_gitlab_shell_operation_per_actor`, disabled by default. ' \
           '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267274) in GitLab 19.6. ' \
           'This attribute is in beta and might be changed or removed without notice.'
+      optional :group_api_limit,
+        desc: 'Maximum number of requests every minute for each user or IP address to `GET /groups/:id`. Default: `400`. Set to `0` to disable the rate limit.'
+      optional :group_archive_unarchive_api_limit,
+        desc: 'Maximum number of requests every minute for each user or IP address to `POST /groups/:id/archive` and `POST /groups/:id/unarchive`. Default: `60`. Set to `0` to disable the rate limit.'
+      optional :group_create_limit,
+        desc: 'Maximum number of requests every day for each user to `POST /groups`. Default: `200`. Set to `0` to disable the rate limit. Behind a feature flag named `namespace_create_rate_limit`, disabled by default. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/245318) in GitLab 19.3.'
       optional :group_hooks_create_limit,
-        desc: 'Maximum number of group webhooks a user can create per minute for a given group. Default: `10`. Set to `0` to disable limits. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/635281) in GitLab 19.6.'
+        desc: 'Maximum number of group webhooks a user can create per minute for a given group. Default: `10`. Set to `0` to disable limits. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/264311) in GitLab 19.6.'
+      optional :group_download_export_limit,
+        desc: 'Maximum number of group export downloads every minute for each user and group. Default: `1`. ' \
+          'Set to `0` to disable the rate limit.'
+      optional :group_export_limit,
+        desc: 'Maximum number of group exports every minute for each user. Default: `6`. Set to `0` to ' \
+          'disable the rate limit.'
+      optional :group_import_limit,
+        desc: 'Maximum number of group imports every minute for each user. Default: `6`. Set to `0` to ' \
+          'disable the rate limit.'
+      optional :group_invited_groups_api_limit,
+        desc: 'Maximum number of requests every minute for each user or IP address to `GET /groups/:id/invited_groups`. Default: `60`. Set to `0` to disable the rate limit.'
+      optional :group_projects_api_limit,
+        desc: 'Maximum number of requests every minute for each user or IP address to `GET /groups/:id/projects`. Default: `600`. Set to `0` to disable the rate limit.'
+      optional :group_shared_groups_api_limit,
+        desc: 'Maximum number of requests every minute for each user or IP address to `GET /groups/:id/groups/shared`. Default: `60`. Set to `0` to disable the rate limit.'
+      optional :groups_api_limit,
+        desc: 'Maximum number of requests every minute for each user or IP address to `GET /groups`. Default: `200`. Set to `0` to disable the rate limit.'
       optional :hashed_storage_enabled,
         desc: 'Create new projects using hashed storage paths: Enable immutable, hash-based paths and repository ' \
           'names to store repositories on disk. This prevents repositories from having to be moved or renamed when ' \
           'the Project URL changes and may improve disk I/O performance. (Always enabled in GitLab versions 13.0 and ' \
           'later, configuration is scheduled for removal in 14.0)'
+      optional :helm_max_packages_count,
+        desc: 'Maximum number of Helm packages that can be listed for each channel. Must be at least `1`. Default is `1000`.'
       optional :hide_third_party_offers, desc: 'If `true`, hides offers from third parties in GitLab.'
+      optional :import_jobs_concurrency_limit,
+        desc: 'Maximum number of concurrently running jobs for each import worker type: project and group file-based import, direct transfer, and the GitHub, Bitbucket Cloud, Bitbucket Server, and Jira importer stages. Applied independently for each worker type. Default is `100`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/250280) in GitLab 19.1.'
       optional :inactive_projects_delete_after_months,
         desc: 'If `delete_inactive_projects` is `true`, the time (in months) to wait before deleting dormant ' \
           'projects. Default is `2`.'
@@ -499,12 +557,16 @@ module API
         desc: 'Specifies retention period for inactive project and group access tokens. Default is `30`.'
       optional :include_optional_metrics_in_service_ping,
         desc: 'If `true`, enables optional metrics in Service Ping.'
+      optional :issuable_csv_import_limit,
+        desc: 'Maximum number of CSV imports of issues, work items, and requirements every hour for each user. Default: `20`. Set to `0` to disable the rate limit. Behind a feature flag named `issuable_csv_import_rate_limit`, disabled by default. This parameter is in beta and might be changed or removed without notice.'
       optional :keep_latest_artifact,
         desc: 'If `true`, prevents the deletion of the artifacts from the most recent successful jobs, regardless of the expiry time. Defaults to `true`.'
       optional :kroki_diagram_proxy_enabled, desc: 'Enable Kroki diagram proxy. Default is `false`.'
       optional :kroki_formats,
         desc: 'Additional formats supported by the Kroki instance. Possible values are `true` or `false` for formats ' \
           '`bpmn`, `blockdiag`, `excalidraw`, and `mermaid` in the format `<format>: true` or `<format>: false`.'
+      optional :label_delete_limit,
+        desc: 'Maximum number of project and group label deletions every minute for each user. Default: `500`. Set to `0` to disable the rate limit. Behind a feature flag named `label_delete_rate_limit`, disabled by default. This parameter is in beta and might be changed or removed without notice.'
       optional :lock_require_sha_for_merge,
         desc: 'If `true`, enforces the `require_sha_for_merge` setting for all groups on the instance. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/236732) in GitLab 19.2.'
       optional :max_http_decompressed_size,
@@ -527,12 +589,26 @@ module API
         desc: 'Maximum depth of nested CI/CD configuration added with the [`include` keyword](https://docs.gitlab.com/ci/yaml/#include). Default: `100`.'
       optional :max_yaml_size_bytes,
         desc: 'Maximum size in bytes of a single CI/CD configuration file. Default: `2097152`.'
+      optional :members_delete_limit,
+        desc: 'Maximum number of member deletions every minute for each user in each project or group. Default: `60`. Set to `0` to disable the rate limit.'
       optional :minimum_password_length,
         desc: 'Indicates whether passwords require a minimum length. Premium and Ultimate only.'
       optional :mirror_available,
         desc: 'If `true`, project Maintainers can configure repository mirroring. If `false`, only administrators can configure repository mirroring.'
+      optional :ml_experiment_tracking_run_retention_days, type: Integer,
+        desc: 'Number of days to keep model experiment runs that no model version uses, and experiments that ' \
+          'have no runs left. Deletion starts no earlier than one period after retention is turned on. ' \
+          '`0` keeps all runs and experiments. Maximum: `36500`. Default: `0`. ' \
+          '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/270962) in GitLab 19.7.'
+      optional :notes_create_limit,
+        desc: 'Maximum number of note creation requests every minute for each user. Default: `300`. Set to ' \
+          '`0` to disable the rate limit.'
+      optional :notes_create_limit_allowlist_raw,
+        desc: 'Raw newline-, comma-, or whitespace-separated list of usernames excluded from the `notes_create_limit`, `draft_notes_create_limit`, and `notes_update_limit` rate limits. Maximum: 100 usernames.'
       optional :notify_on_unknown_sign_in,
         desc: 'If `true`, sends a notification when a sign-in from an unknown IP address occurs.'
+      optional :nuget_skip_metadata_url_validation,
+        desc: 'If `true`, skips metadata URL validation for NuGet packages. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/145887) in GitLab 17.0.'
       optional :offline_transfer_exports_enabled,
         desc: 'If `true`, enables exporting GitLab groups and projects by offline transfer. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/588971) in GitLab 19.3.'
       optional :offline_transfer_imports_enabled,
@@ -541,13 +617,44 @@ module API
         desc: 'If `true`, makes the option to [allow anyone to pull from the package registry](https://docs.gitlab.com/user/packages/package_registry/#allow-anyone-to-pull-from-package-registry) visible and changeable in project settings.'
       optional :package_registry_cleanup_policies_worker_capacity,
         desc: 'Number of workers assigned to the packages cleanup policies.'
+      optional :pages_deployments_api_limit,
+        desc: 'Maximum number of times every minute the GraphQL `pagesDeployments` field can be resolved for each user. Each project a query resolves the field for counts once. Unauthenticated requests are limited for each IP address. Default: `2000`. Set to `0` to disable the rate limit. Behind a feature flag named `pages_deployments_api_rate_limit`, disabled by default. While the flag is disabled, requests over the limit are logged but not blocked. This parameter is in beta and might be changed or removed without notice.'
       optional :pages_domain_verification_enabled,
         desc: 'If `true`, requires users to prove ownership of custom domains. Domain verification is an essential security measure for public GitLab sites. Users are required to demonstrate they control a domain before it is enabled.'
       optional :pages_unique_domain_default_enabled,
         desc: 'If `true`, enables unique domains by default for Pages sites to avoid cookie sharing between sites under a given namespace. Defaults to `true`.'
+      optional :pg_ash_sample_interval_seconds,
+        desc: 'Seconds between active session history samples. Must be between `1` and `60`. Default is `1`.'
+      optional :pg_ash_sampling_enabled,
+        desc: 'If `true`, samples active session history. Has no effect until pg_ash is installed. Default is `false`.'
       optional :plantuml_diagram_proxy_enabled, desc: 'Enable PlantUML diagram proxy. Default is `false`.'
+      optional :project_api_limit,
+        desc: 'Maximum number of requests every minute for each user or IP address to `GET /projects/:id`. Default: `400`. Set to `0` to disable the rate limit.'
+      optional :project_create_limit,
+        desc: 'Maximum number of requests every day for each user to `POST /projects`. Default: `200`. Set to `0` to disable the rate limit. Behind a feature flag named `namespace_create_rate_limit`, disabled by default. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/245318) in GitLab 19.3.'
       optional :project_hooks_create_limit,
-        desc: 'Maximum number of project webhooks a user can create per minute for a given project. Default: `5`. Set to `0` to disable limits. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/605597) in GitLab 19.6.'
+        desc: 'Maximum number of project webhooks a user can create per minute for a given project. Default: `5`. Set to `0` to disable limits. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/263931) in GitLab 19.6.'
+      optional :project_download_export_limit,
+        desc: 'Maximum number of project export downloads every minute for each user and project. Default: ' \
+          '`1`. Set to `0` to disable the rate limit.'
+      optional :project_export_limit,
+        desc: 'Maximum number of project exports every minute for each user. Default: `6`. Set to `0` to ' \
+          'disable the rate limit.'
+      optional :project_import_limit,
+        desc: 'Maximum number of project imports every minute for each user. Default: `6`. Set to `0` to ' \
+          'disable the rate limit.'
+      optional :project_invited_groups_api_limit,
+        desc: 'Maximum number of requests every minute for each user or IP address to `GET /projects/:id/invited_groups`. Default: `60`. Set to `0` to disable the rate limit.'
+      optional :project_members_api_limit,
+        desc: 'Maximum number of requests every minute for each user or IP address to `GET /projects/:id/members/all` and `GET /groups/:id/members/all`. Default: `200`. Set to `0` to disable the rate limit. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/211239) in GitLab 18.6.'
+      optional :project_repositories_blame_limit,
+        desc: 'Maximum number of authenticated requests every minute to the file blame API (`GET /projects/:id/repository/files/:file_path/blame`) and the GraphQL `blame` field, for each user and project. Default: `400`. Set to `0` to disable the rate limit.'
+      optional :project_repositories_blame_unauthenticated_limit,
+        desc: 'Maximum number of unauthenticated requests every minute to the file blame API (`GET /projects/:id/repository/files/:file_path/blame`) and the GraphQL `blame` field, for each IP address. Default: `400`. Set to `0` to disable the rate limit.'
+      optional :project_repositories_blobs_batch_limit,
+        desc: 'Maximum number of requests every minute for each user and project to `POST /projects/:id/repository/blobs/batch`. Default: `5`. Set to `0` to disable the rate limit. The endpoint is behind a feature flag named `repository_blobs_batch_api`, disabled by default.'
+      optional :projects_api_limit,
+        desc: 'Maximum number of authenticated requests every 10 minutes for each user to `GET /projects`. Default: `2000`. Set to `0` to disable the rate limit.'
       optional :projects_api_rate_limit_unauthenticated,
         desc: 'Maximum number of requests per 10 minutes per IP address for unauthenticated requests to the [list all projects API](https://docs.gitlab.com/api/projects/#list-all-projects). Default: `400`. To disable throttling, set to `0`.'
       optional :protected_ci_variables, desc: 'If `true`, CI/CD variables are protected by default.'
@@ -565,19 +672,21 @@ module API
       optional :require_sha_for_merge,
         desc: 'If `true`, requires a valid commit `sha` for calls to the [merge a merge request](https://docs.gitlab.com/api/merge_requests/#merge-a-merge-request) endpoint. Sets the instance default. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/236732) in GitLab 19.2.'
       optional :runner_jobs_endpoints_api_limit,
-        desc: 'Maximum number of requests per minute per job token for requests to the `/jobs/*` runner jobs API endpoints. Default: `200`. To disable throttling, set to `0`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/462537) in GitLab 18.5.'
+        desc: 'Maximum number of requests per minute per job token for requests to the `/jobs/*` runner jobs API endpoints. Default: `200`. To disable throttling, set to `0`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/206712) in GitLab 18.5.'
       optional :runner_jobs_patch_trace_api_limit,
         desc: 'Maximum number of requests per minute per runner token for requests to the `PATCH /jobs/:id/trace` ' \
           'runner jobs API endpoint. Default: 2000. To disable throttling, set to 0. ' \
-          '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/462537) in GitLab 18.5.'
+          '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/206712) in GitLab 18.5.'
       optional :runner_jobs_request_api_limit,
-        desc: 'Maximum number of requests per minute per runner token for requests to the `/jobs/request` runner jobs API endpoint. Default: `2000`. To disable throttling, set to `0`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/462537) in GitLab 18.5.'
+        desc: 'Maximum number of requests per minute per runner token for requests to the `/jobs/request` runner jobs API endpoint. Default: `2000`. To disable throttling, set to `0`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/206712) in GitLab 18.5.'
       optional :runner_manager_creation_limit,
-        desc: 'Maximum number of runner managers each runner can create every 10 minutes. Applies only when ' \
-          'the `log_runner_manager_creation_limit` or `enforce_runner_manager_creation_limit` feature flag ' \
-          'is enabled. Default: `1000`. To disable the limit, set to `0`.'
+        desc: 'Maximum number of runner managers each runner can create every 10 minutes. ' \
+          'Default: `1000`. To disable the limit, set to `0`. ' \
+          '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267108) in GitLab 19.6.'
       optional :search_rate_limit,
         desc: 'Maximum number of requests per minute for performing a search while authenticated. Default: `30`. To disable throttling, set to `0`.'
+      optional :search_rate_limit_allowlist_raw,
+        desc: 'Raw newline-, comma-, or whitespace-separated list of usernames excluded from the `search_rate_limit` rate limit. Maximum: 100 usernames.'
       optional :search_rate_limit_unauthenticated,
         desc: 'Maximum number of requests per minute for performing a search while unauthenticated. Default: `10`. To disable throttling, set to `0`.'
       optional :sidekiq_job_limiter_compression_threshold_bytes,
@@ -589,7 +698,8 @@ module API
         desc: "Sets the behavior for Sidekiq job size limits. Default: 'compress'."
       optional :sidekiq_timezone_override,
         desc: 'IANA timezone identifier (for example, `America/Chicago`) applied to all Sidekiq cron jobs. When ' \
-          'blank, no override is applied and cron jobs use the Rails application timezone.'
+          'blank, no override is applied and cron jobs use the Rails application timezone. ' \
+          '[Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/244922) in GitLab 19.2.'
       optional :sign_in_restrictions, desc: 'Application sign in restrictions.'
       optional :silent_admin_exports_enabled, desc: 'If `true`, enables [Silent administrator exports](https://docs.gitlab.com/administration/settings/import_and_export_settings/#enable-silent-admin-exports). Default is `false`.'
       optional :silent_mode_enabled, desc: 'If `true`, enables [Silent mode](https://docs.gitlab.com/administration/silent_mode/). Default is `false`.'
@@ -601,12 +711,32 @@ module API
         desc: 'Authentication token for the external storage linked in `static_objects_external_storage_url`.'
       optional :static_objects_external_storage_url, desc: 'URL to an external storage for repository static objects.'
       optional :system_hooks_create_limit,
-        desc: 'Maximum number of system hooks a user can create per minute. Default: `5`. Set to `0` to disable limits. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/635281) in GitLab 19.6.'
+        desc: 'Maximum number of system hooks a user can create per minute. Default: `5`. Set to `0` to disable limits. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/264311) in GitLab 19.6.'
+      optional :tags_create_limit,
+        desc: 'Maximum number of tag creation requests allowed every 30 minutes for each project. Applies to the REST API endpoint for creating a tag, the GraphQL `tagCreate` mutation, tag creation in the UI, and the `/tag` quick action. Default: `100`. Set to `0` to disable the rate limit.'
       optional :terms, desc: '(**Required by**: `enforce_terms`) Markdown content for the ToS.'
       optional :throttle_authenticated_api_enabled,
         desc: 'If `true`, enables the authenticated API request rate limit. Helps reduce request volume (for example, from crawlers or abusive bots). Requires `throttle_authenticated_api_period_in_seconds` and `throttle_authenticated_api_requests_per_period`.'
       optional :throttle_authenticated_api_period_in_seconds, desc: 'Rate limit period in seconds.'
       optional :throttle_authenticated_api_requests_per_period, desc: 'Maximum requests per period per user.'
+      optional :throttle_authenticated_deprecated_api_enabled,
+        desc: 'If `true`, enforces the authenticated request rate limit for deprecated API endpoints. Default ' \
+          'value: `false`.'
+      optional :throttle_authenticated_deprecated_api_period_in_seconds,
+        desc: 'Rate limit period in seconds. `throttle_authenticated_deprecated_api_enabled` must be `true`. ' \
+          'Default value: `3600`.'
+      optional :throttle_authenticated_deprecated_api_requests_per_period,
+        desc: 'Maximum requests in each period for each user. `throttle_authenticated_deprecated_api_enabled` ' \
+          'must be `true`. Default value: `3600`.'
+      optional :throttle_authenticated_files_api_enabled,
+        desc: 'If `true`, enforces the authenticated request rate limit for the Repository files API. Default ' \
+          'value: `false`.'
+      optional :throttle_authenticated_files_api_period_in_seconds,
+        desc: 'Rate limit period in seconds. `throttle_authenticated_files_api_enabled` must be `true`. ' \
+          'Default value: `15`.'
+      optional :throttle_authenticated_files_api_requests_per_period,
+        desc: 'Maximum requests in each period for each user. `throttle_authenticated_files_api_enabled` must ' \
+          'be `true`. Default value: `500`.'
       optional :throttle_authenticated_git_http_enabled,
         desc: 'If `true`, enforces the authenticated Git HTTP request rate limit. Default value: `false`.'
       optional :throttle_authenticated_git_http_period_in_seconds,
@@ -615,6 +745,14 @@ module API
       optional :throttle_authenticated_git_http_requests_per_period,
         desc: 'Maximum requests per period per user. `throttle_authenticated_git_http_enabled` must be `true`. ' \
           'Default value: `3600`.'
+      optional :throttle_authenticated_git_lfs_enabled,
+        desc: 'If `true`, enforces the authenticated Git LFS request rate limit. Default value: `false`.'
+      optional :throttle_authenticated_git_lfs_period_in_seconds,
+        desc: 'Rate limit period in seconds. `throttle_authenticated_git_lfs_enabled` must be `true`. Default ' \
+          'value: `60`.'
+      optional :throttle_authenticated_git_lfs_requests_per_period,
+        desc: 'Maximum requests in each period for each user. `throttle_authenticated_git_lfs_enabled` must ' \
+          'be `true`. Default value: `1000`.'
       optional :throttle_authenticated_mcp_enabled,
         desc: 'If `true`, enforces the rate limit on requests to the MCP Server endpoint, ' \
           '`/api/v4/mcp`, for any HTTP method. Does not apply to other MCP endpoints. ' \
@@ -640,10 +778,36 @@ module API
         desc: 'If `true`, enables the authenticated web request rate limit. Helps reduce request volume (for example, from crawlers or abusive bots). Requires `throttle_authenticated_web_period_in_seconds` and `throttle_authenticated_web_requests_per_period`.'
       optional :throttle_authenticated_web_period_in_seconds, desc: 'Rate limit period in seconds.'
       optional :throttle_authenticated_web_requests_per_period, desc: 'Maximum requests per period per user.'
+      optional :throttle_protected_paths_enabled,
+        desc: 'If `true`, enforces the rate limit on protected paths. Default value: `false`.'
+      optional :throttle_protected_paths_period_in_seconds,
+        desc: 'Rate limit period in seconds. `throttle_protected_paths_enabled` must be `true`. Default ' \
+          'value: `60`.'
+      optional :throttle_protected_paths_requests_per_period,
+        desc: 'Maximum requests in each period for each IP address. `throttle_protected_paths_enabled` must ' \
+          'be `true`. Default value: `10`.'
       optional :throttle_unauthenticated_api_enabled,
         desc: 'If `true`, enables the unauthenticated API request rate limit. Helps reduce request volume (for example, from crawlers or abusive bots). Requires `throttle_unauthenticated_api_period_in_seconds` and `throttle_unauthenticated_api_requests_per_period`.'
       optional :throttle_unauthenticated_api_period_in_seconds, desc: 'Rate limit period in seconds.'
       optional :throttle_unauthenticated_api_requests_per_period, desc: 'Maximum requests per period per IP.'
+      optional :throttle_unauthenticated_deprecated_api_enabled,
+        desc: 'If `true`, enforces the unauthenticated request rate limit for deprecated API endpoints. ' \
+          'Default value: `false`.'
+      optional :throttle_unauthenticated_deprecated_api_period_in_seconds,
+        desc: 'Rate limit period in seconds. `throttle_unauthenticated_deprecated_api_enabled` must be ' \
+          '`true`. Default value: `3600`.'
+      optional :throttle_unauthenticated_deprecated_api_requests_per_period,
+        desc: 'Maximum requests in each period for each IP address. ' \
+          '`throttle_unauthenticated_deprecated_api_enabled` must be `true`. Default value: `1800`.'
+      optional :throttle_unauthenticated_files_api_enabled,
+        desc: 'If `true`, enforces the unauthenticated request rate limit for the Repository files API. ' \
+          'Default value: `false`.'
+      optional :throttle_unauthenticated_files_api_period_in_seconds,
+        desc: 'Rate limit period in seconds. `throttle_unauthenticated_files_api_enabled` must be `true`. ' \
+          'Default value: `15`.'
+      optional :throttle_unauthenticated_files_api_requests_per_period,
+        desc: 'Maximum requests in each period for each IP address. ' \
+          '`throttle_unauthenticated_files_api_enabled` must be `true`. Default value: `125`.'
       optional :throttle_unauthenticated_enabled,
         desc: 'If `true`, enables the unauthenticated web request rate limit. Helps reduce request volume (for example, from crawlers or abusive bots). Requires `throttle_unauthenticated_period_in_seconds` and `throttle_unauthenticated_requests_per_period`. [Deprecated](https://gitlab.com/gitlab-org/gitlab/-/issues/335300) in GitLab 14.3. Use `throttle_unauthenticated_web_enabled` or `throttle_unauthenticated_api_enabled` instead.'
       optional :throttle_unauthenticated_git_http_enabled,
@@ -667,6 +831,8 @@ module API
       optional :throttle_unauthenticated_web_period_in_seconds, desc: 'Rate limit period in seconds.'
       optional :throttle_unauthenticated_web_requests_per_period, desc: 'Maximum requests per period per IP.'
       optional :time_tracking_limit_to_hours, desc: 'If `true`, limits display of time tracking units to hours. Default is `false`.'
+      optional :todos_list_api_limit,
+        desc: 'Maximum number of requests every minute for each user to `GET /todos`. Default: `300`. Set to `0` to turn off the rate limit. Behind a feature flag named `todos_list_api_rate_limit`, disabled by default. This parameter is in beta and might be changed or removed without notice.'
       optional :top_level_group_creation_enabled, desc: 'If `true`, users can create top-level groups with the API. Defaults to `true`.'
       optional :unique_ips_limit_enabled,
         desc: 'If `true`, limits sign-ins from multiple IP addresses. Requires `unique_ips_limit_per_user` and `unique_ips_limit_time_window`.'
@@ -675,6 +841,8 @@ module API
       optional :update_runner_versions_enabled, desc: 'If `true`, fetches GitLab Runner release version data from GitLab.com. For more information, see how to [determine which runners need to be upgraded](https://docs.gitlab.com/ci/runners/runners_scope/#determine-which-runners-need-to-be-upgraded).'
       optional :use_clickhouse_for_analytics,
         desc: 'If `true`, enables ClickHouse as a data source for analytics reports. ClickHouse must be configured for this setting to take effect. Premium and Ultimate only.'
+      optional :user_contributed_projects_api_limit,
+        desc: 'Maximum number of requests every minute for each user or IP address to `GET /users/:user_id/contributed_projects`. Default: `100`. Set to `0` to disable the rate limit.'
       optional :user_default_external, desc: 'If `true`, newly registered users are external by default.'
       optional :user_default_internal_regex,
         desc: 'Specify an email address regex pattern to identify default internal users.'
@@ -682,9 +850,13 @@ module API
         desc: 'If `true`, newly created users have a private profile by default. Defaults to `false`.'
       optional :user_oauth_applications,
         desc: 'If `true`, allows users to register any application to use GitLab as an OAuth provider. This setting does not affect group-level OAuth applications.'
+      optional :user_projects_api_limit,
+        desc: 'Maximum number of requests every minute for each user or IP address to `GET /users/:user_id/projects`. Default: `300`. Set to `0` to disable the rate limit.'
       optional :user_show_add_ssh_key_message,
         desc: "When set to `false` disable the `You won't be able to pull or push repositories via SSH until you add " \
           "an SSH key to your profile` warning shown to users with no uploaded SSH key."
+      optional :user_starred_projects_api_limit,
+        desc: 'Maximum number of requests every minute for each user or IP address to `GET /users/:user_id/starred_projects`. Default: `100`. Set to `0` to disable the rate limit.'
       optional :users_api_limit_followers,
         desc: 'Maximum number of requests per minute, per user or IP address. Default: 100. Set to `0` to disable ' \
           'limits. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/181054) in GitLab 17.10.'
@@ -697,14 +869,24 @@ module API
       optional :users_api_limit_gpg_keys,
         desc: 'Maximum number of requests per minute, per user or IP address. Default: 120. Set to `0` to disable ' \
           'limits. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/181054) in GitLab 17.10.'
+      optional :users_api_limit_ssh_key,
+        desc: 'Maximum number of requests per minute, per user or IP address. Default: 120. Set to `0` to disable limits. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/181054) in GitLab 17.10.'
+      optional :users_api_limit_ssh_keys,
+        desc: 'Maximum number of requests per minute, per user or IP address. Default: 120. Set to `0` to disable limits. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/181054) in GitLab 17.10.'
       optional :users_api_limit_status,
         desc: 'Maximum number of requests per minute, per user or IP address. Default: 240. Set to `0` to disable ' \
           'limits. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/181054) in GitLab 17.10.'
+      optional :users_get_by_id_limit_allowlist_raw,
+        desc: 'Raw newline-, comma-, or whitespace-separated list of usernames excluded from the `users_get_by_id_limit` rate limit. Maximum: 100 usernames.'
       optional :version_check_enabled, desc: 'If `true`, GitLab informs you when an update is available.'
       optional :web_hook_event_resend_limit,
         desc: 'Maximum number of webhook event resend requests per minute, per user, for a given project or group. Default: `5`. Set to `0` to disable limits. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/587887) in GitLab 19.3.'
       optional :web_hook_test_limit,
         desc: 'Maximum number of webhook test requests per minute, per user, for a given project, group, or organization. Default: `5`. Set to `0` to disable limits. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/587887) in GitLab 19.3.'
+      optional :wiki_read_request_limit_unauthenticated,
+        desc: 'Maximum number of requests every minute from unauthenticated users to read a project or group wiki. Applies to the wiki pages in the UI and to the REST API endpoints that list and retrieve wiki pages. Default: `500`. Set to `0` to turn off the rate limit. Behind a feature flag named `wiki_read_unauthenticated_rate_limit_enforce`, disabled by default. This parameter is in beta and might be changed or removed without notice.'
+      optional :work_item_hierarchy_add_children_limit,
+        desc: 'Maximum number of child items each user can add to work items or epics every minute. Applies to the `workItemHierarchyAddChildrenItems` GraphQL mutation, `childrenIds` in the `workItemUpdate` GraphQL mutation, the `/add_child` quick action, and the REST API endpoints for assigning an issue to an epic and assigning a child epic. Default: `300`. Set to `0` to disable the rate limit. Behind a feature flag named `work_item_hierarchy_add_children_limits`, disabled by default. This parameter is in beta and might be changed or removed without notice.'
       # rubocop:enable API/ParameterType
 
       use :optional_params_ee
@@ -748,9 +930,7 @@ module API
       end
 
       # support legacy names, can be removed in v5
-      if attrs.has_key?(:asset_proxy_whitelist)
-        attrs[:asset_proxy_allowlist] = attrs.delete(:asset_proxy_whitelist)
-      end
+      attrs[:asset_proxy_allowlist] = attrs.delete(:asset_proxy_whitelist) if attrs.has_key?(:asset_proxy_whitelist)
 
       # Also accept these attributes under their new names.
       #
@@ -771,8 +951,6 @@ module API
         attrs.delete(:logging_field_schema_version)
         attrs.delete(:logging_field_dual_emit_target)
       end
-
-      attrs.delete(:code_dropdown_custom_clients) unless Feature.enabled?(:custom_code_dropdown_clients, current_user)
 
       if ApplicationSettings::UpdateService.new(current_settings, current_user, attrs).execute
         present current_settings, with: Entities::ApplicationSetting

@@ -132,7 +132,7 @@ RSpec.describe Admin::UserActionsHelper, feature_category: :user_management do
 
       before do
         allow(helper).to receive(:can?).and_call_original
-        allow(helper).to receive(:can?).with(current_user, :destroy_user, user).and_return(false)
+        allow(helper).to receive(:can?).with(current_user, :delete_user, user).and_return(false)
       end
 
       it { is_expected.to contain_exactly("edit", "block", "ban", "deactivate", "trust") }
@@ -145,7 +145,7 @@ RSpec.describe Admin::UserActionsHelper, feature_category: :user_management do
       it { is_expected.to contain_exactly("edit", "block", "ban", "deactivate", "delete_with_contributions", "trust") }
     end
 
-    context 'the user is a bot' do
+    context 'the user is a stubbed bot' do
       let(:user) { build_stubbed(:user, :bot) }
 
       it { is_expected.to match_array([]) }

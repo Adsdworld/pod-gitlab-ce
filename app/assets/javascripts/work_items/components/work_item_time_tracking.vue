@@ -24,11 +24,6 @@ import { findTimeTrackingWidget } from '../utils';
 
 export default {
   name: 'WorkItemTimeTracking',
-  i18n: {
-    addTimeTrackingMessage: s__(
-      'TimeTracking|Add an %{estimateStart}estimate%{estimateEnd} or %{timeSpentStart}time spent%{timeSpentEnd}.',
-    ),
-  },
   components: {
     TimeTrackingReport,
     CreateTimelogForm,
@@ -78,7 +73,6 @@ export default {
         return {
           fullPath: this.fullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       skip() {
@@ -249,7 +243,13 @@ export default {
         </gl-button>
       </template>
       <span v-else-if="canUpdate" class="gl-text-subtle">
-        <gl-sprintf :message="$options.i18n.addTimeTrackingMessage">
+        <gl-sprintf
+          :message="
+            s__(
+              'TimeTracking|Add an %{estimateStart}estimate%{estimateEnd} or %{timeSpentStart}time spent%{timeSpentEnd}.',
+            )
+          "
+        >
           <template #estimate="{ content }">
             <gl-button
               v-gl-modal="setTimeEstimateModalId"

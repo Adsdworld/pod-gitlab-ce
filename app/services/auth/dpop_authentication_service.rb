@@ -12,8 +12,8 @@ module Auth # rubocop:disable Gitlab/BoundedContexts -- following the same struc
     end
 
     def execute(enforce_dpop_authentication: false, group_id: nil)
-      return ServiceResponse.success unless
-        (enforce_dpop_authentication && dpop_enforced_for_group_endpoints?(group_id)) || current_user.dpop_enabled
+      enforced_for_group = enforce_dpop_authentication && dpop_enforced_for_group_endpoints?(group_id)
+      return ServiceResponse.success unless enforced_for_group || current_user.dpop_enabled
 
       dpop_token = Gitlab::Auth::DpopToken.new(data: extract_dpop_from_request!(request))
 

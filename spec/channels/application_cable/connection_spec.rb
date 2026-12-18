@@ -178,5 +178,12 @@ RSpec.describe ApplicationCable::Connection, :clean_gitlab_redis_sessions do
         expect(connection.current_organization).to eq(organization)
       end
     end
+
+    context 'when the http header names no organization' do
+      it 'rejects the connection' do
+        expect { connect headers: { "X-GitLab-Organization-ID" => non_existing_record_id } }
+          .to have_rejected_connection
+      end
+    end
   end
 end

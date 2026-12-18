@@ -16,20 +16,6 @@ export default {
       dropzoneAllowList: ['.p8'],
     };
   },
-  i18n: {
-    dropzoneDescription: s__(
-      'AppleAppStore|Drag your Private Key file here or %{linkStart}click to upload%{linkEnd}.',
-    ),
-    dropzoneErrorMessage: s__(
-      'AppleAppStore|Error: You are trying to upload something other than a Private Key file.',
-    ),
-    dropzoneConfirmMessage: s__('AppleAppStore|Drop your Private Key file to start the upload.'),
-    dropzoneEmptyInputName: s__('AppleAppStore|The Apple App Store Connect Private Key (.p8)'),
-    dropzoneNonEmptyInputName: s__(
-      'AppleAppStore|Upload a new Apple App Store Connect Private Key (replace %{currentFileName})',
-    ),
-    dropzoneNonEmptyInputHelp: s__('AppleAppStore|Leave empty to use your current Private Key.'),
-  },
   computed: {
     ...mapState(useIntegrationForm, ['propsSource']),
     dynamicFields() {
@@ -44,13 +30,20 @@ export default {
     },
     dropzoneLabel() {
       return this.fileNameField.value
-        ? sprintf(this.$options.i18n.dropzoneNonEmptyInputName, {
-            currentFileName: this.fileNameField.value,
-          })
-        : this.$options.i18n.dropzoneEmptyInputName;
+        ? sprintf(
+            s__(
+              'AppleAppStore|Upload a new Apple App Store Connect Private Key (replace %{currentFileName})',
+            ),
+            {
+              currentFileName: this.fileNameField.value,
+            },
+          )
+        : s__('AppleAppStore|The Apple App Store Connect Private Key (.p8)');
     },
     dropzoneHelpText() {
-      return this.fileNameField.value ? this.$options.i18n.dropzoneNonEmptyInputHelp : '';
+      return this.fileNameField.value
+        ? s__('AppleAppStore|Leave empty to use your current Private Key.')
+        : '';
     },
   },
 };
@@ -66,9 +59,17 @@ export default {
       :help-text="dropzoneHelpText"
       file-input-name="service[app_store_private_key_file_name]"
       :allow-list="dropzoneAllowList"
-      :description="$options.i18n.dropzoneDescription"
-      :error-message="$options.i18n.dropzoneErrorMessage"
-      :confirm-message="$options.i18n.dropzoneConfirmMessage"
+      :description="
+        s__(
+          'AppleAppStore|Drag your Private Key file here or %{linkStart}click to upload%{linkEnd}.',
+        )
+      "
+      :error-message="
+        s__(
+          'AppleAppStore|Error: You are trying to upload something other than a Private Key file.',
+        )
+      "
+      :confirm-message="s__('AppleAppStore|Drop your Private Key file to start the upload.')"
     />
   </span>
 </template>

@@ -8,7 +8,7 @@ import { stubComponent } from 'helpers/stub_component';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import allReleasesQuery from '~/releases/graphql/queries/all_releases.query.graphql';
-import { createAlert, VARIANT_SUCCESS } from '~/alert';
+import { createAlert } from '~/alert';
 import { getSlotFunction } from '~/lib/utils/vue3compat/normalize_render';
 import { historyPushState } from '~/lib/utils/common_utils';
 import UserCalloutDismisser from '~/vue_shared/components/user_callout_dismisser.vue';
@@ -21,7 +21,6 @@ import ReleasesEmptyState from '~/releases/components/releases_empty_state.vue';
 import ReleasesPagination from '~/releases/components/releases_pagination.vue';
 import ReleasesSort from '~/releases/components/releases_sort.vue';
 import { i18n, PAGE_SIZE, CREATED_ASC, DEFAULT_SORT } from '~/releases/constants';
-import { deleteReleaseSessionKey } from '~/releases/release_notification_service';
 
 Vue.use(VueApollo);
 
@@ -339,19 +338,25 @@ describe('app_index.vue', () => {
       createComponent();
     });
 
-    it('requeries the GraphQL endpoint when a pagination button is clicked', async () => {
+    it('requests the page before the cursor', () => {
       expect(queryMock.mock.calls).toEqual([[expect.objectContaining({ before })]]);
+    });
 
-      mockQueryParams = { after };
-      findPagination().vm.$emit('next', after);
+    describe('when a pagination button is clicked', () => {
+      beforeEach(async () => {
+        mockQueryParams = { after };
+        findPagination().vm.$emit('next', after);
 
-      await nextTick();
+        await nextTick();
+      });
 
-      expect(queryMock.mock.calls).toEqual([
-        [expect.objectContaining({ before })],
-        [expect.objectContaining({ after })],
-        [expect.objectContaining({ after })],
-      ]);
+      it('requeries the GraphQL endpoint', () => {
+        expect(queryMock.mock.calls).toEqual([
+          [expect.objectContaining({ before })],
+          [expect.objectContaining({ after })],
+          [expect.objectContaining({ after })],
+        ]);
+      });
     });
   });
 
@@ -367,20 +372,24 @@ describe('app_index.vue', () => {
       ]);
     });
 
-    it('requeries the GraphQL endpoint and updates the URL when the sort is changed', async () => {
-      findSort().vm.$emit('input', CREATED_ASC);
+    describe('when the sort is changed', () => {
+      beforeEach(async () => {
+        findSort().vm.$emit('input', CREATED_ASC);
 
-      await nextTick();
+        await nextTick();
+      });
 
-      expect(queryMock.mock.calls).toEqual([
-        [expect.objectContaining({ sort: DEFAULT_SORT })],
-        [expect.objectContaining({ sort: DEFAULT_SORT })],
-        [expect.objectContaining({ sort: CREATED_ASC })],
-        [expect.objectContaining({ sort: CREATED_ASC })],
-      ]);
+      it('requeries the GraphQL endpoint and updates the URL', () => {
+        expect(queryMock.mock.calls).toEqual([
+          [expect.objectContaining({ sort: DEFAULT_SORT })],
+          [expect.objectContaining({ sort: DEFAULT_SORT })],
+          [expect.objectContaining({ sort: CREATED_ASC })],
+          [expect.objectContaining({ sort: CREATED_ASC })],
+        ]);
 
-      // URL manipulation is tested in more detail in the `describe` block below
-      expect(historyPushState).toHaveBeenCalled();
+        // URL manipulation is tested in more detail in the `describe` block below
+        expect(historyPushState).toHaveBeenCalled();
+      });
     });
 
     it('does not requery the GraphQL endpoint or update the URL if the sort is updated to the same value', async () => {
@@ -413,58 +422,40 @@ describe('app_index.vue', () => {
     `(
       'when the URL contains a "$paramName" pagination cursor',
       ({ queryParamsBefore, paramName, paramInitialValue }) => {
-        beforeEach(async () => {
+        beforeEach(() => {
           mockQueryParams = queryParamsBefore;
           createComponent();
-
-          findSort().vm.$emit('input', CREATED_ASC);
-
-          await nextTick();
         });
 
-        it(`resets the page's "${paramName}" pagination cursor when the sort is changed`, () => {
-          const firstRequestVariables = queryMock.mock.calls[0][0];
-          // Might be request #2 or #3, depending on the pagination direction
-          const mostRecentRequestVariables =
-            queryMock.mock.calls[queryMock.mock.calls.length - 1][0];
+        describe('when the sort is changed', () => {
+          beforeEach(async () => {
+            findSort().vm.$emit('input', CREATED_ASC);
 
-          expect(firstRequestVariables[paramName]).toBe(paramInitialValue);
-          expect(mostRecentRequestVariables[paramName]).toBeUndefined();
-        });
+            await nextTick();
+          });
 
-        it(`updates the URL to not include the "${paramName}" URL query parameter`, () => {
-          expect(historyPushState).toHaveBeenCalledTimes(1);
+          it(`resets the page's "${paramName}" pagination cursor`, () => {
+            const firstRequestVariables = queryMock.mock.calls[0][0];
+            // Might be request #2 or #3, depending on the pagination direction
+            const mostRecentRequestVariables =
+              queryMock.mock.calls[queryMock.mock.calls.length - 1][0];
 
-          const updatedUrlQueryParams = Object.fromEntries(
-            new URL(historyPushState.mock.calls[0][0]).searchParams,
-          );
+            expect(firstRequestVariables[paramName]).toBe(paramInitialValue);
+            expect(mostRecentRequestVariables[paramName]).toBeUndefined();
+          });
 
-          expect(updatedUrlQueryParams[paramName]).toBeUndefined();
+          it(`updates the URL to not include the "${paramName}" URL query parameter`, () => {
+            expect(historyPushState).toHaveBeenCalledTimes(1);
+
+            const updatedUrlQueryParams = Object.fromEntries(
+              new URL(historyPushState.mock.calls[0][0]).searchParams,
+            );
+
+            expect(updatedUrlQueryParams[paramName]).toBeUndefined();
+          });
         });
       },
     );
-  });
-
-  describe('after deleting', () => {
-    const release = 'fake release';
-    const key = deleteReleaseSessionKey(projectPath);
-
-    beforeEach(async () => {
-      window.sessionStorage.setItem(key, release);
-
-      await createComponent();
-    });
-
-    it('shows a success alert', () => {
-      expect(createAlert).toHaveBeenCalledWith({
-        message: `Release ${release} has been successfully deleted.`,
-        variant: VARIANT_SUCCESS,
-      });
-    });
-
-    it('clears session storage', () => {
-      expect(window.sessionStorage.getItem(key)).toBe(null);
-    });
   });
 
   describe('CI/CD Catalog Alert', () => {

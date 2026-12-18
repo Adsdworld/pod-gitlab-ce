@@ -25,7 +25,7 @@ module QA
         wait_for_reads_to_increase(project, number_of_reads_per_loop, pre_read_data)
 
         aggregate_failures "each gitaly node" do
-          praefect_manager.query_read_distribution.each_with_index do |data, index|
+          praefect_manager.query_read_distribution.each do |data|
             pre_read_count = praefect_manager.value_for_node(pre_read_data, data[:node])
             QA::Runtime::Logger.debug("Node: #{data[:node]}; before: #{pre_read_count}; now: #{data[:value]}")
             expect(data[:value]).to be > pre_read_count, "Read counts did not differ for node #{data[:node]}"
@@ -65,7 +65,7 @@ module QA
 
       def read_from_project(project, number_of_reads)
         QA::Runtime::Logger.info('Reading from the repository')
-        Parallel.each((1..number_of_reads)) do
+        Parallel.each(1..number_of_reads) do
           Git::Repository.perform do |repository|
             repository.uri = project.repository_http_location.uri
             repository.use_default_credentials

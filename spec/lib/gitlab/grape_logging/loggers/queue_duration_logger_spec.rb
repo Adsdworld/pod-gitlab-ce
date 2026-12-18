@@ -7,7 +7,7 @@ RSpec.describe Gitlab::GrapeLogging::Loggers::QueueDurationLogger do
   subject { described_class.new }
 
   describe ".parameters" do
-    let(:start_time) { Time.new(2018, 01, 01) }
+    let(:start_time) { Time.new(2018, 1, 1) }
 
     describe 'when no proxy duration is available' do
       let(:mock_request) { double('env', env: {}) }

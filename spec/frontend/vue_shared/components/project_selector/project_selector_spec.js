@@ -39,25 +39,40 @@ describe('ProjectSelector component', () => {
     expect(wrapper.findAll('.js-project-list-item')).toHaveLength(5);
   });
 
-  it(`triggers a search when the search input value changes`, () => {
+  describe('when the search input value changes', () => {
     const query = 'my test query!';
-    search(query);
 
-    expect(wrapper.emitted('searched')).toEqual([[query]]);
+    beforeEach(() => {
+      search(query);
+    });
+
+    it('triggers a search', () => {
+      expect(wrapper.emitted('searched')).toEqual([[query]]);
+    });
   });
 
   it(`includes a placeholder in the search box`, () => {
     expect(findSearchInput().attributes('placeholder')).toBe('Search your projects');
   });
 
-  it(`triggers a "bottom-reached" event when user has scrolled to the bottom of the list`, () => {
-    wrapper.findComponent(GlInfiniteScroll).vm.$emit('bottom-reached');
-    expect(wrapper.emitted('bottom-reached')).toHaveLength(1);
+  describe('when the user has scrolled to the bottom of the list', () => {
+    beforeEach(() => {
+      wrapper.findComponent(GlInfiniteScroll).vm.$emit('bottom-reached');
+    });
+
+    it('triggers a "bottom-reached" event', () => {
+      expect(wrapper.emitted('bottom-reached')).toHaveLength(1);
+    });
   });
 
-  it(`triggers a "project-clicked" event when a project is clicked`, () => {
-    wrapper.findComponent(ProjectListItem).vm.$emit('click', head(searchResults));
-    expect(wrapper.emitted('project-clicked')).toEqual([[head(searchResults)]]);
+  describe('when a project is clicked', () => {
+    beforeEach(() => {
+      wrapper.findComponent(ProjectListItem).vm.$emit('click', head(searchResults));
+    });
+
+    it('triggers a "project-clicked" event', () => {
+      expect(wrapper.emitted('project-clicked')).toEqual([[head(searchResults)]]);
+    });
   });
 
   it(`shows a "no results" message if showNoResultsMessage === true`, async () => {

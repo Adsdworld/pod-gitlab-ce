@@ -27,6 +27,12 @@ The first tagged spec run builds the OpenBao test binary, so expect it to take a
 Later runs reuse the binary.
 Use `:skip_openbao_setup` metadata to opt an example out of the server setup.
 
+The server listens on `127.0.0.1:9800` and keeps running after the spec run.
+To run specs from two checkouts at the same time, for example two Git worktrees,
+set `OPENBAO_TEST_SERVER_ADDRESS` to a different address in each one, for example `127.0.0.1:9810`.
+Otherwise both runs share one server, and each run resets the other's secrets engines.
+The server also listens on the next port up, so do not use port `9801` next to the default.
+
 Example commands:
 
 ```shell
@@ -164,6 +170,24 @@ Common patterns in these specs:
     WebMock.reset!
   end
   ```
+
+## Specs for batched loops and event subscribers
+
+For code that works in batches, for example with `each_batch`:
+
+- Stub the batch size to 2 or more.
+  With a batch size of 1, each batch holds one row, so code that handles only the first row of a batch still passes.
+- Create enough records for one full batch and one partial batch, for example three records with a batch size of 2.
+- If the code has more than one loop, for example one for groups and one for projects, give each loop enough records of its own.
+
+For a worker that subscribes to an EventStore event:
+
+- Build the event in the spec for most examples.
+- In at least one example, run the real publisher and pass the event that it published to the worker.
+  An event that the spec builds can differ from the real payload.
+
+When you move a test to another spec file, keep its setup as strong as it was.
+Do not replace a batch size or a record count with a smaller one.
 
 ## Entitlement and enrollment stubs
 

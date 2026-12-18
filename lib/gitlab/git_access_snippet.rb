@@ -15,7 +15,7 @@ module Gitlab
     alias_method :snippet, :container
 
     def initialize(actor, snippet, protocol, **kwargs)
-      super(actor, snippet, protocol, **kwargs)
+      super
 
       @auth_result_type = nil
       @authentication_abilities &= [:download_code, :push_code]
@@ -71,9 +71,7 @@ module Gitlab
     def check_valid_actor!
       # TODO: Investigate if expanding actor/authentication types are needed.
       # https://gitlab.com/gitlab-org/gitlab/issues/202190
-      if actor && !allowed_actor?
-        raise ForbiddenError, error_message(:authentication_mechanism)
-      end
+      raise ForbiddenError, error_message(:authentication_mechanism) if actor && !allowed_actor?
 
       super
     end
@@ -86,17 +84,13 @@ module Gitlab
     def check_push_access!
       raise ForbiddenError, error_message(:update_snippet) unless user
 
-      if snippet&.repository_read_only?
-        raise ForbiddenError, error_message(:read_only)
-      end
+      raise ForbiddenError, error_message(:read_only) if snippet&.repository_read_only?
 
       check_change_access!
     end
 
     def check_snippet_accessibility!
-      if snippet.blank?
-        raise NotFoundError, error_message(:snippet_not_found)
-      end
+      raise NotFoundError, error_message(:snippet_not_found) if snippet.blank?
     end
 
     override :can_download?
@@ -111,9 +105,7 @@ module Gitlab
 
     override :check_change_access!
     def check_change_access!
-      unless user_can_push?
-        raise ForbiddenError, error_message(:update_snippet)
-      end
+      raise ForbiddenError, error_message(:update_snippet) unless user_can_push?
 
       check_size_before_push!
       check_access!

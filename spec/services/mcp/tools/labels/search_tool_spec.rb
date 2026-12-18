@@ -17,11 +17,14 @@ RSpec.describe Mcp::Tools::Labels::SearchTool, feature_category: :mcp_server do
 
   describe 'versioning' do
     it 'registers version 0.1.0' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
+      expect(tool.version).to eq('0.1.0')
     end
 
-    it 'has correct operation name for version 0.1.0' do
-      expect(tool.operation_name).to eq('project')
+    it 'infers the project root field when executing the query' do
+      result = tool.execute
+
+      expect(result[:isError]).to be_falsey
+      expect(result[:structuredContent][:items].pluck('title')).to eq(['label'])
     end
 
     it 'has correct GraphQL operation for version 0.1.0' do
@@ -33,8 +36,13 @@ RSpec.describe Mcp::Tools::Labels::SearchTool, feature_category: :mcp_server do
     context 'when we are searching group labels' do
       let(:params) { { full_path: group.full_path, is_project: false, search: 'label' } }
 
-      it 'has correct operation name for version 0.1.0' do
-        expect(tool.operation_name).to eq('group')
+      it 'infers the group root field when executing the query' do
+        create(:group_label, group: group, title: 'group label')
+
+        result = tool.execute
+
+        expect(result[:isError]).to be_falsey
+        expect(result[:structuredContent][:items].pluck('title')).to eq(['group label'])
       end
     end
   end
@@ -190,6 +198,29 @@ RSpec.describe Mcp::Tools::Labels::SearchTool, feature_category: :mcp_server do
           "Group '#{group.full_path}' not found or inaccessible"
         )
       end
+    end
+  end
+
+  describe 'with lookups recorded by governance' do
+    let_it_be(:other_project) { create(:project, :public) }
+    let_it_be(:other_labels) { %w[bug back].map { |title| create(:label, project: other_project, title: title) } }
+
+    let(:governed_lookups) { Mcp::Tools::Concerns::GovernedLookups::Store.new }
+    let(:params) { { full_path: project.full_path, is_project: true, search: %w[bug back] } }
+    let(:tool) do
+      described_class.new(
+        current_user: user, params: params, version: '0.2.0', access_token: nil, governed_lookups: governed_lookups
+      )
+    end
+
+    it 'searches every term in the project governance resolved' do
+      governed_lookups.record(::Project, project.full_path, other_project)
+      allow(GitlabSchema).to receive(:execute).and_call_original
+
+      tool.execute
+
+      expect(GitlabSchema).to have_received(:execute)
+        .with(anything, variables: hash_including(fullPath: other_project.full_path), context: anything).twice
     end
   end
 

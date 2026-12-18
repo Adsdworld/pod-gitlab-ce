@@ -4,6 +4,7 @@
 package bodylimit
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -34,6 +35,37 @@ const (
 	// ModeEnforced - reject requests that exceed body size limit
 	ModeEnforced
 )
+
+// String returns the name of the mode, as written to the access log
+func (m Mode) String() string {
+	switch m {
+	case ModeUseGlobal:
+		return "use_global"
+	case ModeDisabled:
+		return "disabled"
+	case ModeLogging:
+		return "logging"
+	case ModeEnforced:
+		return "enforced"
+	default:
+		return fmt.Sprintf("unknown(%d)", int(m))
+	}
+}
+
+// Effective returns the body limit and mode for a request. The route's mode wins over
+// globalMode, and requests without a positive limit get 0 and ModeDisabled.
+func Effective(ctx context.Context, globalMode Mode) (int64, Mode) {
+	limit, ok := ctx.Value(BodyLimitKey).(int64)
+	if !ok || limit < 1 {
+		return 0, ModeDisabled
+	}
+
+	if mode, ok := ctx.Value(BodyLimitMode).(Mode); ok {
+		return limit, mode
+	}
+
+	return limit, globalMode
+}
 
 // RequestBodyTooLargeError is returned when a request body exceeds the configured size limit.
 type RequestBodyTooLargeError struct {
@@ -105,21 +137,9 @@ func NewRoundTripper(next http.RoundTripper, mode Mode) http.RoundTripper {
 }
 
 func (t *roundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
-	// If mode redefined for the request, use it
-	mode, ok := r.Context().Value(BodyLimitMode).(Mode)
-	if !ok {
-		// Otherwise, use mode from the global configuration
-		mode = t.mode
-	}
-
-	// If disabled, just pass through
+	// If disabled, or the request has no body limit, just pass through
+	bodyLimit, mode := Effective(r.Context(), t.mode)
 	if mode == ModeDisabled {
-		return t.next.RoundTrip(r)
-	}
-
-	// Extract limit from the provided context
-	bodyLimit, ok := r.Context().Value(BodyLimitKey).(int64)
-	if !ok || bodyLimit < 1 {
 		return t.next.RoundTrip(r)
 	}
 

@@ -45,14 +45,14 @@ title: Code Suggestions
 
 Use GitLab Duo Code Suggestions to write code more efficiently by using generative AI to suggest code while you're developing.
 
-- <i class="fa-youtube-play" aria-hidden="true"></i>
-  [View a click-through demo](https://gitlab.navattic.com/code-suggestions).
-  <!-- Video published on 2023-12-09 --> <!-- Demo published on 2024-02-01 -->
-- <i class="fa-youtube-play" aria-hidden="true"></i> [Watch an overview](https://youtu.be/ds7SG1wgcVM)
+<i class="fa-youtube-play" aria-hidden="true"></i>
+For an overview, see [GitLab Duo Code Suggestions](https://youtu.be/ds7SG1wgcVM).
+<!-- Video published on 2024-01-02 -->
 
 ## Prerequisites
 
-- [GitLab Duo Core is on](../../../gitlab_duo/turn_on_off.md#turn-gitlab-duo-core-on-or-off).
+- [GitLab Duo Core is on](../../../gitlab_duo/turn_on_off.md#turn-gitlab-duo-core-on-or-off) for the instance,
+  or {{< ui text="DuoAgentPlatform|Seatless access" >}} is on for the top-level group.
 - [Code Suggestions is set up](set_up.md) in your IDE.
 - You have a [default GitLab Duo namespace](../../../profile/preferences.md#namespace-resolution-in-your-local-environment)
   set, or have a project open that has GitLab Duo access.

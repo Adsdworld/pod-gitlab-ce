@@ -17,13 +17,13 @@ RSpec.describe GitlabSchema.types['MergeRequest'], feature_category: :code_revie
 
   it 'has the expected fields' do
     expected_fields = %w[
-      notes discussions discussions_with_activity user_permissions id iid title title_html description
+      notes discussions discussions_with_activity user_permissions id iid title title_html description lock_version
       description_html state created_at updated_at source_project target_project
       project project_id source_project_id target_project_id source_branch
       target_branch target_branch_path draft merge_when_pipeline_succeeds diff_head_sha
       merge_commit_sha user_notes_count user_discussions_count should_remove_source_branch
       resolvable_discussions_count resolved_discussions_count
-      diff_refs diff_stats diff_stats_summary diffs
+      diff_refs diff_stats diff_stats_summary diffs diffs_overflow
       force_remove_source_branch
       merge_status merge_status_enum
       in_progress_merge_commit_sha
@@ -31,9 +31,10 @@ RSpec.describe GitlabSchema.types['MergeRequest'], feature_category: :code_revie
       rebase_in_progress default_merge_commit_message
       merge_ongoing mergeable_discussions_state web_path web_url
       source_branch_exists target_branch_exists diverged_from_target_branch
-      upvotes downvotes head_pipeline pipelines task_completion_status
+      upvotes downvotes head_pipeline merge_pipeline
+      pipelines task_completion_status
       milestone assignees reviewers participants subscribed labels discussion_locked time_estimate
-      total_time_spent human_time_estimate human_total_time_spent reference author merged_at closed_at
+      total_time_spent human_time_estimate human_total_time_spent reference author merged_at closed_at time_to_merge
       commit_count current_user_todos conflicts auto_merge_enabled approved_by source_branch_protected
       squash_on_merge squash_read_only available_auto_merge_strategies
       has_ci mergeable commits committers commits_without_merge_commits squash security_auto_fix default_squash_commit_message squash_commit_message
@@ -122,6 +123,21 @@ RSpec.describe GitlabSchema.types['MergeRequest'], feature_category: :code_revie
       it 'pulls out data from metrics object' do
         expect(response).to match('additions' => 5, 'deletions' => 8)
       end
+    end
+  end
+
+  describe '#diffs_overflow' do
+    let_it_be(:project) { create(:project, :repository, :public) }
+    let(:merge_request) { create(:merge_request, source_project: project) }
+
+    it 'returns false when the diff was stored in full' do
+      expect(resolve_field(:diffs_overflow, merge_request)).to be(false)
+    end
+
+    it 'returns true when the diff exceeded the diff size limits' do
+      merge_request.merge_request_diff.update_column(:state, 'overflow')
+
+      expect(resolve_field(:diffs_overflow, merge_request)).to be(true)
     end
   end
 

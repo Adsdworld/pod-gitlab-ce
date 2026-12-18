@@ -14,12 +14,14 @@ import { stubComponent } from 'helpers/stub_component';
 import { defaultOrganization as mockCurrentOrganization } from 'jest/organizations/mock_data';
 import { EVENT_OPEN_GLOBAL_SEARCH } from '~/vue_shared/global_search/constants';
 import { staticBreadcrumbs } from '~/lib/utils/breadcrumbs_state';
+import SessionsDrawerLauncher from 'ee_component/sessions_drawer/components/sessions_drawer_launcher.vue';
 import { sidebarData as mockSidebarData } from '../mock_data';
 
 describe('SuperTopbar', () => {
   let wrapper;
 
   const OrganizationSwitcherStub = stubComponent(OrganizationSwitcher);
+  const SessionsDrawerLauncherStub = stubComponent(SessionsDrawerLauncher);
   const SearchModalStub = stubComponent(SearchModal, {
     inject: { showAdminAreaLink: { default: false } },
     template: '<div :data-show-admin-area-link="String(showAdminAreaLink)"></div>',
@@ -43,6 +45,7 @@ describe('SuperTopbar', () => {
   const findBreadcrumbSlot = () => wrapper.find('#js-super-topbar-breadcrumbs-slot');
   const findAnalyticsDashboardsButton = () =>
     wrapper.findByTestId('topbar-analytics-dashboards-button');
+  const findSessionsDrawerLauncher = () => wrapper.findComponent(SessionsDrawerLauncherStub);
 
   const createComponent = (props = {}, provideOverrides = {}) => {
     wrapper = shallowMountExtended(SuperTopbar, {
@@ -56,6 +59,7 @@ describe('SuperTopbar', () => {
       },
       stubs: {
         OrganizationSwitcher: OrganizationSwitcherStub,
+        SessionsDrawerLauncher: SessionsDrawerLauncherStub,
         SearchModal: SearchModalStub,
       },
     });
@@ -546,6 +550,23 @@ describe('SuperTopbar', () => {
           expect(findAnalyticsDashboardsButton().exists()).toBe(false);
         });
       });
+    });
+  });
+
+  describe('Sessions drawer launcher', () => {
+    it.each`
+      case                             | isLoggedIn | sdlcSessionsDrawer | expected
+      ${'logged in with the flag on'}  | ${true}    | ${true}            | ${true}
+      ${'logged in with the flag off'} | ${true}    | ${false}           | ${false}
+      ${'logged out with the flag on'} | ${false}   | ${true}            | ${false}
+    `('renders $expected when $case', async ({ isLoggedIn, sdlcSessionsDrawer, expected }) => {
+      createComponent(
+        { sidebarData: { ...mockSidebarData, is_logged_in: isLoggedIn } },
+        { glFeatures: { sdlcSessionsDrawer } },
+      );
+      await waitForPromises();
+
+      expect(findSessionsDrawerLauncher().exists()).toBe(expected);
     });
   });
 });

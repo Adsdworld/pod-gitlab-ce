@@ -151,9 +151,7 @@ module Mattermost
     def request_token
       response = get(token_uri, follow_redirects: false)
 
-      if (200...400) === response.code
-        response.headers['token']
-      end
+      response.headers['token'] if (200...400) === response.code
     end
 
     def with_lease

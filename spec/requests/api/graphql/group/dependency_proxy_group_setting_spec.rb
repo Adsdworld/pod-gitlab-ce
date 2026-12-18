@@ -95,4 +95,29 @@ RSpec.describe 'getting dependency proxy settings for a group', feature_category
   context 'without the settings model created' do
     it_behaves_like 'dependency proxy group setting query'
   end
+
+  context 'with a fine-grained personal access token' do
+    before_all do
+      group.add_owner(user)
+    end
+
+    let(:boundary_object) { group }
+    let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+      [:read_group, :read_dependency_proxy_setting] do
+      let(:skipped_data_path) { %i[group dependencyProxySetting] }
+    end
+
+    it_behaves_like 'denying a granular token that only authorizes the parent of a field', :read_group do
+      let(:parent_data_path) { %i[group] }
+      let(:field_data_path) { %i[group dependencyProxySetting] }
+    end
+
+    it_behaves_like 'denying a granular token that only authorizes the parent of a field',
+      [:read_group, :read_dependency_proxy] do
+      let(:parent_data_path) { %i[group] }
+      let(:field_data_path) { %i[group dependencyProxySetting] }
+    end
+  end
 end

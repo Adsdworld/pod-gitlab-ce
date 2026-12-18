@@ -1,7 +1,6 @@
 ---
 table_name: targeted_message_dismissals
-classes:
-- Notifications::TargetedMessageDismissal
+classes: []
 feature_categories:
 - acquisition
 description: Stores user dismissal of a targeted message

@@ -999,11 +999,13 @@ RSpec.describe WorkItem, feature_category: :portfolio_management do
     let_it_be(:work_item, freeze: false) { create(:work_item, :issue) }
 
     context 'when work_item have no dates_source fallbacks to work_item due_date' do
+      let(:due_date) { 1.day.from_now.to_date }
+
       before do
-        work_item.update!(due_date: 1.day.from_now)
+        work_item.reload.update!(due_date: due_date)
       end
 
-      specify { expect(work_item.due_date).to eq(work_item.due_date) }
+      specify { expect(work_item.due_date).to eq(due_date) }
     end
 
     context 'when work_item have dates_source use it instead of work_item due_date value' do
@@ -1020,11 +1022,13 @@ RSpec.describe WorkItem, feature_category: :portfolio_management do
     let_it_be(:work_item, freeze: false) { create(:work_item, :issue) }
 
     context 'when work_item have no dates_source fallbacks to work_item start_date' do
+      let(:start_date) { 1.day.ago.to_date }
+
       before do
-        work_item.update!(start_date: 1.day.ago)
+        work_item.reload.update!(start_date: start_date)
       end
 
-      specify { expect(work_item.start_date).to eq(work_item.start_date) }
+      specify { expect(work_item.start_date).to eq(start_date) }
     end
 
     context 'when work_item have dates_source use it instead of work_item start_date value' do
@@ -1042,16 +1046,14 @@ RSpec.describe WorkItem, feature_category: :portfolio_management do
       let_it_be(:issue_work_item) { create(:work_item, :issue) }
 
       it 'returns false' do
-        expect(issue_work_item).not_to receive(:hierarchy_supports_parent?)
         expect(issue_work_item.supports_parent?).to be false
       end
     end
 
-    context 'when the work item type is not an issue' do
+    context 'when the work item type is a task' do
       let_it_be(:task_work_item) { create(:work_item, :task) }
 
-      it 'defers to hierarchy_supports_parent?' do
-        expect(task_work_item).to receive(:hierarchy_supports_parent?).and_call_original
+      it 'returns true' do
         expect(task_work_item.supports_parent?).to be true
       end
     end

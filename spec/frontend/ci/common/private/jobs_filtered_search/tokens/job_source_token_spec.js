@@ -60,19 +60,21 @@ describe('Job Source Token', () => {
     expect(findAllFilteredSearchSuggestions()).toHaveLength(JOB_SOURCES.length);
   });
 
-  it('updates the displayed text when value prop changes', async () => {
-    // Start with web source
-    createComponent({
-      value: { data: 'WEB' },
+  describe('when the value prop is a web source', () => {
+    beforeEach(() => {
+      createComponent({
+        value: { data: 'WEB' },
+      });
     });
 
-    expect(findActiveSourceText()).toBe('Web');
+    it('updates the displayed text after the value changes to a pipeline source', async () => {
+      expect(findActiveSourceText()).toBe('Web');
 
-    // Update to pipeline source
-    await wrapper.setProps({
-      value: { data: 'PIPELINE' },
+      await wrapper.setProps({
+        value: { data: 'PIPELINE' },
+      });
+
+      expect(findActiveSourceText()).toBe('Pipeline');
     });
-
-    expect(findActiveSourceText()).toBe('Pipeline');
   });
 });

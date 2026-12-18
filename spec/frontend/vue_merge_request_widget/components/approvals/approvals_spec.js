@@ -111,7 +111,7 @@ describe('MRWidget approvals', () => {
         ...options.props,
       },
       provide,
-      pinia,
+      global: { plugins: [pinia] },
       stubs: {
         GlSprintf,
         GlForm: {
@@ -560,12 +560,11 @@ describe('MRWidget approvals', () => {
       commitSha: null,
       mergeRequest: { id: 'gid://gitlab/MergeRequest/3', reference: '!3', webPath: '/mr/3' },
     };
-    const withFlag = { provide: { glFeatures: { mergeRequestWidgetMergeSource: true } } };
     const responses = { query: approvedByCurrentUser, mergeSource };
 
-    it('passes the merge source to the summary when merged and the feature flag is enabled', async () => {
+    it('passes the merge source to the summary when merged', async () => {
       mr.state = 'merged';
-      createComponent(withFlag, responses);
+      createComponent({}, responses);
       await waitForPromises();
 
       expect(mergeSourceQueryHandler).toHaveBeenCalledWith({
@@ -576,7 +575,7 @@ describe('MRWidget approvals', () => {
     });
 
     it('does not query the merge source when the merge request is not merged', async () => {
-      createComponent(withFlag, responses);
+      createComponent({}, responses);
       await waitForPromises();
 
       expect(mergeSourceQueryHandler).not.toHaveBeenCalled();
@@ -584,7 +583,7 @@ describe('MRWidget approvals', () => {
     });
 
     it('queries the merge source when the merge request merges after mount', async () => {
-      createComponent(withFlag, responses);
+      createComponent({}, responses);
       await waitForPromises();
 
       await wrapper.setProps({ mr: { ...mr, state: 'merged' } });
@@ -592,14 +591,6 @@ describe('MRWidget approvals', () => {
 
       expect(mergeSourceQueryHandler).toHaveBeenCalledTimes(1);
       expect(findSummary().props('mergeSource')).toMatchObject(mergeSource);
-    });
-
-    it('does not query the merge source when the feature flag is disabled', async () => {
-      mr.state = 'merged';
-      createComponent({}, responses);
-      await waitForPromises();
-
-      expect(mergeSourceQueryHandler).not.toHaveBeenCalled();
     });
   });
 });

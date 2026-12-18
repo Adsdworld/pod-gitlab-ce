@@ -20,9 +20,7 @@ module Projects
           break
         end
 
-        if source_project? && pool_can_fetch_from_source?
-          fetch_from_source
-        end
+        fetch_from_source if source_project? && pool_can_fetch_from_source?
 
         project.link_pool_repository if same_storage_as_pool?(project.repository)
       end

@@ -77,13 +77,19 @@ describe('ExtendedDrawer', () => {
       expect(findDrawer().classes()).toContain('gl-@container');
     });
 
-    it('focuses the drawer and re-emits opened when GlDrawer finishes opening', () => {
-      const focusSpy = jest.spyOn(findDrawer().element, 'focus');
+    describe('when GlDrawer finishes opening', () => {
+      let focusSpy;
 
-      findDrawer().vm.$emit('opened');
+      beforeEach(() => {
+        focusSpy = jest.spyOn(findDrawer().element, 'focus');
 
-      expect(focusSpy).toHaveBeenCalled();
-      expect(wrapper.emitted('opened')).toHaveLength(1);
+        findDrawer().vm.$emit('opened');
+      });
+
+      it('focuses the drawer and re-emits opened', () => {
+        expect(focusSpy).toHaveBeenCalled();
+        expect(wrapper.emitted('opened')).toHaveLength(1);
+      });
     });
   });
 
@@ -102,36 +108,52 @@ describe('ExtendedDrawer', () => {
   });
 
   describe('expand toggle', () => {
-    it('renders the expand affordance when not expanded', () => {
-      createComponent();
+    describe('when not expanded', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findExpandButton().props('icon')).toBe('collapse-left');
-      expect(findExpandButton().attributes('aria-label')).toBe('Expand to full width');
+      it('renders the expand affordance', () => {
+        expect(findExpandButton().props('icon')).toBe('collapse-left');
+        expect(findExpandButton().attributes('aria-label')).toBe('Expand to full width');
+      });
     });
 
-    it('emits expand when activated while not expanded', () => {
-      createComponent();
+    describe('when activated while not expanded', () => {
+      beforeEach(() => {
+        createComponent();
 
-      findExpandButton().vm.$emit('click');
+        findExpandButton().vm.$emit('click');
+      });
 
-      expect(wrapper.emitted('expand')).toHaveLength(1);
-      expect(wrapper.emitted('collapse')).toBeUndefined();
+      it('emits expand', () => {
+        expect(wrapper.emitted('expand')).toHaveLength(1);
+        expect(wrapper.emitted('collapse')).toBeUndefined();
+      });
     });
 
-    it('renders the collapse affordance when expanded', () => {
-      createComponent({ props: { expanded: true } });
+    describe('when expanded', () => {
+      beforeEach(() => {
+        createComponent({ props: { expanded: true } });
+      });
 
-      expect(findExpandButton().props('icon')).toBe('collapse-right');
-      expect(findExpandButton().attributes('aria-label')).toBe('Collapse to drawer');
+      it('renders the collapse affordance', () => {
+        expect(findExpandButton().props('icon')).toBe('collapse-right');
+        expect(findExpandButton().attributes('aria-label')).toBe('Collapse to drawer');
+      });
     });
 
-    it('emits collapse when activated while expanded', () => {
-      createComponent({ props: { expanded: true } });
+    describe('when activated while expanded', () => {
+      beforeEach(() => {
+        createComponent({ props: { expanded: true } });
 
-      findExpandButton().vm.$emit('click');
+        findExpandButton().vm.$emit('click');
+      });
 
-      expect(wrapper.emitted('collapse')).toHaveLength(1);
-      expect(wrapper.emitted('expand')).toBeUndefined();
+      it('emits collapse', () => {
+        expect(wrapper.emitted('collapse')).toHaveLength(1);
+        expect(wrapper.emitted('expand')).toBeUndefined();
+      });
     });
   });
 
@@ -142,28 +164,36 @@ describe('ExtendedDrawer', () => {
       expect(findDrawer().classes()).not.toContain('!gl-w-full');
     });
 
-    it('applies the full width class when expanded', () => {
-      createComponent({ props: { expanded: true } });
+    describe('when expanded', () => {
+      beforeEach(() => {
+        createComponent({ props: { expanded: true } });
+      });
 
-      expect(findDrawer().classes()).toContain('!gl-w-full');
+      it('applies the full width class', () => {
+        expect(findDrawer().classes()).toContain('!gl-w-full');
+      });
     });
   });
 
   describe('managed state', () => {
-    it('expands and collapses locally when the toggle is activated', async () => {
-      createComponent();
+    describe('when the toggle is activated', () => {
+      beforeEach(async () => {
+        createComponent();
 
-      findExpandButton().vm.$emit('click');
-      await nextTick();
+        findExpandButton().vm.$emit('click');
+        await nextTick();
+      });
 
-      expect(wrapper.emitted('expand')).toHaveLength(1);
-      expect(findDrawer().classes()).toContain('!gl-w-full');
+      it('expands and collapses locally', async () => {
+        expect(wrapper.emitted('expand')).toHaveLength(1);
+        expect(findDrawer().classes()).toContain('!gl-w-full');
 
-      findExpandButton().vm.$emit('click');
-      await nextTick();
+        findExpandButton().vm.$emit('click');
+        await nextTick();
 
-      expect(wrapper.emitted('collapse')).toHaveLength(1);
-      expect(findDrawer().classes()).not.toContain('!gl-w-full');
+        expect(wrapper.emitted('collapse')).toHaveLength(1);
+        expect(findDrawer().classes()).not.toContain('!gl-w-full');
+      });
     });
 
     it('follows later changes to the expanded prop', async () => {
@@ -175,22 +205,26 @@ describe('ExtendedDrawer', () => {
       expect(findExpandButton().attributes('aria-label')).toBe('Collapse to drawer');
     });
 
-    it('closes itself when GlDrawer closes and reports it through close and update:open', async () => {
-      createComponent();
+    describe('when GlDrawer closes', () => {
+      beforeEach(async () => {
+        createComponent();
 
-      findDrawer().vm.$emit('close');
-      await nextTick();
+        findDrawer().vm.$emit('close');
+        await nextTick();
+      });
 
-      expect(wrapper.emitted('close')).toHaveLength(1);
-      expect(wrapper.emitted('update:open')).toEqual([[false]]);
-      expect(findDrawer().props('open')).toBe(false);
+      it('closes itself and reports it through close and update:open', async () => {
+        expect(wrapper.emitted('close')).toHaveLength(1);
+        expect(wrapper.emitted('update:open')).toEqual([[false]]);
+        expect(findDrawer().props('open')).toBe(false);
 
-      // A consumer following update:open (e.g. via .sync) has flipped its
-      // prop to false, so setting it true again is a change that reopens.
-      await wrapper.setProps({ open: false });
-      await wrapper.setProps({ open: true });
+        // A consumer following update:open (e.g. via .sync) has flipped its
+        // prop to false, so setting it true again is a change that reopens.
+        await wrapper.setProps({ open: false });
+        await wrapper.setProps({ open: true });
 
-      expect(findDrawer().props('open')).toBe(true);
+        expect(findDrawer().props('open')).toBe(true);
+      });
     });
   });
 
@@ -353,14 +387,18 @@ describe('ExtendedDrawer', () => {
       expect(document.activeElement).toBe(findDrawer().element);
     });
 
-    it('restores focus to the previously focused element when a drawer that mounted open closes', async () => {
-      createAttachedComponent();
-      await nextTick();
+    describe('when a drawer that mounted open closes', () => {
+      beforeEach(async () => {
+        createAttachedComponent();
+        await nextTick();
 
-      findDrawer().vm.$emit('close');
-      await nextTick();
+        findDrawer().vm.$emit('close');
+        await nextTick();
+      });
 
-      expect(document.activeElement).toBe(trigger);
+      it('restores focus to the previously focused element', () => {
+        expect(document.activeElement).toBe(trigger);
+      });
     });
 
     it('restores focus to the previously focused element on close', async () => {
@@ -374,49 +412,70 @@ describe('ExtendedDrawer', () => {
       expect(document.activeElement).toBe(trigger);
     });
 
-    it('leaves focus alone when it already moved outside the drawer', async () => {
-      createAttachedComponent({ props: { open: false } });
-      await wrapper.setProps({ open: true });
-      findDrawer().vm.$emit('opened');
+    describe('when focus already moved outside the drawer', () => {
+      let outside;
 
-      const outside = document.createElement('input');
-      document.body.appendChild(outside);
-      outside.focus();
+      beforeEach(async () => {
+        createAttachedComponent({ props: { open: false } });
+        await wrapper.setProps({ open: true });
+        findDrawer().vm.$emit('opened');
 
-      findDrawer().vm.$emit('close');
-      await nextTick();
+        outside = document.createElement('input');
+        document.body.appendChild(outside);
+        outside.focus();
 
-      expect(document.activeElement).toBe(outside);
-      outside.remove();
+        findDrawer().vm.$emit('close');
+        await nextTick();
+      });
+
+      afterEach(() => {
+        outside.remove();
+      });
+
+      it('leaves focus alone', () => {
+        expect(document.activeElement).toBe(outside);
+      });
     });
 
-    it('moves focus to the toggle when the secondary region unmounts while focused', async () => {
-      createAttachedComponent({
-        props: { expanded: true },
-        slots: { secondary: '<p>Secondary</p>' },
+    describe('when the secondary region unmounts while focused', () => {
+      beforeEach(async () => {
+        createAttachedComponent({
+          props: { expanded: true },
+          slots: { secondary: '<p>Secondary</p>' },
+        });
+        // Let the mounted-open focus land before moving focus into the region.
+        await nextTick();
+
+        findSecondary().element.focus();
+        await wrapper.setProps({ secondaryVisible: false });
+        await nextTick();
       });
-      // Let the mounted-open focus land before moving focus into the region.
-      await nextTick();
 
-      findSecondary().element.focus();
-      await wrapper.setProps({ secondaryVisible: false });
-      await nextTick();
-
-      expect(document.activeElement).toBe(findExpandButton().element);
+      it('moves focus to the toggle', () => {
+        expect(document.activeElement).toBe(findExpandButton().element);
+      });
     });
   });
 
   describe('pass-through slots', () => {
-    it('renders header slot content when provided', () => {
-      createComponent({ slots: { header: '<p data-testid="header-content">Header</p>' } });
+    describe('when a header slot is provided', () => {
+      beforeEach(() => {
+        createComponent({ slots: { header: '<p data-testid="header-content">Header</p>' } });
+      });
 
-      expect(wrapper.findByTestId('header-content').exists()).toBe(true);
+      it('renders header slot content', () => {
+        expect(wrapper.findByTestId('header-content').exists()).toBe(true);
+      });
     });
 
-    it('renders footer slot content when provided', () => {
-      createComponent({ slots: { footer: '<p data-testid="footer-content">Footer</p>' } });
+    describe('when a footer slot is provided', () => {
+      beforeEach(() => {
+        createComponent({ slots: { footer: '<p data-testid="footer-content">Footer</p>' } });
+      });
 
-      expect(wrapper.findByTestId('footer-content').exists()).toBe(true);
+      it('renders footer slot content', () => {
+        expect(wrapper.findByTestId('footer-content').exists()).toBe(true);
+      });
     });
   });
 });

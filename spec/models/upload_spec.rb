@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Upload do
+RSpec.describe Upload, feature_category: :geo_replication do
   describe 'associations' do
     it { is_expected.to belong_to(:model) }
   end

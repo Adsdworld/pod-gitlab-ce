@@ -538,8 +538,67 @@ RSpec.describe API::FeatureFlagsUserLists, feature_category: :feature_flags do
       delete api("/projects/#{project.id}/feature_flags_user_lists/#{list.iid}", developer)
 
       expect(response).to have_gitlab_http_status(:conflict)
-      expect(json_response).to eq({ 'message' => ['User list is associated with a strategy'] })
+      expect(json_response).to eq({ 'message' => [::Operations::FeatureFlags::UserList::IN_USE_BY_STRATEGY_MESSAGE] })
       expect(list.reload).to be_persisted
+    end
+  end
+
+  describe 'per-route permissions' do
+    using RSpec::Parameterized::TableSyntax
+
+    let_it_be(:list) { create_list }
+
+    let(:all_permissions) do
+      %i[read_feature_flag_user_list create_feature_flag_user_list update_feature_flag_user_list
+        delete_feature_flag_user_list]
+    end
+
+    def request_route(http_method, with_iid, params)
+      path = "/projects/#{project.id}/feature_flags_user_lists"
+      path += "/#{list.iid}" if with_iid
+
+      public_send(http_method, api(path, developer), params: params)
+    end
+
+    where(:http_method, :with_iid, :params, :permission, :success_status) do
+      :get    | false | {}                                        | :read_feature_flag_user_list   | :ok
+      :get    | true  | {}                                        | :read_feature_flag_user_list   | :ok
+      :post   | false | { name: 'otherlist', user_xids: 'user2' } | :create_feature_flag_user_list | :created
+      :put    | true  | { name: 'renamed' }                       | :update_feature_flag_user_list | :ok
+      :delete | true  | {}                                        | :delete_feature_flag_user_list | :no_content
+    end
+
+    it 'lists user lists without read_feature_flag', :aggregate_failures do
+      stub_ability(developer, project, read_feature_flag: false)
+
+      get api("/projects/#{project.id}/feature_flags_user_lists", developer)
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(json_response.pluck('iid')).to contain_exactly(list.iid)
+    end
+
+    with_them do
+      it 'is forbidden without its permission' do
+        stub_ability(developer, project, permission => false)
+
+        request_route(http_method, with_iid, params)
+
+        expect(response).to have_gitlab_http_status(:forbidden)
+      end
+
+      it 'succeeds with only its permission', :aggregate_failures do
+        stub_ability(developer, project, **(all_permissions - [permission]).index_with(false))
+
+        request_route(http_method, with_iid, params)
+
+        expect(response).to have_gitlab_http_status(success_status)
+
+        if http_method == :get && with_iid
+          expect(json_response['iid']).to eq(list.iid)
+        elsif http_method == :get
+          expect(json_response).to include(a_hash_including('iid' => list.iid))
+        end
+      end
     end
   end
 end

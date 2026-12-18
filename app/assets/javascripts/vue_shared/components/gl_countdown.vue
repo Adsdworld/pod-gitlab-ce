@@ -44,7 +44,7 @@ export default {
     this.countdownUpdateIntervalId = window.setInterval(updateRemainingTime, 1000);
   },
 
-  beforeDestroy() {
+  beforeUnmount() {
     window.clearInterval(this.countdownUpdateIntervalId);
   },
 };

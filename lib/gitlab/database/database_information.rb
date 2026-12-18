@@ -93,7 +93,9 @@ module Gitlab
         { timeouts: execute_on_primary(Diagnostics::Checks::Timeouts, connection) }
           .merge(collect_vacuum_section(connection))
           .merge(autovacuum_config: execute_on_primary(Diagnostics::Checks::AutovacuumSettings, connection))
+          .merge(autovacuum_backlog: execute_on_primary(Diagnostics::Checks::AutovacuumBacklog, connection))
           .merge(planner_statistics: execute_on_primary(Diagnostics::Checks::PlannerStatistics, connection))
+          .merge(pending_migrations: execute_on_primary(Diagnostics::Checks::PendingMigrations, connection))
       rescue StandardError => e
         Gitlab::ErrorTracking.track_exception(e, database_name: database_name)
         { error: "Failed to gather information for database: #{database_name}" }

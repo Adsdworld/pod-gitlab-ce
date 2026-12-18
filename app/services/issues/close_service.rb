@@ -57,10 +57,10 @@ module Issues
 
       if current_user.project_bot?
         log_audit_event(issue, current_user, "#{issue.issue_type}_closed_by_project_bot",
-          "Closed #{issue.issue_type.humanize(capitalize: false)} #{issue.title}")
+          "Closed #{issue.work_item_type_with_default.name} #{issue.title}")
       end
 
-      closed_via = _("commit %{commit_id}") % { commit_id: closed_via.id } if closed_via.is_a?(Commit)
+      closed_via = format(_("commit %{commit_id}"), commit_id: closed_via.id) if closed_via.is_a?(Commit)
 
       if notifications
         user = current_user
@@ -87,7 +87,7 @@ module Issues
     end
 
     def can_close?(issue, skip_authorization: false)
-      skip_authorization || can?(current_user, :update_issue, issue) || issue.is_a?(ExternalIssue)
+      skip_authorization || Ability.allowed?(current_user, :update_issue, issue) || issue.is_a?(ExternalIssue)
     end
 
     def perform_incident_management_actions(issue)

@@ -7,15 +7,15 @@ import getClusterAgentsQuery from '~/clusters_list/graphql/queries/get_agents.qu
 
 describe('Agent cache updates', () => {
   describe('hasErrors', () => {
-    it('returns the length of errors array when it has items', () => {
+    it('returns the length of a non-empty errors array', () => {
       expect(hasErrors({ errors: ['error1', 'error2'] })).toBe(2);
     });
 
-    it('returns 0 when errors array is empty', () => {
+    it('returns 0 for an empty errors array', () => {
       expect(hasErrors({ errors: [] })).toBe(0);
     });
 
-    it('returns 0 when errors is undefined', () => {
+    it('returns 0 for undefined errors', () => {
       expect(hasErrors({})).toBe(0);
     });
   });
@@ -65,11 +65,15 @@ describe('Agent cache updates', () => {
       });
     });
 
-    it('does not update the store when there are errors', () => {
-      addAgentConfigToStore(store, { errors: ['error'] }, clusterAgent, query, variables);
+    describe('when there are errors', () => {
+      beforeEach(() => {
+        addAgentConfigToStore(store, { errors: ['error'] }, clusterAgent, query, variables);
+      });
 
-      expect(store.readQuery).not.toHaveBeenCalled();
-      expect(store.writeQuery).not.toHaveBeenCalled();
+      it('does not update the store', () => {
+        expect(store.readQuery).not.toHaveBeenCalled();
+        expect(store.writeQuery).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -123,11 +127,15 @@ describe('Agent cache updates', () => {
         });
       });
 
-      it('does not update the store when there are errors', () => {
-        removeAgentFromStore(store, { id: 'agent2', errors: ['error'] }, query, variables);
+      describe('when there are errors', () => {
+        beforeEach(() => {
+          removeAgentFromStore(store, { id: 'agent2', errors: ['error'] }, query, variables);
+        });
 
-        expect(store.readQuery).not.toHaveBeenCalled();
-        expect(store.writeQuery).not.toHaveBeenCalled();
+        it('does not update the store', () => {
+          expect(store.readQuery).not.toHaveBeenCalled();
+          expect(store.writeQuery).not.toHaveBeenCalled();
+        });
       });
     });
   });

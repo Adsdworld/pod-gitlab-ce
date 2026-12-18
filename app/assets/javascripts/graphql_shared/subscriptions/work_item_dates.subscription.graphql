@@ -2,8 +2,8 @@ subscription issuableDatesUpdated($issuableId: IssuableID!) {
   issuableDatesUpdated(issuableId: $issuableId) {
     ... on WorkItem {
       id
-      widgets {
-        ... on WorkItemWidgetStartAndDueDate {
+      features {
+        startAndDueDate {
           type
           dueDate
           startDate

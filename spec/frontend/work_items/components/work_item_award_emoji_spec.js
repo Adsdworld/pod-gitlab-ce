@@ -370,7 +370,6 @@ describe('WorkItemAwardEmoji component', () => {
           iid: '1',
           pageSize: DEFAULT_PAGE_SIZE_EMOJIS,
           after: undefined,
-          useWorkItemFeatures: true,
         });
         expect(awardEmojiQuerySingleItemHandler).toHaveBeenCalledTimes(1);
       });
@@ -395,7 +394,6 @@ describe('WorkItemAwardEmoji component', () => {
           iid: '1',
           pageSize: DEFAULT_PAGE_SIZE_EMOJIS,
           after: 'endCursor',
-          useWorkItemFeatures: true,
         });
 
         await nextTick();
@@ -405,7 +403,6 @@ describe('WorkItemAwardEmoji component', () => {
           iid: '1',
           pageSize: DEFAULT_PAGE_SIZE_EMOJIS,
           after: mockMoreThanDefaultAwardEmojisWidget.pageInfo.endCursor,
-          useWorkItemFeatures: true,
         });
         expect(awardEmojisQueryMoreThanDefaultHandler).toHaveBeenCalledTimes(2);
       });

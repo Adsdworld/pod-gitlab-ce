@@ -1,5 +1,5 @@
 ---
-stage: Runtime
+stage: Tenant Scale
 group: Cells Infrastructure
 info: Any user with at least the Maintainer role can merge updates to this content. For details, see <https://docs.gitlab.com/development/development_processes/#development-guidelines-review>.
 title: GitLab Cells Development Guidelines
@@ -110,6 +110,18 @@ After a schema has been assigned, the merge request pipeline might fail due to o
 - [Cross-database joins](../database/multiple_databases.md#suggestions-for-removing-cross-database-joins)
 - [Cross-database transactions](../database/multiple_databases.md#fixing-cross-database-transactions)
 - [Cross-database foreign keys](../database/multiple_databases.md#foreign-keys-that-cross-databases)
+
+## Application settings can differ between cells
+
+Each cell stores its own application settings, so a setting can have a different value on each cell:
+
+- With `clusterwide: false`, the value can stay different on each cell.
+- With `clusterwide: true`, the value is intended to be the same on every cell.
+  A change to the value rolls out one ring of cells at a time, so cells have different values until the rollout finishes.
+
+Some settings change data that a cell sends to systems outside the cell, such as log fields.
+While cells have different values for such a setting, those cells send different data.
+Any system that reads this data, such as a log query or a dashboard, must handle data from cells with the old value and from cells with the new value.
 
 ## Creating a new schema
 

@@ -4,8 +4,6 @@ module Sidebars
   module Groups
     module Menus
       class WorkItemsMenu < ::Sidebars::Menu
-        include Gitlab::Utils::StrongMemoize
-
         override :configure_menu_items
         def configure_menu_items
           return unless can?(context.current_user, :read_group_issues, context.group)

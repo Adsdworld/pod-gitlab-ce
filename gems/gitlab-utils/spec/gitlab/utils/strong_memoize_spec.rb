@@ -493,6 +493,16 @@ RSpec.describe Gitlab::Utils::StrongMemoize, feature_category: :shared do
       end
     end
 
+    context 'with memory allocation', type: :benchmark do
+      let(:value) { 'aaa' }
+
+      it 'does not allocate when fetching the value' do
+        object.method_name_attr
+
+        expect { object.method_name_attr }.to perform_allocation(0)
+      end
+    end
+
     describe 'method visibility' do
       it 'sets private visibility' do
         expect(klass.private_instance_methods).to include(:private_method)

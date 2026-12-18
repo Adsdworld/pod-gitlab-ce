@@ -127,7 +127,8 @@ module Integrations
       end
 
       def read_commit_status(response)
-        return :error unless response && (response.code == 200 || response.code == 404)
+        return :error unless response
+        return :error unless response.code == 200 || response.code == 404
 
         result = get_build_result(response)
         status =

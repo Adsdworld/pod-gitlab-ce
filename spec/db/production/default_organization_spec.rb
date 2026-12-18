@@ -51,7 +51,7 @@ RSpec.describe 'seed production default organization', :silence_stdout, :enable_
         expect(organization).to be_default
         expect(organization.path).to eq('default')
         expect(admin.username).to eq('root')
-        expect(organization.owner?(admin)).to be(true)
+        expect(::Organizations::OrganizationUser.owner?(organization, admin)).to be(true)
       end
     end
 
@@ -91,7 +91,7 @@ RSpec.describe 'seed production default organization', :silence_stdout, :enable_
         expect(organization).not_to be_default
         expect(organization.path).to match(/\Aadmin-org-cell-2-\h{8}\z/)
         expect(admin.username).to match(/\Aroot-cell-2-\h{8}\z/)
-        expect(organization.owner?(admin)).to be(true)
+        expect(::Organizations::OrganizationUser.owner?(organization, admin)).to be(true)
       end
     end
   end
@@ -110,7 +110,7 @@ RSpec.describe 'seed production default organization', :silence_stdout, :enable_
       expect(organization).to be_default
       expect(organization.path).to eq('default')
       expect(admin.username).to eq('root')
-      expect(organization.owner?(admin)).to be(true)
+      expect(::Organizations::OrganizationUser.owner?(organization, admin)).to be(true)
     end
   end
 end

@@ -12,12 +12,15 @@ RSpec.describe API::GroupDebianDistributions, feature_category: :package_registr
       let(:url) { "/groups/#{container.id}/-/debian_distributions" }
       let(:api_params) { { codename: 'my-codename' } }
 
-      it_behaves_like 'Debian distributions write endpoint', 'POST', :created, /^{.*"codename":"my-codename",.*"components":\["main"\],.*"architectures":\["all","amd64"\]/
+      it_behaves_like 'Debian distributions write endpoint',
+        'POST', :created, /^{.*"codename":"my-codename",.*"components":\["main"\],.*"architectures":\["all","amd64"\]/
 
       it_behaves_like 'authorizing granular token permissions', :create_debian_distribution do
         let(:boundary_object) { private_container }
         let(:headers) { { 'Private-Token' => pat.token } }
-        let(:request) { post api("/groups/#{boundary_object.id}/-/debian_distributions"), headers: headers, params: api_params }
+        let(:request) do
+          post api("/groups/#{boundary_object.id}/-/debian_distributions"), headers: headers, params: api_params
+        end
 
         before do
           private_container.add_developer(user)
@@ -28,7 +31,9 @@ RSpec.describe API::GroupDebianDistributions, feature_category: :package_registr
     describe 'GET groups/:id/-/debian_distributions' do
       let(:url) { "/groups/#{container.id}/-/debian_distributions" }
 
+      # rubocop:disable Layout/LineLength -- regex literal can't be wrapped
       it_behaves_like 'Debian distributions read endpoint', 'GET', :success, /^\[{.*"codename":"existing-codename",.*"components":\["existing-component"\],.*"architectures":\["all","existing-arch"\]/
+      # rubocop:enable Layout/LineLength
 
       it_behaves_like 'authorizing granular token permissions', :read_debian_distribution do
         let(:boundary_object) { private_container }
@@ -44,12 +49,16 @@ RSpec.describe API::GroupDebianDistributions, feature_category: :package_registr
     describe 'GET groups/:id/-/debian_distributions/:codename' do
       let(:url) { "/groups/#{container.id}/-/debian_distributions/#{distribution.codename}" }
 
+      # rubocop:disable Layout/LineLength -- regex literal can't be wrapped
       it_behaves_like 'Debian distributions read endpoint', 'GET', :success, /^{.*"codename":"existing-codename",.*"components":\["existing-component"\],.*"architectures":\["all","existing-arch"\]/
+      # rubocop:enable Layout/LineLength
 
       it_behaves_like 'authorizing granular token permissions', :read_debian_distribution do
         let(:boundary_object) { private_container }
         let(:headers) { { 'Private-Token' => pat.token } }
-        let(:request) { get api("/groups/#{private_container.id}/-/debian_distributions/#{distribution.codename}"), headers: headers }
+        let(:request) do
+          get api("/groups/#{private_container.id}/-/debian_distributions/#{distribution.codename}"), headers: headers
+        end
 
         before do
           private_container.add_developer(user)
@@ -65,7 +74,10 @@ RSpec.describe API::GroupDebianDistributions, feature_category: :package_registr
       it_behaves_like 'authorizing granular token permissions', :read_debian_distribution do
         let(:boundary_object) { private_container }
         let(:headers) { { 'Private-Token' => pat.token } }
-        let(:request) { get api("/groups/#{boundary_object.id}/-/debian_distributions/#{distribution.codename}/key.asc"), headers: headers }
+        let(:request) do
+          get api("/groups/#{boundary_object.id}/-/debian_distributions/#{distribution.codename}/key.asc"),
+            headers: headers
+        end
 
         before do
           private_container.add_developer(user)
@@ -78,7 +90,8 @@ RSpec.describe API::GroupDebianDistributions, feature_category: :package_registr
       let(:url) { "/groups/#{container.id}/-/debian_distributions/#{distribution.codename}" }
       let(:api_params) { { suite: 'my-suite' } }
 
-      it_behaves_like 'Debian distributions write endpoint', 'PUT', :success, /^{.*"codename":"existing-codename",.*"suite":"my-suite",/
+      it_behaves_like 'Debian distributions write endpoint',
+        'PUT', :success, /^{.*"codename":"existing-codename",.*"suite":"my-suite",/
 
       it_behaves_like 'authorizing granular token permissions', :update_debian_distribution do
         let(:boundary_object) { private_container }
@@ -104,12 +117,16 @@ RSpec.describe API::GroupDebianDistributions, feature_category: :package_registr
       let(:method) { :delete }
       let(:url) { "/groups/#{container.id}/-/debian_distributions/#{distribution.codename}" }
 
-      it_behaves_like 'Debian distributions maintainer write endpoint', 'DELETE', :success, /^{"message":"202 Accepted"}$/
+      it_behaves_like 'Debian distributions maintainer write endpoint',
+        'DELETE', :success, /^{"message":"202 Accepted"}$/
 
       it_behaves_like 'authorizing granular token permissions', :delete_debian_distribution do
         let(:boundary_object) { private_container }
         let(:headers) { { 'Private-Token' => pat.token } }
-        let(:request) { delete api("/groups/#{boundary_object.id}/-/debian_distributions/#{distribution.codename}"), headers: headers }
+        let(:request) do
+          delete api("/groups/#{boundary_object.id}/-/debian_distributions/#{distribution.codename}"), headers: headers
+        end
+
         before do
           private_container.add_maintainer(user)
         end

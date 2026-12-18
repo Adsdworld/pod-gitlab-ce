@@ -72,8 +72,7 @@ RSpec.describe API::GroupAvatar, feature_category: :groups_and_projects do
       context 'when the the group user is authenticated' do
         context 'and have access to the group' do
           it 'retrieves the avatar successfully' do
-            owner = create(:user)
-            group.add_owner(owner)
+            owner = create(:user, owner_of: group)
 
             get api(avatar_path(group), owner)
 

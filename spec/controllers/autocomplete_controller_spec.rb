@@ -447,7 +447,7 @@ RSpec.describe AutocompleteController do
       end
 
       context 'with an existing project' do
-        context 'when user cannot admin project' do
+        context 'when user cannot read the deploy keys of the project' do
           it 'returns a forbidden response' do
             get(:deploy_keys_with_owners, params: { project_id: public_project.id })
 
@@ -455,7 +455,7 @@ RSpec.describe AutocompleteController do
           end
         end
 
-        context 'when user can admin project' do
+        context 'when user is a maintainer' do
           before do
             public_project.add_maintainer(user)
           end

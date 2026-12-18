@@ -8,6 +8,9 @@ RSpec.describe BulkInsertableAssociations do
     stub_const('BulkBar', Class.new(ApplicationRecord))
     stub_const('SimpleBar', Class.new(ApplicationRecord))
     stub_const('BulkParent', Class.new(ApplicationRecord))
+    stub_const('BulkCompositeParent', Class.new(ApplicationRecord))
+    stub_const('BulkCompositeChild', Class.new(ApplicationRecord))
+    stub_const('BulkPolymorphicChild', Class.new(ApplicationRecord))
 
     BulkFoo.class_eval do
       include BulkInsertSafe
@@ -37,6 +40,31 @@ RSpec.describe BulkInsertableAssociations do
       has_many :bulk_bars, class_name: 'BulkBar'
       has_many :simple_bars, class_name: 'SimpleBar' # not `BulkInsertSafe`
       has_one :bulk_foo # not supported
+      has_many :bulk_bars_by_name, class_name: 'BulkBar', primary_key: :name, foreign_key: :name
+      has_many :bulk_polymorphic_children, class_name: 'BulkPolymorphicChild', as: :owner
+    end
+
+    BulkPolymorphicChild.class_eval do
+      include BulkInsertSafe
+
+      self.table_name = '_test_bulk_polymorphic_children'
+    end
+
+    BulkCompositeChild.class_eval do
+      include BulkInsertSafe
+
+      self.table_name = '_test_bulk_composite_children'
+    end
+
+    BulkCompositeParent.class_eval do
+      include BulkInsertableAssociations
+
+      self.table_name = '_test_bulk_composite_parents'
+
+      has_many :bulk_composite_children,
+        class_name: 'BulkCompositeChild',
+        primary_key: [:id, :partition_id],
+        foreign_key: [:parent_id, :partition_id]
     end
   end
 
@@ -60,11 +88,28 @@ RSpec.describe BulkInsertableAssociations do
         t.string :name, null: true
         t.belongs_to :bulk_parent, null: false
       end
+
+      create_table :_test_bulk_polymorphic_children, force: true do |t|
+        t.bigint :owner_id, null: false
+        t.string :owner_type, null: false
+      end
+
+      create_table :_test_bulk_composite_parents, force: true do |t|
+        t.bigint :partition_id, null: false, default: 100
+      end
+
+      create_table :_test_bulk_composite_children, force: true do |t|
+        t.bigint :parent_id, null: false
+        t.bigint :partition_id, null: false
+      end
     end
   end
 
   after(:all) do
     ActiveRecord::Schema.define do
+      drop_table :_test_bulk_polymorphic_children, force: true
+      drop_table :_test_bulk_composite_children, force: true
+      drop_table :_test_bulk_composite_parents, force: true
       drop_table :_test_bulk_foos, force: true
       drop_table :_test_bulk_bars, force: true
       drop_table :_test_simple_bars, force: true
@@ -111,6 +156,41 @@ RSpec.describe BulkInsertableAssociations do
         expect { save_with_bulk_inserts(parent) }.to(
           change { BulkFoo.count }.from(0).to(items.size)
         )
+      end
+    end
+
+    context 'when the association uses composite keys' do
+      let(:parent) { BulkCompositeParent.new(partition_id: 102) }
+
+      it 'sets every foreign key column from the parent' do
+        2.times { parent.bulk_composite_children.build }
+
+        expect(BulkCompositeChild).to receive(:bulk_insert!).once.and_call_original
+        expect { save_with_bulk_inserts(parent) }.to change { BulkCompositeChild.count }.from(0).to(2)
+
+        expect(BulkCompositeChild.pluck(:parent_id, :partition_id)).to all(eq([parent.id, 102]))
+      end
+    end
+
+    context 'when the owner has no value for a custom primary key' do
+      let(:parent) { BulkParent.new(name: nil) }
+
+      it 'stores nothing and raises an error' do
+        parent.bulk_bars_by_name.build
+
+        expect { save_with_bulk_inserts(parent) }.to raise_error(RuntimeError, /No value found for primary key/)
+        expect(BulkBar.count).to eq(0)
+        expect(BulkParent.count).to eq(0)
+      end
+    end
+
+    context 'when the association is polymorphic' do
+      it 'sets the owner id and type' do
+        parent.bulk_polymorphic_children << BulkPolymorphicChild.new
+
+        expect { save_with_bulk_inserts(parent) }.to change { BulkPolymorphicChild.count }.from(0).to(1)
+
+        expect(BulkPolymorphicChild.pluck(:owner_id, :owner_type)).to eq([[parent.id, 'BulkParent']])
       end
     end
 

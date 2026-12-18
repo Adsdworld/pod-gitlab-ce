@@ -61,7 +61,7 @@ RSpec.describe Gitlab::Kubernetes::RolloutStatus, feature_category: :deployment_
       end
     end
 
-    context 'for stable track' do
+    context 'for canary track' do
       let(:track) { 'canary' }
 
       let(:pods) do

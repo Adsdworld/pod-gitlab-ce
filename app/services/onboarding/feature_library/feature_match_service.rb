@@ -3,6 +3,8 @@
 module Onboarding
   module FeatureLibrary
     class FeatureMatchService
+      include Gitlab::InternalEventsTracking
+
       VALID_PANELS = %w[project group].freeze
       MIN_QUERY_LENGTH = 2
 
@@ -21,11 +23,13 @@ module Onboarding
         entries = ranked_entries(normalized) # Tier 1: whole-query match
 
         if entries.any?
-          self.tracking_label = 'exact_map'
+          label = 'exact_map'
         else
           entries = keyword_entries(normalized) # Tier 2: tokenized match, only on Tier 1 miss
-          self.tracking_label = entries.any? ? 'keyword_extract' : 'no_match'
+          label = entries.any? ? 'keyword_extract' : 'no_match'
         end
+
+        track_search_resolution(label)
 
         entries.map { |e| e['feature_key'] } # rubocop:disable Rails/Pluck -- entries is a plain Array, not an ActiveRecord relation
                .uniq
@@ -34,7 +38,18 @@ module Onboarding
       private
 
       attr_reader :query, :panel, :user, :resource
-      attr_accessor :tracking_label
+
+      def track_search_resolution(label)
+        return unless user
+
+        track_internal_event(
+          'resolve_feature_library_search',
+          user: user,
+          project: (resource if panel == 'project'),
+          namespace: (resource if panel == 'group'),
+          additional_properties: { label: label }
+        )
+      end
 
       def normalize(query)
         query.to_s.downcase.strip
@@ -78,5 +93,3 @@ module Onboarding
     end
   end
 end
-
-Onboarding::FeatureLibrary::FeatureMatchService.prepend_mod

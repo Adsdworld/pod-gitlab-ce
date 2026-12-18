@@ -145,6 +145,50 @@ RSpec.describe Wikis::PageMetaFinder, feature_category: :wiki do
     end
   end
 
+  describe '#execute with organization isolation' do
+    let_it_be(:organization) { create(:organization, :isolated) }
+    let_it_be(:other_organization) { create(:organization) }
+    let_it_be(:org_user) { create(:user, organization: organization) }
+    let_it_be(:org_project) { create(:project, :public, organization: organization) }
+    let_it_be(:other_project) { create(:project, :public, organization: other_organization) }
+    let_it_be(:org_group) { create(:group, :public, organization: organization) }
+    let_it_be(:other_group) { create(:group, :public, organization: other_organization) }
+    let_it_be(:project_meta) { create(:wiki_page_meta, project: org_project) }
+    let_it_be(:other_project_meta) { create(:wiki_page_meta, project: other_project) }
+    let_it_be(:group_meta) { create(:wiki_page_meta, namespace: org_group) }
+    let_it_be(:other_group_meta) { create(:wiki_page_meta, namespace: other_group) }
+
+    let(:kwargs) { {} }
+
+    subject(:result) { described_class.new(org_user, **kwargs).execute }
+
+    before do
+      stub_current_organization(organization)
+    end
+
+    context 'when organization_id is given' do
+      let(:kwargs) { { organization_id: organization.id } }
+
+      it 'returns only wiki pages from the organization' do
+        expect(result).to contain_exactly(project_meta, group_meta)
+      end
+
+      context 'with a search term' do
+        let(:kwargs) { { organization_id: organization.id, search: other_project_meta.title } }
+
+        it 'does not return matching wiki pages from other organizations' do
+          expect(result).to be_empty
+        end
+      end
+    end
+
+    context 'when organization_id is not given' do
+      it 'returns wiki pages from all organizations' do
+        expect(result).to contain_exactly(project_meta, other_project_meta, group_meta, other_group_meta)
+      end
+    end
+  end
+
   describe '#klass' do
     it 'returns WikiPage::Meta' do
       finder = described_class.new(user)

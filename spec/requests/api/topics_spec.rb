@@ -20,6 +20,46 @@ RSpec.describe API::Topics, :aggregate_failures, :with_current_organization, fea
   let(:path) { '/topics' }
 
   describe 'GET /topics' do
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :topics_api do
+      let(:current_user) { user }
+
+      def request
+        get api(path, user)
+      end
+
+      def request_with_second_scope
+        get api(path, create(:user))
+      end
+    end
+
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :topics_api do
+      let(:current_user) { nil }
+
+      def request
+        get api(path), env: { REMOTE_ADDR: '192.0.2.1' }
+      end
+
+      def request_with_second_scope
+        get api(path), env: { REMOTE_ADDR: '192.0.2.2' }
+      end
+    end
+
+    context 'when the namespace_topic_read_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(namespace_topic_read_rate_limit: false)
+      end
+
+      it 'does not check the rate limit' do
+        allow(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?).and_call_original
+
+        get api(path), env: { REMOTE_ADDR: '192.0.2.1' }
+
+        expect(Gitlab::ApplicationRateLimiter).not_to have_received(:throttled_request?)
+          .with(anything, anything, :topics_api, anything)
+        expect(response).not_to have_gitlab_http_status(:too_many_requests)
+      end
+    end
+
     it 'returns topics ordered by total_projects_count' do
       get api(path, user)
 
@@ -113,6 +153,46 @@ RSpec.describe API::Topics, :aggregate_failures, :with_current_organization, fea
   end
 
   describe 'GET /topic/:id' do
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :topic_api do
+      let(:current_user) { user }
+
+      def request
+        get api("/topics/#{topic_2.id}", user)
+      end
+
+      def request_with_second_scope
+        get api("/topics/#{topic_2.id}", create(:user))
+      end
+    end
+
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :topic_api do
+      let(:current_user) { nil }
+
+      def request
+        get api("/topics/#{topic_2.id}"), env: { REMOTE_ADDR: '192.0.2.1' }
+      end
+
+      def request_with_second_scope
+        get api("/topics/#{topic_2.id}"), env: { REMOTE_ADDR: '192.0.2.2' }
+      end
+    end
+
+    context 'when the namespace_topic_read_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(namespace_topic_read_rate_limit: false)
+      end
+
+      it 'does not check the rate limit' do
+        allow(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?).and_call_original
+
+        get api("/topics/#{topic_2.id}"), env: { REMOTE_ADDR: '192.0.2.1' }
+
+        expect(Gitlab::ApplicationRateLimiter).not_to have_received(:throttled_request?)
+          .with(anything, anything, :topic_api, anything)
+        expect(response).not_to have_gitlab_http_status(:too_many_requests)
+      end
+    end
+
     it 'returns topic' do
       get api("/topics/#{topic_2.id}")
 

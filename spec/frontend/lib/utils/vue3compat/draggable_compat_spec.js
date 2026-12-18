@@ -1,25 +1,21 @@
 import { mount } from '@vue/test-utils';
 
-// In Vue 3 mode, vuedraggable isn't resolved to the Vue 3 compatible version
+// vuedraggable isn't resolved to the Vue 3 compatible version
 // (it's skipped in jest.config.base.js), so we need stub it.
-jest.mock('vuedraggable', () =>
-  process.env.VUE_VERSION === '3'
-    ? {
-        name: 'DraggableStub',
-        props: {
-          modelValue: { type: Array, required: false, default: () => [] },
-          itemKey: { type: [String, Function], required: false, default: 'id' },
-        },
-        template: `<ul>
-          <slot name="header"></slot>
-          <template v-for="(element, index) in modelValue">
-            <slot name="item" :element="element" :index="index"></slot>
-          </template>
-          <slot name="footer"></slot>
-        </ul>`,
-      }
-    : jest.requireActual('vuedraggable'),
-);
+jest.mock('vuedraggable', () => ({
+  name: 'DraggableStub',
+  props: {
+    modelValue: { type: Array, required: false, default: () => [] },
+    itemKey: { type: [String, Function], required: false, default: 'id' },
+  },
+  template: `<ul>
+    <slot name="header"></slot>
+    <template v-for="(element, index) in modelValue">
+      <slot name="item" :element="element" :index="index"></slot>
+    </template>
+    <slot name="footer"></slot>
+  </ul>`,
+}));
 
 // eslint-disable-next-line import-x/first
 import DraggableCompat from '~/lib/utils/vue3compat/draggable_compat.vue';
@@ -44,27 +40,35 @@ describe('DraggableCompat', () => {
 
   const findRenderedTexts = () => wrapper.findAll('li').wrappers.map((item) => item.text());
 
-  it('renders an item per element when the v-for is the only node in the slot', () => {
-    createComponent({
-      template: `
+  describe('when the v-for is the only node in the slot', () => {
+    beforeEach(() => {
+      createComponent({
+        template: `
         <draggable-compat :value="items" item-key="id" tag="ul">
           <li v-for="item in items" :key="item.id">{{ item.title }}</li>
         </draggable-compat>`,
+      });
     });
 
-    expect(findRenderedTexts()).toEqual(['One', 'Two']);
+    it('renders an item per element', () => {
+      expect(findRenderedTexts()).toEqual(['One', 'Two']);
+    });
   });
 
-  it('renders an item per element when other nodes precede the v-for', () => {
-    createComponent({
-      template: `
+  describe('when other nodes precede the v-for', () => {
+    beforeEach(() => {
+      createComponent({
+        template: `
         <draggable-compat :value="items" item-key="id" tag="ul">
           <li v-if="showLeadingNode" key="leading">Leading</li>
           <li v-for="item in items" :key="item.id">{{ item.title }}</li>
         </draggable-compat>`,
+      });
     });
 
-    expect(findRenderedTexts()).toEqual(['One', 'Two']);
+    it('renders an item per element', () => {
+      expect(findRenderedTexts()).toEqual(['One', 'Two']);
+    });
   });
 
   it('renders items from every v-for in the slot', () => {
@@ -114,13 +118,17 @@ describe('DraggableCompat', () => {
       expect(findRenderedTexts()).toEqual(['Header', 'One', 'Two', 'Footer 1', 'Footer 2', 'Last']);
     });
 
-    it('renders them when there are no items at all', () => {
-      createComponent({
-        template: templateWithHeaderAndFooter,
-        data: { items: [], footerNodeCount: 0 },
+    describe('when there are no items at all', () => {
+      beforeEach(() => {
+        createComponent({
+          template: templateWithHeaderAndFooter,
+          data: { items: [], footerNodeCount: 0 },
+        });
       });
 
-      expect(findRenderedTexts()).toEqual(['Empty', 'Last']);
+      it('renders the footer content', () => {
+        expect(findRenderedTexts()).toEqual(['Empty', 'Last']);
+      });
     });
   });
 });

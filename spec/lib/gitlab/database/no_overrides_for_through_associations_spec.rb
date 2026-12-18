@@ -25,7 +25,7 @@ RSpec.describe 'overridden has_many :through associations', :eager_load, feature
   let!(:override_class) do
     Struct.new(:method_name, :file_path, :association_class) do
       def initialize(method_name, file_path, association_class = nil)
-        super(method_name, file_path, association_class)
+        super
       end
 
       def ==(other)
@@ -74,10 +74,15 @@ RSpec.describe 'overridden has_many :through associations', :eager_load, feature
       overridden_methods = through_reflections
         .map { |association| [association.association_class, association.name] }
         .map { |association_class, method_name| [method_name, source_location(klass, method_name), association_class] }
-        .reject { |_, source_location, _| source_location.include?('activerecord-') }
+        .reject { |_, source_location, _| source_location.start_with?(activerecord_path) }
 
       array << override_class.new(*overridden_methods.flatten) if overridden_methods.any?
     end
+  end
+
+  # Not matched by gem name, since a Rails git checkout has no version in its path
+  def activerecord_path
+    Gem.loaded_specs['activerecord'].full_gem_path
   end
 
   def source_location(klass, method_name)

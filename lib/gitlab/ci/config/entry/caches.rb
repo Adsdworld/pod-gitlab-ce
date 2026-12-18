@@ -12,9 +12,7 @@ module Gitlab
 
           validations do
             validate do
-              unless config.is_a?(Hash) || config.is_a?(Array)
-                errors.add(:config, 'can only be a Hash or an Array')
-              end
+              errors.add(:config, 'can only be a Hash or an Array') unless config.is_a?(Hash) || config.is_a?(Array)
 
               limit = ::Gitlab::CurrentSettings.ci_max_caches_per_job
 

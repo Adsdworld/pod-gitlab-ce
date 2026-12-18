@@ -64,7 +64,6 @@ export default {
       }"
       :href="computedPath"
       :title="issueTitle"
-      data-placement="top"
     >
       <component
         :is="innerComponentType"

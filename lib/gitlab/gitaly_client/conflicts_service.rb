@@ -43,11 +43,11 @@ module Gitlab
         true
       end
 
-      def resolve_conflicts(target_repository, resolution, source_branch, target_branch)
+      def resolve_conflicts(target_repository, resolution, source_branch, target_branch, sign: true)
         reader = binary_io(resolution.files.to_json)
 
         req_enum = Enumerator.new do |y|
-          header = resolve_conflicts_request_header(target_repository, resolution, source_branch, target_branch)
+          header = resolve_conflicts_request_header(target_repository, resolution, source_branch, target_branch, sign)
           y.yield Gitaly::ResolveConflictsRequest.new(header: header)
 
           until reader.eof?
@@ -81,7 +81,7 @@ module Gitlab
 
       private
 
-      def resolve_conflicts_request_header(target_repository, resolution, source_branch, target_branch)
+      def resolve_conflicts_request_header(target_repository, resolution, source_branch, target_branch, sign)
         Gitaly::ResolveConflictsRequestHeader.new(
           repository: @gitaly_repo,
           our_commit_oid: @our_commit_oid,
@@ -91,7 +91,8 @@ module Gitlab
           target_branch: encode_binary(target_branch),
           commit_message: encode_binary(resolution.commit_message),
           user: Gitlab::Git::User.from_gitlab(resolution.user).to_gitaly,
-          timestamp: Google::Protobuf::Timestamp.new(seconds: Time.now.utc.to_i)
+          timestamp: Google::Protobuf::Timestamp.new(seconds: Time.now.utc.to_i),
+          sign: sign
         )
       end
     end

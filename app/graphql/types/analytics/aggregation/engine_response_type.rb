@@ -6,7 +6,7 @@ module Types
       module EngineResponseType
         class << self
           def build(engine, graphql_context)
-            adapter = ::Gitlab::Database::Aggregation::Graphql::Adapter
+            adapter = ::Gitlab::Analytics::Aggregation::Graphql::Adapter
             types_prefix = adapter.types_prefix(graphql_context[:types_prefix])
 
             Class.new(BaseObject) do

@@ -5,6 +5,7 @@ class ConfirmationsController < Devise::ConfirmationsController
   include GitlabRecaptcha
   include OneTrustCSP
 
+  skip_before_action :check_two_factor_requirement, only: [:show, :create]
   prepend_before_action :check_recaptcha, only: :create
   before_action :load_recaptcha, only: :new
 
@@ -19,10 +20,6 @@ class ConfirmationsController < Devise::ConfirmationsController
   # https://github.com/heartcombo/devise/blob/e9c534d363cc9d552662049b38582eead87bedd6/app/controllers/devise/confirmations_controller.rb#L22
   # since we must accept a user_id sharding param and use it in the lookup
   # for Email confirmations, but User confirmations should remain unchanged
-  #
-  # this override can be removed once emails table is re-sharded to organization_id
-  # and we've refactored to override Email.confirm_by_token instead
-  # https://gitlab.com/gitlab-org/gitlab/-/work_items/585903
   def show
     return super unless resource_class == Email && email_confirmation_params[:user_id].present?
 

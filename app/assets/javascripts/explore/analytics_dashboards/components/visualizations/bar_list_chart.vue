@@ -1,13 +1,12 @@
 <script>
 import { GlChart, GlChartLegend } from '@gitlab/ui/src/charts';
-import { colorFromDefaultPalette } from '@gitlab/ui/src/utils/charts/theme';
 import { escape, merge } from 'lodash-es';
 import { formatNumber } from '~/locale';
 import { formatCountCompact } from '~/glql/utils/value_format';
+import { CHART_STYLER_INJECT } from './chart_styles';
 import {
   BAR_COLOR_DEFAULT,
   BAR_COLOR_OPTIONS,
-  BAR_COLOR_TOKENS,
   SCALE_DEFAULT,
   SCALE_LOG,
   SCALE_OPTIONS,
@@ -17,7 +16,6 @@ import {
   VALUE_LABELS_VALUE,
 } from './bar_list_chart_options';
 
-const BAR_HEIGHT = 7;
 const GRID_VERTICAL_PADDING = 8;
 
 const ROW_HEIGHT = 28;
@@ -96,6 +94,9 @@ export default {
   components: {
     GlChart,
     GlChartLegend,
+  },
+  inject: {
+    styler: CHART_STYLER_INJECT,
   },
   props: {
     /**
@@ -194,26 +195,40 @@ export default {
     visibleGrandTotal() {
       return this.visibleRowValues.reduce((sum, value) => sum + value, 0);
     },
-    stackedSeries() {
-      // The row-total label rides the last series ECharts still renders, so it
-      // survives any series being hidden via the legend.
-      const visible = this.seriesNames.filter((name) => !this.hiddenSeries.includes(name));
-      const lastVisible = visible[visible.length - 1];
+    bar() {
+      return this.styler.barList;
+    },
+    stackedLengths() {
       const grand = this.visibleGrandTotal;
-      return this.seriesNames.map((name, index) => ({
-        type: 'bar',
-        stack: 'row',
-        name,
-        itemStyle: { color: colorFromDefaultPalette(index) },
-        barWidth: BAR_HEIGHT,
-        showBackground: true,
-        backgroundStyle: { color: 'var(--gl-background-color-subtle)' },
-        data: this.rows.map((row) => {
+      return this.seriesNames.map((name) =>
+        this.rows.map((row) => {
           const segment = (row.segments ?? []).find((s) => s.name === name);
           if (!segment) return 0;
           if (segment.value == null || !grand) return segment.share ?? 0;
           return this.hiddenSeries.includes(name) ? 0 : (segment.value / grand) * 100;
         }),
+      );
+    },
+    stackedSeries() {
+      // The row-total label rides the last series ECharts still renders, so it
+      // survives any series being hidden via the legend.
+      const visible = this.seriesNames.filter((name) => !this.hiddenSeries.includes(name));
+      const lastVisible = visible[visible.length - 1];
+      const lengths = this.stackedLengths;
+      const { height, radius, track } = this.bar;
+      const stagger = this.styler.stagger();
+
+      return this.seriesNames.map((name, index) => ({
+        type: 'bar',
+        stack: 'row',
+        name,
+        itemStyle: this.bar.segment(index),
+        barWidth: height,
+        showBackground: true,
+        backgroundStyle: { color: track, borderRadius: radius },
+        animationDelay: stagger,
+        emphasis: this.styler.emphasis,
+        data: radius ? this.roundOuterEnds(lengths, index) : lengths[index],
         label: {
           show: name === lastVisible,
           position: 'right',
@@ -238,7 +253,7 @@ export default {
       return this.seriesNames.map((name, index) => ({
         name,
         type: 'bar',
-        color: colorFromDefaultPalette(index),
+        color: this.styler.color(index),
       }));
     },
     categories() {
@@ -266,6 +281,7 @@ export default {
     },
     fullOptions() {
       const base = {
+        ...this.styler.animation(),
         // The legend renders below the chart in the DOM, so the canvas
         // reserves no room for it.
         grid: {
@@ -315,12 +331,15 @@ export default {
                 type: 'bar',
                 // Only the log scale plots values directly; the rest plot a percentage of the track.
                 data: this.isLogScale ? this.logScaleValues : this.lengths,
-                barWidth: BAR_HEIGHT,
+                barWidth: this.bar.height,
                 showBackground: true,
-                backgroundStyle: { color: 'var(--gl-background-color-subtle)' },
+                backgroundStyle: { color: this.bar.track, borderRadius: this.bar.radius },
                 itemStyle: {
-                  color: BAR_COLOR_TOKENS[this.color],
+                  color: this.bar.fillFor(this.color),
+                  borderRadius: this.bar.radius,
                 },
+                animationDelay: this.styler.stagger(),
+                emphasis: this.styler.emphasis,
                 label: {
                   show: true,
                   position: 'right',
@@ -377,6 +396,19 @@ export default {
     },
   },
   methods: {
+    // A stacked row reads as one bar, so only the first and last drawn segments are rounded.
+    // A series hidden in the legend isn't drawn, even when a share-only row still gives it a length.
+    roundOuterEnds(lengths, index) {
+      const { radius } = this.bar;
+      return lengths[index].map((value, row) => {
+        const drawn = lengths.map(
+          (series, i) => series[row] > 0 && !this.hiddenSeries.includes(this.seriesNames[i]),
+        );
+        const left = drawn.indexOf(true) === index ? radius : 0;
+        const right = drawn.lastIndexOf(true) === index ? radius : 0;
+        return { value, itemStyle: { borderRadius: [left, right, right, left] } };
+      });
+    },
     // GlChart calls setOption in merge mode, which merges series by index and
     // leaves the previous tail on the chart when the list gets shorter.
     // Replacing the series component drops them without remounting the chart,

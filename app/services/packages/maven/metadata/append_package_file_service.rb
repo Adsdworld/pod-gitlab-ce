@@ -7,10 +7,10 @@ module Packages
         XML_CONTENT_TYPE = 'application/xml'
         DEFAULT_CONTENT_TYPE = 'application/octet-stream'
 
-        MD5_FILE_NAME = "#{Metadata.filename}.md5"
-        SHA1_FILE_NAME = "#{Metadata.filename}.sha1"
-        SHA256_FILE_NAME = "#{Metadata.filename}.sha256"
-        SHA512_FILE_NAME = "#{Metadata.filename}.sha512"
+        MD5_FILE_NAME = "#{Metadata.filename}.md5".freeze
+        SHA1_FILE_NAME = "#{Metadata.filename}.sha1".freeze
+        SHA256_FILE_NAME = "#{Metadata.filename}.sha256".freeze
+        SHA512_FILE_NAME = "#{Metadata.filename}.sha512".freeze
 
         def initialize(package:, metadata_content:)
           @package = package
@@ -47,7 +47,14 @@ module Packages
 
         private
 
-        def append_metadata_file(content:, file_name:, content_type: DEFAULT_CONTENT_TYPE, sha1: nil, md5: nil, sha256: nil)
+        def append_metadata_file(
+          content:,
+          file_name:,
+          content_type: DEFAULT_CONTENT_TYPE,
+          sha1: nil,
+          md5: nil,
+          sha256: nil
+        )
           file_md5 = md5 || digest_from(content, :md5)
           file_sha1 = sha1 || digest_from(content, :sha1)
           file_sha256 = sha256 || digest_from(content, :sha256)

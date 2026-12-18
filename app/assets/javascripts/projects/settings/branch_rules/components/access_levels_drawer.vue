@@ -1,6 +1,5 @@
 <script>
 import { GlDrawer, GlButton, GlFormGroup, GlFormCheckbox } from '@gitlab/ui';
-import { __ } from '~/locale';
 import { DRAWER_Z_INDEX } from '~/lib/utils/constants';
 import { getContentWrapperHeight } from '~/lib/utils/dom_utils';
 import {
@@ -32,10 +31,6 @@ export default {
   USERS_TYPE,
   GROUPS_TYPE,
   DEPLOY_KEYS_TYPE,
-  i18n: {
-    saveChanges: __('Save changes'),
-    cancel: __('Cancel'),
-  },
   components: {
     GlDrawer,
     GlButton,
@@ -280,10 +275,10 @@ export default {
             data-testid="save-allowed-to-merge"
             @click="editRule()"
           >
-            {{ $options.i18n.saveChanges }}
+            {{ __('Save changes') }}
           </gl-button>
           <gl-button data-testid="cancel-btn" @click="$emit('close')">
-            {{ $options.i18n.cancel }}
+            {{ __('Cancel') }}
           </gl-button>
         </div>
       </gl-form-group>

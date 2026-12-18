@@ -38,7 +38,7 @@
               %li.pipelines-tab
                 = link_to url_for(safe_params.merge(action: 'pipelines')), data: {target: 'div#pipelines', action: 'pipelines', toggle: 'tabvue'} do
                   = _("Pipelines")
-                  = gl_badge_tag limited_counter_with_delimiter(@pipelines, limit: @pipeline_display_limit), { class: 'gl-tab-counter-badge' }
+                  = gl_badge_tag limited_counter_with_delimiter(@pipelines, limit: @pipeline_display_limit), { class: 'gl-tab-counter-badge js-pipelines-mr-count' }
             %li.diffs-tab
               = link_to url_for(safe_params.merge(action: 'diffs')), data: {target: 'div#diffs', action: 'diffs', toggle: 'tabvue', testid: 'diffs-tab'} do
                 = _("Changes")
@@ -52,7 +52,13 @@
         = yield
       - if @pipelines.any?
         #pipelines.pipelines.tab-pane
-          = render 'projects/merge_requests/pipelines', endpoint: url_for(safe_params.merge(action: 'pipelines', format: :json))
+          = render 'projects/merge_requests/pipelines', endpoint: url_for(safe_params.merge(action: 'pipelines', format: :json)),
+            source_branch: @merge_request.source_branch,
+            source_sha: @merge_request.diff_head_sha,
+            target_branch: @merge_request.target_branch,
+            source_project_full_path: @merge_request.source_project.full_path,
+            target_project_full_path: @merge_request.target_project.full_path,
+            pipelines_count_limit: @pipeline_display_limit
 
   .mr-loading-status
     .loading.hide

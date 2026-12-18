@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.shared_examples 'requires `admin_project_google_cloud` role' do
+RSpec.shared_examples 'requires `update_google_cloud_configuration` permission' do
   shared_examples 'returns not_found' do
     it 'returns not found' do
       sign_in(user)

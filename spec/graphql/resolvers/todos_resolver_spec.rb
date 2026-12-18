@@ -173,6 +173,24 @@ RSpec.describe Resolvers::TodosResolver, feature_category: :notifications do
       end
     end
 
+    context 'with organization isolation' do
+      include_context 'with to-dos in two organizations'
+
+      let(:context) { { current_user: todos_user, current_organization: organization_a } }
+
+      it 'returns only the to-dos of an isolated current Organization' do
+        allow(::Gitlab::Organizations::Isolation).to receive(:isolated_organization).and_return(organization_a)
+
+        expect(resolve_todos(context: context)).to match_array(organization_a_todos)
+      end
+
+      it 'returns to-dos from all Organizations when the current Organization is not isolated' do
+        allow(::Gitlab::Organizations::Isolation).to receive(:isolated_organization).and_return(nil)
+
+        expect(resolve_todos(context: context)).to match_array(organization_a_todos + organization_b_todos)
+      end
+    end
+
     context 'when user is a human' do
       it 'does not trigger the tracking events' do
         expect do

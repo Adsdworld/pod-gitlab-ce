@@ -6,6 +6,7 @@ FactoryBot.define do
 
     value { 'value' }
 
-    job factory: :ci_build
+    job { association(:ci_build, **@overrides.slice(:project).compact) }
+    project { job.project }
   end
 end

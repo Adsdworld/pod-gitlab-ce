@@ -31,12 +31,12 @@ describe('releases_sort.vue', () => {
     ${RELEASED_AT_DESC} | ${'Released date'} | ${false}
     ${CREATED_ASC}      | ${'Created date'}  | ${true}
     ${CREATED_DESC}     | ${'Created date'}  | ${false}
-  `('component states', ({ valueProp, text, isAscending }) => {
+  `('when the sort is $valueProp', ({ valueProp, text, isAscending }) => {
     beforeEach(() => {
       createComponent(valueProp);
     });
 
-    it(`when the sort is ${valueProp}, provides the GlSorting with the props text="${text}" and isAscending=${isAscending}`, () => {
+    it(`provides the GlSorting with the props text="${text}" and isAscending=${isAscending}`, () => {
       expect(findSorting().props()).toEqual(
         expect.objectContaining({
           text,
@@ -68,18 +68,23 @@ describe('releases_sort.vue', () => {
     ${CREATED_DESC}     | ${clickReleasedDateItem}    | ${releasedAtDropdownItemDescription} | ${RELEASED_AT_DESC}
     ${CREATED_DESC}     | ${clickCreatedDateItem}     | ${createdAtDropdownItemDescription}  | ${undefined}
     ${CREATED_DESC}     | ${clickSortDirectionButton} | ${sortDirectionButtonDescription}    | ${CREATED_ASC}
-  `('input event', ({ initialValueProp, itemClickFn, itemToClickDescription, emittedEvent }) => {
-    beforeEach(() => {
-      createComponent(initialValueProp);
-      itemClickFn();
-    });
+  `(
+    'when value prop is $initialValueProp and the $itemToClickDescription is clicked',
+    ({ initialValueProp, itemClickFn, emittedEvent }) => {
+      beforeEach(() => {
+        createComponent(initialValueProp);
+        itemClickFn();
+      });
 
-    it(`emits ${
-      emittedEvent || 'nothing'
-    } when value prop is ${initialValueProp} and the ${itemToClickDescription} is clicked`, () => {
-      expect(wrapper.emitted().input?.[0]?.[0]).toEqual(emittedEvent);
-    });
-  });
+      const effect = emittedEvent
+        ? `emits the input event with ${emittedEvent}`
+        : 'does not emit an input event';
+
+      it(`${effect}`, () => {
+        expect(wrapper.emitted().input?.[0]?.[0]).toEqual(emittedEvent);
+      });
+    },
+  );
 
   describe('prop validation', () => {
     it('validates that the `value` prop is one of the expected sort strings', () => {

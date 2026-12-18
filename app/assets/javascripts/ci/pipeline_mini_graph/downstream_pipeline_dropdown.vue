@@ -116,7 +116,7 @@ export default {
       this.$apollo.queries.pipelineJobs,
     );
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.pollingVisibilityCleanup?.();
   },
   methods: {

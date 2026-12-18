@@ -2,7 +2,7 @@
 
 require 'fast_spec_helper'
 
-RSpec.describe 'bounded_contexts.yml', feature_category: :shared do
+RSpec.describe 'bounded_contexts.yml', feature_category: :tooling do
   contexts = YAML.load_file(Rails.root.join('config/bounded_contexts.yml'))
   feature_categories = YAML.load_file(Rails.root.join('config/feature_categories.yml'))
   domains = contexts.fetch('domains')

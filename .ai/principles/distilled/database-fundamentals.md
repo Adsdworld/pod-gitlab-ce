@@ -1,6 +1,6 @@
 ---
-source_checksum: c3c363a22947ffd1
-distilled_at_sha: 0598d6c1b5bb294276c7c644f29291505d54c4c1
+source_checksum: 01305e4ac56c0b4f
+distilled_at_sha: aaf3967a4fe590e54615cf25852b208757c3a290
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -21,7 +21,12 @@ distilled_at_sha: 0598d6c1b5bb294276c7c644f29291505d54c4c1
 - Verify the `db:check-migrations` and `db:check-schema` pipeline jobs ran successfully.
 - Require query plans for each raw SQL query, linked directly after each SQL snippet in the MR description.
 - For updated queries, require both old and new raw SQL with their respective query plans.
-- Ensure query plans hit enough data (use `gitlab-org` namespace ID `9970`, project IDs `13083`/`278964`, or user ID `1614863`); DO NOT accept plans returning 0 records unless the query is an `UPDATE`.
+- Ensure query plans hit enough data (use `gitlab-org` namespace ID `9970`, project IDs `13083`/`278964`, or user ID `1614863`); DO NOT accept plans returning 0 records unless the query is an `UPDATE` (it always returns 0 — check the scan lines below it) or the plan is still the worst case (for example, a `LIMIT` query that reads most of an index without finding a match).
+- DO NOT treat the suggested IDs as the worst case; also require a plan for a value with far fewer rows, and for a value matching none when the plan checks the filtered column in `Filter` rather than `Index Cond`; include each plan whose shape differs from the first.
+- Require plans for the largest input the code can send (batch size, number of IDs in an `IN` list) and, for date or state filters, the value that matches the most rows.
+- Require rare row states or expected table growth to be seeded in Database Lab (`exec UPDATE`/synthetic rows, then `exec ANALYZE`) when the plan could change with a backlog or a larger table.
+- Include queries that Rails runs but the diff does not show, such as validations and callbacks; for a `uniqueness` validation with `case_sensitive: false`, index the `scope` columns and `LOWER(column)` (for example `(organization_id, LOWER(slug))`).
+- Report problems the MR neither introduces nor worsens as non-blocking findings. Suggest a follow-up issue.
 - For data migrations that delete records, require the `~data-deletion` label and a description of how deleted data could be recovered.
 - For new tables, require answers in the MR description about anticipated growth (3/6/12 months) and read/write access patterns.
 
@@ -46,7 +51,7 @@ distilled_at_sha: 0598d6c1b5bb294276c7c644f29291505d54c4c1
 - Order columns per the [Ordering Table Columns](https://docs.gitlab.com/development/database/ordering_table_columns/) guidelines.
 - Ensure foreign keys exist for all columns referencing other tables, with accompanying indexes.
 - Add indexes for columns used in `WHERE`, `ORDER BY`, `GROUP BY`, and `JOIN` clauses.
-- Require new tables to be seeded by a file in `db/fixtures/development/` (the `run-dev-fixtures-ee` CI job fails when a new table holds no rows after seeding).
+- Require new tables to be seeded by a file in `db/fixtures/development/` (the `run-dev-fixtures-ee` CI job fails when a new table holds no rows after seeding); seed the row shapes GitLab.com and GitLab Self-Managed hold, not only rows that pass validation (for example, a `NULL` in a column that a loose foreign key with `async_nullify` sets to `NULL`, and real values for columns the application reads as code, such as `constantize` class names).
 - DO NOT use database tables to store [static data](https://docs.gitlab.com/development/cells/#static-data); use a [fixed items model](https://docs.gitlab.com/development/fixed_items_model/) instead.
 - For column removals, verify the column was [ignored in a previous release](https://docs.gitlab.com/development/database/avoiding_downtime_in_migrations/#dropping-columns) before being dropped.
 - When adding a composite index, remove any indexes that become redundant (e.g., adding `index(A, B, C)` makes `index(A, B)` and `index(A)` redundant).

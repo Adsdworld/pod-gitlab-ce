@@ -244,8 +244,6 @@ RSpec.describe Feature, :clean_gitlab_redis_feature_flag, stub_feature_flags: fa
 
   describe '.enabled?' do
     before do
-      allow(described_class).to receive(:log_feature_flag_states?).and_return(false)
-
       stub_feature_flag_definition(:disabled_feature_flag)
       stub_feature_flag_definition(:enabled_feature_flag, default_enabled: true)
     end
@@ -358,10 +356,8 @@ RSpec.describe Feature, :clean_gitlab_redis_feature_flag, stub_feature_flags: fa
       expect(described_class.enabled?(:a_feature, type: :undefined, default_enabled_if_undefined: fake_default)).to eq(fake_default)
     end
 
-    context 'logging is enabled', :request_store do
+    context 'logging is enabled', :request_store, :log_feature_flag_states do
       before do
-        allow(described_class).to receive(:log_feature_flag_states?).and_call_original
-
         stub_feature_flag_definition(:enabled_feature_flag, log_state_changes: true)
 
         described_class.enable(:feature_flag_state_logs)
@@ -763,8 +759,8 @@ RSpec.describe Feature, :clean_gitlab_redis_feature_flag, stub_feature_flags: fa
   end
 
   shared_examples_for 'logging' do
-    let(:expected_action) {}
-    let(:expected_extra) {}
+    let(:expected_action) { nil }
+    let(:expected_extra) { nil }
 
     it 'logs the event' do
       expect(described_class.logger).to receive(:info).at_least(:once).with(key: key, action: expected_action, **expected_extra)
@@ -1287,6 +1283,28 @@ RSpec.describe Feature, :clean_gitlab_redis_feature_flag, stub_feature_flags: fa
     end
   end
 
+  describe '.opted_out?' do
+    subject { described_class.opted_out?(key, thing) }
+
+    let(:key) { :awesome_feature }
+    let_it_be(:thing) { create(:project) }
+
+    before do
+      stub_feature_flag_definition(key)
+      described_class.enable(key)
+    end
+
+    it { is_expected.to be(false) }
+
+    context 'when thing opted out' do
+      before do
+        described_class.opt_out(key, thing)
+      end
+
+      it { is_expected.to be(true) }
+    end
+  end
+
   describe 'opt_out' do
     subject { described_class.opt_out(key, thing) }
 
@@ -1512,6 +1530,32 @@ RSpec.describe Feature, :clean_gitlab_redis_feature_flag, stub_feature_flags: fa
     end
   end
 
+  describe '.expire_features_cache' do
+    let(:key) { :awesome_feature }
+
+    before do
+      stub_feature_flag_definition(key)
+      described_class.enable(key)
+      described_class.persisted_names
+    end
+
+    it 'makes the next read see a flag added behind the caches' do
+      Feature::FlipperFeature.create!(key: 'added_behind_the_caches')
+
+      expect(described_class.persisted_names).not_to include('added_behind_the_caches')
+
+      described_class.expire_features_cache
+
+      expect(described_class.persisted_names).to include('added_behind_the_caches')
+    end
+
+    it 'does nothing when the adapter chain has no cache layer' do
+      allow(described_class).to receive(:flipper).and_return(Flipper.new(Flipper::Adapters::Memory.new))
+
+      expect { described_class.expire_features_cache }.not_to raise_error
+    end
+  end
+
   describe '.remove' do
     subject { described_class.remove(key) }
 
@@ -1540,7 +1584,37 @@ RSpec.describe Feature, :clean_gitlab_redis_feature_flag, stub_feature_flags: fa
     end
   end
 
-  describe '.log_feature_flag_states?' do
+  describe 'database existence check', :request_store do
+    before do
+      stub_feature_flag_definition(:some_flag)
+    end
+
+    it 'checks the database only once per request' do
+      expect(Feature::FlipperRecord.database).to receive(:exists?).once.and_call_original
+
+      3.times { described_class.enabled?(:some_flag) }
+    end
+
+    it 'checks the database again on the next request' do
+      expect(Feature::FlipperRecord.database).to receive(:exists?).twice.and_call_original
+
+      described_class.enabled?(:some_flag)
+
+      Gitlab::SafeRequestStore.clear!
+
+      described_class.enabled?(:some_flag)
+    end
+
+    context 'when the database does not exist' do
+      it 'does not cache the negative answer' do
+        expect(Feature::FlipperRecord.database).to receive(:exists?).twice.and_return(false)
+
+        2.times { described_class.enabled?(:some_flag) }
+      end
+    end
+  end
+
+  describe '.log_feature_flag_states?', :log_feature_flag_states do
     let(:log_state_changes) { false }
     let(:milestone) { "0.0" }
     let(:flag_name) { :some_flag }

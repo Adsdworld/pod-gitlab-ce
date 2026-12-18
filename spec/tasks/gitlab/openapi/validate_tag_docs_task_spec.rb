@@ -70,7 +70,7 @@ RSpec.describe Tasks::Gitlab::Openapi::ValidateTagDocsTask, feature_category: :a
     it 'reports the number of files checked' do
       valid_tag('issues', 'Issues')
 
-      expect { task.run }.to output(/API tag content is valid \(1 file\)/).to_stdout
+      expect { described_class.run }.to output(/API tag content is valid \(1 file\)/).to_stdout
     end
 
     it 'reports zero files when the directory is empty' do

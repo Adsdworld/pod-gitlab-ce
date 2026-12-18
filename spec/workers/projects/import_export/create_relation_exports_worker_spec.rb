@@ -177,33 +177,24 @@ RSpec.describe Projects::ImportExport::CreateRelationExportsWorker, feature_cate
 
   describe 'concurrency and FIFO gate' do
     describe 'effective concurrency limit' do
-      using RSpec::Parameterized::TableSyntax
-
-      where(:com, :expected_limit) do
-        true  | 250
-        false | 10
+      before do
+        stub_application_setting(concurrent_relation_export_limit: 10)
+        allow(Gitlab).to receive(:com?).and_return(true)
       end
 
-      with_them do
-        before do
-          stub_application_setting(concurrent_relation_export_limit: 10)
-          allow(Gitlab).to receive(:com?).and_return(com)
+      it 'gates and logs with the stored setting on GitLab.com' do
+        expect_next_instance_of(ProjectExportJob) do |export_job|
+          expect(export_job).to receive(:next_in_queue?)
+            .with(limit: 10, timeout: described_class::QUEUED_JOBS_EXPIRATION)
+            .and_call_original
         end
 
-        it 'gates and logs with the effective limit' do
-          expect_next_instance_of(ProjectExportJob) do |export_job|
-            expect(export_job).to receive(:next_in_queue?)
-              .with(limit: expected_limit, timeout: described_class::QUEUED_JOBS_EXPIRATION)
-              .and_call_original
-          end
+        worker = described_class.new
+        worker.perform(*job_args)
 
-          worker = described_class.new
-          worker.perform(*job_args)
-
-          expect(worker.logging_extras).to include(
-            "#{extra_key_prefix}.concurrent_relation_export_limit" => expected_limit
-          )
-        end
+        expect(worker.logging_extras).to include(
+          "#{extra_key_prefix}.concurrent_relation_export_limit" => 10
+        )
       end
     end
 

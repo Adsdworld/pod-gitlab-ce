@@ -16,37 +16,6 @@ RSpec.describe Gitlab::UrlBuilder do
   describe '.build' do
     using RSpec::Parameterized::TableSyntax
 
-    context 'when work_item_legacy_url: true', feature_category: :team_planning do
-      before do
-        stub_feature_flags(work_item_legacy_url: true)
-      end
-
-      where(:factory, :path_generator) do
-        :issue                     | ->(issue)     { "/#{issue.project.full_path}/-/issues/#{issue.iid}" }
-        [:issue, :task]            | ->(issue)     { "/#{issue.project.full_path}/-/work_items/#{issue.iid}" }
-        [:issue, :group_level]     | ->(issue)     { "/groups/#{issue.namespace.full_path}/-/work_items/#{issue.iid}" }
-        [:work_item, :issue]       | ->(work_item) { "/#{work_item.project.full_path}/-/issues/#{work_item.iid}" }
-        [:work_item, :incident]    | ->(work_item) { "/#{work_item.project.full_path}/-/issues/#{work_item.iid}" }
-        [:work_item, :task]        | ->(work_item) { "/#{work_item.project.full_path}/-/work_items/#{work_item.iid}" }
-        [:work_item, :group_level] | ->(work_item) { "/groups/#{work_item.namespace.full_path}/-/work_items/#{work_item.iid}" }
-        :note_on_issue             | ->(note)      { "/#{note.project.full_path}/-/issues/#{note.noteable.iid}#note_#{note.id}" }
-        :discussion_note_on_issue  | ->(note)      { "/#{note.project.full_path}/-/issues/#{note.noteable.iid}#note_#{note.id}" }
-      end
-
-      with_them do
-        let(:object) { build_stubbed(*Array(factory)) }
-        let(:path) { path_generator.call(object) }
-
-        it 'returns the full URL' do
-          expect(subject.build(object)).to eq("#{Gitlab.config.gitlab.url}#{path}")
-        end
-
-        it 'returns only the path if only_path is given' do
-          expect(subject.build(object, only_path: true)).to eq(path)
-        end
-      end
-    end
-
     where(:factory, :path_generator) do
       :project           | ->(project)       { "/#{project.full_path}" }
       :board             | ->(board)         { "/#{board.project.full_path}/-/boards/#{board.id}" }
@@ -114,29 +83,11 @@ RSpec.describe Gitlab::UrlBuilder do
     end
 
     context 'when passing a Service Desk ticket', feature_category: :service_desk do
-      context 'when work_item_ticket_migration feature flag is enabled' do
-        let(:ticket) { create(:work_item, :ticket) }
+      let(:ticket) { create(:work_item, :ticket) }
 
-        before do
-          stub_feature_flags(work_item_ticket_migration: true)
-        end
+      subject { described_class.build(ticket, only_path: true) }
 
-        subject { described_class.build(ticket, only_path: true) }
-
-        it { is_expected.to eq("/#{ticket.project.full_path}/-/work_items/#{ticket.iid}") }
-      end
-
-      context 'when work_item_ticket_migration feature flag is disabled' do
-        let(:ticket) { create(:work_item, :ticket) }
-
-        before do
-          stub_feature_flags(work_item_ticket_migration: false)
-        end
-
-        subject { described_class.build(ticket, only_path: true) }
-
-        it { is_expected.to eq("/#{ticket.project.full_path}/-/issues/#{ticket.iid}") }
-      end
+      it { is_expected.to eq("/#{ticket.project.full_path}/-/work_items/#{ticket.iid}") }
     end
 
     context 'when passing a wiki note' do

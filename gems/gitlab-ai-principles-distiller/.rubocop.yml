@@ -1,7 +1,15 @@
 inherit_from:
   - ../config/rubocop.yml
 
+# This gem doesn't load ActiveSupport, which provides `pluck`.
+Rails/Pluck:
+  Enabled: false
+
 Rails/Output:
+  Enabled: false
+
+# The standalone CLI uses its exit status to report failures to the shell.
+Rails/Exit:
   Enabled: false
 
 # Bundler does not accept the GitLab-specific `feature_category` option without the root Gemfile's monkeypatch.

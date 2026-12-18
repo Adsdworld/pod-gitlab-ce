@@ -6,7 +6,7 @@ query getUserOrganizations($id: UserID, $first: Int) {
       nodes {
         id
         name
-        webUrl
+        webPath
       }
     }
   }

@@ -147,7 +147,8 @@ module Tooling
         if ENV['CI'] && ci_diff_base
           logger.debug("CI mode: diffing against the pipeline base commit #{ci_diff_base}")
 
-          fetch_out, fetch_status = Open3.capture2e("git fetch origin #{ci_diff_base} --depth=1")
+          # Only trees: the diff fetches the blobs of changed files on demand, in one batch.
+          fetch_out, fetch_status = Open3.capture2e("git fetch origin #{ci_diff_base} --depth=1 --filter=blob:none")
           unless fetch_status.success?
             logger.debug("git remote -v: #{`git remote -v`.strip}")
             raise("git fetch origin #{ci_diff_base} failed (exit #{fetch_status.exitstatus}): #{fetch_out.strip}")

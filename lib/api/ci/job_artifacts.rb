@@ -61,7 +61,9 @@ module API
         params do
           requires :ref_name, type: String,
             desc: 'Branch or tag name in the repository. `HEAD` or SHA references are not supported. For merge ' \
-                  'request pipelines, use `refs/merge-requests/:iid/head` instead of the branch name.'
+                  'request pipelines, use `refs/merge-requests/:iid/head` instead of the branch name. For merged ' \
+                  'results pipelines, use `refs/merge-requests/:iid/merge`. For merge train pipelines, use ' \
+                  '`refs/merge-requests/:iid/train`.'
           requires :job,      type: String, desc: 'Name of the job.'
           optional :job_token, type: String,
             desc: 'CI/CD job token for multi-project pipelines. Premium and Ultimate only.'
@@ -89,7 +91,8 @@ module API
 
             not_found!('Job') unless latest_build
           else
-            latest_build = user_project.latest_successful_build_for_ref!(params[:job], params[:ref_name])
+            latest_build = ::Ci::ProjectPipelines.new(user_project)
+              .build_with_artifacts_in_latest_successful_pipeline!(name: params[:job], ref: params[:ref_name])
           end
 
           authorize_read_job_artifacts!(latest_build)
@@ -117,12 +120,15 @@ module API
             { code: 403, message: 'Forbidden' },
             { code: 404, message: 'Not found' }
           ]
+          success code: 200
           tags ['job_artifacts']
         end
         params do
           requires :ref_name, type: String,
             desc: 'Branch or tag name in the repository. `HEAD` or SHA references are not supported. For merge ' \
-                  'request pipelines, use `refs/merge-requests/:iid/head` instead of the branch name.'
+                  'request pipelines, use `refs/merge-requests/:iid/head` instead of the branch name. For merged ' \
+                  'results pipelines, use `refs/merge-requests/:iid/merge`. For merge train pipelines, use ' \
+                  '`refs/merge-requests/:iid/train`.'
           requires :job, type: String, desc: 'Name of the job.'
           requires :artifact_path, type: String, desc: 'Path to a file inside the artifacts archive.'
           optional :job_token, type: String,
@@ -149,7 +155,8 @@ module API
 
             not_found!('Job') unless build
           else
-            build = user_project.latest_successful_build_for_ref!(params[:job], params[:ref_name])
+            build = ::Ci::ProjectPipelines.new(user_project)
+              .build_with_artifacts_in_latest_successful_pipeline!(name: params[:job], ref: params[:ref_name])
           end
 
           authorize_read_job_artifacts!(build)
@@ -275,6 +282,7 @@ module API
             { code: 403, message: 'Forbidden' },
             { code: 404, message: 'Not found' }
           ]
+          success code: 200
           tags ['job_artifacts']
         end
         params do
@@ -361,7 +369,7 @@ module API
 
           reject_if_build_artifacts_size_refreshing!(build.project)
 
-          ::Ci::JobArtifacts::DeleteService.new(build).execute
+          ::Ci::JobArtifacts::DeleteService.new(build, current_user: current_user).execute
 
           status :no_content
         end

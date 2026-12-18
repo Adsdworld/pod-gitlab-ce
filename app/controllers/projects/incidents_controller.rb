@@ -17,15 +17,14 @@ class Projects::IncidentsController < Projects::ApplicationController
   private
 
   def incident
-    strong_memoize(:incident) do
-      incident_finder
+    incident_finder
         .execute
         .inc_relations_for_view
         .iid_in(params.permit(:id)[:id])
         .without_order
         .take # rubocop:disable CodeReuse/ActiveRecord
-    end
   end
+  strong_memoize_attr :incident
 
   def load_incident
     @issue = incident # needed by rendered view

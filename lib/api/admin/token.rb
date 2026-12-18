@@ -33,12 +33,14 @@ module API
         render_api_error!(e.message, :unprocessable_entity)
       end
 
-      params do
-        requires :token, type: String, desc: 'The token that information is requested about.'
-      end
       namespace 'admin/token' do
         desc 'Get information about a token.' do
-          detail 'This feature was introduced in GitLab 17.5.'
+          detail 'Retrieves information about a specified token. Supported token types are personal access tokens, ' \
+            'impersonation tokens, deploy tokens, feed tokens, OAuth application secrets, cluster agent tokens, ' \
+            'runner authentication tokens, pipeline trigger tokens, CI/CD job tokens, feature flags client tokens, ' \
+            'GitLab session cookies, incoming email tokens, and SCIM access tokens. ' \
+            'This feature was introduced in GitLab 17.5.'
+          success code: 200, message: 'OK'
           failure [
             { code: 401, message: 'Unauthorized' },
             { code: 403, message: 'Forbidden' },
@@ -46,7 +48,11 @@ module API
             { code: 422, message: 'Unprocessable' }
           ]
           tags %w[access_tokens]
-          hidden true
+        end
+        params do
+          requires :token, type: String,
+            desc: 'The token that information is requested about. Personal, project, and group access tokens must ' \
+              'begin with `glpat` or the current custom prefix.'
         end
         route_setting :authorization, permissions: :read_any_token, boundary_type: :instance, assignable_when: [:admin]
         post do
@@ -61,15 +67,27 @@ module API
         end
 
         desc 'Revoke a token.' do
-          detail 'This feature was introduced in GitLab 17.7.'
+          detail 'Revokes, resets, or deletes a specified token based on the token type. Personal access tokens, ' \
+            'impersonation tokens, project access tokens, group access tokens, deploy tokens, cluster agent tokens, ' \
+            'and pipeline trigger tokens are revoked. Revoking pipeline trigger tokens is behind a feature flag ' \
+            'named `token_api_expire_pipeline_triggers`, disabled by default. SCIM access tokens, feed tokens, ' \
+            'runner authentication tokens, OAuth application secrets, incoming email tokens, and feature flags ' \
+            'client tokens are reset. GitLab session cookies are deleted. ' \
+            'This feature was introduced in GitLab 17.7.'
           failure [
             { code: 401, message: 'Unauthorized' },
             { code: 403, message: 'Forbidden' },
             { code: 404, message: 'Not Found' },
             { code: 422, message: 'Unprocessable' }
           ]
+          success code: 204
           tags %w[access_tokens]
-          hidden true
+        end
+        params do
+          requires :token, type: String,
+            desc: 'The token to revoke. Personal, project, and group access tokens must begin with `glpat` or the ' \
+              'current custom prefix. To avoid exposing the token in the URL, ' \
+              'send it in the JSON request body instead of as a query parameter.'
         end
         route_setting :authorization, permissions: :revoke_any_token, boundary_type: :instance,
           assignable_when: [:admin]

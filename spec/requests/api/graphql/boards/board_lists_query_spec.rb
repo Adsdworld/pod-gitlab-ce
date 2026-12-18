@@ -156,12 +156,48 @@ RSpec.describe 'get board lists', feature_category: :planning_views do
     end
   end
 
+  shared_examples 'board lists read with a granular token' do |parent_permission|
+    let_it_be(:board) { create(:board, resource_parent: board_parent) }
+    let_it_be(:label_list) { create(:list, board: board, label: label) }
+
+    let(:boundary_object) { board_parent }
+    let(:query) do
+      graphql_query_for(board_parent_type, { 'fullPath' => board_parent.full_path },
+        query_graphql_field(:boards, { first: 1 }, 'nodes { lists { nodes { id } } }'))
+    end
+
+    let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+
+    before do
+      board_parent.add_reporter(user)
+    end
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL',
+      [parent_permission, :read_issue_board, :read_issue_board_list]
+
+    context 'when a granular token authorizes the board lists' do
+      let(:pat) do
+        create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(board_parent),
+          permissions: [parent_permission, :read_work_item])
+      end
+
+      it 'returns the lists of the board', :aggregate_failures do
+        request
+
+        expect(graphql_errors).to be_nil
+        expect(graphql_data_at(board_parent_type, :boards, :nodes, 0, :lists, :nodes))
+          .to include({ 'id' => label_list.to_global_id.to_s })
+      end
+    end
+  end
+
   describe 'for a project' do
     let_it_be(:board_parent) { project }
     let_it_be(:label) { project_label }
     let_it_be(:label2) { project_label2 }
 
     it_behaves_like 'group and project board lists query'
+    it_behaves_like 'board lists read with a granular token', :read_project
   end
 
   describe 'for a group' do
@@ -174,5 +210,6 @@ RSpec.describe 'get board lists', feature_category: :planning_views do
     end
 
     it_behaves_like 'group and project board lists query'
+    it_behaves_like 'board lists read with a granular token', :read_group
   end
 end

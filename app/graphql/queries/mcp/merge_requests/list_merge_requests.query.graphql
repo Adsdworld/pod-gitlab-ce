@@ -1,10 +1,12 @@
 # @feature_category: mcp_server
+#import "./merge_request_fields.fragment.graphql"
 query listMergeRequests(
   $fullPath: ID!
   $isProject: Boolean!
   $authorUsername: String
   $assigneeUsername: String
   $reviewerUsername: String
+  $reviewerWildcardId: ReviewerWildcardId
   $state: MergeRequestState
   $milestoneTitle: String
   $labelName: [String]
@@ -18,6 +20,7 @@ query listMergeRequests(
       authorUsername: $authorUsername
       assigneeUsername: $assigneeUsername
       reviewerUsername: $reviewerUsername
+      reviewerWildcardId: $reviewerWildcardId
       state: $state
       milestoneTitle: $milestoneTitle
       labelName: $labelName
@@ -30,6 +33,7 @@ query listMergeRequests(
         endCursor
       }
       nodes {
+        id
         ...MergeRequestFields
       }
     }
@@ -41,6 +45,7 @@ query listMergeRequests(
       authorUsername: $authorUsername
       assigneeUsername: $assigneeUsername
       reviewerUsername: $reviewerUsername
+      reviewerWildcardId: $reviewerWildcardId
       state: $state
       milestoneTitle: $milestoneTitle
       labelName: $labelName
@@ -53,6 +58,7 @@ query listMergeRequests(
         endCursor
       }
       nodes {
+        id
         ...MergeRequestFields
         project {
           id
@@ -60,19 +66,5 @@ query listMergeRequests(
         }
       }
     }
-  }
-}
-
-fragment MergeRequestFields on MergeRequest {
-  id
-  iid
-  title
-  state
-  webUrl
-  sourceBranch
-  targetBranch
-  author {
-    id
-    username
   }
 }

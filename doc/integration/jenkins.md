@@ -205,16 +205,16 @@ which is set to 10 seconds by default.
 For this issue, check:
 
 - The integration webhook logs for request failures.
-- `/var/log/gitlab/gitlab-rails/production.log` for messages like:
+- `/var/log/gitlab/gitlab-rails/application_json.log` for entries like:
 
-  ```plaintext
-  WebHook Error => Net::ReadTimeout
+  ```json
+  {"severity":"ERROR","message":"WebHook Error","hook_id":42,"execution_duration_s":10.01,"error_message":"Net::ReadTimeout"}
   ```
 
   or
 
-  ```plaintext
-  WebHook Error => execution expired
+  ```json
+  {"severity":"ERROR","message":"WebHook Error","hook_id":42,"execution_duration_s":10.01,"error_message":"execution expired"}
   ```
 
 On GitLab Self-Managed, you can fix this issue by [increasing the webhook timeout value](../administration/instance_limits.md#webhook-timeout).

@@ -21,13 +21,9 @@ module Gitlab
         # We need to do the opposite of what was defined in the following cases:
         # - skip_cross_project_access_check index: true, if: -> { false }
         # - skip_cross_project_access_check index: true, unless: -> { true }
-        if positive_condition_is_false?(object)
-          skip_for_action = !skip_for_action
-        end
+        skip_for_action = !skip_for_action if positive_condition_is_false?(object)
 
-        if negative_condition_is_true?(object)
-          skip_for_action = !skip_for_action
-        end
+        skip_for_action = !skip_for_action if negative_condition_is_true?(object)
 
         skip_for_action
       end
@@ -41,13 +37,9 @@ module Gitlab
         # We need to do the opposite of what was defined in the following cases:
         # - requires_cross_project_access index: true, if: -> { false }
         # - requires_cross_project_access index: true, unless: -> { true }
-        if positive_condition_is_false?(object)
-          run_for_action = !run_for_action
-        end
+        run_for_action = !run_for_action if positive_condition_is_false?(object)
 
-        if negative_condition_is_true?(object)
-          run_for_action = !run_for_action
-        end
+        run_for_action = !run_for_action if negative_condition_is_true?(object)
 
         run_for_action
       end

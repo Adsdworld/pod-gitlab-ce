@@ -41,7 +41,7 @@ RSpec.describe BuildDetailsEntity, feature_category: :continuous_integration do
         end
 
         before do
-          allow(build).to receive(:merge_request).and_return(merge_request)
+          allow(build).to receive(:oldest_merge_request_for_commit).and_return(merge_request)
         end
 
         it 'contains the needed key value pairs' do
@@ -69,7 +69,7 @@ RSpec.describe BuildDetailsEntity, feature_category: :continuous_integration do
         end
 
         before do
-          allow(build).to receive(:merge_request).and_return(merge_request)
+          allow(build).to receive(:oldest_merge_request_for_commit).and_return(merge_request)
           forked_project.add_developer(user)
         end
 

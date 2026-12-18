@@ -18,8 +18,6 @@
 
 module Ci
   class DailyBuildGroupReportResultsFinder
-    include Gitlab::Allowable
-
     MAX_ITEMS = 1_000
     REPORT_WINDOW = 90.days
     DATE_FORMAT_ALLOWED = '%Y-%m-%d'
@@ -41,7 +39,7 @@ module Ci
     private
 
     def query_allowed?
-      can?(current_user, :read_build_report_results, params[:project])
+      Ability.allowed?(current_user, :read_build_report_results, params[:project])
     end
 
     def filter_report_results(collection)

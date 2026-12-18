@@ -206,7 +206,7 @@ describe('JobArtifactsTable component', () => {
     });
   };
 
-  it('when loading, shows a skeleton loader', () => {
+  it('shows a skeleton loader while the query is loading', () => {
     createComponent();
 
     expect(findTable().attributes('aria-busy')).toBe('true');
@@ -326,23 +326,27 @@ describe('JobArtifactsTable component', () => {
         expect(findDetailsInRow(2).exists()).toBe(true);
       });
 
-      it('keeps the job expanded when an artifact is deleted', async () => {
-        findCount().trigger('click');
-        await waitForPromises();
+      describe('when the job is expanded', () => {
+        beforeEach(async () => {
+          findCount().trigger('click');
+          await waitForPromises();
+        });
 
-        expect(findDetailsInRow(0).exists()).toBe(false);
-        expect(findDetailsInRow(1).exists()).toBe(true);
+        it('keeps the job expanded after an artifact is deleted', async () => {
+          expect(findDetailsInRow(0).exists()).toBe(false);
+          expect(findDetailsInRow(1).exists()).toBe(true);
 
-        findArtifactDeleteButton().vm.$emit('click');
-        await nextTick();
+          findArtifactDeleteButton().vm.$emit('click');
+          await nextTick();
 
-        expect(findDeleteModal().findComponent(GlModal).props('visible')).toBe(true);
+          expect(findDeleteModal().findComponent(GlModal).props('visible')).toBe(true);
 
-        findDeleteModal().vm.$emit('primary');
-        await waitForPromises();
+          findDeleteModal().vm.$emit('primary');
+          await waitForPromises();
 
-        expect(findDetailsInRow(0).exists()).toBe(false);
-        expect(findDetailsInRow(1).exists()).toBe(true);
+          expect(findDetailsInRow(0).exists()).toBe(false);
+          expect(findDetailsInRow(1).exists()).toBe(true);
+        });
       });
     });
   });
@@ -356,21 +360,25 @@ describe('JobArtifactsTable component', () => {
       expect(findDownloadButton().attributes('href')).toBe(archiveArtifact.downloadPath);
     });
 
-    it('is disabled when there is no download path', async () => {
-      const jobWithoutDownloadPath = {
-        ...job,
-        hasArtifacts: true,
-        archive: { downloadPath: null },
-      };
+    describe('when there is no download path', () => {
+      beforeEach(async () => {
+        const jobWithoutDownloadPath = {
+          ...job,
+          hasArtifacts: true,
+          archive: { downloadPath: null },
+        };
 
-      createComponent({
-        handlers: { getJobArtifactsQuery: jest.fn() },
-        data: { jobArtifacts: [jobWithoutDownloadPath] },
+        createComponent({
+          handlers: { getJobArtifactsQuery: jest.fn() },
+          data: { jobArtifacts: [jobWithoutDownloadPath] },
+        });
+
+        await waitForPromises();
       });
 
-      await waitForPromises();
-
-      expect(findDownloadButton().attributes('aria-disabled')).toBe('true');
+      it('is disabled', () => {
+        expect(findDownloadButton().attributes('aria-disabled')).toBe('true');
+      });
     });
   });
 
@@ -383,55 +391,67 @@ describe('JobArtifactsTable component', () => {
       expect(findBrowseButton().attributes('href')).toBe(job.browseArtifactsPath);
     });
 
-    it('is disabled when there is no browse path', async () => {
-      const jobWithoutBrowsePath = {
-        ...job,
-        hasArtifacts: true,
-        browseArtifactsPath: null,
-      };
+    describe('when there is no browse path', () => {
+      beforeEach(async () => {
+        const jobWithoutBrowsePath = {
+          ...job,
+          hasArtifacts: true,
+          browseArtifactsPath: null,
+        };
 
-      createComponent({
-        handlers: { getJobArtifactsQuery: jest.fn() },
-        data: { jobArtifacts: [jobWithoutBrowsePath] },
+        createComponent({
+          handlers: { getJobArtifactsQuery: jest.fn() },
+          data: { jobArtifacts: [jobWithoutBrowsePath] },
+        });
+
+        await waitForPromises();
       });
 
-      await waitForPromises();
-
-      expect(findBrowseButton().attributes('aria-disabled')).toBe('true');
+      it('is disabled', () => {
+        expect(findBrowseButton().attributes('aria-disabled')).toBe('true');
+      });
     });
 
-    it('is disabled when job has no metadata.gz', async () => {
-      const jobWithoutMetadata = {
-        ...job,
-        hasArtifacts: true,
-        artifacts: { nodes: [archiveArtifact] },
-      };
+    describe('when job has no metadata.gz', () => {
+      beforeEach(async () => {
+        const jobWithoutMetadata = {
+          ...job,
+          hasArtifacts: true,
+          artifacts: { nodes: [archiveArtifact] },
+        };
 
-      createComponent({
-        handlers: { getJobArtifactsQuery: jest.fn() },
-        data: { jobArtifacts: [jobWithoutMetadata] },
+        createComponent({
+          handlers: { getJobArtifactsQuery: jest.fn() },
+          data: { jobArtifacts: [jobWithoutMetadata] },
+        });
+
+        await waitForPromises();
       });
 
-      await waitForPromises();
-
-      expect(findBrowseButton().attributes('aria-disabled')).toBe('true');
+      it('is disabled', () => {
+        expect(findBrowseButton().attributes('aria-disabled')).toBe('true');
+      });
     });
 
-    it('is disabled when job has no artifacts', async () => {
-      const jobWithoutArtifacts = {
-        ...job,
-        hasArtifacts: false,
-        artifacts: { nodes: [] },
-      };
+    describe('when job has no artifacts', () => {
+      beforeEach(async () => {
+        const jobWithoutArtifacts = {
+          ...job,
+          hasArtifacts: false,
+          artifacts: { nodes: [] },
+        };
 
-      createComponent({
-        handlers: { getJobArtifactsQuery: jest.fn() },
-        data: { jobArtifacts: [jobWithoutArtifacts] },
+        createComponent({
+          handlers: { getJobArtifactsQuery: jest.fn() },
+          data: { jobArtifacts: [jobWithoutArtifacts] },
+        });
+
+        await waitForPromises();
       });
 
-      await waitForPromises();
-
-      expect(findBrowseButton().attributes('aria-disabled')).toBe('true');
+      it('is disabled', () => {
+        expect(findBrowseButton().attributes('aria-disabled')).toBe('true');
+      });
     });
   });
 
@@ -531,14 +551,18 @@ describe('JobArtifactsTable component', () => {
         message: I18N_BULK_DELETE_ERROR,
       });
     });
+  });
 
-    it('is hidden when user does not have delete permission', async () => {
+  describe('when user does not have delete permission', () => {
+    beforeEach(async () => {
       createComponent({
         canDestroyArtifacts: false,
       });
 
       await waitForPromises();
+    });
 
+    it('hides the delete button', () => {
       expect(findDeleteButton().exists()).toBe(false);
     });
   });
@@ -563,23 +587,27 @@ describe('JobArtifactsTable component', () => {
       );
     });
 
-    it('shows selected artifacts when a job is checked', async () => {
+    it('does not show the bulk delete container before a job is checked', () => {
       expect(findBulkDeleteContainer().exists()).toBe(false);
-
-      await findJobCheckbox().vm.$emit('change', true);
-
-      expect(findBulkDeleteContainer().exists()).toBe(true);
-      expect(findBulkDelete().props('selectedArtifacts')).toStrictEqual(selectedArtifacts);
     });
 
-    it('disappears when selected artifacts are cleared', async () => {
-      await findJobCheckbox().vm.$emit('change', true);
+    describe('when a job is checked', () => {
+      beforeEach(async () => {
+        await findJobCheckbox().vm.$emit('change', true);
+      });
 
-      expect(findBulkDeleteContainer().exists()).toBe(true);
+      it('shows selected artifacts', () => {
+        expect(findBulkDeleteContainer().exists()).toBe(true);
+        expect(findBulkDelete().props('selectedArtifacts')).toStrictEqual(selectedArtifacts);
+      });
 
-      await findBulkDelete().vm.$emit('clear-selected-artifacts');
+      it('hides the bulk delete container after the selected artifacts are cleared', async () => {
+        expect(findBulkDeleteContainer().exists()).toBe(true);
 
-      expect(findBulkDeleteContainer().exists()).toBe(false);
+        await findBulkDelete().vm.$emit('clear-selected-artifacts');
+
+        expect(findBulkDeleteContainer().exists()).toBe(false);
+      });
     });
 
     it('shows a modal to confirm bulk delete', async () => {
@@ -625,14 +653,18 @@ describe('JobArtifactsTable component', () => {
           expect(findSelectAllCheckboxIndeterminate()).toBe(false);
         });
 
-        it('selects all artifacts when toggled', async () => {
-          toggleSelectAllCheckbox();
+        describe('when the select all checkbox is toggled', () => {
+          beforeEach(async () => {
+            toggleSelectAllCheckbox();
 
-          await nextTick();
+            await nextTick();
+          });
 
-          expect(findSelectAllCheckboxChecked()).toBe(true);
-          expect(findSelectAllCheckboxIndeterminate()).toBe(false);
-          expect(findBulkDelete().props('selectedArtifacts')).toStrictEqual(allArtifacts);
+          it('selects all artifacts', () => {
+            expect(findSelectAllCheckboxChecked()).toBe(true);
+            expect(findSelectAllCheckboxIndeterminate()).toBe(false);
+            expect(findBulkDelete().props('selectedArtifacts')).toStrictEqual(allArtifacts);
+          });
         });
       });
 
@@ -648,13 +680,17 @@ describe('JobArtifactsTable component', () => {
           expect(findSelectAllCheckboxIndeterminate()).toBe(true);
         });
 
-        it('deselects all artifacts when toggled', async () => {
-          toggleSelectAllCheckbox();
+        describe('when the select all checkbox is toggled', () => {
+          beforeEach(async () => {
+            toggleSelectAllCheckbox();
 
-          await nextTick();
+            await nextTick();
+          });
 
-          expect(findSelectAllCheckboxChecked()).toBe(false);
-          expect(findBulkDelete().props('selectedArtifacts')).toStrictEqual([]);
+          it('deselects all artifacts', () => {
+            expect(findSelectAllCheckboxChecked()).toBe(false);
+            expect(findBulkDelete().props('selectedArtifacts')).toStrictEqual([]);
+          });
         });
       });
 
@@ -671,13 +707,17 @@ describe('JobArtifactsTable component', () => {
           expect(findSelectAllCheckboxIndeterminate()).toBe(false);
         });
 
-        it('deselects all artifacts when toggled', async () => {
-          toggleSelectAllCheckbox();
+        describe('when the select all checkbox is toggled', () => {
+          beforeEach(async () => {
+            toggleSelectAllCheckbox();
 
-          await nextTick();
+            await nextTick();
+          });
 
-          expect(findSelectAllCheckboxChecked()).toBe(false);
-          expect(findBulkDelete().props('selectedArtifacts')).toStrictEqual([]);
+          it('deselects all artifacts', () => {
+            expect(findSelectAllCheckboxChecked()).toBe(false);
+            expect(findBulkDelete().props('selectedArtifacts')).toStrictEqual([]);
+          });
         });
       });
 
@@ -802,19 +842,25 @@ describe('JobArtifactsTable component', () => {
             expect(findSelectAllCheckboxIndeterminate()).toBe(false);
           });
 
-          it('deselects all artifacts when toggled', async () => {
+          it('has selected artifacts up to the limit', () => {
             expect(findBulkDelete().props('selectedArtifacts')).toHaveLength(
               jobArtifactsCountLimit,
             );
+          });
 
-            toggleSelectAllCheckbox();
+          describe('when the select all checkbox is toggled', () => {
+            beforeEach(async () => {
+              toggleSelectAllCheckbox();
 
-            await nextTick();
+              await nextTick();
+            });
 
-            expect(findSelectAllCheckboxChecked()).toBe(false);
-            expect(findBulkDelete().props('selectedArtifacts')).toHaveLength(
-              jobArtifactsCountLimit - allArtifacts.length,
-            );
+            it('deselects all artifacts', () => {
+              expect(findSelectAllCheckboxChecked()).toBe(false);
+              expect(findBulkDelete().props('selectedArtifacts')).toHaveLength(
+                jobArtifactsCountLimit - allArtifacts.length,
+              );
+            });
           });
         });
       });
@@ -926,25 +972,33 @@ describe('JobArtifactsTable component', () => {
       });
     });
 
-    it('updates query variables when going to previous page', async () => {
-      await prevPage();
+    describe('when going to previous page', () => {
+      beforeEach(async () => {
+        await prevPage();
+      });
 
-      expect(query).toHaveBeenLastCalledWith({
-        projectPath: 'project/path',
-        lastPageSize: JOBS_PER_PAGE,
-        prevPageCursor: pageInfo.startCursor,
-        nextPageCursor: '',
+      it('updates query variables', () => {
+        expect(query).toHaveBeenLastCalledWith({
+          projectPath: 'project/path',
+          lastPageSize: JOBS_PER_PAGE,
+          prevPageCursor: pageInfo.startCursor,
+          nextPageCursor: '',
+        });
       });
     });
 
-    it('updates query variables when going to next page', async () => {
-      await nextPage();
+    describe('when going to next page', () => {
+      beforeEach(async () => {
+        await nextPage();
+      });
 
-      expect(query).toHaveBeenLastCalledWith({
-        projectPath: 'project/path',
-        firstPageSize: JOBS_PER_PAGE,
-        nextPageCursor: pageInfo.endCursor,
-        prevPageCursor: '',
+      it('updates query variables', () => {
+        expect(query).toHaveBeenLastCalledWith({
+          projectPath: 'project/path',
+          firstPageSize: JOBS_PER_PAGE,
+          nextPageCursor: pageInfo.endCursor,
+          prevPageCursor: '',
+        });
       });
     });
   });
@@ -965,67 +1019,75 @@ describe('JobArtifactsTable component', () => {
       await waitForPromises();
     });
 
-    it('updates when navigating to next page', async () => {
-      nextPage();
+    describe('when navigating to next page', () => {
+      beforeEach(() => {
+        nextPage();
+      });
 
-      // pushes page change to browser history
-      expect(window.history.pushState).toHaveBeenCalledWith(
-        {},
-        '',
-        `http://test.host/?next=${pageInfo.endCursor}`,
-      );
+      it('pushes the next cursor to the browser history and queries the next page', async () => {
+        expect(window.history.pushState).toHaveBeenCalledWith(
+          {},
+          '',
+          `http://test.host/?next=${pageInfo.endCursor}`,
+        );
 
-      await waitForPromises();
+        await waitForPromises();
 
-      // updates artifact data with correct cursor parameters
-      expect(query).toHaveBeenLastCalledWith({
-        projectPath: 'project/path',
-        firstPageSize: JOBS_PER_PAGE,
-        nextPageCursor: pageInfo.endCursor,
-        prevPageCursor: '',
+        expect(query).toHaveBeenLastCalledWith({
+          projectPath: 'project/path',
+          firstPageSize: JOBS_PER_PAGE,
+          nextPageCursor: pageInfo.endCursor,
+          prevPageCursor: '',
+        });
       });
     });
 
-    it('updates when navigating to previous page', async () => {
-      prevPage();
+    describe('when navigating to previous page', () => {
+      beforeEach(() => {
+        prevPage();
+      });
 
-      // pushes page change to browser history
-      expect(window.history.pushState).toHaveBeenCalledWith(
-        {},
-        '',
-        `http://test.host/?prev=${pageInfo.startCursor}`,
-      );
+      it('pushes the previous cursor to the browser history and queries the previous page', async () => {
+        expect(window.history.pushState).toHaveBeenCalledWith(
+          {},
+          '',
+          `http://test.host/?prev=${pageInfo.startCursor}`,
+        );
 
-      await waitForPromises();
+        await waitForPromises();
 
-      // updates artifact data with correct cursor parameters
-      expect(query).toHaveBeenLastCalledWith({
-        projectPath: 'project/path',
-        lastPageSize: JOBS_PER_PAGE,
-        prevPageCursor: pageInfo.startCursor,
-        nextPageCursor: '',
+        expect(query).toHaveBeenLastCalledWith({
+          projectPath: 'project/path',
+          lastPageSize: JOBS_PER_PAGE,
+          prevPageCursor: pageInfo.startCursor,
+          nextPageCursor: '',
+        });
       });
     });
 
-    it('starts on page from URL when provided', async () => {
+    describe('when the URL has a next cursor', () => {
       const cursor = 'cursor-value';
 
-      setWindowLocation(`?next=${cursor}`);
+      beforeEach(async () => {
+        setWindowLocation(`?next=${cursor}`);
 
-      createComponent({
-        handlers: {
-          getJobArtifactsQuery: query,
-        },
-        data: { pageInfo },
+        createComponent({
+          handlers: {
+            getJobArtifactsQuery: query,
+          },
+          data: { pageInfo },
+        });
+
+        await waitForPromises();
       });
 
-      await waitForPromises();
-
-      expect(query).toHaveBeenLastCalledWith({
-        projectPath: 'project/path',
-        firstPageSize: JOBS_PER_PAGE,
-        nextPageCursor: cursor,
-        prevPageCursor: '',
+      it('starts on the page of that cursor', () => {
+        expect(query).toHaveBeenLastCalledWith({
+          projectPath: 'project/path',
+          firstPageSize: JOBS_PER_PAGE,
+          nextPageCursor: cursor,
+          prevPageCursor: '',
+        });
       });
     });
   });

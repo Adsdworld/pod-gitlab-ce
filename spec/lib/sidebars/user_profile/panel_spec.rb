@@ -37,4 +37,22 @@ RSpec.describe Sidebars::UserProfile::Panel, feature_category: :navigation do
 
     expect(menu_classes).to include(*profile_menu_classes)
   end
+
+  describe 'settings menu' do
+    let(:menu_classes) { subject.renderable_menus.map(&:class) }
+
+    before do
+      stub_feature_flags(hide_unpinned_sidebar_items: true)
+    end
+
+    context 'when viewing another user\'s profile' do
+      it { expect(menu_classes).not_to include(Sidebars::UserProfile::Menus::SettingsMenu) }
+    end
+
+    context 'when viewing the current user\'s own profile' do
+      let(:user) { current_user }
+
+      it { expect(menu_classes).to include(Sidebars::UserProfile::Menus::SettingsMenu) }
+    end
+  end
 end

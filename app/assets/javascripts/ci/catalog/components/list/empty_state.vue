@@ -3,7 +3,7 @@ import FILTERED_SVG_URL from '@gitlab/svgs/dist/illustrations/empty-state/empty-
 
 import { GlEmptyState, GlLink, GlSprintf } from '@gitlab/ui';
 import EMPTY_SVG_URL from '@gitlab/svgs/dist/illustrations/empty-state/empty-catalog-md.svg';
-import { s__ } from '~/locale';
+import { __, s__ } from '~/locale';
 import { COMPONENTS_DOCS_URL, TAB_NAME } from '~/ci/catalog/constants';
 
 export default {
@@ -28,10 +28,25 @@ export default {
   },
   computed: {
     searchLabels() {
-      const key = this.isQueryTooSmall ? 'searchTooSmall' : 'search';
+      if (this.isQueryTooSmall) {
+        return {
+          title: s__('CiCatalog|Search incomplete'),
+          description: s__('CiCatalog|Search keyword must have at least 3 characters'),
+        };
+      }
+
+      if (this.isGitlabMaintainedTab) {
+        return {
+          title: s__('CiCatalog|No components match your search criteria'),
+          description: __('Edit your search and try again.'),
+        };
+      }
+
       return {
-        title: this.$options.i18n[key].title,
-        description: this.$options.i18n[key].description,
+        title: s__('CiCatalog|No components match your search criteria'),
+        description: s__(
+          'CiCatalog|Edit your search and try again, or %{linkStart}learn how to create a component project%{linkEnd}.',
+        ),
       };
     },
     isSearching() {
@@ -40,35 +55,37 @@ export default {
     isQueryTooSmall() {
       return this.isSearching && this.searchTerm?.length < 3;
     },
+    isGitlabMaintainedTab() {
+      return this.currentTab === TAB_NAME.gitlabMaintained;
+    },
     isAnalyticsTab() {
       return this.currentTab === TAB_NAME.analytics;
     },
     emptyLabels() {
-      return this.isAnalyticsTab ? this.$options.i18n.analytics : this.$options.i18n.default;
-    },
-  },
-  i18n: {
-    default: {
-      title: s__('CiCatalog|Get started with the CI/CD Catalog'),
-      description: s__(
-        'CiCatalog|Create a pipeline component repository and make reusing pipeline configurations faster and easier.',
-      ),
-    },
-    search: {
-      title: s__('CiCatalog|No components match your search criteria'),
-      description: s__(
-        'CiCatalog|Edit your search and try again, or %{linkStart}learn how to create a component project%{linkEnd}.',
-      ),
-    },
-    searchTooSmall: {
-      title: s__('CiCatalog|Search incomplete'),
-      description: s__('CiCatalog|Search keyword must have at least 3 characters'),
-    },
-    analytics: {
-      title: s__('CiCatalog|Analytics unavailable'),
-      description: s__(
-        'CiCatalog|You need maintainer access to at least one CI/CD catalog project to view usage analytics.',
-      ),
+      if (this.isAnalyticsTab) {
+        return {
+          title: s__('CiCatalog|Analytics unavailable'),
+          description: s__(
+            'CiCatalog|You need maintainer access to at least one CI/CD catalog project to view usage analytics.',
+          ),
+        };
+      }
+
+      if (this.isGitlabMaintainedTab) {
+        return {
+          title: s__('CiCatalog|No GitLab-maintained components yet'),
+          description: s__(
+            'CiCatalog|Check back later. GitLab-maintained components appear here when they are available.',
+          ),
+        };
+      }
+
+      return {
+        title: s__('CiCatalog|Get started with the CI/CD Catalog'),
+        description: s__(
+          'CiCatalog|Create a pipeline component repository and make reusing pipeline configurations faster and easier.',
+        ),
+      };
     },
   },
   FILTERED_SVG_URL,

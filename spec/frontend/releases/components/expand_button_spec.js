@@ -42,8 +42,10 @@ describe('Expand button', () => {
     expect(findButton().isVisible()).toBe(true);
   });
 
-  it('renders no text when short text is not provided', () => {
-    expect(wrapper.findComponent(ExpandButton).text()).toBe('');
+  describe('when short text is not provided', () => {
+    it('does not render any text', () => {
+      expect(wrapper.findComponent(ExpandButton).text()).toBe('');
+    });
   });
 
   it('does not render expanded text', () => {

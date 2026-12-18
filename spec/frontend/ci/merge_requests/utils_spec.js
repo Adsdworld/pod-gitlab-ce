@@ -1,6 +1,5 @@
 import {
   alertableFailedRequests,
-  createSubscriptionsCollection,
   dismissedCreationAlertsStorageKey,
   hasAlertableFailureCountIncreased,
   nextDismissedCreationRequestIds,
@@ -39,7 +38,7 @@ describe('ci merge_requests utils', () => {
       expect(alertableFailedRequests([legacyRequest])).toEqual([legacyRequest]);
     });
 
-    it('returns an empty array when called without arguments', () => {
+    it('returns an empty array without arguments', () => {
       expect(alertableFailedRequests()).toEqual([]);
     });
   });
@@ -57,11 +56,11 @@ describe('ci merge_requests utils', () => {
     const failed2 = { id: 'uuid-2', status: 'FAILED', userInitiated: true };
     const automaticFailed = { id: 'uuid-3', status: 'FAILED', userInitiated: false };
 
-    it('is true when a new alertable failure appears', () => {
+    it('is true for a new alertable failure', () => {
       expect(hasAlertableFailureCountIncreased([failed], [failed, failed2])).toBe(true);
     });
 
-    it('is false when the alertable count is unchanged', () => {
+    it('is false for an unchanged alertable count', () => {
       expect(hasAlertableFailureCountIncreased([failed], [failed])).toBe(false);
     });
 
@@ -84,7 +83,7 @@ describe('ci merge_requests utils', () => {
       expect(nextDismissedCreationRequestIds([failed], [])).toEqual(['uuid-1']);
     });
 
-    it('returns the existing list unchanged when nothing is alertable', () => {
+    it('returns the existing list unchanged for no alertable failures', () => {
       const dismissed = ['uuid-1'];
 
       expect(nextDismissedCreationRequestIds([failed], dismissed)).toBe(dismissed);
@@ -105,107 +104,6 @@ describe('ci merge_requests utils', () => {
       expect(result).toHaveLength(DISMISSED_CREATION_ALERTS_LIMIT);
       expect(result[result.length - 1]).toBe('uuid-1');
       expect(result).not.toContain('old-0');
-    });
-  });
-
-  describe('createSubscriptionsCollection', () => {
-    let collection;
-    let unsubscribeMocks;
-    let factory;
-
-    beforeEach(() => {
-      unsubscribeMocks = new Map();
-      factory = jest.fn((id) => {
-        const unsubscribe = jest.fn();
-        unsubscribeMocks.set(id, unsubscribe);
-        return unsubscribe;
-      });
-      collection = createSubscriptionsCollection();
-    });
-
-    describe('syncSubscriptions', () => {
-      it('subscribes to every id when there are no existing subscriptions', () => {
-        collection.syncSubscriptions(['1', '2'], factory);
-
-        expect(factory).toHaveBeenCalledTimes(2);
-        expect(factory).toHaveBeenCalledWith('1');
-        expect(factory).toHaveBeenCalledWith('2');
-      });
-
-      it('does not resubscribe to ids that are already subscribed', () => {
-        collection.syncSubscriptions(['1', '2'], factory);
-        factory.mockClear();
-
-        collection.syncSubscriptions(['1', '2'], factory);
-
-        expect(factory).not.toHaveBeenCalled();
-      });
-
-      it('subscribes only to newly added ids', () => {
-        collection.syncSubscriptions(['1'], factory);
-        factory.mockClear();
-
-        collection.syncSubscriptions(['1', '2'], factory);
-
-        expect(factory).toHaveBeenCalledTimes(1);
-        expect(factory).toHaveBeenCalledWith('2');
-      });
-
-      it('unsubscribes from ids that are no longer desired', () => {
-        collection.syncSubscriptions(['1', '2'], factory);
-
-        collection.syncSubscriptions(['1'], factory);
-
-        expect(unsubscribeMocks.get('2')).toHaveBeenCalledTimes(1);
-        expect(unsubscribeMocks.get('1')).not.toHaveBeenCalled();
-      });
-
-      it('resubscribes to an id that was removed and then desired again', () => {
-        collection.syncSubscriptions(['1'], factory);
-
-        collection.syncSubscriptions([], factory);
-        factory.mockClear();
-
-        collection.syncSubscriptions(['1'], factory);
-
-        expect(factory).toHaveBeenCalledTimes(1);
-        expect(factory).toHaveBeenCalledWith('1');
-      });
-
-      it('unsubscribes from all ids when synced with an empty list', () => {
-        collection.syncSubscriptions(['1', '2'], factory);
-
-        collection.syncSubscriptions([], factory);
-
-        expect(unsubscribeMocks.get('1')).toHaveBeenCalledTimes(1);
-        expect(unsubscribeMocks.get('2')).toHaveBeenCalledTimes(1);
-      });
-    });
-
-    describe('unsubscribeAll', () => {
-      it('unsubscribes from every current subscription', () => {
-        collection.syncSubscriptions(['1', '2'], factory);
-
-        collection.unsubscribeAll();
-
-        expect(unsubscribeMocks.get('1')).toHaveBeenCalledTimes(1);
-        expect(unsubscribeMocks.get('2')).toHaveBeenCalledTimes(1);
-      });
-
-      it('clears the collection so a subsequent sync resubscribes', () => {
-        collection.syncSubscriptions(['1'], factory);
-        collection.unsubscribeAll();
-        factory.mockClear();
-
-        collection.syncSubscriptions(['1'], factory);
-
-        expect(factory).toHaveBeenCalledTimes(1);
-        expect(factory).toHaveBeenCalledWith('1');
-      });
-
-      it('does not throw when there are no subscriptions', () => {
-        expect(() => collection.unsubscribeAll()).not.toThrow();
-      });
     });
   });
 });

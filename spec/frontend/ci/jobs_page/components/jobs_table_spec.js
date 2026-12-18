@@ -96,9 +96,14 @@ describe('Jobs Table', () => {
       expect(findEmptyResult().exists()).toBe(false);
     });
 
-    it('displays Empty result when there are no jobs', () => {
-      createComponent({ jobs: [] });
-      expect(findEmptyResult().exists()).toBe(true);
+    describe('when there are no jobs', () => {
+      beforeEach(() => {
+        createComponent({ jobs: [] });
+      });
+
+      it('displays Empty result', () => {
+        expect(findEmptyResult().exists()).toBe(true);
+      });
     });
   });
 

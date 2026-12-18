@@ -55,12 +55,8 @@ module Gitlab
         end
       end
 
-      # The Arel column that holds the ordering position. Resolved once per
-      # ItemContext from the object's flag state: for issues this is
-      # `work_item_positions.relative_position` (root-scoped and joined via
-      # `relative_positioning_query_base`) when the cutover flag is on, else
-      # `issues.relative_position`; for other models it stays the model's own
-      # `relative_position`.
+      # The Arel column that holds the ordering position: `work_item_positions.relative_position`
+      # for issues (joined via `relative_positioning_query_base`), the model's own column otherwise.
       def position_column
         strong_memoize(:position_column) do
           model_class.relative_positioning_column(object)
@@ -264,7 +260,7 @@ module Gitlab
       end
 
       def move_sequence(start_pos, end_pos, delta, exclude: nil)
-        relation = exclude ? scoped_items.id_not_in(exclude) : scoped_items
+        relation = exclude ? object.exclude_self(scoped_items, excluded: exclude) : scoped_items
 
         object.update_relative_siblings(relation, start_pos..end_pos, delta)
       end

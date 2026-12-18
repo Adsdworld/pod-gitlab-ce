@@ -66,13 +66,15 @@ describe('Panels utils', () => {
     });
 
     describe('when element is inside a panel', () => {
+      beforeEach(() => {
+        setupEnvironment();
+      });
+
       it.each`
         panelType    | elementFinder             | innerClass
         ${'static'}  | ${findElem}               | ${'js-static-panel-inner'}
         ${'dynamic'} | ${findElemInDynamicPanel} | ${'js-dynamic-panel-inner'}
       `('returns $panelType panel inner element', ({ elementFinder, innerClass }) => {
-        setupEnvironment();
-
         const element = elementFinder();
         const container = document.querySelector(`.${innerClass}`);
 
@@ -80,15 +82,17 @@ describe('Panels utils', () => {
       });
     });
 
-    describe('when element is not inside a proper panel', () => {
-      it.each`
-        scenario                 | html
-        ${'no panel'}            | ${'<div id="element" />'}
-        ${'no inner'}            | ${'<div class="js-static-panel"><div id="element"></div></div>'}
-        ${'no inner in dynamic'} | ${'<div class="js-dynamic-panel"><div id="element"></div></div>'}
-      `('returns window as fallback for $scenario', ({ html }) => {
+    describe.each`
+      scenario                 | html
+      ${'no panel'}            | ${'<div id="element" />'}
+      ${'no inner'}            | ${'<div class="js-static-panel"><div id="element"></div></div>'}
+      ${'no inner in dynamic'} | ${'<div class="js-dynamic-panel"><div id="element"></div></div>'}
+    `('when element is not inside a proper panel: $scenario', ({ html }) => {
+      beforeEach(() => {
         setHTMLFixture(html);
+      });
 
+      it('returns window as fallback', () => {
         const element = document.getElementById('element');
 
         expect(getScrollingElement(element)).toBe(document.scrollingElement);
@@ -97,16 +101,24 @@ describe('Panels utils', () => {
   });
 
   describe('getDefaultScrollingPanel', () => {
-    it('returns the dynamic panel when one is present', () => {
-      setupEnvironment();
+    describe('with a dynamic panel', () => {
+      beforeEach(() => {
+        setupEnvironment();
+      });
 
-      expect(getDefaultScrollingPanel()).toBe(findDynamicPanelInner());
+      it('returns the dynamic panel', () => {
+        expect(getDefaultScrollingPanel()).toBe(findDynamicPanelInner());
+      });
     });
 
-    it('falls back to the static panel when no dynamic panel is present', () => {
-      setHTMLFixture('<div class="js-static-panel-inner"></div>');
+    describe('without a dynamic panel', () => {
+      beforeEach(() => {
+        setHTMLFixture('<div class="js-static-panel-inner"></div>');
+      });
 
-      expect(getDefaultScrollingPanel()).toBe(findStaticPanelInner());
+      it('falls back to the static panel', () => {
+        expect(getDefaultScrollingPanel()).toBe(findStaticPanelInner());
+      });
     });
   });
 });

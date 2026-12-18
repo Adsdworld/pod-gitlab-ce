@@ -55,7 +55,7 @@ module Groups
     def allowed_crm_source_group?(crm_source_group_id)
       return true if crm_source_group_id.nil? || group.crm_settings&.source_group_id == crm_source_group_id
 
-      can?(current_user, :read_crm_contact, Group.find_by_id(crm_source_group_id))
+      Ability.allowed?(current_user, :read_crm_contact, Group.find_by_id(crm_source_group_id))
     end
 
     def remove_unallowed_params

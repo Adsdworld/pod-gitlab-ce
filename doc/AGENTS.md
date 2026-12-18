@@ -14,4 +14,5 @@
 - Repetition: Do not restate information already covered earlier in the same page or in a linked topic.
 - Vague or unverifiable claims: Do not describe how a feature works unless you can ground it in the codebase or existing documentation.
 - Incorrect scope: Do not create a new page for a concept or procedure when a suitable page already exists.
+- Product perspective: Describe the reader's goal, steps, and result, not what the product does or how a feature was implemented.
 - Style guide adherence: Follow the terms, grammar, and formatting in the [style guide](development/documentation/styleguide/_index.md).

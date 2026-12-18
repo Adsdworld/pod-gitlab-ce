@@ -28,33 +28,29 @@ RSpec.shared_examples 'search results filtered by archived' do |feature_flag_nam
     end
   end
 
-  if feature_flag_name.present?
-    context "when the #{feature_flag_name} feature flag is disabled" do
-      let(:filters) { {} }
+  context "when the #{feature_flag_name} feature flag is disabled", if: feature_flag_name.present? do
+    let(:filters) { {} }
 
-      before do
-        stub_feature_flags("#{feature_flag_name}": false)
-      end
+    before do
+      stub_feature_flags("#{feature_flag_name}": false)
+    end
 
-      it 'returns archived and unarchived results' do
-        expect(results.objects(scope)).to include unarchived_result
-        expect(results.objects(scope)).to include archived_result
-      end
+    it 'returns archived and unarchived results' do
+      expect(results.objects(scope)).to include unarchived_result
+      expect(results.objects(scope)).to include archived_result
     end
   end
 
-  if migration_name.present?
-    context "when the #{migration_name} is not completed" do
-      let(:filters) { {} }
+  context "when the #{migration_name} is not completed", if: migration_name.present? do
+    let(:filters) { {} }
 
-      before do
-        set_elasticsearch_migration_to(migration_name.to_s, including: false)
-      end
+    before do
+      set_elasticsearch_migration_to(migration_name.to_s, including: false)
+    end
 
-      it 'returns archived and unarchived results' do
-        expect(results.objects(scope)).to include unarchived_result
-        expect(results.objects(scope)).to include archived_result
-      end
+    it 'returns archived and unarchived results' do
+      expect(results.objects(scope)).to include unarchived_result
+      expect(results.objects(scope)).to include archived_result
     end
   end
 end

@@ -80,8 +80,8 @@ RSpec.describe Ci::Queue::BuildQueueService, feature_category: :continuous_integ
   end
 
   describe 'runner_manager threading' do
-    let_it_be(:runner_manager) { create(:ci_runner_machine, runner: runner) }
-    let_it_be(:other_runner_manager) { create(:ci_runner_machine, runner: runner) }
+    let_it_be(:runner_manager) { create(:ci_runner_manager, runner: runner) }
+    let_it_be(:other_runner_manager) { create(:ci_runner_manager, runner: runner) }
 
     let_it_be(:routed_build) { create(:ci_build, :created, pipeline: pipeline) }
     let_it_be(:routed_pending_build) do

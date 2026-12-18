@@ -8,7 +8,7 @@ import {
   GlSearchBoxByType,
 } from '@gitlab/ui';
 import { mapActions, mapState } from 'pinia';
-import micromatch from 'micromatch';
+import picomatch from 'picomatch';
 import { __, n__, s__, sprintf } from '~/locale';
 import { RecycleScroller } from 'vendor/vue-virtual-scroller';
 import { isElementClipped } from '~/lib/utils/common_utils';
@@ -122,8 +122,10 @@ export default {
       }
 
       return this.allBlobs.reduce((acc, folder) => {
-        const tree = folder.tree.filter((f) =>
-          micromatch.contains(f.path, search, { nocase: true }),
+        const tree = folder.tree.filter(
+          (f) =>
+            f.path.includes(search) ||
+            picomatch.isMatch(f.path, search, { contains: true, nocase: true }),
         );
 
         if (tree.length) {
@@ -191,12 +193,54 @@ export default {
         ...result,
       ];
     },
+    folderStats() {
+      const stats = {};
+      if (this.hideFileStats || !this.renderTreeList) return stats;
+      const sum = (item) => {
+        if (item.type === 'blob') {
+          return { addedLines: item.addedLines || 0, removedLines: item.removedLines || 0 };
+        }
+        const total = { addedLines: 0, removedLines: 0 };
+        item.tree.forEach((child) => {
+          const childStats = sum(child);
+          total.addedLines += childStats.addedLines;
+          total.removedLines += childStats.removedLines;
+        });
+        stats[item.path] = total;
+        return total;
+      };
+      this.tree.forEach((item) => sum(item));
+      return stats;
+    },
     treeList() {
       if (!this.renderTreeList && !this.groupBlobsListItems && !this.search)
         return this.flatUngroupedList;
       const list = this.linkedFilePath ? this.flatListWithLinkedFile : this.flatFilteredTreeList;
       if (this.search) return list;
       return list.filter((item) => !item.hidden);
+    },
+    // The scroller renders rows flat, so each row draws its own segments of the tree lines
+    treeGuides() {
+      if (!this.renderTreeList || this.search) return [];
+      const list = this.treeList;
+      // Walking up, continues[level] means a later sibling at that level follows
+      const continues = [];
+      const guides = [];
+      for (let index = list.length - 1; index >= 0; index -= 1) {
+        const { level } = list[index];
+        const row = [];
+        for (let column = 0; column < level - 1; column += 1) {
+          if (continues[column + 1]) row.push({ column, className: 'tree-list-guide-line' });
+        }
+        if (level > 0) {
+          const className = continues[level] ? 'tree-list-guide-branch' : 'tree-list-guide-last';
+          row.push({ column: level - 1, className });
+        }
+        guides[index] = row;
+        continues.length = level;
+        continues[level] = true;
+      }
+      return guides;
     },
   },
   watch: {
@@ -252,6 +296,11 @@ export default {
         !this.hideFileStats && item.type === 'blob' && Boolean(item.addedLines || item.removedLines)
       );
     },
+    collapsedFolderStats(item) {
+      if (item.type !== 'tree' || item.isHeader || item.opened || this.search) return null;
+      const stats = this.folderStats[item.path];
+      return stats?.addedLines || stats?.removedLines ? stats : null;
+    },
     changeIcon(item) {
       if (item.type !== 'blob') return null;
       if (item.tempFile) return this.$options.changeIcons.added;
@@ -274,13 +323,6 @@ export default {
     goToFirstUnresolvedThread(item) {
       this.$emit('select-file', item);
       this.unresolvedThreads.goToFirst(item);
-    },
-    conflictLabel(item) {
-      if (!item.conflictType) return null;
-      return sprintf(s__('MergeRequest|%{fileName}, %{conflictText}'), {
-        fileName: item.name,
-        conflictText: CONFLICT_TEXT[item.conflictType],
-      });
     },
     isViewed(item) {
       return this.reviewedIds[item.codeReviewId] ?? this.reviewedIds[item.id];
@@ -378,18 +420,24 @@ export default {
         key-field="key"
         data-testid="tree-list-scroll"
       >
-        <template #default="{ item }">
+        <template #default="{ item, index }">
+          <span
+            v-for="guide in treeGuides[index]"
+            :key="guide.column"
+            :class="guide.className"
+            :style="{ '--column': guide.column }"
+            class="tree-list-guide"
+            data-testid="tree-list-guide"
+          ></span>
           <file-row
             :file="rowFile(item)"
             :level="item.level"
             :class="{
-              'tree-list-parent': item.level > 0,
               'is-active': item.fileHash === currentDiffFileId,
               'is-loading': isLoading(item),
             }"
             :tabindex="isLoading(item) ? -1 : 0"
             :bold-text="item.type === 'blob' && !isViewed(item)"
-            :aria-label="conflictLabel(item)"
             class="diff-file-row gl-relative"
             :data-file-row="item.fileHash"
             @click-tree="$emit('toggle-folder', item.path)"
@@ -406,6 +454,9 @@ export default {
                 data-testid="file-conflict-icon"
               />
             </template>
+            <span v-if="item.conflictType" class="gl-sr-only">{{
+              $options.CONFLICT_TEXT[item.conflictType]
+            }}</span>
             <template #actions>
               <div v-if="item.type === 'blob'" class="gl-flex gl-items-center gl-gap-2 gl-pr-3">
                 <gl-button
@@ -428,6 +479,13 @@ export default {
                   class="gl-pointer-events-none -gl-mr-1 gl-shrink-0"
                   data-testid="file-change-icon"
                 />
+              </div>
+              <div
+                v-else-if="collapsedFolderStats(item)"
+                class="gl-flex gl-shrink-0 gl-items-center gl-pr-3"
+                data-testid="folder-stats"
+              >
+                <file-row-stats :file="collapsedFolderStats(item)" />
               </div>
             </template>
           </file-row>

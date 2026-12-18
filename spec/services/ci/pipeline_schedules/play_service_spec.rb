@@ -16,7 +16,7 @@ RSpec.describe Ci::PipelineSchedules::PlayService, :clean_gitlab_redis_rate_limi
 
     context 'when user can play the schedule' do
       before do
-        allow(service).to receive(:can?).with(user, :play_pipeline_schedule, schedule).and_return(true)
+        stub_ability(user, schedule, play_pipeline_schedule: true)
       end
 
       it 'does not schedule next run' do
@@ -115,7 +115,7 @@ RSpec.describe Ci::PipelineSchedules::PlayService, :clean_gitlab_redis_rate_limi
 
     context 'when user can not play the schedule' do
       before do
-        allow(service).to receive(:can?).with(user, :play_pipeline_schedule, schedule).and_return(false)
+        stub_ability(user, schedule, play_pipeline_schedule: false)
       end
 
       it 'raises an AccessDeniedError' do
@@ -127,7 +127,7 @@ RSpec.describe Ci::PipelineSchedules::PlayService, :clean_gitlab_redis_rate_limi
       let(:throttle_message) { _('You cannot play this scheduled pipeline at the moment. Please wait a minute.') }
 
       before do
-        allow(service).to receive(:can?).with(user, :play_pipeline_schedule, anything).and_return(true)
+        stub_ability(user, schedule, play_pipeline_schedule: true)
       end
 
       it 'plays the schedule while under the limit' do
@@ -148,6 +148,7 @@ RSpec.describe Ci::PipelineSchedules::PlayService, :clean_gitlab_redis_rate_limi
 
       it 'does not throttle a play of another schedule' do
         other_schedule = create(:ci_pipeline_schedule, project: project, owner: user)
+        stub_ability(user, other_schedule, play_pipeline_schedule: true)
         service.execute(schedule)
 
         expect(service.execute(other_schedule)).to be_success
@@ -156,17 +157,18 @@ RSpec.describe Ci::PipelineSchedules::PlayService, :clean_gitlab_redis_rate_limi
       it 'does not throttle a play by another user' do
         other_user = create(:user)
         other_service = described_class.new(project, other_user)
-        allow(other_service).to receive(:can?).with(other_user, :play_pipeline_schedule, schedule).and_return(true)
+        stub_ability(other_user, schedule, play_pipeline_schedule: true)
         service.execute(schedule)
 
         expect(other_service.execute(schedule)).to be_success
       end
 
       it 'counts an attempt that is denied access', :aggregate_failures do
-        allow(service).to receive(:can?).with(user, :play_pipeline_schedule, schedule).and_return(false, true)
+        stub_ability(user, schedule, play_pipeline_schedule: false)
 
         expect { service.execute(schedule) }.to raise_error(Gitlab::Access::AccessDeniedError)
 
+        stub_ability(user, schedule, play_pipeline_schedule: true)
         response = service.execute(schedule)
 
         expect(response).to be_error
@@ -194,7 +196,7 @@ RSpec.describe Ci::PipelineSchedules::PlayService, :clean_gitlab_redis_rate_limi
         let(:service) { described_class.new(project, nil) }
 
         before do
-          allow(service).to receive(:can?).with(nil, :play_pipeline_schedule, schedule).and_return(true)
+          stub_ability(nil, schedule, play_pipeline_schedule: true)
           allow(RunPipelineScheduleWorker).to receive(:perform_async).and_return('job-123')
         end
 

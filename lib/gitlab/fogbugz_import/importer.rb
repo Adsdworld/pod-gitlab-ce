@@ -44,7 +44,9 @@ module Gitlab
       end
 
       def fb_session
-        @import_data_credentials ||= project.import_data.credentials[:fb_session] if project.import_data && project.import_data.credentials
+        if project.import_data && project.import_data.credentials
+          @import_data_credentials ||= project.import_data.credentials[:fb_session]
+        end
       end
 
       def user_map
@@ -160,9 +162,7 @@ module Gitlab
 
       def opened_content(comments)
         while comment = comments.shift
-          if comment['sVerb'] == 'Opened'
-            return comment['s']
-          end
+          return comment['s'] if comment['sVerb'] == 'Opened'
         end
         ''
       end
@@ -259,13 +259,9 @@ module Gitlab
       def format_updates(comment)
         updates = []
 
-        if comment['sChanges']
-          updates << "*Changes: #{linkify_issues(comment['sChanges'].chomp)}*"
-        end
+        updates << "*Changes: #{linkify_issues(comment['sChanges'].chomp)}*" if comment['sChanges']
 
-        if comment['evtDescription']
-          updates << "*#{comment['evtDescription']}*"
-        end
+        updates << "*#{comment['evtDescription']}*" if comment['evtDescription']
 
         updates
       end
@@ -275,9 +271,7 @@ module Gitlab
         body << "*By #{author} on #{date} (imported from FogBugz)*"
         body << '---'
 
-        if content.blank?
-          content = '*(No description has been entered for this issue)*'
-        end
+        content = '*(No description has been entered for this issue)*' if content.blank?
 
         body << content
 
@@ -289,9 +283,7 @@ module Gitlab
         body << "*By #{author} on #{date} (imported from FogBugz)*"
         body << '---'
 
-        if content.blank?
-          content = "*(No comment has been entered for this change)*"
-        end
+        content = "*(No comment has been entered for this change)*" if content.blank?
 
         body << content
 

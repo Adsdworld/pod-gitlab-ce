@@ -24,6 +24,11 @@ module API
         tags ['storage_moves']
         is_array true
         success code: 200, model: Entities::Projects::RepositoryStorageMove
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' }
+        ]
       end
       params do
         use :pagination
@@ -40,6 +45,11 @@ module API
         detail 'Retrieves a specified project repository storage move.'
         tags ['storage_moves']
         success code: 200, model: Entities::Projects::RepositoryStorageMove
+        failure [
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
       end
       params do
         requires :repository_storage_move_id, type: Integer, desc: 'ID of the project repository storage move.'
@@ -57,12 +67,17 @@ module API
           'This endpoint migrates all projects at once.'
         tags ['storage_moves']
         success code: 202
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' }
+        ]
       end
 
       # rubocop:disable API/ParameterValuesProc -- storage shards are instance-specific
       params do
-        requires :source_storage_name, type: String, desc: 'Name of the source storage shard.', values: -> { Gitlab.config.repositories.storages.keys }
-        optional :destination_storage_name, type: String, desc: 'Name of the destination storage shard. If not provided, the storage is selected [automatically based on storage weights](https://docs.gitlab.com/administration/repository_storage_paths/#configure-where-new-repositories-are-stored).', values: -> { Gitlab.config.repositories.storages.keys }
+        requires :source_storage_name, type: String, desc: 'Name of the source storage shard.', values: -> { Gitlab.config.repositories.storages.keys }, documentation: { example: 'default' }
+        optional :destination_storage_name, type: String, desc: 'Name of the destination storage shard. If not provided, the storage is selected [automatically based on storage weights](https://docs.gitlab.com/administration/repository_storage_paths/#configure-where-new-repositories-are-stored).', values: -> { Gitlab.config.repositories.storages.keys }, documentation: { example: 'storage1' }
       end
       # rubocop:enable API/ParameterValuesProc
 
@@ -87,6 +102,12 @@ module API
         tags ['storage_moves']
         is_array true
         success code: 200, model: Entities::Projects::RepositoryStorageMove
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
       end
       params do
         use :pagination
@@ -103,6 +124,11 @@ module API
         detail 'Retrieves a specified repository storage move for a project.'
         tags ['storage_moves']
         success code: 200, model: Entities::Projects::RepositoryStorageMove
+        failure [
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
       end
       params do
         requires :repository_storage_move_id, type: Integer, desc: 'ID of the project repository storage move.'
@@ -119,6 +145,12 @@ module API
         detail 'Creates a repository storage move for a specified project.'
         tags ['storage_moves']
         success code: 201, model: Entities::Projects::RepositoryStorageMove
+        failure [
+          { code: 400, message: 'Bad request' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Not found' }
+        ]
       end
       params do
         optional :destination_storage_name, type: String, desc: 'Name of the destination storage shard. If not provided, the storage is selected [automatically based on storage weights](https://docs.gitlab.com/administration/repository_storage_paths/#configure-where-new-repositories-are-stored).'

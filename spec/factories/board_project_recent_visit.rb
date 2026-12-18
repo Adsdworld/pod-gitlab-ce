@@ -4,6 +4,6 @@ FactoryBot.define do
   factory :board_project_recent_visit do
     user
     project
-    board
+    board { association(:board, project: project) }
   end
 end

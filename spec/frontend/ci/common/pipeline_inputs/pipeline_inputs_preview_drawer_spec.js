@@ -48,10 +48,14 @@ describe('PipelineInputsPreviewDrawer', () => {
       expect(findCodeBlock().exists()).toBe(true);
     });
 
-    it('emits close event when drawer closes', async () => {
-      await findDrawer().vm.$emit('close');
+    describe('when drawer closes', () => {
+      beforeEach(async () => {
+        await findDrawer().vm.$emit('close');
+      });
 
-      expect(wrapper.emitted('close')).toHaveLength(1);
+      it('emits close event', () => {
+        expect(wrapper.emitted('close')).toHaveLength(1);
+      });
     });
   });
 

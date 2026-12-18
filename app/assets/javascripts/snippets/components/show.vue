@@ -24,6 +24,11 @@ export default {
     SnippetBlob,
   },
   mixins: [getSnippetMixin],
+  data() {
+    return {
+      snippet: {},
+    };
+  },
   computed: {
     hasUnretrievableBlobs() {
       return this.snippet.hasUnretrievableBlobs;
@@ -51,7 +56,7 @@ export default {
       v-else-if="isLoading"
       :label="__('Loading snippet')"
       size="lg"
-      class="loading-animation gl-mb-6 gl-mt-5"
+      class="gl-mb-6 gl-mt-5"
     />
     <template v-else>
       <snippet-header :snippet="snippet" />

@@ -51,38 +51,6 @@ RSpec.describe 'projects/merge_requests/_page.html.haml', feature_category: :cod
     end
   end
 
-  describe 'description position' do
-    before do
-      allow(merge_request).to receive(:description).and_return('Description')
-      stub_template 'projects/merge_requests/_description.html.haml' => ''
-    end
-
-    it 'renders the description after the widget' do
-      render
-
-      expect(rendered).to have_selector('#js-vue-mr-widget ~ .detail-page-description.gl-border.gl-rounded-lg')
-    end
-
-    it 'renders a skeleton inside the widget mount point' do
-      render
-
-      expect(rendered).to have_selector('#js-vue-mr-widget [aria-hidden="true"] .gl-animate-skeleton-loader')
-    end
-
-    context 'when mr_description_after_widget is disabled' do
-      before do
-        stub_feature_flags(mr_description_after_widget: false)
-      end
-
-      it 'renders the description before the widget' do
-        render
-
-        expect(rendered).to have_selector('.detail-page-description.gl-pb-0:not(.gl-border) ~ #js-vue-mr-widget')
-        expect(rendered).not_to have_selector('#js-vue-mr-widget .gl-animate-skeleton-loader')
-      end
-    end
-  end
-
   describe '.js-changes-tab-count' do
     [true, false].each do |initial_preparation|
       context "when initial_preparation? is #{initial_preparation}" do

@@ -97,10 +97,10 @@ RSpec.describe Gitlab::Git::User, feature_category: :source_code_management do
     it { expect(subject).to eq_other(username, name, email, gl_id, timezone) }
 
     it { expect(subject).not_to eq_other(nil, nil, nil, nil, timezone) }
-    it { expect(subject).not_to eq_other(username + 'x', name, email, gl_id, timezone) }
-    it { expect(subject).not_to eq_other(username, name + 'x', email, gl_id, timezone) }
-    it { expect(subject).not_to eq_other(username, name, email + 'x', gl_id, timezone) }
-    it { expect(subject).not_to eq_other(username, name, email, gl_id + 'x', timezone) }
+    it { expect(subject).not_to eq_other("#{username}x", name, email, gl_id, timezone) }
+    it { expect(subject).not_to eq_other(username, "#{name}x", email, gl_id, timezone) }
+    it { expect(subject).not_to eq_other(username, name, "#{email}x", gl_id, timezone) }
+    it { expect(subject).not_to eq_other(username, name, email, "#{gl_id}x", timezone) }
     it { expect(subject).not_to eq_other(username, name, email, gl_id, 'Etc/UTC') }
 
     context 'when handling different timezone inputs' do

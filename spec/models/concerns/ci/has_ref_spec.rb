@@ -28,7 +28,7 @@ RSpec.describe Ci::HasRef do
       end
     end
 
-    context 'is not a tag' do
+    context 'is a tag' do
       before do
         build.tag = true
       end

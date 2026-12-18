@@ -183,7 +183,7 @@ module API
 
       desc 'Update a deploy key' do
         detail 'Updates a deploy key for a project.'
-        success Entities::DeployKey
+        success Entities::DeployKeysProject
         failure [
           { code: 400, message: 'Bad request' },
           { code: 401, message: 'Unauthorized' },

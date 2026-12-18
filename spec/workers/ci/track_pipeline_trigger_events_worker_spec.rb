@@ -71,6 +71,70 @@ RSpec.describe Ci::TrackPipelineTriggerEventsWorker, feature_category: :continuo
       end
     end
 
+    context 'when a build belongs to another user' do
+      let_it_be(:other_user) { create(:user) }
+
+      let!(:build) { create(:ci_build, pipeline: pipeline, user: other_user) }
+
+      it 'tracks ci_build_triggered with the user of that build' do
+        expect { handle_event }
+          .to trigger_internal_events('ci_build_triggered')
+          .with(
+            user: other_user,
+            project: project,
+            additional_properties: { user_type: 'human' }
+          ).once
+      end
+    end
+
+    context 'when pipeline has no user' do
+      let(:pipeline) { create(:ci_pipeline, project: project, user: nil) }
+      let!(:build) { create(:ci_build, pipeline: pipeline, user: nil) }
+
+      it 'tracks ci_pipeline_triggered event without a user' do
+        expect { handle_event }
+          .to trigger_internal_events('ci_pipeline_triggered')
+          .with(
+            user: nil,
+            project: project,
+            additional_properties: { user_type: 'human' }
+          ).once
+      end
+
+      it 'tracks ci_build_triggered event without a user' do
+        expect { handle_event }
+          .to trigger_internal_events('ci_build_triggered')
+          .with(
+            user: nil,
+            project: project,
+            additional_properties: { user_type: 'human' }
+          ).once
+      end
+    end
+
+    context 'when the pipeline has several builds' do
+      before do
+        create(:ci_build, pipeline: pipeline, user: user)
+      end
+
+      # @note The `handle_event` subject is memoized, so it cannot be used to consume the event repeatedly.
+      def consume
+        consume_event(subscriber: described_class, event: event)
+      end
+
+      it 'does not run more Redis calls or queries as builds are added' do
+        consume # warm up the counter keys so their TTLs are already set
+
+        redis_control = RedisCommands::Recorder.new { consume }
+        query_control = ActiveRecord::QueryRecorder.new(skip_cached: false) { consume }
+
+        create_list(:ci_build, 3, pipeline: pipeline, user: user)
+
+        expect { consume }.not_to exceed_redis_calls_limit(redis_control.count)
+        expect { consume }.not_to exceed_all_query_limit(query_control)
+      end
+    end
+
     context 'when pipeline has no builds' do
       it 'tracks ci_pipeline_triggered event' do
         expect { handle_event }

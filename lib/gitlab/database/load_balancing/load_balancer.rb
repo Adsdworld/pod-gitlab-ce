@@ -171,7 +171,7 @@ module Gitlab
             if host == request_cache[CACHE_KEY]
               clear_cache_and_release_host(host)
               request_cache.delete(CACHE_KEY)
-            elsif force && Feature.enabled?(:load_balancer_force_release_hosts, Feature.current_request)
+            elsif force
               can_force_release = host.respond_to?(:pool) && host.pool.present? &&
                 (host.pool.active_connection? || !host.pool.query_cache.empty?)
 
@@ -228,18 +228,17 @@ module Gitlab
         #
         # By default every host is checked, so that the result can be ALL_CAUGHT_UP. Sticking needs this to clear the
         # LSN position from Redis. Callers that only compare the result with NONE_CAUGHT_UP can pass all_hosts: false.
-        # Then, when load_balancer_stop_at_first_caught_up_host is enabled, the check stops at the first caught up
-        # host and returns ANY_CAUGHT_UP, even when all hosts are caught up.
+        # Then the check stops at the first caught up host and returns ANY_CAUGHT_UP, even when all hosts are caught up.
         def select_up_to_date_host(location, all_hosts: true)
           hosts = @host_list.hosts.shuffle
           all_caught_up = false
 
-          if !all_hosts && Feature.enabled?(:load_balancer_stop_at_first_caught_up_host, Feature.current_request)
-            first_caught_up_host = hosts.find { |host| host.caught_up?(location) }
-          else
+          if all_hosts
             caught_up_hosts = hosts.select { |host| host.caught_up?(location) }
             first_caught_up_host = caught_up_hosts.first
             all_caught_up = caught_up_hosts.size == hosts.size
+          else
+            first_caught_up_host = hosts.find { |host| host.caught_up?(location) }
           end
 
           ActiveSupport::Notifications.instrument(
@@ -379,9 +378,9 @@ module Gitlab
         private
 
         def can_log_force_released_hosts?(hosts_force_released, hosts_force_query_cache_cleared)
-          return false unless Feature.enabled?(:log_force_released_hosts, Feature.current_request)
+          return false unless hosts_force_released > 0 || hosts_force_query_cache_cleared > 0
 
-          hosts_force_released > 0 || hosts_force_query_cache_cleared > 0
+          Feature.enabled?(:log_force_released_hosts, Feature.current_request)
         end
 
         def ensure_caching!

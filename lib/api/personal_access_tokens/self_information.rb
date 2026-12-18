@@ -38,7 +38,9 @@ module API
 
       resource :personal_access_tokens do
         desc 'Retrieve a personal access token' do
-          detail 'Retrieves a specified personal access token by passing it to the API in a header.'
+          detail 'Retrieves a specified personal access token by passing it to the API in a header. Returns the ' \
+            'personal access token used to authenticate the request. The `granular_scopes` attribute was ' \
+            '[introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/629849) in GitLab 19.5.'
           success code: 200, model: Entities::PersonalAccessToken
           failure [
             { code: 401, message: 'Unauthorized' },
@@ -54,8 +56,9 @@ module API
 
         desc 'List all token associations' do
           detail 'Lists all groups and projects accessible by the personal access token used to authenticate the ' \
-            'request. Generally, this includes any groups or projects that the user is a member of.'
-          success code: 200, model: Entities::PersonalAccessToken
+            'request. Generally, this includes any groups or projects that the user is a member of. This feature ' \
+            'was introduced in GitLab 17.4.'
+          success code: 200, model: Entities::PersonalAccessTokenAssociations
           failure [
             { code: 401, message: 'Unauthorized' },
             { code: 404, message: 'Not found' }
@@ -71,7 +74,7 @@ module API
           use :pagination
         end
         route_setting :authorization, permissions: :read_personal_access_token, boundary_type: :user
-        get 'self/associations' do
+        get 'self/associations' do # rubocop:disable API/PaginatedEndpointIsArray -- Returns one object that wraps the paginated list
           access_token_associations = {
             groups: paginate(load_groups),
             projects: paginate(load_projects)
@@ -80,7 +83,8 @@ module API
         end
 
         desc 'Revoke a personal access token' do
-          detail 'Revokes a personal access token by passing it to the API in a header.'
+          detail 'Revokes a personal access token by passing it to the API in a header. Revokes the personal ' \
+            'access token used to authenticate the request. A token with any scope can use this endpoint.'
           success code: 204
           failure [
             { code: 400, message: 'Bad Request' }

@@ -15,7 +15,7 @@ module Gitlab
           k[1] == batch_key
         end
 
-        items_to_clear.each do |k, _v|
+        items_to_clear.each_key do |k|
           ::BatchLoader::Executor.current.items_by_block.delete(k)
           ::BatchLoader::Executor.current.loaded_values_by_block.delete(k)
         end

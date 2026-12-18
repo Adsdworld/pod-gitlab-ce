@@ -2,6 +2,7 @@ import $ from 'jquery';
 import Vue from 'vue';
 import VueApollo from 'vue-apollo';
 import { parseBoolean } from '@gitlab/frontend-utils';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import createDefaultClient from '~/lib/graphql';
 import { BV_SHOW_MODAL } from '~/lib/utils/constants';
 import Translate from '~/vue_shared/translate';
@@ -58,45 +59,40 @@ export function initLabelActions(el) {
     archived,
   } = el.dataset;
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'LabelActionsRoot',
     apolloProvider,
-    render(createElement) {
-      return createElement(LabelActions, {
-        props: {
-          labelId,
-          labelName,
-          labelColor,
-          labelTextColor,
-          subjectName,
-          groupName,
-          editPath,
-          promotePath,
-          destroyPath,
-          isArchived: parseBoolean(archived),
-          labelsArchiveEnabled: archived !== undefined,
-        },
-      });
+    component: LabelActions,
+    props: {
+      labelId,
+      labelName,
+      labelColor,
+      labelTextColor,
+      subjectName,
+      groupName,
+      editPath,
+      promotePath,
+      destroyPath,
+      isArchived: parseBoolean(archived),
+      labelsArchiveEnabled: archived !== undefined,
     },
   });
 }
 
 export function initLabelsActions() {
-  document.querySelectorAll('.js-vue-label-actions').forEach(initLabelActions);
+  document.querySelectorAll('.js-vue-label-actions').forEach((el) => initLabelActions(el));
 }
 
 export function initLabels() {
   if ($('.prioritized-labels').length) {
     new LabelManager(); // eslint-disable-line no-new
   }
-  $('.js-label-subscription').each((i, el) => {
-    const $el = $(el);
-
-    if ($el.find('.dropdown-group-label').length) {
-      new GroupLabelSubscription($el); // eslint-disable-line no-new
+  document.querySelectorAll('.js-label-subscription').forEach((el) => {
+    if (el.querySelector('.dropdown-group-label')) {
+      new GroupLabelSubscription(el); // eslint-disable-line no-new
     } else {
-      new ProjectLabelSubscription($el); // eslint-disable-line no-new
+      new ProjectLabelSubscription(el); // eslint-disable-line no-new
     }
   });
 
@@ -132,7 +128,7 @@ export function initPromoteLabelModal() {
       eventHub.$on(EVENT_OPEN_PROMOTE_LABEL_MODAL, this.openModal);
       eventHub.$emit('promoteLabelModal.mounted');
     },
-    beforeDestroy() {
+    beforeUnmount() {
       eventHub.$off(EVENT_OPEN_PROMOTE_LABEL_MODAL, this.openModal);
     },
     methods: {

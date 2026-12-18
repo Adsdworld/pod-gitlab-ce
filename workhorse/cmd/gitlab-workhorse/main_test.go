@@ -162,6 +162,107 @@ func TestAllowedStaticFile(t *testing.T) {
 	}
 }
 
+func TestNginxResponseBufferingControl(t *testing.T) {
+	disable := func(cfg *config.Config) { cfg.NginxResponseBufferingControl = false }
+	keep := func(*config.Config) {}
+
+	t.Run("rails response header", func(t *testing.T) {
+		apiResponse := "STREAMED RESPONSE"
+		resource := "/api/v3/projects/123/not/special"
+
+		ts := testhelper.TestServerWithHandler(t, regexp.MustCompile(`.`), func(w http.ResponseWriter, _ *http.Request) {
+			// Rails' stream_headers sets this on streamed responses.
+			nginx.DisableResponseBuffering(w)
+			_, err := w.Write([]byte(apiResponse))
+			assert.NoError(t, err)
+		})
+
+		for _, tc := range []struct {
+			name      string
+			configure func(*config.Config)
+			expected  string
+		}{
+			{name: "enabled passes it through", configure: keep, expected: "no"},
+			{name: "disabled strips it", configure: disable, expected: ""},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				cfg := newUpstreamConfig(ts.URL)
+				tc.configure(cfg)
+				ws := startWorkhorseServerWithConfig(t, cfg)
+
+				resp, body := httpGet(t, ws.URL+resource, nil)
+				defer resp.Body.Close()
+
+				require.Equal(t, 200, resp.StatusCode, "GET %q: status code", resource)
+				require.Equal(t, apiResponse, body, "GET %q: response body", resource)
+				requireNginxResponseBuffering(t, tc.expected, resp, "GET %q: nginx response buffering", resource)
+			})
+		}
+	})
+
+	t.Run("disabled static file", func(t *testing.T) {
+		content := "STATIC"
+		setupStaticFile(t, "static file.txt", content)
+		resource := "/static%20file.txt"
+
+		ts := testhelper.TestServerWithHandler(t, regexp.MustCompile(`.`), func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(404)
+		})
+
+		cfg := newUpstreamConfig(ts.URL)
+		disable(cfg)
+		ws := startWorkhorseServerWithConfig(t, cfg)
+
+		resp, body := httpGet(t, ws.URL+resource, nil)
+		defer resp.Body.Close()
+
+		require.Equal(t, 200, resp.StatusCode, "GET %q: status code", resource)
+		require.Equal(t, content, body, "GET %q: response body", resource)
+		requireNginxResponseBuffering(t, "", resp, "GET %q: nginx response buffering", resource)
+	})
+
+	t.Run("send-data artifacts entry", func(t *testing.T) {
+		archivePath := `../../testdata/artifacts-archive.zip`
+		resourcePath := `/namespace/project/builds/123/artifacts/file/myfile`
+		jsonParams := fmt.Sprintf(`{"Archive":"%s","Entry":"%s"}`, archivePath, base64.StdEncoding.EncodeToString([]byte("myfile")))
+
+		for _, tc := range []struct {
+			name      string
+			configure func(*config.Config)
+			expected  string
+		}{
+			{name: "enabled", configure: keep, expected: "no"},
+			{name: "disabled", configure: disable, expected: ""},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				resp, body, err := doSendDataRequestWithConfig(t, resourcePath, "artifacts-entry", jsonParams, tc.configure)
+				require.NoError(t, err)
+				defer resp.Body.Close()
+
+				require.Equal(t, 200, resp.StatusCode, "GET %q: status code", resourcePath)
+				require.Equal(t, "MY FILE", string(body), "GET %q: response body", resourcePath)
+				requireNginxResponseBuffering(t, tc.expected, resp, "GET %q: nginx response buffering", resourcePath)
+			})
+		}
+	})
+
+	t.Run("x-sendfile download", func(t *testing.T) {
+		for _, tc := range []struct {
+			name      string
+			configure func(*config.Config)
+			expected  string
+		}{
+			{name: "enabled", configure: keep, expected: "no"},
+			{name: "disabled", configure: disable, expected: ""},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				header := allowedXSendfileDownloadWithConfig(t, "my-content", "foo/uploads/bar", tc.configure)
+				require.Equal(t, tc.expected, header.Get(nginx.ResponseBufferHeader), "x-sendfile: nginx response buffering")
+			})
+		}
+	})
+}
+
 func TestStaticFileRelativeURL(t *testing.T) {
 	content := "PUBLIC"
 	setupStaticFile(t, "static.txt", content)
@@ -379,6 +480,36 @@ func TestAltDocumentAssets(t *testing.T) {
 	}
 }
 
+func TestAltDocumentAuthorizedAssets(t *testing.T) {
+	path := "/assets/gitlab-mono/font.woff2"
+	content := "font"
+	setupAltStaticFile(t, path, content)
+
+	ts := testhelper.TestServerWithHandler(t, regexp.MustCompile(`.`), func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodOptions {
+			w.Header().Set("Access-Control-Allow-Origin", "https://example.com")
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	})
+
+	upstreamConfig := newUpstreamConfig(ts.URL)
+	upstreamConfig.AltDocumentRoot = testAltDocumentRoot
+
+	ws := startWorkhorseServerWithConfig(t, upstreamConfig)
+
+	resp, err := http.Get(ws.URL + path)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	b, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+
+	require.Equal(t, 200, resp.StatusCode)
+	require.Equal(t, content, string(b))
+	require.Equal(t, "https://example.com", resp.Header.Get("Access-Control-Allow-Origin"))
+}
+
 var sendDataHeader = "Gitlab-Workhorse-Send-Data"
 
 func sendDataResponder(t *testing.T, command string, literalJSON string) *httptest.Server {
@@ -396,9 +527,15 @@ func sendDataResponder(t *testing.T, command string, literalJSON string) *httpte
 }
 
 func doSendDataRequest(t *testing.T, path string, command, literalJSON string) (*http.Response, []byte, error) {
+	return doSendDataRequestWithConfig(t, path, command, literalJSON, func(*config.Config) {})
+}
+
+func doSendDataRequestWithConfig(t *testing.T, path string, command, literalJSON string, configure func(*config.Config)) (*http.Response, []byte, error) {
 	ts := sendDataResponder(t, command, literalJSON)
 
-	ws := startWorkhorseServer(t, ts.URL)
+	cfg := newUpstreamConfig(ts.URL)
+	configure(cfg)
+	ws := startWorkhorseServerWithConfig(t, cfg)
 
 	resp, err := http.Get(ws.URL + path)
 	if err != nil {

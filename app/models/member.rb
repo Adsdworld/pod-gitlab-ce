@@ -14,7 +14,7 @@ class Member < ApplicationRecord
   include UpdateHighestRole
   include RestrictedSignup
   include Gitlab::Experiment::Dsl
-  include Ci::PipelineScheduleOwnershipValidator
+  include Organizations::LinkedGroupMember
 
   ignore_column :last_activity_on, remove_with: '17.8', remove_after: '2024-12-23'
 
@@ -632,7 +632,7 @@ class Member < ApplicationRecord
   end
 
   def invite?
-    self.invite_token.present?
+    invite_token.present?
   end
 
   def request?
@@ -652,7 +652,7 @@ class Member < ApplicationRecord
   def accept_request(current_user)
     return false unless request?
 
-    updated = self.update(requested_at: nil, created_by: current_user, request_accepted_at: Time.current.utc)
+    updated = update(requested_at: nil, created_by: current_user, request_accepted_at: Time.current.utc)
     after_accept_request if updated
 
     updated
@@ -663,12 +663,12 @@ class Member < ApplicationRecord
     return false unless new_user
 
     self.user = new_user
-    return false unless self.user.save
+    return false unless user.save
 
     self.invite_token = nil
     self.invite_accepted_at = Time.current.utc
 
-    saved = self.save
+    saved = save
 
     after_accept_invite if saved
 
@@ -678,7 +678,7 @@ class Member < ApplicationRecord
   def decline_invite!
     return false unless invite?
 
-    destroyed = self.destroy
+    destroyed = destroy
 
     after_decline_invite if destroyed
 
@@ -786,7 +786,7 @@ class Member < ApplicationRecord
   # TODO: https://gitlab.com/groups/gitlab-org/-/epics/7054
   # temporary until we can we properly remove the source columns
   def set_member_namespace_id
-    self.member_namespace_id = self.source_id
+    self.member_namespace_id = source_id
   end
 
   # Runs inside the save transaction, so a concurrent insert, or an invite being accepted, for the
@@ -825,7 +825,14 @@ class Member < ApplicationRecord
     todo_service.create_member_access_request_todos(self)
   end
 
+  # Overridden in EE.
+  def send_access_notifications?
+    true
+  end
+
   def send_access_granted_notification
+    return true unless send_access_notifications?
+
     notifiable_options = case source
                          when Group
                            {}
@@ -839,6 +846,7 @@ class Member < ApplicationRecord
   end
 
   def send_access_level_updated_notification
+    return unless send_access_notifications?
     return unless notifiable?(:mention)
 
     Members::AccessGrantedMailer.with(member: self, member_source_type: real_source_type).email.deliver_later
@@ -861,9 +869,7 @@ class Member < ApplicationRecord
   end
 
   def post_update_hook
-    if saved_change_to_access_level?
-      run_after_commit { send_access_level_updated_notification }
-    end
+    run_after_commit { send_access_level_updated_notification } if saved_change_to_access_level?
 
     if saved_change_to_expires_at?
       run_after_commit { Members::ExpirationDateUpdatedMailer.with(member: self, member_source_type: real_source_type).email.deliver_later }
@@ -883,7 +889,7 @@ class Member < ApplicationRecord
   def log_previous_state_on_update
     Gitlab::AppLogger.info(
       message: 'Refresh member authorized projects on update',
-      user_id: self.user_id,
+      user_id: user_id,
       previous_changes: previous_changes.keys
     )
   end
@@ -955,12 +961,6 @@ class Member < ApplicationRecord
   # rubocop: enable CodeReuse/ServiceClass
 
   # rubocop: disable CodeReuse/ServiceClass
-  def notification_service
-    NotificationService.new
-  end
-  # rubocop: enable CodeReuse/ServiceClass
-
-  # rubocop: disable CodeReuse/ServiceClass
   def todo_service
     TodoService.new
   end
@@ -1027,6 +1027,7 @@ class Member < ApplicationRecord
     return if source.organization.blank?
 
     Organizations::OrganizationUser.create_organization_record_for(user_id, source.organization_id)
+    create_linked_organization_user_record
   end
 
   def accepted_invite_or_request?

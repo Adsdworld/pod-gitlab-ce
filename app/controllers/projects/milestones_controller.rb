@@ -163,16 +163,14 @@ class Projects::MilestonesController < Projects::ApplicationController
   end
 
   def project_group
-    strong_memoize(:project_group) do
-      project.group
-    end
+    project.group
   end
+  strong_memoize_attr :project_group
 
   def milestones
-    strong_memoize(:milestones) do
-      MilestonesFinder.new(search_params).execute
-    end
+    MilestonesFinder.new(search_params).execute
   end
+  strong_memoize_attr :milestones
 
   # rubocop: disable CodeReuse/ActiveRecord
   def milestone

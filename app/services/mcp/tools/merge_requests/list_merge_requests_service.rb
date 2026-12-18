@@ -4,13 +4,17 @@ module Mcp
   module Tools
     module MergeRequests
       class ListMergeRequestsService < Base::GraphqlService
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :merge_requests,
-          description: 'List or search merge requests in a GitLab project or group by author, assignee, ' \
-            'reviewer, state, milestone, labels, or text. Identify the project or group with exactly one ' \
-            'of url, project_id, or group_id. Group results always include merge requests from ' \
-            'subgroups. Returns compact merge request metadata; use get_merge_request for the full ' \
-            'detail of a single merge request, or search for full-text search across resource types.',
+          human_description: 'List merge requests in a GitLab project or group.',
+          description: 'List or search merge requests in a GitLab project, in a GitLab group, or across ' \
+            'all projects for the authenticated user by author, assignee, reviewer, state, milestone, ' \
+            'labels, or text. Identify the project or group with one of url, project_id, or group_id, ' \
+            'or omit all three and set scope to list your own merge requests across all projects. ' \
+            'Group results always include merge requests from subgroups. Returns compact merge request ' \
+            'metadata, including reviewers, labels, draft status, and created and updated timestamps; ' \
+            'use get_merge_request for the full detail of a single merge request, or search for ' \
+            'full-text search across resource types.',
           input_schema: {
             type: 'object',
             required: [],
@@ -40,6 +44,13 @@ module Mcp
                 type: 'string',
                 description: 'Filter by the username of a reviewer.'
               },
+              reviewer_wildcard_id: {
+                type: 'string',
+                description: 'Filter by reviewer presence: NONE returns merge requests with no reviewer ' \
+                  'assigned, ANY returns merge requests with at least one reviewer. ' \
+                  'Cannot be combined with reviewer_username or scope review_requested.',
+                enum: %w[NONE ANY]
+              },
               state: {
                 type: 'string',
                 description: 'Filter by merge request state. Omit to include merge requests in any state.',
@@ -49,9 +60,12 @@ module Mcp
                 type: 'string',
                 description: 'Filter relative to the authenticated user, for requests such as ' \
                   '"my merge requests" or "merge requests awaiting my review". ' \
-                  'created_by_me sets author_username, assigned_to_me sets assignee_username, ' \
-                  'review_requested sets reviewer_username. ' \
-                  'An explicit username wins for that field.',
+                  'Omit url, project_id, and group_id with scope to list your merge requests across all ' \
+                  'projects; the filter for that scope\'s own role (author_username for created_by_me, ' \
+                  'assignee_username for assigned_to_me, reviewer_username for review_requested) ' \
+                  'is then not allowed. With a project or group, created_by_me sets author_username, ' \
+                  'assigned_to_me sets assignee_username, review_requested sets reviewer_username, ' \
+                  'and an explicit username wins for that field.',
                 enum: %w[created_by_me assigned_to_me review_requested]
               },
               milestone: {
@@ -92,11 +106,6 @@ module Mcp
 
         def perform_v0_1_0(arguments)
           execute_graphql_tool(arguments)
-        end
-
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
       end
     end

@@ -33,12 +33,12 @@ the new variable is not created.
 
 To configure this limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Under **CI/CD limits**, set a value for **Maximum number of Instance-level CI/CD variables that can be defined**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Under {{< ui text="AdminSettings|CI/CD limits" >}}, set a value for {{< ui text="AdminSettings|Maximum number of Instance-level CI/CD variables that can be defined" >}}.
    The default is `25`.
-1. Select **Save changes**.
+1. Select **Save Default limits**.
 
 ## Limit dotenv file size
 
@@ -53,11 +53,11 @@ every time a dotenv file is exported as an artifact.
 
 To configure this limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Under **CI/CD limits**, set a value for **Maximum size of a dotenv artifact in bytes**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Under {{< ui text="AdminSettings|CI/CD limits" >}}, set a value for {{< ui text="AdminSettings|Maximum size of a dotenv artifact in bytes" >}}.
+1. Select **Save Default limits**.
 
 Set the limit to `0` to disable it. Defaults to 5 KB.
 
@@ -74,11 +74,11 @@ This limit is checked every time a dotenv file is exported as an artifact.
 
 To configure this limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Under **CI/CD limits**, set a value for **Maximum number of variables in a dotenv artifact**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Under {{< ui text="AdminSettings|CI/CD limits" >}}, set a value for {{< ui text="AdminSettings|Maximum number of variables in a dotenv artifact" >}}.
+1. Select **Save Default limits**.
 
 Set the limit to `0` to disable it. Defaults to `20`.
 
@@ -99,11 +99,11 @@ The size of each value is limited by [Limit CI/CD variable values](#limit-cicd-v
 
 To configure the count limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Under **CI/CD limits**, set a value for **Maximum number of pipeline variables in a single pipeline**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Under {{< ui text="AdminSettings|CI/CD limits" >}}, set a value for {{< ui text="AdminSettings|Maximum number of pipeline variables in a single pipeline" >}}.
+1. Select **Save Default limits**.
 
 This limit is not set by default. Set it to `0` to disable it.
 
@@ -123,17 +123,47 @@ File type values are written to a file instead of the environment, so they have 
 
 To configure these limits:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Under **CI/CD limits**, set a value for either of:
-   - **Maximum size of a CI/CD variable value in bytes**.
-   - **Maximum size of a file type CI/CD variable value in bytes**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Under {{< ui text="AdminSettings|CI/CD limits" >}}, set a value for either of:
+   - {{< ui text="AdminSettings|Maximum size of a CI/CD variable value in bytes" >}}.
+   - {{< ui text="AdminSettings|Maximum size of a file type CI/CD variable value in bytes" >}}.
+1. Select **Save Default limits**.
 
 These limits are not set by default. Set a limit to `0` to disable it.
 
 You can also set these limits by using the [Plan limits API](../../api/plan_limits.md).
+
+## Limit pipeline schedule variables
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267557) in GitLab 19.7 [with a feature flag](../feature_flags/_index.md) named `ci_pipeline_schedule_variable_limits`. Enabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+
+You can limit the number of
+[pipeline schedule variables](../../ci/pipelines/schedules.md#pipeline-schedule-variable-limits)
+on a single schedule. This limit is checked every time a variable is added to a schedule.
+
+The size of each value is limited by [Limit CI/CD variable values](#limit-cicd-variable-values).
+
+To configure this limit:
+
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Under {{< ui text="AdminSettings|CI/CD limits" >}}, set a value for {{< ui text="AdminSettings|Maximum number of variables in a single pipeline schedule" >}}.
+1. Select **Save Default limits**.
+
+This limit is not set by default. Set it to `0` to disable it.
+
+You can also set this limit by using the [Plan limits API](../../api/plan_limits.md).
 
 ## Limit CycloneDX artifact size
 
@@ -149,11 +179,11 @@ This limit is checked every time a CycloneDX report is uploaded as an artifact.
 
 To configure this limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Under **CI/CD limits**, set a value for **Maximum size of a CycloneDX artifact in MB**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Under {{< ui text="AdminSettings|CI/CD limits" >}}, set a value for {{< ui text="AdminSettings|Maximum size of a CycloneDX artifact in MB" >}}.
+1. Select **Save Default limits**.
 
 Set the limit to `0` to use the [maximum artifacts size](#maximum-artifacts-size) instead.
 Defaults to `1` MB.
@@ -172,13 +202,56 @@ Pipelines that have too many jobs fail with a `size_limit_exceeded` error.
 
 To configure this limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Under **CI/CD limits**, set a value for **Maximum number of jobs in a single pipeline**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Under {{< ui text="AdminSettings|CI/CD limits" >}}, set a value for {{< ui text="AdminSettings|Maximum number of jobs in a single pipeline" >}}.
+1. Select **Save Default limits**.
 
 Set the limit to `0` to disable it. Disabled by default.
+
+## Maximum number of jobs defined in a pipeline configuration
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/273615) in GitLab 19.7 [with a feature flag](../feature_flags/_index.md) named `ci_pipeline_job_candidates_limit`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this limit is controlled by a feature flag.
+> For more information, see the history.
+> When the feature flag is disabled, pipelines over the defined limit are still created, but GitLab adds an
+> entry with the message `job candidates limit exceeded` to the [`application_json.log`](../logs/_index.md#application_jsonlog) file.
+> The entry includes the project ID, the number of jobs defined, and the limit.
+> Before you enable the feature flag, set the limit and review the log entries to check which projects exceed the limit.
+
+Limit the number of jobs that a pipeline configuration can define. When a pipeline is created,
+GitLab evaluates the [`rules`](../../ci/yaml/_index.md#rules) of every job defined in the configuration.
+A configuration with many excluded jobs can slow down pipeline creation.
+
+The limit counts:
+
+- Every job defined in the configuration, including jobs that `rules` exclude from the pipeline.
+- Each job that [`parallel`](../../ci/yaml/_index.md#parallel) or
+  [`parallel:matrix`](../../ci/yaml/_index.md#parallelmatrix) creates.
+- Jobs from [pipeline execution policies](../../user/application_security/policies/pipeline_execution_policies.md).
+
+The [maximum number of jobs in a pipeline](#maximum-number-of-jobs-in-a-pipeline) limit counts only the jobs
+that the pipeline creates.
+
+Pipelines that define more jobs than the limit fail with a `job_candidates_limit_exceeded` error.
+
+To set this limit, use the [application settings API](../../api/settings.md#update-application-settings)
+to update `ci_max_job_candidates_per_pipeline`:
+
+```shell
+curl --request PUT \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
+  --url "https://gitlab.example.com/api/v4/application/settings?ci_max_job_candidates_per_pipeline=3000"
+```
+
+The limit must be between `0` and `10000`. Set the limit to `0` to disable it. Disabled by default.
 
 ## Number of jobs in active pipelines
 
@@ -194,11 +267,11 @@ fails with a `job_activity_limit_exceeded` error.
 
 To configure this limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Under **CI/CD limits**, set a value for **Total number of jobs in currently active pipelines**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Under {{< ui text="AdminSettings|CI/CD limits" >}}, set a value for {{< ui text="AdminSettings|Total number of jobs in currently active pipelines" >}}.
+1. Select **Save Default limits**.
 
 Set the limit to `0` to disable it. Disabled by default.
 
@@ -212,11 +285,11 @@ limit, the subscription is considered invalid.
 
 To configure this limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Under **CI/CD limits**, set a value for **Maximum number of pipeline subscriptions to and from a project**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Under {{< ui text="AdminSettings|CI/CD limits" >}}, set a value for {{< ui text="AdminSettings|Maximum number of pipeline subscriptions to and from a project" >}}.
+1. Select **Save Default limits**.
 
 By default, there is a limit of `2` subscriptions. Set the limit to `0` to disable it.
 
@@ -229,11 +302,11 @@ pipeline schedule is not created.
 
 To configure this limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Under **CI/CD limits**, set a value for **Maximum number of pipeline schedules**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Under {{< ui text="AdminSettings|CI/CD limits" >}}, set a value for {{< ui text="AdminSettings|Maximum number of pipeline schedules" >}}.
+1. Select **Save Default limits**.
 
 By default, there is a limit of `10` pipeline schedules.
 
@@ -245,24 +318,54 @@ You can set a maximum number of needs dependencies that a single job can have.
 
 To configure this limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Under **CI/CD limits**, set a value for **Maximum number of needs dependencies that a job can have**
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Under {{< ui text="AdminSettings|CI/CD limits" >}}, set a value for {{< ui text="AdminSettings|Maximum number of needs dependencies that a job can have" >}}.
+1. Select **Save Default limits**.
 
 This limit cannot be disabled. Defaults to `50`.
 
 Set to `0` to block all needs dependencies. Pipelines with jobs configured to use `needs`
 then return the error `job can only need 0 others`.
 
+## Maximum number of CI/CD inputs
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/601218) in GitLab 19.7.
+
+{{< /history >}}
+
+You can set a maximum number of [CI/CD inputs](../../ci/inputs/_index.md) that a single pipeline can take.
+
+To configure this limit:
+
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Under {{< ui text="AdminSettings|CI/CD limits" >}}, set a value for {{< ui text="AdminSettings|Maximum number of CI/CD inputs in a single pipeline" >}}.
+1. Select **Save Default limits**.
+
+The default is `20`. You can set a value from `0` to `500`. Set to `0` to block all CI/CD inputs.
+Values above `20` are supported, but the pipeline UI is designed for the default limit. For example,
+with a high number of inputs the page for running a pipeline can be slow to load, because the input
+fields are not paginated.
+
+You can also set this limit by using the [Plan limits API](../../api/plan_limits.md).
+
 ## Limit job variables
 
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/254701) in GitLab 19.6.
+- [Changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/271800) in GitLab 19.7 [with a feature flag](../feature_flags/_index.md) named `ci_job_variable_limits`. Enabled by default.
 
 {{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
 
 You can limit the number of [job variables](../../ci/jobs/job_control.md#job-variable-limits)
 in a job. This limit is checked every time a user runs or retries a manual job with variables.
@@ -271,11 +374,11 @@ The size of each value is limited by [Limit CI/CD variable values](#limit-cicd-v
 
 To configure the count limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Under **CI/CD limits**, set a value for **Maximum number of job variables in a single job**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Under {{< ui text="AdminSettings|CI/CD limits" >}}, set a value for {{< ui text="AdminSettings|Maximum number of job variables in a single job" >}}.
+1. Select **Save Default limits**.
 
 This limit is not set by default. Set it to `0` to disable it.
 
@@ -295,13 +398,13 @@ A runner's registration fails if it exceeds the limit for the scope determined b
 
 To configure this limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Under **CI/CD limits**, set a value for either:
-   - **Maximum number of runners created or active in a group during the past seven days**
-   - **Maximum number of runners created or active in a project during the past seven days**
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Under {{< ui text="AdminSettings|CI/CD limits" >}}, set a value for either:
+   - {{< ui text="AdminSettings|Maximum number of runners created or active in a group during the past seven days" >}}
+   - {{< ui text="AdminSettings|Maximum number of runners created or active in a project during the past seven days" >}}
+1. Select **Save Default limits**.
 
 Set the limit to `0` to disable it.
 
@@ -319,11 +422,11 @@ When this limit is exceeded, pipeline creation fails with the error `downstream 
 
 To configure this limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Under **CI/CD limits**, set a value for **Maximum number of downstream pipelines in a pipeline's hierarchy tree**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Under {{< ui text="AdminSettings|CI/CD limits" >}}, set a value for {{< ui text="AdminSettings|Maximum number of downstream pipelines in a pipeline's hierarchy tree" >}}.
+1. Select **Save Default limits**.
 
 You can also use the [Plan Limits API](../../api/plan_limits.md).
 
@@ -341,16 +444,51 @@ additional merge requests are queued until a pipeline slot is available.
 
 To configure this limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Under **CI/CD limits**, set a value for **Maximum parallel pipelines per merge train**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Under {{< ui text="AdminSettings|CI/CD limits" >}}, set a value for {{< ui text="AdminSettings|Maximum parallel pipelines per merge train" >}}.
    The minimum value is `1`. A value of `1` processes merge requests sequentially with no parallelism.
-1. Select **Save changes**.
+1. Select **Save Default limits**.
 
 You can also use the [Plan Limits API](../../api/plan_limits.md).
 
 You can set a different value [for a specific project](../../ci/pipelines/merge_trains.md#merge-train-parallel-pipeline-limit).
+
+## Merge train removal rate limits
+
+{{< details >}}
+
+- Tier: Premium, Ultimate
+- Offering: GitLab Self-Managed, GitLab Dedicated
+
+{{< /details >}}
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/271199) in GitLab 19.7 [with a feature flag](../feature_flags/_index.md) named `rate_limit_merge_train_removal`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag. For more information, see the history.
+
+When a merge request is removed from a merge train, the pipelines for all merge requests
+queued after it restart. Repeated removals from one user can add up to excessive load on
+your instance. You can limit how often a user can remove merge requests from merge trains
+to protect against this.
+
+This rate limit applies to removals made in the GitLab UI, with the
+[cancel auto-merge REST API endpoints](../../api/merge_requests.md#cancel-auto-merge),
+or with the `mergeTrainsDeleteCar` GraphQL mutation.
+
+GitLab limits each user to a configurable number of removals each minute across all projects,
+with a default of `30`. Set the limit to `0` to disable rate limiting for removals.
+When a user exceeds the limit, the merge request stays on the merge train.
+While the feature flag is disabled, GitLab logs removals over the limit but does not block them.
+
+To configure the limit, set `merge_train_removal_limit_per_user` with the
+[application settings API](../../api/settings.md#update-application-settings).
 
 ## Maximum time jobs can run
 
@@ -390,21 +528,24 @@ The default value is `4` for GitLab Self-Managed and GitLab.com.
 
 To change this limit on your GitLab Self-Managed instance:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Change the value of **Pipeline limit per Git push**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Change the value of {{< ui text="AdminSettings|Pipeline limit per Git push" >}}.
+1. Select {{< ui text="Save changes" >}}.
 
 ## Pipeline creation rate limits
 
 {{< history >}}
 
-- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/362475) in GitLab 15.0 [with a feature flag](../feature_flags/_index.md) named `ci_enforce_throttle_pipelines_creation`. Disabled by default. Enabled on GitLab.com
-- [Enabled by default](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/196545) in 18.3.
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/362475) in GitLab 15.0 [with a feature flag](../feature_flags/_index.md) named `ci_enforce_throttle_pipelines_creation`. Disabled by default. Enabled on GitLab.com.
+- [Enabled by default](https://gitlab.com/gitlab-org/gitlab/-/work_items/366925) in 18.3.
+- [Generally available](https://gitlab.com/gitlab-org/gitlab/-/work_items/366925) in GitLab 18.4. Feature flag `ci_enforce_throttle_pipelines_creation` removed.
 - CI Lint rate limit [introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/599486) in GitLab 19.2 [with a feature flag](../feature_flags/_index.md) named `ci_enforce_ci_lint_rate_limit`. Disabled by default.
 - `ci_lint_limit_per_user` [reset to `0`](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/256176) on all instances in GitLab 19.5.
 - CI Lint rate limit [generally available](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/264018) in GitLab 19.6. Feature flag `ci_enforce_ci_lint_rate_limit` removed.
+- Child pipelines counting toward the per-user limit [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/636881) in GitLab 19.6 [with a feature flag](../feature_flags/_index.md) named `ci_rate_limit_child_pipelines_per_user`. Disabled by default.
+- Child pipelines counting toward the per-user limit [generally available](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/270500) in GitLab 19.7. Feature flag `ci_rate_limit_child_pipelines_per_user` removed.
 
 {{< /history >}}
 
@@ -415,8 +556,10 @@ Each limit resets after one minute.
 GitLab enforces the following rate limits in this section:
 
 - **Per project, commit, and user**: Limits pipelines created for the same combination of project,
-  commit SHA, and user. Set to `0` (no limit) by default.
-- **Per user**: Limits total pipelines created by a user across all projects. Set to `0` (no limit) by default.
+  commit SHA, and user. Set to `0` (no limit) by default. [Child pipelines](../../ci/pipelines/downstream_pipelines.md#parent-child-pipelines)
+  do not count toward this limit.
+- **Per user**: Limits total pipelines created by a user across all projects, including child pipelines.
+  Set to `0` (no limit) by default.
 - **Per user for CI lint requests**: Limits [CI lint](../../ci/yaml/lint.md) requests made by a user across all
   projects. CI lint requests do not count toward the pipeline creation limits, except requests that
   [simulate a pipeline](../../ci/yaml/lint.md#simulate-a-pipeline), which count toward both.
@@ -441,16 +584,16 @@ Prerequisites:
 
 To limit the number of pipeline requests:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **Network**.
-1. Expand **Pipeline creation rate limits**.
-   - Under **Max requests per minute per project, user, and commit**, enter a value greater than `0` to limit pipelines
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="Network" >}}.
+1. Expand {{< ui text="Pipeline creation rate limits" >}}.
+   - Under {{< ui text="Maximum number of requests per project, sha and user. Resets after 1 minute." >}}, enter a value greater than `0` to limit pipelines
      for the same project, commit, and user combination. Set to `0` for unlimited requests per minute.
-   - Under **Max requests per minute per user**, enter a value greater than `0` to limit total pipelines created by each user.
+   - Under {{< ui text="Maximum number of requests for a user. Resets after 1 minute." >}}, enter a value greater than `0` to limit total pipelines created by each user.
      Set to `0` for unlimited requests per minute.
-   - Under **Maximum number of CI Lint requests for a user**, enter a value greater than `0` to limit CI lint requests
-     made by each user. Set to `0` for unlimited requests per minute.
-1. Select **Save changes**.
+   - Under {{< ui text="Maximum number of CI Lint requests for a user. Resets after 1 minute. Set to 0 for unlimited requests per minute." >}}, enter a value greater than `0` to limit CI lint requests
+     made by each user.
+1. Select {{< ui text="Save changes" >}}.
 
 The rate limits are evaluated independently:
 
@@ -470,11 +613,11 @@ The default value is `0`, which means there is no restriction.
 
 To configure this limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Set a value for **Maximum downstream pipeline trigger rate**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Set a value for {{< ui text="AdminSettings|Maximum downstream pipeline trigger rate" >}}.
+1. Select {{< ui text="Save changes" >}}.
 
 ## Pipeline cancellation rate limits
 
@@ -504,11 +647,11 @@ If either limit is exceeded, the cancellation request is blocked.
 
 To configure the per user and project limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Set a value for **Maximum pipeline cancellations per project**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Set a value for {{< ui text="AdminSettings|Maximum pipeline cancellations per project" >}}.
+1. Select {{< ui text="Save changes" >}}.
 
 ## Pipeline retry rate limits
 
@@ -539,11 +682,11 @@ If either limit is exceeded, the retry request is blocked.
 
 To configure the per user and project limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Set a value for **Maximum pipeline retries per project**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Set a value for {{< ui text="AdminSettings|Maximum pipeline retries per project" >}}.
+1. Select {{< ui text="Save changes" >}}.
 
 ## Pipeline schedule management rate limits
 
@@ -573,11 +716,11 @@ When a user exceeds the limit, GitLab blocks the change.
 
 To configure the limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Set a value for **Maximum pipeline schedule changes per user**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Set a value for {{< ui text="AdminSettings|Maximum pipeline schedule changes per user" >}}.
+1. Select {{< ui text="Save changes" >}}.
 
 ## Pipeline trigger token management rate limits
 
@@ -608,11 +751,11 @@ When a user exceeds the limit, GitLab blocks the change.
 
 To configure the limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Set a value for **Maximum pipeline trigger token changes per user**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Set a value for {{< ui text="AdminSettings|Maximum pipeline trigger token changes per user" >}}.
+1. Select {{< ui text="Save changes" >}}.
 
 ## Job retry and manual job run rate limits
 
@@ -644,11 +787,11 @@ If a limit is exceeded, the request is blocked.
 
 To configure the per user and project limits:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Set values for **Maximum job retries per project** and **Maximum manual job runs per project**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Set values for {{< ui text="AdminSettings|Maximum job retries per project" >}} and {{< ui text="AdminSettings|Maximum manual job runs per project" >}}.
+1. Select {{< ui text="Save changes" >}}.
 
 ## Pipeline deletion rate limits
 
@@ -680,11 +823,11 @@ If either limit is exceeded, the delete request is blocked.
 
 To configure the per user and project limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Set a value for **Maximum pipeline deletions per project**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Set a value for {{< ui text="AdminSettings|Maximum pipeline deletions per project" >}}.
+1. Select {{< ui text="Save changes" >}}.
 
 ## Job erasure rate limits
 
@@ -713,11 +856,11 @@ If either limit is exceeded, the erase request is blocked.
 
 To configure the per user and project limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Set a value for **Maximum job erasures per project**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Set a value for {{< ui text="AdminSettings|Maximum job erasures per project" >}}.
+1. Select {{< ui text="Save changes" >}}.
 
 ## Job cancellation rate limits
 
@@ -747,11 +890,11 @@ If either limit is exceeded, the cancellation request is blocked.
 
 To configure the per user and project limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Set a value for **Maximum job cancellations per project**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Set a value for {{< ui text="AdminSettings|Maximum job cancellations per project" >}}.
+1. Select {{< ui text="Save changes" >}}.
 
 ## Runner job list rate limits
 
@@ -789,11 +932,11 @@ error for the `jobs` field.
 
 To configure the limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Set a value for **Maximum runner job lists filtered by completed status per user**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Set a value for {{< ui text="AdminSettings|Maximum runner job lists filtered by completed status per user" >}}.
+1. Select {{< ui text="Save changes" >}}.
 
 ## Runner job list rate limits for user projects
 
@@ -821,11 +964,11 @@ Set the limit to `0` to disable it. If the limit is exceeded, the REST API retur
 
 To configure the limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Set a value for **Maximum runner job lists filtered to user projects per user**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Set a value for {{< ui text="AdminSettings|Maximum runner job lists filtered to user projects per user" >}}.
+1. Select {{< ui text="Save changes" >}}.
 
 ## Runner manager list rate limits
 
@@ -856,11 +999,11 @@ If the limit is exceeded, the REST API returns `429 Too Many Requests`.
 
 To configure the limit:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Set a value for **Maximum runner managers listed per user**.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Set a value for {{< ui text="AdminSettings|Maximum runner managers listed per user" >}}.
+1. Select {{< ui text="Save changes" >}}.
 
 ## Maximum artifacts size
 
@@ -883,11 +1026,11 @@ For GitLab.com limits, see [Artifacts maximum size](../../user/gitlab_com/_index
 
 To change the maximum artifact size for an instance:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Enter a value in the **Maximum artifacts size (MB)** text box.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Enter a value in the {{< ui text="Maximum artifacts size (MB)" >}} text box.
+1. Select {{< ui text="Save changes" >}}.
 
 ## Maximum number of includes
 
@@ -899,11 +1042,11 @@ When a pipeline exceeds this limit, it fails with an error.
 
 To set the maximum number of included files per pipeline:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Enter a value in the **Maximum includes** text box.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Enter a value in the {{< ui text="AdminSettings|Maximum includes" >}} text box.
+1. Select {{< ui text="Save changes" >}}.
 
 ## Maximum size of the CI artifacts archive
 
@@ -913,11 +1056,11 @@ The default maximum size of the CI artifacts archive is 5 megabytes.
 
 To change this limit in the Admin area:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Enter a value in the **Maximum artifact size for dynamic child pipelines (bytes)** text box.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Enter a value in the {{< ui text="Maximum artifact size for dynamic child pipelines (bytes)" >}} text box.
+1. Select {{< ui text="Save changes" >}}.
 
 To change this limit using the [GitLab Rails console](../operations/rails_console.md#starting-a-rails-console-session),
 update `max_artifacts_content_include_size` with the new value. For example, to set it to 20 MB:
@@ -945,11 +1088,11 @@ The value must be at least 1. Raising the limit above the default can impact pip
 
 To change the maximum number of caches per job:
 
-1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Settings** > **CI/CD**.
-1. Expand **Continuous Integration and Deployment**.
-1. Enter a value in the **Maximum caches per job** text box.
-1. Select **Save changes**.
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Enter a value in the {{< ui text="AdminSettings|Maximum caches per job" >}} text box.
+1. Select {{< ui text="Save changes" >}}.
 
 ## CI/CD limits instance configuration
 
@@ -1070,6 +1213,12 @@ is limited for the entire instance. These limits are checked each time a new var
 If a new variable would cause the total number of variables to exceed the respective limit,
 the new variable is not created.
 
+The size of each variable value is limited separately. These size limits are shared
+by every kind of CI/CD variable, and are set under [Limit CI/CD variable values](#limit-cicd-variable-values).
+For group and project variables, GitLab checks them each time a variable value or type
+changes. A variable whose stored value is already over the limit keeps working until
+someone changes it.
+
 To update the `default` plan of one of these limits, in the
 [GitLab Rails console](../operations/rails_console.md#starting-a-rails-console-session) run the following command:
 
@@ -1084,6 +1233,35 @@ To update the `default` plan of one of these limits, in the
   ```ruby
   Plan.default.actual_limits.update!(project_ci_variables: 10000)
   ```
+
+#### Count limits per plan
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/613420) in GitLab 19.7 [with feature flags](../feature_flags/_index.md) named `ci_project_variable_limits` and `ci_group_variable_limits`. Enabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+
+Groups and projects also have a count limit for each plan. GitLab checks this limit each time
+a new variable is created, in addition to the limits above. If the group or project already
+holds the limit, the new variable is not created.
+
+To configure these limits:
+
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="Admin|Settings" >}} > {{< ui text="CI/CD" >}}.
+1. Expand {{< ui text="Continuous Integration and Deployment" >}}.
+1. Under {{< ui text="AdminSettings|CI/CD limits" >}}, set a value for {{< ui text="AdminSettings|Maximum number of CI/CD variables in a project" >}}
+   or {{< ui text="AdminSettings|Maximum number of CI/CD variables in a group" >}}.
+1. Select **Save Default limits**.
+
+These limits are not set by default. Set them to `0` to disable them.
+
+You can also set these limits by using the [Plan limits API](../../api/plan_limits.md).
 
 ### Maximum file size per type of artifact
 
@@ -1148,7 +1326,7 @@ GitLab Self-Managed, run the following in the [GitLab Rails console](../operatio
 Plan.default.actual_limits.update!(ci_max_artifact_size_junit: 10)
 ```
 
-You can also set `ci_max_artifact_size_cyclonedx` in the **Admin** area. For more information, see
+You can also set `ci_max_artifact_size_cyclonedx` in the {{< ui text="Navigation|Admin" >}} area. For more information, see
 [Limit CycloneDX artifact size](#limit-cyclonedx-artifact-size).
 
 ### Maximum file size for job logs
@@ -1259,25 +1437,6 @@ To set this limit to 100 KB, run the following in the
 
 ```ruby
 Plan.default.actual_limits.update!(ci_job_annotations_size: 100.kilobytes)
-```
-
-### Maximum database partition size for CI/CD tables
-
-{{< history >}}
-
-- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/189131) in GitLab 18.0.
-- [Removed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/577314) in GitLab 18.11.
-
-{{< /history >}}
-
-The maximum amount of disk space, in bytes, that can be used by a partition of a partitioned table,
-before new partitions are automatically created. Defaults to 100 GB.
-
-You can change this limit by using the [GitLab Rails console](../operations/rails_console.md#starting-a-rails-console-session).
-To change the limit, update `ci_partitions_size_limit` with the new value. For example, to set it to 20 GB:
-
-```ruby
-ApplicationSetting.update(ci_partitions_size_limit: 20.gigabytes)
 ```
 
 ### Maximum time window for CI/CD partitions

@@ -4,11 +4,7 @@ require 'spec_helper'
 
 RSpec.describe "Groups::Observability::Setup", feature_category: :observability do
   let_it_be(:group) { create(:group, :public) }
-  let_it_be(:user) { create(:user) }
-
-  before_all do
-    group.add_developer(user)
-  end
+  let_it_be(:user) { create(:user, developer_of: group) }
 
   before do
     sign_in(user)
@@ -47,7 +43,12 @@ RSpec.describe "Groups::Observability::Setup", feature_category: :observability 
       end
 
       context 'when group already has observability settings' do
-        let_it_be(:o11y_setting) { create(:observability_group_o11y_setting, group: group, created_at: 10.minutes.ago) }
+        let_it_be_with_reload(:o11y_setting) do
+          create(:observability_group_o11y_setting,
+            group: group,
+            o11y_otel_url: 'https://otel.example.com:14318',
+            created_at: 10.minutes.ago)
+        end
 
         it 'returns early without building a new setting' do
           get_setup_page
@@ -55,7 +56,33 @@ RSpec.describe "Groups::Observability::Setup", feature_category: :observability 
           expect(assigns(:group).observability_group_o11y_setting.persisted?).to be_truthy
         end
 
+        context 'when otel endpoint is not configured' do
+          before do
+            o11y_setting.update_column(:o11y_otel_url, nil)
+          end
+
+          it 'does not render quick-start or test curl commands and displays configuration requirement' do
+            get_setup_page
+
+            aggregate_failures do
+              expect(response.body).not_to include('id="js-observability-quick-start"')
+              expect(response.body).not_to include('Test your endpoints')
+              expect(response.body).to include('An administrator must configure the OTel URL override')
+            end
+          end
+        end
+
         describe 'hero section' do
+          let_it_be(:owner) { create(:user) }
+
+          before_all do
+            group.add_owner(owner)
+          end
+
+          before do
+            sign_in(owner)
+          end
+
           context 'when no CI/CD export variable is set and no pipelines have run' do
             it 'renders the "Enable CI/CD observability" state' do
               get_setup_page
@@ -181,6 +208,8 @@ RSpec.describe "Groups::Observability::Setup", feature_category: :observability 
 
           it 'renders the MCP server section with the MCP endpoint on GitLab.com' do
             allow(Gitlab).to receive(:com?).and_return(true)
+            allow(Observability::GroupO11ySetting).to receive(:hosted_service?).and_return(true)
+            o11y_setting.update!(o11y_service_url: "https://#{group.id}.gitlab-o11y.com")
 
             get_setup_page
 
@@ -218,7 +247,7 @@ RSpec.describe "Groups::Observability::Setup", feature_category: :observability 
             doc = Nokogiri::HTML(response.body)
             displayed = doc.at_css('pre code').text
             copy_text = doc.at_css('button[title="Copy curl command"]')['data-clipboard-text']
-            endpoint = group.observability_group_o11y_setting.otel_https_endpoint
+            endpoint = o11y_setting.otel_https_endpoint
 
             aggregate_failures do
               expect(displayed).to include("#{endpoint}/v1/traces \\\n")
@@ -238,14 +267,37 @@ RSpec.describe "Groups::Observability::Setup", feature_category: :observability 
 
           before do
             allow(Gitlab).to receive(:com?).and_return(true)
+            allow(Observability::GroupO11ySetting).to receive(:hosted_service?).and_return(true)
           end
 
-          it 'builds observability setting with group id as service name' do
+          it 'builds observability setting with group id as service name and displays provisioning message' do
             get_setup_page
 
-            expect(assigns(:group).observability_group_o11y_setting).to be_present
-            expect(assigns(:group).observability_group_o11y_setting.o11y_service_name).to eq(group.id)
-            expect(assigns(:group).observability_group_o11y_setting.new_record?).to be_truthy
+            aggregate_failures do
+              expect(assigns(:group).observability_group_o11y_setting).to be_present
+              expect(assigns(:group).observability_group_o11y_setting.o11y_service_name).to eq(group.id)
+              expect(assigns(:group).observability_group_o11y_setting.new_record?).to be_truthy
+              expect(response.body).to include('Your endpoints are being provisioned')
+            end
+          end
+        end
+
+        context 'when provisioning on a self-managed instance' do
+          let(:params) { { provisioning: 'true' } }
+
+          before do
+            allow(Observability::GroupO11ySetting).to receive(:hosted_service?).and_return(false)
+          end
+
+          it 'does not offer GitLab.com endpoints and displays administrator message' do
+            get_setup_page
+
+            aggregate_failures do
+              expect(assigns(:group).observability_group_o11y_setting.o11y_otel_url).to be_nil
+              expect(response.body).not_to include('gitlab-o11y.com')
+              expect(response.body).not_to include('Your endpoints are being provisioned')
+              expect(response.body).to include('An administrator must configure the OTel URL override')
+            end
           end
         end
 
@@ -265,8 +317,10 @@ RSpec.describe "Groups::Observability::Setup", feature_category: :observability 
           it 'renders the Enable Observability button' do
             get_setup_page
 
-            expect(response.body).to include('Enable Observability')
-            expect(response.body).to include(group_observability_access_requests_path(group))
+            enable_button = Nokogiri::HTML(response.body)
+              .at_css("a[data-method='post'][href='#{group_observability_access_requests_path(group)}']")
+
+            expect(enable_button).to be_present
           end
         end
 
@@ -287,6 +341,154 @@ RSpec.describe "Groups::Observability::Setup", feature_category: :observability 
       end
 
       include_examples 'observability requires permissions'
+    end
+
+    context 'when the group is covered by a parent group setting' do
+      subject(:get_setup_page) { get group_observability_setup_path(subgroup, params) }
+
+      let_it_be(:parent_group) { create(:group, name: 'Covering parent') }
+      let_it_be(:subgroup) { create(:group, parent: parent_group) }
+      let_it_be(:parent_setting) do
+        create(:observability_group_o11y_setting,
+          group: parent_group,
+          o11y_otel_url: 'https://otel.example.com:14318',
+          o11y_mcp_url: 'https://mcp.example.com/mcp',
+          created_at: 10.minutes.ago)
+      end
+
+      let(:body) { response.body }
+
+      before_all do
+        parent_group.add_developer(user)
+      end
+
+      before do
+        stub_feature_flags(observability_sass_features: parent_group)
+        allow(Gitlab).to receive(:com?).and_return(true)
+      end
+
+      it "shows the parent's setup details and names the parent, without an Enable button" do
+        get_setup_page
+
+        aggregate_failures do
+          expect(response).to have_gitlab_http_status(:success)
+          expect(body).to include(parent_setting.otel_https_endpoint)
+          expect(body).to include(parent_setting.o11y_mcp_url)
+          expect(Nokogiri::HTML(body).at_css('.gl-alert').text)
+            .to include(format(
+              s_('Observability|Observability is enabled for this group through %{group_name}. ' \
+                'The setup details on this page come from %{group_name}.'),
+              group_name: parent_group.full_name
+            ))
+          expect(body).not_to include(group_observability_access_requests_path(subgroup))
+        end
+      end
+
+      it "checks pipelines in the subgroup against the parent's setting" do
+        expect(Observability::PipelinesSinceSetupExist)
+          .to receive(:new).with(subgroup, parent_setting).and_call_original
+
+        get_setup_page
+      end
+
+      it "links to the subgroup's own portal and CI/CD settings" do
+        subgroup_owner = create(:user)
+        parent_group.add_developer(subgroup_owner)
+        subgroup.add_owner(subgroup_owner)
+        sign_in(subgroup_owner)
+
+        allow_next_instance_of(Observability::PipelinesSinceSetupExist) do |service|
+          allow(service).to receive(:execute).and_return(true)
+        end
+
+        get_setup_page
+
+        aggregate_failures do
+          expect(body).to include(group_observability_path(subgroup, 'dashboard'))
+          expect(body).not_to include(group_observability_path(parent_group, 'dashboard'))
+          expect(body).to include(group_settings_ci_cd_path(subgroup))
+          expect(body).not_to include(group_settings_ci_cd_path(parent_group))
+        end
+      end
+
+      context 'when the user is a member of the subgroup only' do
+        let_it_be(:subgroup_member) { create(:user) }
+
+        before_all do
+          subgroup.add_developer(subgroup_member)
+          create(:ci_group_variable, group: subgroup, key: 'GITLAB_OBSERVABILITY_EXPORT', value: 'metrics')
+        end
+
+        before do
+          sign_in(subgroup_member)
+        end
+
+        it "names the parent and hides the parent's setup details" do
+          expect(Observability::PipelinesSinceSetupExist).not_to receive(:new)
+
+          get_setup_page
+
+          aggregate_failures do
+            expect(response).to have_gitlab_http_status(:success)
+            expect(Nokogiri::HTML(body).at_css('.gl-alert').text)
+              .to include(format(
+                s_('Observability|Observability is enabled for this group through %{group_name}. ' \
+                  'To view its data and setup details, you must have at least the Developer role for %{group_name}.'),
+                group_name: parent_group.full_name
+              ))
+            expect(body).not_to include(parent_setting.otel_https_endpoint)
+            expect(body).not_to include(parent_setting.o11y_mcp_url)
+            expect(body).not_to include('GITLAB_OBSERVABILITY_EXPORT')
+            expect(body).not_to include(group_observability_path(subgroup, 'dashboard'))
+            expect(body).not_to include(group_observability_access_requests_path(subgroup))
+          end
+        end
+      end
+
+      context 'with GITLAB_OBSERVABILITY_EXPORT set on the parent' do
+        before do
+          create(:ci_group_variable, group: parent_group, key: 'GITLAB_OBSERVABILITY_EXPORT', value: 'traces')
+        end
+
+        it "shows the parent's value as inherited" do
+          get_setup_page
+
+          aggregate_failures do
+            expect(body).to include('<code>traces</code>')
+            expect(body).to include('inherits the')
+          end
+        end
+
+        context 'when the subgroup sets its own value' do
+          before do
+            create(:ci_group_variable, group: subgroup, key: 'GITLAB_OBSERVABILITY_EXPORT', value: 'metrics,logs')
+          end
+
+          it "shows the subgroup's own value, not marked inherited" do
+            get_setup_page
+
+            aggregate_failures do
+              expect(body).to include('<code>metrics,logs</code>')
+              expect(body).not_to include('<code>traces</code>')
+              expect(body).not_to include('inherits the')
+            end
+          end
+        end
+      end
+
+      context 'when provisioning parameter is true' do
+        let(:params) { { provisioning: 'true' } }
+
+        it "does not build a placeholder setting and still shows the parent's details" do
+          get_setup_page
+
+          aggregate_failures do
+            expect(assigns(:group).observability_group_o11y_setting).to be_nil
+            expect(assigns(:setup_setting)).to eq(parent_setting)
+            expect(body).to include(parent_setting.otel_https_endpoint)
+          end
+        end
+      end
     end
   end
 end

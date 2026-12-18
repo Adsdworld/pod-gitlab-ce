@@ -13,6 +13,7 @@
 #   state: 'pending' (default) or 'done'
 #   is_snoozed: boolean
 #   type: 'Issue' or 'MergeRequest' or ['Issue', 'MergeRequest']
+#   organization_id: integer, only applied when the current Organization is isolated
 #
 
 class TodosFinder
@@ -58,6 +59,7 @@ class TodosFinder
     items = by_target_id(items)
     items = by_types(items)
     items = by_group(items)
+    items = by_organization(items)
     # Filtering by project HAS TO be the last because we use
     # the project IDs yielded by the todos query thus far
     items = by_project(items)
@@ -128,10 +130,9 @@ class TodosFinder
   end
 
   def author
-    strong_memoize(:author) do
-      User.find(params[:author_id]) if author? && params[:author_id] != NONE
-    end
+    User.find(params[:author_id]) if author? && params[:author_id] != NONE
   end
+  strong_memoize_attr :author
 
   def project?
     params[:project_id].present?
@@ -142,10 +143,9 @@ class TodosFinder
   end
 
   def group
-    strong_memoize(:group) do
-      Group.find(params[:group_id])
-    end
+    Group.find(params[:group_id])
   end
+  strong_memoize_attr :group
 
   def types
     @types ||= Array(params[:type]).reject(&:blank?)
@@ -229,6 +229,14 @@ class TodosFinder
     return items unless group?
 
     items.for_group_ids_and_descendants(params[:group_id])
+  end
+
+  # @todo Follows Current.organization rather than the Current.data_context isolation boundary:
+  #   https://gitlab.com/gitlab-org/gitlab/-/work_items/644212
+  def by_organization(items)
+    return items unless params[:organization_id].present? && ::Gitlab::Organizations::Isolation.isolated_organization
+
+    items.for_organization(params[:organization_id])
   end
 
   def by_state(items)

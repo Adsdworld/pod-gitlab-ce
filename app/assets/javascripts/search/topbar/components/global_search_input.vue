@@ -57,15 +57,6 @@ export default {
       required: false,
       default: false,
     },
-    /**
-     * Container for tooltip. Valid values: DOM node, selector string or `false` for default
-     */
-    tooltipContainer: {
-      required: false,
-      default: false,
-      validator: (value) =>
-        value === false || typeof value === 'string' || value instanceof HTMLElement,
-    },
     regexButtonIsVisible: {
       type: Boolean,
       required: false,
@@ -152,7 +143,7 @@ export default {
 </script>
 
 <template>
-  <div class="gl-search-box-by-type">
+  <div class="gl-search-box-by-type gl-mt-2">
     <gl-icon name="search" class="gl-search-box-by-type-search-icon" />
     <gl-form-input
       ref="input"
@@ -172,7 +163,6 @@ export default {
           v-if="showClearButton"
           ref="clearButton"
           :title="clearButtonTitle"
-          :tooltip-container="tooltipContainer"
           class="gl-search-box-by-type-clear gl-clear-icon-button"
           @click.stop="clearInput"
           @focusin="onFocusin"

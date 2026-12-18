@@ -243,14 +243,18 @@ describe('kubernetes_logs', () => {
       });
     });
     describe('when a container is specified for the logs', () => {
-      it('should render empty state with pod and container name when log data is empty', async () => {
-        k8sLogsQueryMock = jest.fn().mockResolvedValue({});
-        mountComponent({ containerName: 'my-container' });
-        await waitForPromises();
+      describe('when log data is empty', () => {
+        beforeEach(async () => {
+          k8sLogsQueryMock = jest.fn().mockResolvedValue({});
+          mountComponent({ containerName: 'my-container' });
+          await waitForPromises();
+        });
 
-        expect(findEmptyState().text()).toBe(
-          'No logs available for container my-container of pod test-pod',
-        );
+        it('should render empty state with pod and container name', () => {
+          expect(findEmptyState().text()).toBe(
+            'No logs available for container my-container of pod test-pod',
+          );
+        });
       });
 
       it('should query logs with the container name included', async () => {
@@ -281,7 +285,7 @@ describe('kubernetes_logs', () => {
     });
   });
 
-  describe('beforeDestroy', () => {
+  describe('beforeUnmount', () => {
     beforeEach(async () => {
       mountComponent();
       await waitForPromises();

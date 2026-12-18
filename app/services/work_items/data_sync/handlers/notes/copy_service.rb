@@ -18,6 +18,8 @@ module WorkItems
             @source_parent = source_noteable.resource_parent
             @target_parent = target_noteable.resource_parent
             @new_discussion_ids = {}
+            @new_note_ids = {}
+            @new_description_version_ids = {}
           end
 
           def execute
@@ -29,6 +31,7 @@ module WorkItems
               Note.transaction do
                 notes_ids_map = allocate_new_ids(notes_batch, :id, 'notes_id_seq')
                 ::Note.insert_all(new_notes(notes_batch, notes_ids_map))
+                new_note_ids.merge!(notes_ids_map)
 
                 copy_notes_emoji(notes_ids_map)
                 copy_notes_metadata(notes_ids_map)
@@ -36,13 +39,17 @@ module WorkItems
               end
             end
 
-            ServiceResponse.success
+            ServiceResponse.success(payload: {
+              note_ids: new_note_ids,
+              discussion_ids: new_discussion_ids,
+              description_version_ids: new_description_version_ids
+            })
           end
 
           private
 
           attr_reader :current_user, :source_noteable, :target_noteable, :source_parent, :target_parent,
-            :new_discussion_ids
+            :new_discussion_ids, :new_note_ids, :new_description_version_ids
 
           def namespace_id_for(noteable)
             noteable.try(:namespace_id) || noteable.try(:group_id)
@@ -70,6 +77,7 @@ module WorkItems
             sequence_name = 'description_versions_id_seq'
             desc_version_ids_map = allocate_new_ids(desc_versions_metadata, :description_version_id, sequence_name)
             DescriptionVersion.insert_all(new_desc_versions(desc_version_ids_map)) if desc_version_ids_map.present?
+            new_description_version_ids.merge!(desc_version_ids_map)
 
             return if notes_metadata.blank?
 

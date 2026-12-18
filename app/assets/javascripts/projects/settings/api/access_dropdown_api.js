@@ -1,19 +1,11 @@
 import axios from '~/lib/utils/axios_utils';
-
-const USERS_PATH = '/-/autocomplete/users.json';
-export const GROUPS_PATH = '/-/autocomplete/project_groups.json';
-const DEPLOY_KEYS_PATH = '/-/autocomplete/deploy_keys_with_owners.json';
-
-export const buildUrl = (urlRoot, url) => {
-  let newUrl;
-  if (urlRoot != null) {
-    newUrl = urlRoot.replace(/\/$/, '') + url;
-  }
-  return newUrl;
-};
+import {
+  autocompleteDeployKeysWithOwnersPath,
+  autocompleteUsersPath,
+} from '~/lib/utils/path_helpers/autocomplete';
 
 export const getUsers = (query, states) => {
-  return axios.get(buildUrl(gon.relative_url_root || '', USERS_PATH), {
+  return axios.get(autocompleteUsersPath({ format: 'json' }), {
     params: {
       search: query,
       per_page: 20,
@@ -25,17 +17,11 @@ export const getUsers = (query, states) => {
   });
 };
 
-export const getGroups = ({ withProjectAccess = false }) => {
-  return axios.get(buildUrl(gon.relative_url_root || '', GROUPS_PATH), {
-    params: {
-      project_id: gon.current_project_id,
-      with_project_access: withProjectAccess,
-    },
-  });
-};
+// CE has no project groups autocomplete; the real implementation lives in the EE counterpart.
+export const getGroups = () => Promise.resolve({ data: [] });
 
 export const getDeployKeys = (query) => {
-  return axios.get(buildUrl(gon.relative_url_root || '', DEPLOY_KEYS_PATH), {
+  return axios.get(autocompleteDeployKeysWithOwnersPath({ format: 'json' }), {
     params: {
       search: query,
       per_page: 20,

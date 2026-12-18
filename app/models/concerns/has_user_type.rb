@@ -76,15 +76,15 @@ module HasUserType
   end
 
   def redacted_name(viewing_user)
-    return self.name unless self.project_bot?
+    return name unless project_bot?
 
-    cache_key = "redacted_name:#{self.class}:#{self.id}:#{viewing_user&.id}"
+    cache_key = "redacted_name:#{self.class}:#{id}:#{viewing_user&.id}"
 
     Gitlab::SafeRequestStore.fetch(cache_key) do
       if viewing_user &&
-          ((self.groups.any? && Ability.allowed?(viewing_user, :read_group, self.groups.first)) ||
-            Ability.allowed?(viewing_user, :read_project, self.projects.first))
-        self.name
+          ((groups.any? && Ability.allowed?(viewing_user, :read_group, groups.first)) ||
+            Ability.allowed?(viewing_user, :read_project, projects.first))
+        name
       else
         # If the requester does not have permission to read the project bot name,
         # the API returns an arbitrary string. UI changes will be addressed in a follow up issue:

@@ -17,7 +17,6 @@
         .title
           = _('Assignee')
         .filter-item
-          %input.js-assignee-ids-input{ type: "hidden", name: "update[assignee_ids][]" }
           .js-assignee-dropdown{ data: { full_path: @project.full_path } }
       .block
         .title

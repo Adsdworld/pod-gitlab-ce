@@ -221,6 +221,32 @@ RSpec.describe Wikis::PageHistory, :clean_gitlab_redis_repository_cache, feature
     end
   end
 
+  describe '#paginated_versions' do
+    let(:title) { 'paged' }
+
+    before do
+      create_page('original-paged')
+      edit_page('original-paged', rename_to: 'paged', content: "original-paged content\n", message: 'rename')
+      edit_page('paged', content: "edit 1\n", message: 'edit 1')
+    end
+
+    it 'returns the versions at the given offset and limit', :aggregate_failures do
+      expect(messages(history.paginated_versions(limit: 2, offset: 0))).to eq(['edit 1', 'rename'])
+      expect(messages(history.paginated_versions(limit: 2, offset: 1))).to eq(['rename', 'create original-paged'])
+      expect(history.paginated_versions(limit: 2, offset: 3)).to be_empty
+    end
+
+    context 'when the history is longer than MAX_VERSIONS' do
+      before do
+        stub_const("#{described_class}::MAX_VERSIONS", 1)
+      end
+
+      it 'returns the versions of the current path at the given offset and limit' do
+        expect(messages(history.paginated_versions(limit: 1, offset: 1))).to eq(['rename'])
+      end
+    end
+  end
+
   describe '#slug_at' do
     let(:title) { 'sub/renamed' }
     let(:commits) { repository.commits(wiki.default_branch, follow: false, limit: 10).index_by(&:message) }

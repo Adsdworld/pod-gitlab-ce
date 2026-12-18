@@ -17,7 +17,12 @@ import { RENDER_ALL_SLOTS_TEMPLATE, stubComponent } from 'helpers/stub_component
 
 import waitForPromises from 'helpers/wait_for_promises';
 import AnalyticsDashboardPanel from '~/explore/analytics_dashboards/components/analytics_dashboard_panel.vue';
+import {
+  CHART_STYLER_INJECTION_KEY,
+  createStyler,
+} from '~/explore/analytics_dashboards/components/visualizations/chart_styles';
 import ExtendedDashboardPanel from '~/vue_shared/components/customizable_dashboard/extended_dashboard_panel.vue';
+import PanelAlertPopover from '~/explore/analytics_dashboards/components/panel_alert_popover.vue';
 import { VISUALIZATION_SLUG_DORA_PERFORMERS_SCORE } from '~/analytics/shared/constants';
 
 const mockPanel = {
@@ -124,6 +129,7 @@ describe('AnalyticsDashboardPanel', () => {
         ExtendedDashboardPanel,
         GlSprintf,
         LineChart,
+        PanelAlertPopover,
         ...stubs,
       },
     });
@@ -878,6 +884,11 @@ describe('AnalyticsDashboardPanel', () => {
   });
 
   describe('panel title', () => {
+    it('forwards its heading level to the extended dashboard panel', () => {
+      createWrapper({ props: { titleTag: 'h4' } });
+      expect(findExtendedDashboardPanel().props('titleTag')).toBe('h4');
+    });
+
     it('renders the title prop as-is when no visualization options title is set', () => {
       createWrapper({ props: { title: 'title for %{namespaceName}' } });
       expect(findExtendedDashboardPanel().props('title')).toBe('title for %{namespaceName}');
@@ -1261,6 +1272,26 @@ describe('AnalyticsDashboardPanel', () => {
 
         expect(findFooterLink().exists()).toBe(false);
       });
+    });
+  });
+
+  describe.each`
+    style        | soft
+    ${'classic'} | ${false}
+    ${'modern'}  | ${true}
+  `('in the $style style', ({ style, soft }) => {
+    beforeEach(() =>
+      createWrapper({ provide: { [CHART_STYLER_INJECTION_KEY]: createStyler(style) } }),
+    );
+
+    it(`${soft ? 'softens' : 'keeps'} the panel border and corners`, () => {
+      expect(findExtendedDashboardPanel().classes('explore-dashboard-soft-panel')).toBe(soft);
+      expect(findExtendedDashboardPanel().classes('gl-rounded-xl')).toBe(soft);
+    });
+
+    // The dashboard grid clips anything outside the panel, so the hover lift lives on the grid's wrapper.
+    it('does not put a hover shadow on the panel itself', () => {
+      expect(findExtendedDashboardPanel().classes('hover:gl-shadow-md')).toBe(false);
     });
   });
 });

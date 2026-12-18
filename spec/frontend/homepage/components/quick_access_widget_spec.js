@@ -59,12 +59,16 @@ describe('QuickAccessWidget', () => {
       expect(findProjectsList().exists()).toBe(false);
     });
 
-    it('switches to projects when tab clicked', async () => {
-      await clickProjectsTab();
+    describe('when tab clicked', () => {
+      beforeEach(async () => {
+        await clickProjectsTab();
+      });
 
-      expect(findProjectsTab().props('selected')).toBe(true);
-      expect(findProjectsList().exists()).toBe(true);
-      expect(findRecentlyViewedItems().exists()).toBe(false);
+      it('switches to projects', () => {
+        expect(findProjectsTab().props('selected')).toBe(true);
+        expect(findProjectsList().exists()).toBe(true);
+        expect(findRecentlyViewedItems().exists()).toBe(false);
+      });
     });
 
     it('switches back to recently viewed', async () => {
@@ -151,24 +155,30 @@ describe('QuickAccessWidget', () => {
       expect(findProjectsList().props('selectedSources')).toEqual(['FRECENT']);
     });
 
-    it('updates project sources when listbox selection changes', async () => {
-      await clickProjectsTab();
+    describe('when listbox selection changes', () => {
+      beforeEach(async () => {
+        await clickProjectsTab();
+        const listbox = findProjectSourceListbox();
+        listbox.vm.$emit('select', ['STARRED']);
+        await nextTick();
+      });
 
-      const listbox = findProjectSourceListbox();
-      listbox.vm.$emit('select', ['STARRED']);
-      await nextTick();
-
-      expect(findProjectsList().props('selectedSources')).toEqual(['STARRED']);
+      it('updates project sources', () => {
+        expect(findProjectsList().props('selectedSources')).toEqual(['STARRED']);
+      });
     });
 
-    it('falls back to frecent when all sources are deselected', async () => {
-      await clickProjectsTab();
+    describe('when all sources are deselected', () => {
+      beforeEach(async () => {
+        await clickProjectsTab();
+        const listbox = findProjectSourceListbox();
+        listbox.vm.$emit('select', []);
+        await nextTick();
+      });
 
-      const listbox = findProjectSourceListbox();
-      listbox.vm.$emit('select', []);
-      await nextTick();
-
-      expect(findProjectsList().props('selectedSources')).toEqual(['FRECENT']);
+      it('falls back to frecent', () => {
+        expect(findProjectsList().props('selectedSources')).toEqual(['FRECENT']);
+      });
     });
   });
 
@@ -178,12 +188,15 @@ describe('QuickAccessWidget', () => {
       createComponent();
     });
 
-    it('updates project limit when button clicked', async () => {
-      await clickProjectsTab();
+    describe('when button clicked', () => {
+      beforeEach(async () => {
+        await clickProjectsTab();
+        await clickProjectLimitButton(15);
+      });
 
-      await clickProjectLimitButton(15);
-
-      expect(findProjectsList().props('projectLimit')).toBe(15);
+      it('updates project limit', () => {
+        expect(findProjectsList().props('projectLimit')).toBe(15);
+      });
     });
 
     it('persists and restores project limit', async () => {

@@ -26,6 +26,9 @@ To work around this safely, you need three steps in three releases:
 1. [Dropping the column](#dropping-the-column-release-m1) (release M+1)
 1. [Removing the ignore rule](#removing-the-ignore-rule-release-m2) (release M+2)
 
+If Siphon replicates the table to ClickHouse, also follow the steps in
+[removing a column from a replicated table](clickhouse/clickhouse_within_gitlab.md#remove-a-column-from-a-replicated-table).
+
 The reason we spread this out across three releases is that dropping a column is
 a destructive operation that can't be rolled back easily.
 
@@ -965,8 +968,7 @@ The name of a constraint follows the physical column too, so without further wor
 the table started with ends up on the column that cleanup drops.
 `swap_columns` therefore moves that name onto the constraint that reads the live columns
 after the swap, or, when no constraint does, onto the one that reads only `bigint` columns.
-A rollback moves it back.
-Pass `swap_check_constraint_names: false` when the migration exchanges the names itself.
+A rollback moves it back, and the migration needs no step of its own for this.
 
 ##### Constraints on more than one converting column
 
@@ -1081,6 +1083,33 @@ In case any of the columns needed by this view needs to change, follow those ste
   - Follow [Renaming Columns](#renaming-columns) including the view specific considerations
 - To change a column type
   - Follow [Changing column types](#changing-column-types) including the view specific considerations
+
+### Changing a view
+
+To change a database view in a migration:
+
+- Use `CREATE OR REPLACE VIEW` to change the query or add columns at the end of the view.
+- Use `ALTER VIEW ... RENAME COLUMN` to rename a column.
+- Use `DROP VIEW` and then `CREATE VIEW` to remove or reorder columns, or change their type.
+- Write the full `SELECT` statement in both `up` and `down`.
+
+If later migrations in the same run read the view's columns, reset the cached columns after the change.
+Call `reset_column_information` on a model backed by the view.
+For code that reads the schema cache directly, call `clear_data_source_cache!`:
+
+```ruby
+def up
+  execute(<<~SQL)
+    CREATE OR REPLACE VIEW postgres_partitions AS
+    SELECT ..., parent_namespace.nspname AS parent_schema, parent_class.relname AS parent_name
+    FROM ...
+  SQL
+
+  connection.schema_cache.clear_data_source_cache!('postgres_partitions')
+end
+```
+
+When you add or drop a view, also update the [database dictionary](database_dictionary.md).
 
 ## Data migrations
 

@@ -191,58 +191,85 @@ describe('Registration', () => {
             expect(findCancelButton().exists()).toBe(true);
           });
 
-          it('blocks submission and shows validation errors when the fields are empty', async () => {
-            const submitSpy = jest
-              .spyOn(HTMLFormElement.prototype, 'submit')
-              .mockImplementation(() => {});
-            createComponent();
+          describe('when the fields are empty', () => {
+            let submitSpy;
 
-            await setupDevice();
-            await submitForm();
+            beforeEach(async () => {
+              submitSpy = jest
+                .spyOn(HTMLFormElement.prototype, 'submit')
+                .mockImplementation(() => {});
+              createComponent();
 
-            expect(wrapper.text()).toContain('Current password is required.');
-            expect(wrapper.text()).toContain('Passkey name is required.');
-            expect(submitSpy).not.toHaveBeenCalled();
+              await setupDevice();
+            });
 
-            submitSpy.mockRestore();
+            afterEach(() => {
+              submitSpy.mockRestore();
+            });
+
+            it('blocks submission and shows validation errors', async () => {
+              await submitForm();
+
+              expect(wrapper.text()).toContain('Current password is required.');
+              expect(wrapper.text()).toContain('Passkey name is required.');
+              expect(submitSpy).not.toHaveBeenCalled();
+            });
           });
 
-          it('submits the form when device name and password are filled', async () => {
-            const submitSpy = jest
-              .spyOn(HTMLFormElement.prototype, 'submit')
-              .mockImplementation(() => {});
-            createComponent();
+          describe('when device name and password are filled', () => {
+            let submitSpy;
 
-            await setupDevice();
+            beforeEach(async () => {
+              submitSpy = jest
+                .spyOn(HTMLFormElement.prototype, 'submit')
+                .mockImplementation(() => {});
+              createComponent();
 
-            await findCurrentPasswordInput().setValue('my current password');
-            await findDeviceNameInput().setValue('my device name');
-            await submitForm();
+              await setupDevice();
 
-            expect(wrapper.text()).not.toContain('Current password is required.');
-            expect(wrapper.text()).not.toContain('Passkey name is required.');
-            expect(submitSpy).toHaveBeenCalled();
+              await findCurrentPasswordInput().setValue('my current password');
+              await findDeviceNameInput().setValue('my device name');
+            });
 
-            submitSpy.mockRestore();
+            afterEach(() => {
+              submitSpy.mockRestore();
+            });
+
+            it('submits the form', async () => {
+              await submitForm();
+
+              expect(wrapper.text()).not.toContain('Current password is required.');
+              expect(wrapper.text()).not.toContain('Passkey name is required.');
+              expect(submitSpy).toHaveBeenCalled();
+            });
           });
 
-          it('blocks submission when the fields contain only whitespace', async () => {
-            const submitSpy = jest
-              .spyOn(HTMLFormElement.prototype, 'submit')
-              .mockImplementation(() => {});
-            createComponent();
+          describe('when the fields contain only whitespace', () => {
+            let submitSpy;
 
-            await setupDevice();
+            beforeEach(async () => {
+              submitSpy = jest
+                .spyOn(HTMLFormElement.prototype, 'submit')
+                .mockImplementation(() => {});
+              createComponent();
 
-            await findCurrentPasswordInput().setValue('   ');
-            await findDeviceNameInput().setValue('   ');
-            await submitForm();
+              await setupDevice();
 
-            expect(wrapper.text()).toContain('Current password is required.');
-            expect(wrapper.text()).toContain('Passkey name is required.');
-            expect(submitSpy).not.toHaveBeenCalled();
+              await findCurrentPasswordInput().setValue('   ');
+              await findDeviceNameInput().setValue('   ');
+            });
 
-            submitSpy.mockRestore();
+            afterEach(() => {
+              submitSpy.mockRestore();
+            });
+
+            it('blocks submission', async () => {
+              await submitForm();
+
+              expect(wrapper.text()).toContain('Current password is required.');
+              expect(wrapper.text()).toContain('Passkey name is required.');
+              expect(submitSpy).not.toHaveBeenCalled();
+            });
           });
         });
 

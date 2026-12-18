@@ -104,26 +104,24 @@ class IssuableFinder
     end
 
     def project
-      strong_memoize(:project) do
-        next nil unless project?
+      return unless project?
 
-        project = project_id.is_a?(Project) ? project_id : Project.find(project_id)
-        project = nil unless Ability.allowed?(current_user, :"read_#{klass.to_ability_name}", project)
+      project = project_id.is_a?(Project) ? project_id : Project.find(project_id)
+      project = nil unless Ability.allowed?(current_user, :"read_#{klass.to_ability_name}", project)
 
-        project
-      end
+      project
     end
+    strong_memoize_attr :project
 
     def group
-      strong_memoize(:group) do
-        next nil unless group?
+      return unless group?
 
-        group = group_id.is_a?(Group) ? group_id : Group.find(group_id)
-        group = nil unless Ability.allowed?(current_user, :read_group, group)
+      group = group_id.is_a?(Group) ? group_id : Group.find(group_id)
+      group = nil unless Ability.allowed?(current_user, :read_group, group)
 
-        group
-      end
+      group
     end
+    strong_memoize_attr :group
 
     def project_id
       params[:project_id]
@@ -134,34 +132,32 @@ class IssuableFinder
     end
 
     def projects
-      strong_memoize(:projects) do
-        next Array.wrap(project) if project?
+      return Array.wrap(project) if project?
 
-        projects_public_or_visible_to_user
-          .with_feature_available_for_user(klass.base_class, current_user)
-          .without_order
-      end
+      projects_public_or_visible_to_user
+        .with_feature_available_for_user(klass.base_class, current_user)
+        .without_order
     end
+    strong_memoize_attr :projects
 
     def milestones
-      strong_memoize(:milestones) do
-        if milestones?
-          if project?
-            project_group_id = project.group&.id
-            project_id = project.id
-          end
-
-          project_group_id = group.id if group
-
-          search_params =
-            { title: params[:milestone_title], project_ids: project_id, group_ids: project_group_id }
-
-          MilestonesFinder.new(search_params).execute # rubocop: disable CodeReuse/Finder
-        else
-          Milestone.none
+      if milestones?
+        if project?
+          project_group_id = project.group&.id
+          project_id = project.id
         end
+
+        project_group_id = group.id if group
+
+        search_params =
+          { title: params[:milestone_title], project_ids: project_id, group_ids: project_group_id }
+
+        MilestonesFinder.new(search_params).execute # rubocop: disable CodeReuse/Finder
+      else
+        Milestone.none
       end
     end
+    strong_memoize_attr :milestones
 
     def current_user_related?
       scope = params[:scope]

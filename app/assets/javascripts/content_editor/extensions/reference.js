@@ -1,28 +1,65 @@
 import { unescape } from 'lodash-es';
 import { Node, InputRule } from '@tiptap/core';
 import { VueNodeViewRenderer } from '@tiptap/vue-2';
+import {
+  absolutePositionToRelativePosition,
+  relativePositionToAbsolutePosition,
+  ySyncPluginKey,
+} from 'y-prosemirror';
+import { compareRelativePositions } from 'yjs';
 import ReferenceWrapper from '../components/wrappers/reference.vue';
 import { PARSE_HTML_PRIORITY_HIGHEST } from '../constants';
+
+const referencePattern =
+  /(?:^|[\s([{])([\w/]*([#!&%$@~]|\[vulnerability:)[\w./-]*\w(\+?s?\]?))(?:[.,:;!?()[\]{}]?[\s\n])/;
 
 const getAnchor = (element) => {
   if (element.nodeName === 'A') return element;
   return element.querySelector('a');
 };
 
-const findReference = (editor, reference) => {
-  let position;
+const canResolveReferenceAt = (editor, position, reference) => {
+  if (editor.isDestroyed || position === null) return false;
 
-  editor.view.state.doc.descendants((descendant, pos) => {
-    const containsCodeMarks = descendant.marks.some((mark) => mark.type.spec.code);
-    if (descendant.isText && descendant.text.includes(reference) && !containsCodeMarks) {
-      position = pos + descendant.text.indexOf(reference);
-      return false;
-    }
+  const { doc } = editor.state;
+  if (position < 0 || position + reference.length > doc.content.size) return false;
 
-    return true;
-  });
+  const { parent, nodeAfter } = doc.resolve(position);
+  return (
+    !parent.type.spec.code &&
+    nodeAfter?.text?.startsWith(reference) &&
+    !nodeAfter.marks.some((mark) => mark.type.name === 'link' || mark.type.spec.code)
+  );
+};
 
-  return position;
+const trackCollaborativePosition = (state, position) => {
+  const sync = ySyncPluginKey.getState(state);
+  if (!sync) return null;
+
+  const { doc, type, binding } = sync;
+  const relativeAt = (pos) => absolutePositionToRelativePosition(pos, type, binding.mapping);
+  const anchor = relativeAt(position);
+
+  return () => {
+    const pos = relativePositionToAbsolutePosition(doc, type, anchor, binding.mapping);
+    // A deleted Yjs anchor can resolve to the next character, even another identical reference.
+    return pos !== null && compareRelativePositions(anchor, relativeAt(pos)) ? pos : null;
+  };
+};
+
+const stillMatchesReference = (doc, position, reference) => {
+  const { parent, parentOffset } = doc.resolve(position);
+  // Include the leading separator and up to two trailing characters (punctuation and whitespace).
+  const contextEnd = Math.min(parent.content.size, parentOffset + reference.length + 2);
+  const context = parent.textBetween(
+    Math.max(0, parentOffset - 1),
+    contextEnd,
+    '',
+    (node) => node.type.spec.toText?.({ node }) ?? '\uFFFC',
+  );
+  // Enter splits the paragraph without leaving a whitespace character in its text.
+  const delimiter = contextEnd === parent.content.size ? '\n' : '';
+  return `${context}${delimiter}`.match(referencePattern)?.[1] === reference;
 };
 
 export default Node.create({
@@ -108,8 +145,6 @@ export default Node.create({
   addInputRules() {
     const { editor } = this;
     const { assetResolver } = this.options;
-    const referenceInputRegex =
-      /(?:^|[\s([{])([\w/]*([#!&%$@~]|\[vulnerability:)[\w./-]*\w(\+?s?\]?))(?:[.,:;!?()[\]{}]?[\s\n])/m;
     const referenceTypes = {
       '#': 'issue',
       '!': 'merge_request',
@@ -127,22 +162,39 @@ export default Node.create({
 
     return [
       new InputRule({
-        find: referenceInputRegex,
-        handler: async ({ match }) => {
+        find: new RegExp(`${referencePattern.source}$`),
+        handler: async ({ match, range }) => {
           const [, referenceId, referenceSymbol, expansionType] = match;
           const referenceType = referenceTypes[referenceSymbol];
 
-          const { href, text, expandedText, fullyExpandedText, backgroundColor } =
-            await assetResolver.resolveReference(referenceId);
+          let position = range.from + match[0].indexOf(referenceId);
+          // A text input event can supply the reference and its delimiter together.
+          if (position + referenceId.length > editor.state.selection.from) await Promise.resolve();
+          if (!canResolveReferenceAt(editor, position, referenceId)) return;
 
-          if (!text) return;
+          const collaborativePosition = trackCollaborativePosition(editor.state, position);
+          const mapPosition = ({ transaction }) => {
+            if (position === null) return;
+            if (collaborativePosition && transaction.getMeta(ySyncPluginKey)?.isChangeOrigin) {
+              position = collaborativePosition();
+              return;
+            }
+            const mapped = transaction.mapping.mapResult(position);
+            position = mapped.deleted ? null : mapped.pos;
+          };
+
+          editor.on('transaction', mapPosition);
+          const { href, text, expandedText, fullyExpandedText, backgroundColor } =
+            await assetResolver
+              .resolveReference(referenceId)
+              .finally(() => editor.off('transaction', mapPosition));
+
+          if (!text || !canResolveReferenceAt(editor, position, referenceId)) return;
+          if (!stillMatchesReference(editor.state.doc, position, referenceId)) return;
 
           let referenceText = text;
           if (expansionType === '+') referenceText = expandedText || text;
           if (expansionType === '+s') referenceText = fullyExpandedText || text;
-
-          const position = findReference(editor, referenceId);
-          if (!position) return;
 
           const nodeType = nodeTypes[referenceType] || nodeTypes.default;
 

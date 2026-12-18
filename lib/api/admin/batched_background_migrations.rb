@@ -30,7 +30,7 @@ module API
           params do
             optional :database,
               type: String,
-              values: Gitlab::Database.all_database_names,
+              values: Gitlab::Database.sorted_database_names,
               desc: 'Name of the database.',
               default: 'main'
             requires :id,
@@ -48,7 +48,8 @@ module API
 
         resources 'batched_background_migrations' do
           desc 'Get the list of batched background migrations' do
-            detail 'Lists all batched background migrations with optional filters for database and job class name.'
+            detail 'Lists all batched background migrations with optional filters for database and job class name. ' \
+              'Returns the 20 most recently created migrations.'
             success ::API::Entities::BatchedBackgroundMigration
             failure [
               { code: 401, message: '401 Unauthorized' },
@@ -61,7 +62,7 @@ module API
           params do
             optional :database,
               type: String,
-              values: Gitlab::Database.all_database_names,
+              values: Gitlab::Database.sorted_database_names,
               desc: 'Name of the database.',
               default: 'main'
             optional :job_class_name,
@@ -70,7 +71,7 @@ module API
           end
           route_setting :authorization, permissions: :read_batched_background_migration, boundary_type: :instance,
             assignable_when: [:admin]
-          get do
+          get do # rubocop:disable API/ListEndpointPagination -- capped at RETURNED_MIGRATIONS (20) by the finder
             Gitlab::Database::SharedModel.using_connection(base_model.connection) do
               migrations = Database::BatchedBackgroundMigrationsFinder.new(params: params).execute
               present_entity(migrations)
@@ -96,7 +97,7 @@ module API
           params do
             optional :database,
               type: String,
-              values: Gitlab::Database.all_database_names,
+              values: Gitlab::Database.sorted_database_names,
               desc: 'Name of the database.',
               default: 'main'
             requires :id,
@@ -136,7 +137,7 @@ module API
           params do
             optional :database,
               type: String,
-              values: Gitlab::Database.all_database_names,
+              values: Gitlab::Database.sorted_database_names,
               desc: 'Name of the database.',
               default: 'main'
             requires :id,

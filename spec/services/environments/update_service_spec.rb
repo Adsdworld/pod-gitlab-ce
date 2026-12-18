@@ -108,7 +108,7 @@ RSpec.describe Environments::UpdateService, feature_category: :environment_manag
         response = subject
 
         expect(response).to be_error
-        expect(response.message).to match_array("'invalid' is not a valid auto_stop_setting")
+        expect(response.message).to contain_exactly(start_with("'invalid' is not a valid auto_stop_setting"))
         expect(response.payload[:environment]).to eq(environment)
       end
     end

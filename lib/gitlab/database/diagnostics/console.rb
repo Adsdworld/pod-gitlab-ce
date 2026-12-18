@@ -12,7 +12,10 @@ module Gitlab
           'search_path' => Views::SchemaResolution,
           'timeouts' => Views::Timeouts,
           'autovacuum_settings' => Views::AutovacuumSettings,
-          'planner_statistics' => Views::PlannerStatistics
+          'autovacuum_backlog' => Views::AutovacuumBacklog,
+          'planner_statistics' => Views::PlannerStatistics,
+          'pending_migrations' => Views::PendingMigrations,
+          'unvalidated_constraints' => Views::UnvalidatedConstraints
         }.freeze
 
         UnknownCheckError = Class.new(ArgumentError)

@@ -128,6 +128,15 @@ RSpec.describe Gitlab::SidekiqMiddleware::PauseControl::PauseControlService, :cl
       subject.resume_processing!
     end
 
+    it 'resumes a high-precision float argument as a float' do
+      epoch = 1791998486.3111272
+      subject.add_to_waiting_queue!([{ 'started_at' => epoch }], worker_context)
+
+      expect(worker_class).to receive(:perform_async).with({ 'started_at' => eq(epoch).and(be_a(Float)) })
+
+      subject.resume_processing!
+    end
+
     it 'drops a set after execution' do
       jobs.each do |j|
         subject.add_to_waiting_queue!(j, worker_context)

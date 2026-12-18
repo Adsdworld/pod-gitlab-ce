@@ -2,7 +2,7 @@
 set -eo pipefail
 ## Run this script at the root of the GitLab Rails app
 
-repo=https://gitlab.com/gitlab-org/cells/topology-service.git
+repo=${REPO:-https://gitlab.com/gitlab-org/cells/topology-service.git}
 ref=${REF:-main}
 tmp=tmp/gitlab-topology-service-client
 gem_source="$tmp/clients/ruby"

@@ -58,6 +58,7 @@ module UserSettings
         :hide_no_password,
         :hide_no_ssh_key,
         :hide_project_limit,
+        :include_agent_contributions,
         :include_private_contributions,
         :job_title,
         :linkedin,

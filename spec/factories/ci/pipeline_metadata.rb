@@ -4,7 +4,7 @@ FactoryBot.define do
   factory :ci_pipeline_metadata, class: 'Ci::PipelineMetadata' do
     name { 'Pipeline name' }
 
-    pipeline factory: :ci_pipeline
     project
+    pipeline { association(:ci_pipeline, project: project) }
   end
 end

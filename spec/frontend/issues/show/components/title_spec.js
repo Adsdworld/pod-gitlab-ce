@@ -31,6 +31,29 @@ describe('Title component', () => {
     expect(getTitleHeader().element.innerHTML.trim()).toBe('Testing <img>');
   });
 
+  it('renders an h1 with the actions slot by default', () => {
+    createWrapper();
+
+    expect(getTitleHeader().element.tagName).toBe('H1');
+  });
+
+  describe('when inHeading is true', () => {
+    beforeEach(() => {
+      createWrapper({ inHeading: true });
+    });
+
+    it('renders the title HTML in a span for the surrounding page heading', () => {
+      expect(getTitleHeader().element.tagName).toBe('SPAN');
+      expect(getTitleHeader().element.innerHTML.trim()).toBe('Testing <img>');
+    });
+
+    it('animates title changes', async () => {
+      await wrapper.setProps({ titleHtml: 'test' });
+
+      expect(getTitleHeader().classes('issue-realtime-pre-pulse')).toBe(true);
+    });
+  });
+
   it('animates title changes', async () => {
     createWrapper();
 

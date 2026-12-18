@@ -89,9 +89,7 @@ module API
           noteable = find_noteable(noteable_type, params[:noteable_id])
           notes = readable_discussion_notes(noteable, params[:discussion_id])
 
-          if notes.empty?
-            break not_found!("Discussion")
-          end
+          break not_found!("Discussion") if notes.empty?
 
           discussion = Discussion.build(notes, noteable)
 
@@ -187,9 +185,7 @@ module API
           noteable = find_noteable(noteable_type, params[:noteable_id])
           notes = readable_discussion_notes(noteable, params[:discussion_id])
 
-          if notes.empty?
-            break not_found!("Notes")
-          end
+          break not_found!("Notes") if notes.empty?
 
           present notes, with: Entities::Note
         end
@@ -219,9 +215,7 @@ module API
 
           discussion = first_note.to_discussion
 
-          unless discussion.can_reply_to_system_note?
-            break bad_request!("Replies to system notes are not allowed.")
-          end
+          break bad_request!("Replies to system notes are not allowed.") unless discussion.can_reply_to_system_note?
 
           unless first_note.part_of_discussion? || discussion.can_convert_to_discussion?
             break bad_request!("Discussion can not be replied to.")

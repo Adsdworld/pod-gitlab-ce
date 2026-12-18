@@ -58,7 +58,7 @@ describe('ImageLightbox', () => {
         expect(findLightboxContainer().exists()).toBe(true);
       });
 
-      it('adds body class when mounted', () => {
+      it('adds body class', () => {
         expect(document.body.classList.contains('image-lightbox-open')).toBe(true);
       });
 
@@ -84,27 +84,35 @@ describe('ImageLightbox', () => {
     });
 
     describe('error state', () => {
-      it('shows error message when imageSrc is null', () => {
-        createComponent(
-          {
-            visible: true,
-            images: [{ imageSrc: null, imageAlt: 'No image' }],
-          },
-          mount,
-        );
+      describe('when imageSrc is null', () => {
+        beforeEach(() => {
+          createComponent(
+            {
+              visible: true,
+              images: [{ imageSrc: null, imageAlt: 'No image' }],
+            },
+            mount,
+          );
+        });
 
-        expect(findErrorIcon().exists()).toBe(true);
-        expect(wrapper.text()).toContain('Image could not be loaded.');
+        it('shows error message', () => {
+          expect(findErrorIcon().exists()).toBe(true);
+          expect(wrapper.text()).toContain('Image could not be loaded.');
+        });
       });
 
-      it('shows error message when image fails to load', async () => {
-        createComponent({ visible: true }, mount);
+      describe('when image fails to load', () => {
+        beforeEach(async () => {
+          createComponent({ visible: true }, mount);
 
-        const image = findImage();
-        await image.trigger('error');
+          const image = findImage();
+          await image.trigger('error');
+        });
 
-        expect(findErrorIcon().exists()).toBe(true);
-        expect(wrapper.text()).toContain('Image could not be loaded.');
+        it('shows error message', () => {
+          expect(findErrorIcon().exists()).toBe(true);
+          expect(wrapper.text()).toContain('Image could not be loaded.');
+        });
       });
     });
   });
@@ -115,43 +123,59 @@ describe('ImageLightbox', () => {
     });
 
     describe('previous button', () => {
-      it('navigates to previous image when clicked', async () => {
-        findPrevButton().vm.$emit('click');
-        await nextTick();
+      describe('when clicked', () => {
+        beforeEach(async () => {
+          findPrevButton().vm.$emit('click');
+          await nextTick();
+        });
 
-        expect(findImage().element.src).toBe(defaultImages[0].imageSrc);
-        expect(findImage().element.alt).toBe(defaultImages[0].imageAlt);
+        it('navigates to previous image', () => {
+          expect(findImage().element.src).toBe(defaultImages[0].imageSrc);
+          expect(findImage().element.alt).toBe(defaultImages[0].imageAlt);
+        });
       });
 
-      it('is disabled when on first image', async () => {
-        findPrevButton().vm.$emit('click');
-        await nextTick();
+      describe('when on first image', () => {
+        beforeEach(async () => {
+          findPrevButton().vm.$emit('click');
+          await nextTick();
+        });
 
-        expect(findPrevButton().props('disabled')).toBe(true);
+        it('is disabled', () => {
+          expect(findPrevButton().props('disabled')).toBe(true);
+        });
       });
 
-      it('is enabled when not on first image', () => {
+      it('is enabled on the second image', () => {
         expect(findPrevButton().props('disabled')).toBe(false);
       });
     });
 
     describe('next button', () => {
-      it('navigates to next image when clicked', async () => {
-        findNextButton().vm.$emit('click');
-        await nextTick();
+      describe('when clicked', () => {
+        beforeEach(async () => {
+          findNextButton().vm.$emit('click');
+          await nextTick();
+        });
 
-        expect(findImage().element.src).toBe(defaultImages[2].imageSrc);
-        expect(findImage().element.alt).toBe(defaultImages[2].imageAlt);
+        it('navigates to next image', () => {
+          expect(findImage().element.src).toBe(defaultImages[2].imageSrc);
+          expect(findImage().element.alt).toBe(defaultImages[2].imageAlt);
+        });
       });
 
-      it('is disabled when on last image', async () => {
-        findNextButton().vm.$emit('click');
-        await nextTick();
+      describe('when on last image', () => {
+        beforeEach(async () => {
+          findNextButton().vm.$emit('click');
+          await nextTick();
+        });
 
-        expect(findNextButton().props('disabled')).toBe(true);
+        it('is disabled', () => {
+          expect(findNextButton().props('disabled')).toBe(true);
+        });
       });
 
-      it('is enabled when not on last image', () => {
+      it('is enabled on the second image', () => {
         expect(findNextButton().props('disabled')).toBe(false);
       });
     });
@@ -210,27 +234,27 @@ describe('ImageLightbox', () => {
     });
 
     describe('close button', () => {
-      it('closes the lightbox when clicked', async () => {
-        findCloseButton().vm.$emit('click');
-        await nextTick();
+      describe('when clicked', () => {
+        let removeEventListenerSpy;
 
-        expect(findLightboxContainer().exists()).toBe(false);
-        expect(wrapper.emitted('change')).toEqual([[false]]);
-      });
+        beforeEach(async () => {
+          removeEventListenerSpy = jest.spyOn(document, 'removeEventListener');
+          findCloseButton().vm.$emit('click');
+          await nextTick();
+        });
 
-      it('removes body class when closing', async () => {
-        findCloseButton().vm.$emit('click');
-        await nextTick();
+        it('closes the lightbox', () => {
+          expect(findLightboxContainer().exists()).toBe(false);
+          expect(wrapper.emitted('change')).toEqual([[false]]);
+        });
 
-        expect(document.body.classList.contains('image-lightbox-open')).toBe(false);
-      });
+        it('removes body class', () => {
+          expect(document.body.classList.contains('image-lightbox-open')).toBe(false);
+        });
 
-      it('removes keydown listener when closing', async () => {
-        const removeEventListenerSpy = jest.spyOn(document, 'removeEventListener');
-        findCloseButton().vm.$emit('click');
-        await nextTick();
-
-        expect(removeEventListenerSpy).toHaveBeenCalledWith('keydown', expect.any(Function));
+        it('removes keydown listener', () => {
+          expect(removeEventListenerSpy).toHaveBeenCalledWith('keydown', expect.any(Function));
+        });
       });
     });
 
@@ -292,13 +316,17 @@ describe('ImageLightbox', () => {
       expect(findFilenameLabel().text()).toBe('image1.jpg');
     });
 
-    it('updates the filename when navigating between images', async () => {
-      createComponent({ visible: true, startingImage: 0 });
+    describe('when navigating between images', () => {
+      beforeEach(async () => {
+        createComponent({ visible: true, startingImage: 0 });
 
-      findNextButton().vm.$emit('click');
-      await nextTick();
+        findNextButton().vm.$emit('click');
+        await nextTick();
+      });
 
-      expect(findFilenameLabel().text()).toBe('image2.png');
+      it('updates the filename', () => {
+        expect(findFilenameLabel().text()).toBe('image2.png');
+      });
     });
 
     it('decodes percent-encoded filenames', () => {
@@ -310,14 +338,18 @@ describe('ImageLightbox', () => {
       expect(findFilenameLabel().text()).toBe('my image.png');
     });
 
-    it('falls back to the raw filename when it contains malformed percent-encoding', () => {
-      createComponent({
-        visible: true,
-        images: [{ imageSrc: 'https://example.com/100%.png', imageAlt: 'Test' }],
+    describe('when the filename contains malformed percent-encoding', () => {
+      beforeEach(() => {
+        createComponent({
+          visible: true,
+          images: [{ imageSrc: 'https://example.com/100%.png', imageAlt: 'Test' }],
+        });
       });
 
-      expect(findFilenameLabel().text()).toBe('100%.png');
-      expect(findDownloadButton().attributes('download')).toBe('100%.png');
+      it('falls back to the raw filename', () => {
+        expect(findFilenameLabel().text()).toBe('100%.png');
+        expect(findDownloadButton().attributes('download')).toBe('100%.png');
+      });
     });
   });
 
@@ -326,46 +358,60 @@ describe('ImageLightbox', () => {
       createComponent({ visible: true });
     });
 
-    it('closes lightbox when clicking on image container', async () => {
-      const imageContainer = wrapper.find('.gl-cursor-zoom-out');
-      imageContainer.trigger('click');
-      await nextTick();
+    describe('when clicking on image container', () => {
+      beforeEach(async () => {
+        const imageContainer = wrapper.find('.gl-cursor-zoom-out');
+        imageContainer.trigger('click');
+        await nextTick();
+      });
 
-      expect(findLightboxContainer().exists()).toBe(false);
-      expect(wrapper.emitted('change')).toEqual([[false]]);
+      it('closes lightbox', () => {
+        expect(findLightboxContainer().exists()).toBe(false);
+        expect(wrapper.emitted('change')).toEqual([[false]]);
+      });
     });
 
-    it('closes lightbox when clicking on header', async () => {
-      const header = wrapper.find('.gl-flex.gl-w-full.gl-items-center');
-      header.trigger('click');
-      await nextTick();
+    describe('when clicking on header', () => {
+      beforeEach(async () => {
+        const header = wrapper.find('.gl-flex.gl-w-full.gl-items-center');
+        header.trigger('click');
+        await nextTick();
+      });
 
-      expect(findLightboxContainer().exists()).toBe(false);
-      expect(wrapper.emitted('change')).toEqual([[false]]);
+      it('closes lightbox', () => {
+        expect(findLightboxContainer().exists()).toBe(false);
+        expect(wrapper.emitted('change')).toEqual([[false]]);
+      });
     });
   });
 
   describe('focus', () => {
-    it('focuses close button when becoming visible', async () => {
-      const focusSpy = jest.fn();
-      const mockElement = { focus: focusSpy };
+    describe('when becoming visible', () => {
+      let focusSpy;
 
-      document.getElementById = jest.fn((id) => {
-        if (id === 'image-lightbox-close') return mockElement;
-        return null;
+      beforeEach(async () => {
+        focusSpy = jest.fn();
+        const mockElement = { focus: focusSpy };
+
+        document.getElementById = jest.fn((id) => {
+          if (id === 'image-lightbox-close') return mockElement;
+          return null;
+        });
+
+        createComponent({ visible: false });
+        await wrapper.setProps({ visible: true });
+        await nextTick();
+        await nextTick(); // wait for the nextTick used in focusLightbox()
       });
 
-      createComponent({ visible: false });
-      await wrapper.setProps({ visible: true });
-      await nextTick();
-      await nextTick(); // wait for the nextTick used in focusLightbox()
-
-      expect(focusSpy).toHaveBeenCalled();
+      it('focuses close button', () => {
+        expect(focusSpy).toHaveBeenCalled();
+      });
     });
   });
 
   describe('carousel reset', () => {
-    it('resets currentImage to startingImage when reopening lightbox', async () => {
+    it('resets currentImage to startingImage after the lightbox is reopened', async () => {
       createComponent({ visible: true, startingImage: 1 });
 
       expect(findImage().element.src).toBe(defaultImages[1].imageSrc);
@@ -384,7 +430,7 @@ describe('ImageLightbox', () => {
       expect(findImage().element.src).toBe(defaultImages[0].imageSrc);
     });
 
-    it('resets currentImage even when startingImage value does not change', async () => {
+    it('resets currentImage even if the startingImage value does not change', async () => {
       createComponent({ visible: true, startingImage: 0 });
 
       expect(findImage().element.src).toBe(defaultImages[0].imageSrc);

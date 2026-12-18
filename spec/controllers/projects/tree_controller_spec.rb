@@ -6,7 +6,7 @@ RSpec.describe Projects::TreeController, feature_category: :source_code_manageme
   let_it_be(:project) { create(:project, :repository) }
   let(:user) { create(:user, maintainer_of: project) }
 
-  context 'user unauthenticated' do
+  context 'when user is unauthenticated' do
     let_it_be(:project) { create(:project, :repository, :public) }
 
     describe "GET show" do
@@ -57,7 +57,7 @@ RSpec.describe Projects::TreeController, feature_category: :source_code_manageme
     end
   end
 
-  context 'user signed in' do
+  context 'when user is signed in' do
     before do
       sign_in(user)
 
@@ -98,12 +98,14 @@ RSpec.describe Projects::TreeController, feature_category: :source_code_manageme
         end
       end
 
-      context "valid branch, no path" do
+      context "with valid branch, no path" do
         let(:id) { 'flatten-dir' }
 
         it 'checks for tree without ref_type' do
           allow(project.repository).to receive(:tree).and_call_original
-          expect(project.repository).to receive(:tree).with(RepoHelpers.another_sample_commit.id, '').and_call_original
+          expect(project.repository).to receive(:tree)
+            .with(RepoHelpers.another_sample_commit.id, '', pagination_params: { limit: 1 })
+            .and_call_original
           request
         end
 
@@ -113,7 +115,7 @@ RSpec.describe Projects::TreeController, feature_category: :source_code_manageme
         end
       end
 
-      context "valid branch, valid path" do
+      context "with valid branch, valid path" do
         let(:id) { 'master/encoding/' }
 
         it 'responds with success' do
@@ -122,17 +124,17 @@ RSpec.describe Projects::TreeController, feature_category: :source_code_manageme
         end
       end
 
-      context "valid branch, invalid path" do
+      context "with valid branch, invalid path" do
         let(:id) { 'master/invalid-path/' }
 
         it 'redirects' do
           request
           expect(subject)
-              .to redirect_to("/#{project.full_path}/-/tree/master")
+              .to redirect_to("/#{project.full_path}/-/tree/master?ref_type=heads")
         end
       end
 
-      context "valid branch, whitespace-only path" do
+      context "with valid branch, whitespace-only path" do
         let(:id) { 'master/ /' }
 
         it 'redirects when whitespace-only path does not exist' do
@@ -140,11 +142,11 @@ RSpec.describe Projects::TreeController, feature_category: :source_code_manageme
 
           request
           expect(assigns(:path)).to eq(' ')
-          expect(subject).to redirect_to("/#{project.full_path}/-/tree/master")
+          expect(subject).to redirect_to("/#{project.full_path}/-/tree/master?ref_type=heads")
         end
       end
 
-      context "invalid branch, valid path" do
+      context "with invalid branch, valid path" do
         let(:id) { 'invalid-branch/encoding/' }
 
         it 'responds with not_found' do
@@ -175,16 +177,16 @@ RSpec.describe Projects::TreeController, feature_category: :source_code_manageme
         end
       end
 
-      context "valid empty branch, invalid path" do
+      context "with valid empty branch, invalid path" do
         let(:id) { 'empty-branch/invalid-path/' }
 
         it 'redirects' do
           request
-          expect(subject).to redirect_to("/#{project.full_path}/-/tree/empty-branch")
+          expect(subject).to redirect_to("/#{project.full_path}/-/tree/empty-branch?ref_type=heads")
         end
       end
 
-      context "valid empty branch" do
+      context "with valid empty branch" do
         let(:id) { 'empty-branch' }
 
         it 'responds with success' do
@@ -193,7 +195,7 @@ RSpec.describe Projects::TreeController, feature_category: :source_code_manageme
         end
       end
 
-      context "invalid SHA commit ID" do
+      context "with invalid SHA commit ID" do
         let(:id) { 'ff39438/.gitignore' }
 
         it 'responds with not_found' do
@@ -202,7 +204,7 @@ RSpec.describe Projects::TreeController, feature_category: :source_code_manageme
         end
       end
 
-      context "valid SHA commit ID" do
+      context "with valid SHA commit ID" do
         let(:id) { '6d39438' }
 
         it 'responds with success' do
@@ -225,7 +227,7 @@ RSpec.describe Projects::TreeController, feature_category: :source_code_manageme
         end
       end
 
-      context "valid SHA commit ID with path" do
+      context "with valid SHA commit ID with path" do
         let(:id) { '6d39438/.gitignore' }
 
         it 'responds with found' do
@@ -261,7 +263,7 @@ RSpec.describe Projects::TreeController, feature_category: :source_code_manageme
         }
       end
 
-      context 'redirect to blob' do
+      context 'when redirecting to blob' do
         let(:id) { 'master/README.md' }
 
         it 'redirects' do
@@ -289,7 +291,19 @@ RSpec.describe Projects::TreeController, feature_category: :source_code_manageme
 
       render_views
 
-      context 'successful creation' do
+      context 'for a commit SHA' do
+        let(:path) { 'files/new_dir' }
+        let(:branch_name) { "sha-test-#{SecureRandom.hex}" }
+        let(:sha) { project.repository.commit('master').parent_id }
+        let(:params) { super().merge(id: sha) }
+
+        it 'creates the directory on a new branch started from the commit' do
+          expect(create_dir).to redirect_to("/#{project.full_path}/-/tree/#{branch_name}/#{path}")
+          expect(project.repository.commit(branch_name).parent_id).to eq(sha)
+        end
+      end
+
+      context 'with successful creation' do
         let(:path) { 'files/new_dir' }
         let(:branch_name) { "main-test-#{SecureRandom.hex}" }
 
@@ -353,7 +367,7 @@ RSpec.describe Projects::TreeController, feature_category: :source_code_manageme
         end
       end
 
-      context 'unsuccessful creation' do
+      context 'with unsuccessful creation' do
         let(:path) { 'README.md' }
         let(:branch_name) { 'master' }
 

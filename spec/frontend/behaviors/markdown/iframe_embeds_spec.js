@@ -8,7 +8,6 @@ describe('iframe embeds rendered by the backend', () => {
   beforeEach(() => {
     window.gon = {
       iframe_rendering_providers: fixture.providers,
-      features: { allowIframesInMarkdown: true },
     };
   });
 

@@ -9,7 +9,6 @@ import {
   GlSkeletonLoader,
   GlIcon,
 } from '@gitlab/ui';
-import SafeHtml from '~/vue_shared/directives/safe_html';
 import Tracking from '~/tracking';
 import { __, s__ } from '~/locale';
 import {
@@ -53,7 +52,6 @@ export default {
   },
   directives: {
     GlTooltip: GlTooltipDirective,
-    SafeHtml,
   },
   mixins: [Tracking.mixin()],
   inject: ['projectFullPath'],
@@ -216,14 +214,14 @@ export default {
               @change="toggleProvider(provider)"
             />
             <div class="gl-flex gl-justify-between gl-gap-2">
-              <div v-if="$options.TEMP_PROVIDER_LOGOS[provider.name]">
-                <div
-                  v-safe-html="$options.TEMP_PROVIDER_LOGOS[provider.name].svg"
-                  data-testid="provider-logo"
-                  style="width: 18px"
-                  role="presentation"
-                ></div>
-              </div>
+              <img
+                v-if="$options.TEMP_PROVIDER_LOGOS[provider.name]"
+                :src="$options.TEMP_PROVIDER_LOGOS[provider.name]"
+                :alt="''"
+                width="18"
+                class="gl-shrink-0 gl-self-start"
+                data-testid="provider-logo"
+              />
               <h3 class="!gl-mt-1">
                 {{ provider.name }}
               </h3>

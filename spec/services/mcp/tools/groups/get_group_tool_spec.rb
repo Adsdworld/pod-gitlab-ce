@@ -10,6 +10,12 @@ RSpec.describe Mcp::Tools::Groups::GetGroupTool, feature_category: :mcp_server d
   let(:params) { { group_id: group.id.to_s } }
   let(:tool) { described_class.new(current_user: user, params: params, access_token: nil) }
 
+  describe 'operation_name' do
+    it 'relies on root-field inference instead of an explicit operation name' do
+      expect(tool.operation_name).to be_nil
+    end
+  end
+
   describe '#build_variables' do
     it 'resolves the group from its numeric ID' do
       expect(tool.build_variables).to eq({ fullPath: group.full_path })

@@ -67,7 +67,7 @@ class EnvironmentEntity < Grape::Entity
   end
 
   expose :can_delete do |environment|
-    can?(current_user, :destroy_environment, environment)
+    can?(current_user, :delete_environment, environment)
   end
 
   private

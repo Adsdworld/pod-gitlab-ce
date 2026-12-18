@@ -134,39 +134,51 @@ describe('GkeRegistrationInstructions', () => {
     expect(findZoneInput().exists()).toBe(true);
   });
 
-  it('displays the Runner Token message will display for a short time when token is present', () => {
-    createComponent();
-
-    const tokenMessage = findTokenMessage().text();
-
-    expect(tokenMessage).toContain(`The runner authentication token ${mockAuthenticationToken}`);
-    expect(tokenMessage).toContain('displays here for a short time only');
-  });
-
-  it('displays the Runner Token is no longer visible when token is not present', () => {
-    createComponent({
-      props: {
-        token: null,
-      },
+  describe('when token is present', () => {
+    beforeEach(() => {
+      createComponent();
     });
 
-    const tokenMessage = findTokenMessage().text();
+    it('displays that the runner token is shown for a short time', () => {
+      const tokenMessage = findTokenMessage().text();
 
-    expect(tokenMessage).toContain('The runner authentication token is no longer visible');
+      expect(tokenMessage).toContain(`The runner authentication token ${mockAuthenticationToken}`);
+      expect(tokenMessage).toContain('displays here for a short time only');
+    });
   });
 
-  it('Shows an alert when the form has empty fields', async () => {
-    createComponent();
+  describe('when token is not present', () => {
+    beforeEach(() => {
+      createComponent({
+        props: {
+          token: null,
+        },
+      });
+    });
 
-    findInstructionsButton().vm.$emit('click');
+    it('displays that the runner token is no longer visible', () => {
+      const tokenMessage = findTokenMessage().text();
 
-    await waitForPromises();
+      expect(tokenMessage).toContain('The runner authentication token is no longer visible');
+    });
+  });
 
-    expect(findAlert().exists()).toBe(true);
+  describe('when the form has empty fields', () => {
+    beforeEach(async () => {
+      createComponent();
 
-    expect(findAlert().text()).toContain(
-      'To view the setup instructions, complete the previous form.',
-    );
+      findInstructionsButton().vm.$emit('click');
+
+      await waitForPromises();
+    });
+
+    it('Shows an alert', () => {
+      expect(findAlert().exists()).toBe(true);
+
+      expect(findAlert().text()).toContain(
+        'To view the setup instructions, complete the previous form.',
+      );
+    });
   });
 
   describe('when fetching instructions for a project runner', () => {
@@ -179,7 +191,7 @@ describe('GkeRegistrationInstructions', () => {
       await fillInGoogleForm();
     });
 
-    it('Hides an alert when the form is valid', () => {
+    it('Hides the alert for a valid form', () => {
       expect(findAlert().exists()).toBe(false);
     });
 
@@ -197,14 +209,22 @@ describe('GkeRegistrationInstructions', () => {
   });
 
   describe('Node pool groups', () => {
-    it('Adds a node pool when clicking the `Add Node Pool` button', async () => {
+    it('Starts with one node pool', () => {
       createComponent();
 
       expect(findNodePools()).toHaveLength(1);
+    });
 
-      await findAddNodePoolButton().vm.$emit('click');
+    describe('when clicking the `Add Node Pool` button', () => {
+      beforeEach(async () => {
+        createComponent();
 
-      expect(findNodePools()).toHaveLength(2);
+        await findAddNodePoolButton().vm.$emit('click');
+      });
+
+      it('Adds a node pool', () => {
+        expect(findNodePools()).toHaveLength(2);
+      });
     });
   });
 
@@ -218,7 +238,7 @@ describe('GkeRegistrationInstructions', () => {
       await fillInGoogleForm();
     });
 
-    it('Hides an alert when the form is valid', () => {
+    it('Hides the alert for a valid form', () => {
       expect(findAlert().exists()).toBe(false);
     });
 
@@ -245,7 +265,7 @@ describe('GkeRegistrationInstructions', () => {
       await fillInGoogleForm();
     });
 
-    it('Does not display a modal with text when validation errors occur', () => {
+    it('Does not display a modal with text for validation errors', () => {
       expect(errorResolver).toHaveBeenCalled();
 
       expect(findAlert().text()).toContain(

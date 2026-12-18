@@ -34,6 +34,7 @@ export default normalizeRender({
       metadataLoading: computed(() => this.$apollo.queries.metadata.loading),
       userExportEmail: computed(() => this.metadata?.userExportEmail),
       newWorkItemEmailAddress: computed(() => this.metadata.newWorkItemEmailAddress),
+      canCreateTestCase: computed(() => this.metadata.createTestCase),
       canCreateWorkItem: computed(() => this.metadata.createWorkItem),
       emailsHelpPagePath: computed(() => this.metadata.emailsHelpPagePath),
       markdownHelpPath: computed(() => this.metadata.markdownHelpPath),

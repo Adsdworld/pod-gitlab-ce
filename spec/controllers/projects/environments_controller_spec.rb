@@ -7,6 +7,7 @@ RSpec.describe Projects::EnvironmentsController, feature_category: :continuous_d
 
   let_it_be(:project) { create(:project, :repository) }
   let_it_be(:maintainer) { create(:user, name: 'main-dos', maintainer_of: project) }
+  let_it_be(:developer) { create(:user, developer_of: project) }
   let_it_be(:reporter) { create(:user, name: 'repo-dos', reporter_of: project) }
 
   let(:user) { maintainer }
@@ -610,6 +611,16 @@ RSpec.describe Projects::EnvironmentsController, feature_category: :continuous_d
         expect(response).to have_gitlab_http_status(:not_found)
       end
     end
+
+    context 'when the user is a developer' do
+      let(:user) { developer }
+
+      it 'responds with a status code 404' do
+        get :terminal, params: environment_params
+
+        expect(response).to have_gitlab_http_status(:not_found)
+      end
+    end
   end
 
   describe 'GET #terminal_websocket_authorize' do
@@ -642,6 +653,22 @@ RSpec.describe Projects::EnvironmentsController, feature_category: :continuous_d
       context 'and invalid id' do
         it 'returns 404' do
           get :terminal_websocket_authorize, params: environment_params(id: 666)
+
+          expect(response).to have_gitlab_http_status(:not_found)
+        end
+      end
+
+      context 'when the user is a developer' do
+        let(:user) { developer }
+
+        it 'returns 404 without opening a terminal channel' do
+          allow_any_instance_of(Gitlab.ee? ? EE::Environment : Environment)
+            .to receive(:terminals)
+            .and_return([:fake_terminal])
+
+          expect(Gitlab::Workhorse).not_to receive(:channel_websocket)
+
+          get :terminal_websocket_authorize, params: environment_params
 
           expect(response).to have_gitlab_http_status(:not_found)
         end

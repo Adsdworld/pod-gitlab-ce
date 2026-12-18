@@ -17,18 +17,18 @@ You can use [ClickUp](https://clickup.com/) as an
 [external issue tracker](../../../integration/external-issue-tracker.md).
 To turn on the ClickUp integration in a project:
 
-1. In the top bar, select **Search or go to** and find your project.
-1. In the left sidebar, select **Settings** > **Integrations**.
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
+1. In the left sidebar, select {{< ui text="Settings" >}} > {{< ui text="Integrations" >}}.
 1. Select **ClickUp**.
-1. Under **Enable integration**, select the **Active** checkbox.
+1. Under {{< ui text="Enable integration" >}}, select the {{< ui text="Active" >}} checkbox.
 1. Fill in the required fields:
 
-   - **Project URL**: The URL to the ClickUp project to link to this GitLab project.
-   - **Issue URL**: The URL to the ClickUp project issue to link to this GitLab project.
+   - {{< ui text="Project URL" >}}: The URL to the ClickUp project to link to this GitLab project.
+   - {{< ui text="IssueTracker|Issue URL" >}}: The URL to the ClickUp project issue to link to this GitLab project.
      The URL must contain `:id`. GitLab replaces this ID with the issue number.
 
-1. Optional. Select **Test settings**.
-1. Select **Save changes**.
+1. Optional. Select {{< ui text="Test settings" >}}.
+1. Select {{< ui text="Save changes" >}}.
 
 After you configure and turn on ClickUp, a link appears on the GitLab project pages.
 The link directs you to your ClickUp project.

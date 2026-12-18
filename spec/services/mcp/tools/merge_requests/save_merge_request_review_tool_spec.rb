@@ -14,14 +14,78 @@ RSpec.describe Mcp::Tools::MergeRequests::SaveMergeRequestReviewTool, feature_ca
     project.add_developer(user)
   end
 
+  describe 'resolvable comments' do
+    let(:arguments) do
+      { method: 'create_note', project_id: project.id.to_s,
+        merge_request_iid: merge_request.iid, body: 'Review finding', resolvable: true, internal: true }
+    end
+
+    it 'creates an internal resolvable discussion through GraphQL', :aggregate_failures do
+      result = tool.execute
+
+      expect(result[:isError]).to be(false)
+      note = merge_request.notes.order(:id).last
+      expect(note).to be_a(DiscussionNote)
+      expect(note).to be_resolvable
+      expect(merge_request.unresolved_notes).to include(note)
+      expect(note).not_to be_resolved
+      expect(note).to be_internal
+      expect(result[:structuredContent]['resolvable']).to be(true)
+    end
+
+    it 'rejects quick actions before mutation execution' do
+      arguments[:body] = '/merge'
+
+      expect { tool.build_variables }
+        .to raise_error(ArgumentError, 'Quick actions (commands starting with /) are not allowed in note body')
+    end
+
+    it 'returns mutation validation errors without creating a note', :aggregate_failures do
+      arguments[:body] = ''
+      result = nil
+
+      expect(tool.graphql_operation).to include('createDiscussion(input: $input)')
+      expect { result = tool.execute }.not_to change { merge_request.notes.count }
+      expect(result[:isError]).to be(true)
+    end
+
+    context 'when omitted' do
+      before do
+        arguments.delete(:resolvable)
+      end
+
+      it 'keeps the existing response', :aggregate_failures do
+        expect(tool.graphql_operation).to include('createNote(input: $input)')
+        result = tool.execute
+
+        expect(result[:isError]).to be(false)
+        expect(result[:structuredContent]).not_to have_key('resolvable')
+      end
+    end
+
+    context 'when false' do
+      before do
+        arguments[:resolvable] = false
+      end
+
+      it 'keeps plain comment creation', :aggregate_failures do
+        result = tool.execute
+
+        expect(result[:isError]).to be(false)
+        expect(merge_request.notes.order(:id).last).not_to be_resolvable
+        expect(result[:structuredContent]).not_to have_key('resolvable')
+      end
+    end
+  end
+
   describe 'versioning' do
-    where(:method, :expected_operation_name, :expected_operation_text) do
+    where(:method, :expected_operation_text) do
       [
-        ['create_note', 'createNote', 'mutation createMergeRequestNote'],
-        ['reply_discussion', 'createNote', 'mutation createMergeRequestNote'],
-        ['create_diff_note', 'createDiffNote', 'mutation createDiffNote'],
-        ['resolve_discussion', 'discussionToggleResolve', 'mutation discussionToggleResolve'],
-        ['update_note', 'updateNote', 'mutation updateMergeRequestNote']
+        ['create_note', 'mutation createMergeRequestNote'],
+        ['reply_discussion', 'mutation createMergeRequestNote'],
+        ['create_diff_note', 'mutation createDiffNote'],
+        ['resolve_discussion', 'mutation discussionToggleResolve'],
+        ['update_note', 'mutation updateMergeRequestNote']
       ]
     end
 
@@ -29,8 +93,32 @@ RSpec.describe Mcp::Tools::MergeRequests::SaveMergeRequestReviewTool, feature_ca
       let(:arguments) { { method: method } }
 
       it 'selects the operation matching the method', :aggregate_failures do
-        expect(tool.operation_name).to eq(expected_operation_name)
+        expect(tool.operation_name).to be_nil
         expect(tool.graphql_operation).to include(expected_operation_text)
+      end
+    end
+  end
+
+  describe '#governed_containers' do
+    let(:arguments) { { project_id: project.id.to_s, merge_request_iid: merge_request.iid } }
+
+    it 'governs by the merge request project' do
+      expect(tool.governed_containers).to contain_exactly(project)
+    end
+
+    context 'with resolve_discussion' do
+      let(:arguments) { { method: 'resolve_discussion', discussion_id: 'x', resolved: true } }
+
+      it 'governs resolve_discussion by no container' do
+        expect(tool.governed_containers).to be_empty
+      end
+    end
+
+    context 'with a merge request URL' do
+      let(:arguments) { { url: Gitlab::UrlBuilder.build(merge_request) } }
+
+      it 'governs by the merge request project' do
+        expect(tool.governed_containers).to contain_exactly(project)
       end
     end
   end
@@ -380,6 +468,52 @@ RSpec.describe Mcp::Tools::MergeRequests::SaveMergeRequestReviewTool, feature_ca
         merge_request_iid: merge_request.iid,
         body: 'Integration note'
       }
+    end
+
+    context 'when the mutation returns no object' do
+      where(:method, :operation, :object_key) do
+        [
+          %w[create_note createNote note],
+          %w[create_diff_note createDiffNote note],
+          %w[reply_discussion createNote note],
+          %w[update_note updateNote note],
+          %w[resolve_discussion discussionToggleResolve discussion]
+        ]
+      end
+
+      with_them do
+        let(:arguments) { { method: method } }
+
+        before do
+          allow(tool).to receive(:build_variables).and_return({})
+          allow(GitlabSchema).to receive(:execute).and_return(
+            'data' => { operation => { object_key => nil, 'errors' => [] } }
+          )
+        end
+
+        it 'preserves the error when no permission was denied', :aggregate_failures do
+          result = tool.execute
+
+          expect(result[:isError]).to be(true)
+          expect(result[:content].first[:text]).to eq('Operation returned no data')
+        end
+
+        context 'when the mutation fails and a read permission was denied' do
+          before do
+            allow(GitlabSchema).to receive(:execute) do
+              ::Current.add_granular_denied_permissions([:read_note])
+              { 'data' => { operation => { object_key => nil, 'errors' => ['Mutation failed'] } } }
+            end
+          end
+
+          it 'returns the mutation error', :aggregate_failures do
+            result = tool.execute
+
+            expect(result[:isError]).to be(true)
+            expect(result[:content].first[:text]).to eq('Mutation failed')
+          end
+        end
+      end
     end
 
     it 'executes the mutation as the current user', :aggregate_failures do

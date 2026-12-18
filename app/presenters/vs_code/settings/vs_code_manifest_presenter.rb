@@ -12,12 +12,12 @@ module VsCode
       def latest
         latest_settings_map = {}
         # There is a default machine stored
-        latest_settings_map['machines'] = DEFAULT_MACHINE[:uuid]
+        latest_settings_map['machines'] = ::VsCode::Settings.weak_etag(DEFAULT_MACHINE[:uuid])
 
         return latest_settings_map if settings.empty?
 
         persisted_settings = settings.each_with_object({}) do |setting, hash|
-          hash[setting.setting_type] = setting.uuid
+          hash[setting.setting_type] = ::VsCode::Settings.weak_etag(setting.uuid)
         end
 
         latest_settings_map.merge(persisted_settings)

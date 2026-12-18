@@ -29,11 +29,14 @@ describe('WorkItemLabelsCell', () => {
 
   const item = buildWorkItemNode(1, {
     title: 'Test work item',
-    widgets: [buildLabelsWidget([mockLabel1, mockLabel2])],
+    features: {
+      __typename: 'WorkItemFeatures',
+      labels: buildLabelsWidget([mockLabel1, mockLabel2]),
+    },
   });
 
   const itemWithoutLabels = buildWorkItemNode(2, {
-    widgets: [buildLabelsWidget([])],
+    features: { __typename: 'WorkItemFeatures', labels: buildLabelsWidget([]) },
   });
 
   const availableLabelsResponse = {
@@ -275,7 +278,6 @@ describe('WorkItemLabelsCell', () => {
             removeLabelIds: [],
           },
         },
-        useWorkItemFeatures: true,
       });
     });
 
@@ -302,7 +304,6 @@ describe('WorkItemLabelsCell', () => {
             removeLabelIds: [mockLabel2.id],
           },
         },
-        useWorkItemFeatures: true,
       });
     });
 
@@ -455,7 +456,10 @@ describe('WorkItemLabelsCell', () => {
     };
 
     const itemWithManyLabels = buildWorkItemNode(4, {
-      widgets: [buildLabelsWidget([mockLabel1, mockLabel2, mockLabel3, mockLabel4, mockLabel5])],
+      features: {
+        __typename: 'WorkItemFeatures',
+        labels: buildLabelsWidget([mockLabel1, mockLabel2, mockLabel3, mockLabel4, mockLabel5]),
+      },
     });
 
     it('shows only first 3 labels when there are more than 3', () => {

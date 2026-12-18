@@ -5,7 +5,7 @@ import {
   GlLink,
   GlLoadingIcon,
   GlSprintf,
-  GlTable,
+  GlTableLite,
   GlTooltip,
   GlTooltipDirective,
 } from '@gitlab/ui';
@@ -26,7 +26,7 @@ export default {
     GlLink,
     GlLoadingIcon,
     GlSprintf,
-    GlTable,
+    GlTableLite,
     GlTooltip,
     StateActions,
     TimeAgoTooltip,
@@ -39,11 +39,6 @@ export default {
     states: {
       required: true,
       type: Array,
-    },
-    terraformAdmin: {
-      required: false,
-      type: Boolean,
-      default: false,
     },
   },
   computed: {
@@ -112,7 +107,7 @@ export default {
 </script>
 
 <template>
-  <gl-table
+  <gl-table-lite
     :items="states"
     :fields="fields"
     data-testid="terraform-states-table"
@@ -183,18 +178,14 @@ export default {
           #{{ pipelineID(item) }}
         </gl-link>
 
-        <div v-if="pipelineDetailedStatus(item)" :id="`terraformJobStatusContainer${item.name}`">
+        <div v-if="pipelineDetailedStatus(item)">
           <ci-icon
             :id="`terraformJobStatus${item.name}`"
             :status="pipelineDetailedStatus(item)"
             show-status-text
           />
 
-          <gl-tooltip
-            :container="`terraformJobStatusContainer${item.name}`"
-            :target="`terraformJobStatus${item.name}`"
-            placement="right"
-          >
+          <gl-tooltip :target="`terraformJobStatus${item.name}`" placement="right">
             {{ s__('Terraform|Job status') }}
           </gl-tooltip>
         </div>
@@ -230,7 +221,7 @@ export default {
     </template>
 
     <template #cell(actions)="{ item }">
-      <state-actions :state="item" :terraform-admin="terraformAdmin" />
+      <state-actions :state="item" />
     </template>
 
     <template #row-details="row">
@@ -244,5 +235,5 @@ export default {
         </span>
       </gl-alert>
     </template>
-  </gl-table>
+  </gl-table-lite>
 </template>

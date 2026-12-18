@@ -37,7 +37,8 @@ module Sidebars
         def serialize_as_menu_item_args
           super.merge({
             item_id: :external_wiki,
-            super_sidebar_parent: ::Sidebars::Projects::SuperSidebarMenus::PlanMenu
+            super_sidebar_parent: ::Sidebars::Projects::SuperSidebarMenus::PlanMenu,
+            library_icon: 'external-link'
           })
         end
 

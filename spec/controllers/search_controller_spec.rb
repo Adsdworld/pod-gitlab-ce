@@ -98,6 +98,8 @@ RSpec.describe SearchController, feature_category: :global_search do
     end
 
     describe 'GET #show', :snowplow do
+      let(:uuid_regex) { /\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/ }
+
       it_behaves_like 'when the user cannot read cross project', :show, { search: 'hello' } do
         it 'still allows accessing the search page' do
           get :show
@@ -107,16 +109,16 @@ RSpec.describe SearchController, feature_category: :global_search do
       end
 
       context 'when tracking perform_search' do
-        before do
-          stub_feature_flags(search_relevancy_join_key: false)
-        end
-
         it 'triggers perform_search and counts it as a basic search' do
           expect { get :show, params: { search: 'foobar' } }
             .to trigger_internal_events('perform_search').with(
               user: user,
               category: described_class.to_s,
-              additional_properties: { label: 'projects', search_type: 'basic', search_level: 'global' }
+              additional_properties: {
+                label: 'projects', search_type: 'basic', search_level: 'global', value: 1,
+                filters: 'none', operators: 'none', zero_result: 1,
+                property: a_string_matching(uuid_regex)
+              }
             )
             .and increment_usage_metrics(
               'counts.count_total_perform_search_basic',
@@ -133,11 +135,6 @@ RSpec.describe SearchController, feature_category: :global_search do
           search_group.add_developer(user)
         end
 
-        # Flag off, so these exact hashes prove a rollback keeps the segmentation.
-        before do
-          stub_feature_flags(search_relevancy_join_key: false)
-        end
-
         it 'segments the event by scope, search type and search level' do
           expect { get :show, params: { search: 'foobar', scope: 'merge_requests' } }
             .to trigger_internal_events('perform_search').with(
@@ -146,7 +143,12 @@ RSpec.describe SearchController, feature_category: :global_search do
               additional_properties: {
                 label: 'merge_requests',
                 search_type: 'basic',
-                search_level: 'global'
+                search_level: 'global',
+                value: 1,
+                filters: 'none',
+                operators: 'none',
+                zero_result: 1,
+                property: a_string_matching(uuid_regex)
               }
             )
         end
@@ -161,7 +163,12 @@ RSpec.describe SearchController, feature_category: :global_search do
               additional_properties: {
                 label: 'work_items',
                 search_type: 'basic',
-                search_level: 'global'
+                search_level: 'global',
+                value: 1,
+                filters: 'none',
+                operators: 'none',
+                zero_result: 1,
+                property: a_string_matching(uuid_regex)
               }
             )
         end
@@ -174,7 +181,138 @@ RSpec.describe SearchController, feature_category: :global_search do
               additional_properties: {
                 label: 'merge_requests',
                 search_type: 'basic',
-                search_level: 'group'
+                search_level: 'group',
+                value: 1,
+                filters: 'none',
+                operators: 'none',
+                zero_result: 1,
+                property: a_string_matching(uuid_regex)
+              }
+            )
+        end
+
+        it 'records the requested page in the value slot, and omits the zero-result signal' do
+          expect { get :show, params: { search: 'foobar', scope: 'merge_requests', page: 3 } }
+            .to trigger_internal_events('perform_search').with(
+              user: user,
+              category: described_class.to_s,
+              additional_properties: {
+                label: 'merge_requests',
+                search_type: 'basic',
+                search_level: 'global',
+                value: 3,
+                filters: 'none',
+                operators: 'none',
+                property: a_string_matching(uuid_regex)
+              }
+            )
+        end
+
+        it 'records the filters by name and the operator classes, never their values' do
+          params = { search: '"foo bar"', scope: 'merge_requests', state: 'closed', label_name: ['bug'] }
+
+          expect { get :show, params: params }
+            .to trigger_internal_events('perform_search').with(
+              user: user,
+              category: described_class.to_s,
+              additional_properties: {
+                label: 'merge_requests',
+                search_type: 'basic',
+                search_level: 'global',
+                value: 1,
+                filters: 'label_name,state=closed',
+                operators: 'phrase',
+                zero_result: 1,
+                property: a_string_matching(uuid_regex)
+              }
+            )
+        end
+      end
+
+      describe 'perform_search zero-result signal' do
+        let_it_be(:project) { create(:project, :public, name: 'zero-result-haystack') }
+
+        it 'records 1 when basic search returns nothing' do
+          expect { get :show, params: { search: 'nothingmatchesthisxyzzy', scope: 'projects' } }
+            .to trigger_internal_events('perform_search').with(
+              user: user,
+              category: described_class.to_s,
+              additional_properties: {
+                label: 'projects',
+                search_type: 'basic',
+                search_level: 'global',
+                value: 1,
+                filters: 'none',
+                operators: 'none',
+                zero_result: 1,
+                property: a_string_matching(uuid_regex)
+              }
+            )
+        end
+
+        it 'records 0 when basic search returns at least one result' do
+          expect { get :show, params: { search: 'zero-result-haystack', scope: 'projects' } }
+            .to trigger_internal_events('perform_search').with(
+              user: user,
+              category: described_class.to_s,
+              additional_properties: {
+                label: 'projects',
+                search_type: 'basic',
+                search_level: 'global',
+                value: 1,
+                filters: 'none',
+                operators: 'none',
+                zero_result: 0,
+                property: a_string_matching(uuid_regex)
+              }
+            )
+        end
+
+        it 'omits the signal past the first page, where an empty page only means exhaustion' do
+          expect { get :show, params: { search: 'zero-result-haystack', scope: 'projects', page: '2' } }
+            .to trigger_internal_events('perform_search').with(
+              user: user,
+              category: described_class.to_s,
+              additional_properties: {
+                label: 'projects',
+                search_type: 'basic',
+                search_level: 'global',
+                value: 2,
+                filters: 'none',
+                operators: 'none',
+                property: a_string_matching(uuid_regex)
+              }
+            )
+        end
+
+        it 'does not emit the event at all when the search failed' do
+          allow_next_instance_of(SearchServicePresenter) do |presenter|
+            allow(presenter).to receive(:search_results).and_return(
+              ::Search::EmptySearchResults.new(error: 'boom', error_type: 'connection_error')
+            )
+          end
+
+          expect { get :show, params: { search: 'nothingmatchesthisxyzzy', scope: 'projects' } }
+            .not_to trigger_internal_events('perform_search')
+        end
+
+        it 'omits the signal when the search was abuse-blocked' do
+          allow_next_instance_of(SearchService) do |service|
+            allow(service).to receive(:abuse_detected?).and_return(true)
+          end
+
+          expect { get :show, params: { search: 'nothingmatchesthisxyzzy', scope: 'projects' } }
+            .to trigger_internal_events('perform_search').with(
+              user: user,
+              category: described_class.to_s,
+              additional_properties: {
+                label: 'projects',
+                search_type: 'basic',
+                search_level: 'global',
+                value: 1,
+                filters: 'none',
+                operators: 'none',
+                property: a_string_matching(uuid_regex)
               }
             )
         end
@@ -182,23 +320,55 @@ RSpec.describe SearchController, feature_category: :global_search do
 
       describe 'search relevancy join key' do
         let(:params) { { search: 'foobar' } }
-        let(:uuid_regex) { /\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/ }
-        # Unflagged, so these ride along in both flag states and every
-        # exact-hash expectation here carries them.
-        let(:segmentation) { { label: 'projects', search_type: 'basic', search_level: 'global' } }
 
-        context 'when search_relevancy_join_key is enabled' do
-          it 'attaches a search request ID to perform_search' do
-            expect { get :show, params: params }.to trigger_internal_events('perform_search').with(
-              user: user,
-              category: described_class.to_s,
-              additional_properties: segmentation.merge(
-                property: a_string_matching(uuid_regex)
-              )
-            )
+        it 'logs the same ID it emitted on the event' do
+          events = capture_internal_events
+
+          logged_id = nil
+          expect(controller).to receive(:append_info_to_payload).and_wrap_original do |method, payload|
+            method.call(payload)
+            logged_id = payload[:metadata]['meta.search.request_id']
           end
 
-          it 'logs the same ID it emitted on the event' do
+          get :show, params: params
+
+          expect(logged_id).to match(uuid_regex)
+          expect(emitted_join_key(events)).to eq(logged_id)
+        end
+
+        # Guards the controller -> view hop: the id must not be stubbed here,
+        # or two independently minted ids become indistinguishable.
+        context 'when the results page is rendered' do
+          render_views
+
+          let_it_be(:public_project, freeze: false) { create(:project, :public) }
+
+          before do
+            create(:issue, project: public_project, title: 'foobar')
+          end
+
+          it 'renders the same ID it emitted on perform_search on every result link' do
+            events = capture_internal_events
+
+            get :show, params: { scope: 'issues', search: 'foobar' }
+
+            emitted_id = emitted_join_key(events)
+            rendered_ids = tracked_link_properties(response.body)
+
+            expect(emitted_id).to match(uuid_regex)
+            expect(rendered_ids).not_to be_empty
+            expect(rendered_ids.uniq).to eq([emitted_id])
+          end
+        end
+
+        context 'for an anonymous request' do
+          before do
+            sign_out(user)
+            stub_application_setting(anonymous_searches_allowed: true)
+            stub_application_setting(global_search_block_anonymous_searches_enabled: false)
+          end
+
+          it 'attaches and logs a search request ID with no signed-in user' do
             events = capture_internal_events
 
             logged_id = nil
@@ -209,113 +379,13 @@ RSpec.describe SearchController, feature_category: :global_search do
 
             get :show, params: params
 
+            expect(controller.current_user).to be_nil
+            expect(response).to have_gitlab_http_status(:ok)
             expect(logged_id).to match(uuid_regex)
             expect(emitted_join_key(events)).to eq(logged_id)
-          end
 
-          # Guards the controller -> view hop: view_assigns copies @search_request_id into
-          # the view, so the event and the result links share one id. The id must NOT be
-          # stubbed here or two independently minted ids become indistinguishable.
-          context 'when the results page is rendered' do
-            render_views
-
-            let_it_be(:public_project, freeze: false) { create(:project, :public) }
-
-            before do
-              create(:issue, project: public_project, title: 'foobar')
-            end
-
-            it 'renders the same ID it emitted on perform_search on every result link' do
-              events = capture_internal_events
-
-              get :show, params: { scope: 'issues', search: 'foobar' }
-
-              emitted_id = emitted_join_key(events)
-              rendered_ids = tracked_link_properties(response.body)
-
-              expect(emitted_id).to match(uuid_regex)
-              expect(rendered_ids).not_to be_empty
-              expect(rendered_ids.uniq).to eq([emitted_id])
-            end
-          end
-
-          # The flag actor is Feature.current_request rather than current_user precisely so
-          # logged-out search is reachable; a nil actor never matches a percentage gate.
-          # This guards that the anonymous path runs and still emits both halves of the join
-          # key. It cannot prove the percentage-of-actors behaviour: the suite enables flags
-          # for every actor, so Flipper's gate is never consulted here.
-          context 'for an anonymous request' do
-            before do
-              sign_out(user)
-              stub_application_setting(anonymous_searches_allowed: true)
-              stub_application_setting(global_search_block_anonymous_searches_enabled: false)
-            end
-
-            it 'attaches and logs a search request ID with no signed-in user' do
-              events = capture_internal_events
-
-              logged_id = nil
-              expect(controller).to receive(:append_info_to_payload).and_wrap_original do |method, payload|
-                method.call(payload)
-                logged_id = payload[:metadata]['meta.search.request_id']
-              end
-
-              get :show, params: params
-
-              expect(controller.current_user).to be_nil
-              expect(response).to have_gitlab_http_status(:ok)
-              expect(logged_id).to match(uuid_regex)
-              expect(emitted_join_key(events)).to eq(logged_id)
-
-              _, kwargs = events.find { |name, _| name == 'perform_search' }
-              expect(kwargs[:user]).to be_nil
-            end
-          end
-        end
-
-        context 'when search_relevancy_join_key is disabled' do
-          before do
-            stub_feature_flags(search_relevancy_join_key: false)
-          end
-
-          # The segmentation is unflagged, so the rollback removes the join key
-          # only -- what must be absent is the `property` slot, not the whole
-          # additional_properties hash.
-          it 'fires perform_search with the segmentation but no join key' do
-            expect { get :show, params: params }.to trigger_internal_events('perform_search').with(
-              user: user,
-              category: described_class.to_s,
-              additional_properties: segmentation
-            )
-          end
-
-          it 'does not log a search request ID' do
-            expect(controller).to receive(:append_info_to_payload).and_wrap_original do |method, payload|
-              method.call(payload)
-
-              expect(payload[:metadata]).not_to have_key('meta.search.request_id')
-            end
-
-            get :show, params: params
-          end
-
-          context 'when the results page is rendered' do
-            render_views
-
-            let_it_be(:public_project, freeze: false) { create(:project, :public) }
-
-            before do
-              create(:issue, project: public_project, title: 'foobar')
-            end
-
-            it 'renders result links with no join key at all' do
-              get :show, params: { scope: 'issues', search: 'foobar' }
-
-              properties = tracked_link_properties(response.body)
-
-              expect(properties).not_to be_empty
-              expect(properties).to all(be_nil)
-            end
+            _, kwargs = events.find { |name, _| name == 'perform_search' }
+            expect(kwargs[:user]).to be_nil
           end
         end
       end
@@ -743,203 +813,6 @@ RSpec.describe SearchController, feature_category: :global_search do
       end
     end
 
-    describe 'GET #count', :aggregate_failures do
-      it_behaves_like 'when the user cannot read cross project', :count, { search: 'hello', scope: 'projects' }
-      it_behaves_like 'with external authorization service enabled', :count, { search: 'hello', scope: 'projects' }
-      it_behaves_like 'support for active record query timeouts', :count, { search: 'hello', scope: 'projects' },
-        :search_results, :json
-      it_behaves_like 'metadata is set', :count
-
-      it 'returns the result count for the given term and scope' do
-        create(:project, :public, name: 'hello world')
-        create(:project, :public, name: 'foo bar')
-
-        get :count, params: { search: 'hello', scope: 'projects' }
-
-        expect(response).to have_gitlab_http_status(:ok)
-        expect(json_response).to eq({ 'count' => '1' })
-      end
-
-      it_behaves_like 'rate limit scope handling', :count, { search: 'hello' }
-
-      # `count` never reaches increment_search_counters, so it emits no perform_search.
-      # Logging a request_id here would mint an id that joins to nothing, at one per scope tab.
-      it 'does not log a search request ID even with the join key flag enabled' do
-        expect(controller).to receive(:append_info_to_payload).and_wrap_original do |method, payload|
-          method.call(payload)
-
-          expect(payload[:metadata]).not_to have_key('meta.search.request_id')
-        end
-
-        get :count, params: { search: 'hello', scope: 'projects' }
-      end
-
-      it 'raises an error if search term is missing' do
-        expect do
-          get :count, params: { scope: 'projects' }
-        end.to raise_error(ActionController::ParameterMissing)
-      end
-
-      it 'raises an error if search scope is missing' do
-        expect do
-          get :count, params: { search: 'hello' }
-        end.to raise_error(ActionController::ParameterMissing)
-      end
-
-      it_behaves_like 'sets correct cache control headers', :count, { search: 'hello', scope: 'projects' }
-
-      it 'does NOT blow up if search param is NOT a string' do
-        get :count, params: { search: ['hello'], scope: 'projects' }
-        expect(response).to have_gitlab_http_status(:ok)
-        expect(json_response).to eq({ 'count' => '0' })
-
-        get :count, params: { search: { nested: 'hello' }, scope: 'projects' }
-        expect(response).to have_gitlab_http_status(:ok)
-        expect(json_response).to eq({ 'count' => '0' })
-      end
-
-      it 'does NOT blow up if repository_ref contains abusive characters' do
-        get :count, params: {
-          search: 'hello',
-          repository_ref: "(nslookup%20hitqlwv501f.somewhere.bad%7C%7Cperl%20-e%20%22gethostbyname" \
-            "('hitqlwv501f.somewhere.bad')%22)",
-          scope: 'projects'
-        }
-        expect(response).to have_gitlab_http_status(:ok)
-        expect(json_response).to eq({ 'count' => '0' })
-      end
-
-      describe 'database transaction' do
-        before do
-          allow_next_instance_of(SearchService) do |search_service|
-            allow(search_service).to receive(:search_type).and_return(search_type)
-          end
-        end
-
-        subject(:count) { get :count, params: { search: 'hello', scope: 'projects' } }
-
-        context 'for basic search' do
-          let(:search_type) { 'basic' }
-
-          it 'executes within transaction with short timeout' do
-            expect(ApplicationRecord).to receive(:with_fast_read_statement_timeout)
-
-            count
-          end
-        end
-
-        context 'for advacned search' do
-          let(:search_type) { 'advanced' }
-
-          it 'does not execute within transaction' do
-            expect(ApplicationRecord).not_to receive(:with_fast_read_statement_timeout)
-
-            count
-          end
-        end
-      end
-
-      it_behaves_like 'rate limited endpoint', rate_limit_key: :search_rate_limit do
-        let(:current_user) { user }
-
-        def request
-          get(:count, params: { search: 'foo@bar.com', scope: 'users' })
-        end
-
-        def request_with_second_scope
-          get(:count, params: { search: 'foo@bar.com', scope: 'projects' })
-        end
-      end
-
-      it_behaves_like 'search request exceeding rate limit', :clean_gitlab_redis_cache do
-        let(:current_user) { user }
-
-        def request
-          get(:count, params: { search: 'foo@bar.com', scope: 'users' })
-        end
-      end
-
-      it 'increments the custom search sli apdex' do
-        expect(Gitlab::Metrics::GlobalSearchSlis).to receive(:record_apdex).with(
-          elapsed: a_kind_of(Numeric),
-          search_scope: 'projects',
-          search_type: 'basic',
-          search_level: 'global',
-          observe_duration: false
-        )
-
-        get :count, params: { search: 'hello', scope: 'projects' }
-      end
-
-      context 'with custom search sli error rate' do
-        context 'when the search is successful' do
-          it 'increments the custom search sli error rate with error: false' do
-            expect(Gitlab::Metrics::GlobalSearchSlis).to receive(:record_error_rate).with(
-              error: false,
-              search_scope: 'projects',
-              search_type: 'basic',
-              search_level: 'global'
-            )
-
-            get :count, params: { search: 'hello', scope: 'projects', filter: 'search' }
-          end
-        end
-
-        context 'when the search raises an error' do
-          before do
-            allow_next_instance_of(SearchService) do |service|
-              allow(service).to receive(:search_results).and_raise(ActiveRecord::QueryCanceled)
-            end
-          end
-
-          it 'increments the custom search sli error rate with error: true' do
-            expect(Gitlab::Metrics::GlobalSearchSlis).to receive(:record_error_rate).with(
-              error: true,
-              search_scope: 'projects',
-              search_type: 'basic',
-              search_level: 'global'
-            )
-
-            get :count, params: { search: 'hello', scope: 'projects', filter: 'search' }
-          end
-        end
-
-        context 'when the response status is 400' do
-          it 'increments the custom search sli error rate with error: false' do
-            allow(controller).to receive(:status).and_return(400)
-
-            expect(Gitlab::Metrics::GlobalSearchSlis).to receive(:record_error_rate).with(
-              error: false,
-              search_scope: 'projects',
-              search_type: 'basic',
-              search_level: 'global'
-            )
-
-            get :count, params: { search: 'hello', scope: 'projects', filter: 'search' }
-          end
-        end
-
-        context 'when the date or assignee params are invalid' do
-          it 'does not increment the error rate' do
-            expect(Gitlab::Metrics::GlobalSearchSlis).not_to receive(:record_error_rate)
-
-            get :count, params: { search: 'hello', scope: 'projects', created_before: 'not-a-date' }
-
-            expect(response).to have_gitlab_http_status(:bad_request)
-          end
-        end
-
-        context 'when the request short-circuits before the search is attempted' do
-          it 'does not record the error rate when a required param is missing' do
-            expect(Gitlab::Metrics::GlobalSearchSlis).not_to receive(:record_error_rate)
-
-            expect { get :count, params: { scope: 'projects' } }
-              .to raise_error(ActionController::ParameterMissing)
-          end
-        end
-      end
-    end
-
     describe 'GET #autocomplete' do
       it_behaves_like 'when the user cannot read cross project', :autocomplete, { term: 'hello' }
       it_behaves_like 'with external authorization service enabled', :autocomplete, { term: 'hello' }
@@ -962,7 +835,7 @@ RSpec.describe SearchController, feature_category: :global_search do
       # `autocomplete` logs through autocomplete_payload_metadata, which has no request_id
       # branch at all, and never reaches increment_search_counters. Guards that no id is
       # minted for a request that emits no perform_search to join to.
-      it 'does not log a search request ID even with the join key flag enabled' do
+      it 'does not log a search request ID' do
         expect(controller).to receive(:append_info_to_payload).and_wrap_original do |method, payload|
           method.call(payload)
 
@@ -1013,32 +886,13 @@ RSpec.describe SearchController, feature_category: :global_search do
 
       it_behaves_like 'sets correct cache control headers', :autocomplete, { term: 'setting', filter: 'generic' }
 
-      context 'with unique users tracking' do
-        before do
-          allow(Gitlab::UsageDataCounters::HLLRedisCounter).to receive(:track_event)
-        end
-
-        it_behaves_like 'tracking unique hll events' do
-          subject(:request) { get :autocomplete, params: { term: 'term' } }
-
-          let(:target_event) { 'i_search_total' }
-          let(:expected_value) { instance_of(String) }
-        end
-      end
-
-      it_behaves_like 'Snowplow event tracking with RedisHLL context' do
-        subject { get :autocomplete, params: { group_id: namespace.id, term: 'term' } }
-
-        let(:project) { nil }
-        let(:category) { described_class.to_s }
-        let(:action) { 'autocomplete' }
-        let(:label) { 'redis_hll_counters.search.search_total_unique_counts_monthly' }
-        let(:property) { 'i_search_total' }
-        let(:context) do
-          [Gitlab::Tracking::ServicePingContext.new(data_source: :redis_hll, event: property).to_context]
-        end
-
-        let_it_be(:namespace, freeze: false) { create(:group) }
+      it 'does not count the user as a searcher', :clean_gitlab_redis_shared_state do
+        expect { get :autocomplete, params: { term: 'term' } }
+          .to not_increment_usage_metrics(
+            'redis_hll_counters.search.i_search_total_weekly',
+            'redis_hll_counters.search.i_search_total_monthly'
+          )
+        expect_no_snowplow_event
       end
 
       it 'records SLI apdex without search context' do
@@ -1324,7 +1178,6 @@ RSpec.describe SearchController, feature_category: :global_search do
 
       where(:endpoint, :params) do
         :show         | { search: 'hello', scope: 'projects' }
-        :count        | { search: 'hello', scope: 'projects' }
         :autocomplete | { term: 'hello', scope: 'projects' }
       end
 

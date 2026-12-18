@@ -9,10 +9,10 @@ module Gitlab
             allowed_keys = Array(options[:in]).map(&:to_s)
             unknown_keys = value.try(:keys).to_a.map(&:to_s) - allowed_keys
 
-            if unknown_keys.any?
-              record.errors.add(attribute, "contains unknown keys: " +
-                                            unknown_keys.join(', '))
-            end
+            return unless unknown_keys.any?
+
+            record.errors.add(attribute, "contains unknown keys: " +
+                                          unknown_keys.join(', '))
           end
         end
 
@@ -21,12 +21,12 @@ module Gitlab
             value = value.try(:compact) if options[:ignore_nil]
             present_keys = value.try(:keys).to_a & options[:in]
 
-            if present_keys.any?
-              message = options[:message] || "contains disallowed keys"
-              message += ": #{present_keys.join(', ')}"
+            return unless present_keys.any?
 
-              record.errors.add(attribute, message)
-            end
+            message = options[:message] || "contains disallowed keys"
+            message += ": #{present_keys.join(', ')}"
+
+            record.errors.add(attribute, message)
           end
         end
 
@@ -34,10 +34,10 @@ module Gitlab
           def validate_each(record, attribute, value)
             present_keys = options[:in] - value.try(:keys).to_a
 
-            if present_keys.any?
-              record.errors.add(attribute, "missing required keys: " +
-                present_keys.join(', '))
-            end
+            return unless present_keys.any?
+
+            record.errors.add(attribute, "missing required keys: " +
+              present_keys.join(', '))
           end
         end
 
@@ -45,10 +45,10 @@ module Gitlab
           def validate_each(record, attribute, value)
             present_keys = value.try(:keys).to_a
 
-            unless options[:in].one? { |key| present_keys.include?(key) }
-              record.errors.add(attribute, "must use exactly one of these keys: " +
-                options[:in].join(', '))
-            end
+            return if options[:in].one? { |key| present_keys.include?(key) }
+
+            record.errors.add(attribute, "must use exactly one of these keys: " +
+              options[:in].join(', '))
           end
         end
 
@@ -56,17 +56,15 @@ module Gitlab
           def validate_each(record, attribute, value)
             mutually_exclusive_keys = value.try(:keys).to_a & options[:in]
 
-            if mutually_exclusive_keys.length > 1
-              record.errors.add(attribute, "these keys cannot be used together: #{mutually_exclusive_keys.join(', ')}")
-            end
+            return unless mutually_exclusive_keys.length > 1
+
+            record.errors.add(attribute, "these keys cannot be used together: #{mutually_exclusive_keys.join(', ')}")
           end
         end
 
         class AllowedValuesValidator < ActiveModel::EachValidator
           def validate_each(record, attribute, value)
-            unless options[:in].include?(value.to_s)
-              record.errors.add(attribute, "unknown value: #{value}")
-            end
+            record.errors.add(attribute, "unknown value: #{value}") unless options[:in].include?(value.to_s)
           end
         end
 
@@ -75,10 +73,10 @@ module Gitlab
             return unless value.is_a?(Array)
 
             unknown_values = value - options[:in]
-            unless unknown_values.empty?
-              record.errors.add(attribute, "contains unknown values: " +
-                                            unknown_values.join(', '))
-            end
+            return if unknown_values.empty?
+
+            record.errors.add(attribute, "contains unknown values: " +
+                                          unknown_values.join(', '))
           end
         end
 
@@ -92,20 +90,17 @@ module Gitlab
 
             record.errors.add(attribute, 'should be an array of strings') unless valid
 
-            if valid && options[:with]
-              unless value.all? { |v| v =~ options[:with] }
-                message = options[:message] || 'contains elements that do not match the format'
-                record.errors.add(attribute, message)
-              end
-            end
+            return unless valid && options[:with]
+            return if value.all? { |v| v =~ options[:with] }
+
+            message = options[:message] || 'contains elements that do not match the format'
+            record.errors.add(attribute, message)
           end
         end
 
         class ArrayOfHashesValidator < ActiveModel::EachValidator
           def validate_each(record, attribute, value)
-            unless validate_array_of_hashes(value)
-              record.errors.add(attribute, 'should be an array of hashes')
-            end
+            record.errors.add(attribute, 'should be an array of hashes') unless validate_array_of_hashes(value)
           end
 
           private
@@ -121,9 +116,9 @@ module Gitlab
           def validate_each(record, attribute, value)
             max_level = options.fetch(:max_level, 1)
 
-            unless validate_nested_array(value, max_level) { |item| validate_hash(item) }
-              record.errors.add(attribute, 'should be an array containing hashes and arrays of hashes')
-            end
+            return if validate_nested_array(value, max_level) { |item| validate_hash(item) }
+
+            record.errors.add(attribute, 'should be an array containing hashes and arrays of hashes')
           end
 
           private
@@ -135,9 +130,9 @@ module Gitlab
 
         class ArrayOrStringValidator < ActiveModel::EachValidator
           def validate_each(record, attribute, value)
-            unless value.is_a?(Array) || value.is_a?(String)
-              record.errors.add(attribute, 'should be an array or a string')
-            end
+            return if value.is_a?(Array) || value.is_a?(String)
+
+            record.errors.add(attribute, 'should be an array or a string')
           end
         end
 
@@ -147,25 +142,27 @@ module Gitlab
           end
 
           def validate_each(record, attribute, value)
-            unless self.class.validate(value)
-              record.errors.add(attribute, 'should be a boolean value')
-            end
+            record.errors.add(attribute, 'should be a boolean value') unless self.class.validate(value)
           end
         end
 
         class DurationValidator < ActiveModel::EachValidator
+          def initialize(options)
+            @parsed_duration_validator = ParsedDurationValidator.new(options.dup)
+
+            super
+          end
+
           def validate_each(record, attribute, value)
+            return @parsed_duration_validator.validate_each(record, attribute, value) if parse_once_enabled?
             return if options[:variable] && contains_variable?(value)
 
-            unless validate_duration(value, options[:parser])
-              record.errors.add(attribute, 'should be a duration')
-            end
+            record.errors.add(attribute, 'should be a duration') unless validate_duration(value, options[:parser])
 
-            if options[:limit]
-              unless validate_duration_limit(value, options[:limit])
-                record.errors.add(attribute, 'should not exceed the limit')
-              end
-            end
+            return unless options[:limit]
+            return if validate_duration_limit(value, options[:limit])
+
+            record.errors.add(attribute, 'should not exceed the limit')
           end
 
           def contains_variable?(value)
@@ -173,6 +170,12 @@ module Gitlab
           end
 
           private
+
+          def parse_once_enabled?
+            Gitlab::SafeRequestStore.fetch(:ci_config_duration_validator_parse_once) do
+              ::Feature.enabled?(:ci_config_duration_validator_parse_once, :instance)
+            end
+          end
 
           def validate_duration(value, parser = nil)
             return false unless value.is_a?(String)
@@ -200,27 +203,83 @@ module Gitlab
           end
         end
 
+        class ParsedDurationValidator < ActiveModel::EachValidator
+          module ChronicDurationParser
+            def self.validate_duration(value)
+              ChronicDuration.parse(value)
+            end
+          end
+
+          def initialize(options)
+            super
+
+            @parser = options.fetch(:parser, ChronicDurationParser)
+            @parsed_limit = parse_limit!(options[:limit]) if options[:limit]
+          end
+
+          def validate_each(record, attribute, value)
+            return if options[:variable] && contains_variable?(value)
+
+            parsed_value = begin
+              parse_duration!(value)
+            rescue ChronicDuration::DurationParseError
+              record.errors.add(attribute, 'should be a duration')
+              nil
+            end
+
+            return unless options[:limit]
+
+            record.errors.add(attribute, 'should not exceed the limit') unless validate_duration_limit(parsed_value)
+          end
+
+          def contains_variable?(value)
+            ExpandVariables::VARIABLES_REGEXP.match?(value.to_s)
+          end
+
+          private
+
+          def validate_duration_limit(parsed_value)
+            return false unless parsed_value.is_a?(Numeric)
+
+            parsed_value.second.from_now < @parsed_limit.second.from_now
+          end
+
+          def parse_limit!(limit)
+            parsed_limit = parse_duration!(limit)
+            raise ChronicDuration::DurationParseError unless parsed_limit.is_a?(Numeric)
+
+            parsed_limit
+          rescue ChronicDuration::DurationParseError
+            raise ArgumentError, "Invalid duration limit: #{limit.inspect}"
+          end
+
+          def parse_duration!(value)
+            raise ChronicDuration::DurationParseError unless value.is_a?(String)
+
+            @parser.validate_duration(value) ||
+              raise(ChronicDuration::DurationParseError)
+          end
+        end
+
         class HashOrStringValidator < ActiveModel::EachValidator
           def validate_each(record, attribute, value)
-            unless value.is_a?(Hash) || value.is_a?(String)
-              record.errors.add(attribute, 'should be a hash or a string')
-            end
+            record.errors.add(attribute, 'should be a hash or a string') unless value.is_a?(Hash) || value.is_a?(String)
           end
         end
 
         class HashOrIntegerValidator < ActiveModel::EachValidator
           def validate_each(record, attribute, value)
-            unless value.is_a?(Hash) || value.is_a?(Integer)
-              record.errors.add(attribute, 'should be a hash or an integer')
-            end
+            return if value.is_a?(Hash) || value.is_a?(Integer)
+
+            record.errors.add(attribute, 'should be a hash or an integer')
           end
         end
 
         class HashOrBooleanValidator < ActiveModel::EachValidator
           def validate_each(record, attribute, value)
-            unless value.is_a?(Hash) || BooleanValidator.validate(value)
-              record.errors.add(attribute, 'should be a hash or a boolean value')
-            end
+            return if value.is_a?(Hash) || BooleanValidator.validate(value)
+
+            record.errors.add(attribute, 'should be a hash or a boolean value')
           end
         end
 
@@ -230,9 +289,7 @@ module Gitlab
           end
 
           def validate_each(record, attribute, value)
-            unless self.class.validate(value)
-              record.errors.add(attribute, 'should be a string or symbol')
-            end
+            record.errors.add(attribute, 'should be a string or symbol') unless self.class.validate(value)
           end
         end
 
@@ -260,9 +317,9 @@ module Gitlab
 
         class ArrayOfIntegersOrIntegerValidator < ActiveModel::EachValidator
           def validate_each(record, attribute, value)
-            unless validate_integer(value) || validate_array_of_integers(value)
-              record.errors.add(attribute, 'should be an array of integers or an integer')
-            end
+            return if validate_integer(value) || validate_array_of_integers(value)
+
+            record.errors.add(attribute, 'should be an array of integers or an integer')
           end
 
           private
@@ -278,9 +335,7 @@ module Gitlab
 
         class RegexpValidator < ActiveModel::EachValidator
           def validate_each(record, attribute, value)
-            unless validate_regexp(value)
-              record.errors.add(attribute, 'must be a regular expression with re2 syntax')
-            end
+            record.errors.add(attribute, 'must be a regular expression with re2 syntax') unless validate_regexp(value)
           end
 
           private
@@ -297,9 +352,7 @@ module Gitlab
 
         class ArrayOfStringsOrRegexpsValidator < RegexpValidator
           def validate_each(record, attribute, value)
-            unless validate_array_of_strings_or_regexps(value)
-              record.errors.add(attribute, validation_message)
-            end
+            record.errors.add(attribute, validation_message) unless validate_array_of_strings_or_regexps(value)
           end
 
           private
@@ -322,9 +375,9 @@ module Gitlab
 
         class ArrayOfStringsOrStringValidator < RegexpValidator
           def validate_each(record, attribute, value)
-            unless validate_array_of_strings_or_string(value)
-              record.errors.add(attribute, 'should be an array of strings or a string')
-            end
+            return if validate_array_of_strings_or_string(value)
+
+            record.errors.add(attribute, 'should be an array of strings or a string')
           end
 
           private
@@ -353,9 +406,9 @@ module Gitlab
           def validate_each(record, attribute, value)
             max_level = options.fetch(:max_level, 1)
 
-            unless validate_nested_array(value, max_level) { |item| StringValidator.validate(item) }
-              record.errors.add(attribute, "should be an array of strings or a nested array of strings up to #{max_level} levels deep")
-            end
+            return if validate_nested_array(value, max_level) { |item| StringValidator.validate(item) }
+
+            record.errors.add(attribute, "should be an array of strings or a nested array of strings up to #{max_level} levels deep")
           end
         end
 
@@ -364,11 +417,11 @@ module Gitlab
             type = options[:with]
             raise unless type.is_a?(Class)
 
-            unless value.is_a?(type)
-              article = type.name.match?(/\A[aeiou]/i) ? 'an' : 'a'
-              message = options[:message] || "should be #{article} #{type.name.downcase}"
-              record.errors.add(attribute, message)
-            end
+            return if value.is_a?(type)
+
+            article = type.name.match?(/\A[aeiou]/i) ? 'an' : 'a'
+            message = options[:message] || "should be #{article} #{type.name.downcase}"
+            record.errors.add(attribute, message)
           end
         end
 
@@ -382,15 +435,13 @@ module Gitlab
           end
 
           def validate_key_values(record, attribute, value)
-            unless validate_variables(value)
-              record.errors.add(attribute, 'should be a hash of key value pairs')
-            end
+            record.errors.add(attribute, 'should be a hash of key value pairs') unless validate_variables(value)
           end
 
           def validate_key_array_values(record, attribute, value)
-            unless validate_array_value_variables(value)
-              record.errors.add(attribute, 'should be a hash of key value pairs, value can be an array')
-            end
+            return if validate_array_value_variables(value)
+
+            record.errors.add(attribute, 'should be a hash of key value pairs, value can be an array')
           end
 
           private
@@ -403,7 +454,11 @@ module Gitlab
             variables.is_a?(Hash) &&
               variables.keys.all? { |value| AlphanumericValidator.validate(value) } &&
               variables.values.all? { |v| !v.nil? } &&
-              variables.values.flatten(1).all? { |value| AlphanumericValidator.validate(value) }
+              variables.values.flatten(1).all? { |value| validate_array_value(value) }
+          end
+
+          def validate_array_value(value)
+            (options[:allow_hash_values] && value.is_a?(Hash)) || AlphanumericValidator.validate(value)
           end
         end
 
@@ -413,9 +468,7 @@ module Gitlab
           end
 
           def validate_each(record, attribute, value)
-            unless self.class.validate(value)
-              record.errors.add(attribute, 'must be an alphanumeric string')
-            end
+            record.errors.add(attribute, 'must be an alphanumeric string') unless self.class.validate(value)
           end
         end
 
@@ -426,17 +479,15 @@ module Gitlab
           end
 
           def validate_each(record, attribute, value)
-            unless self.class.validate(value)
-              record.errors.add(attribute, 'must be a scalar')
-            end
+            record.errors.add(attribute, 'must be a scalar') unless self.class.validate(value)
           end
         end
 
         class ExpressionValidator < ActiveModel::EachValidator
           def validate_each(record, attribute, value)
-            unless value.is_a?(String) && ::Gitlab::Ci::Pipeline::Expression::Statement.new(value).valid?
-              record.errors.add(attribute, 'Invalid expression syntax')
-            end
+            return if value.is_a?(String) && ::Gitlab::Ci::Pipeline::Expression::Statement.new(value).valid?
+
+            record.errors.add(attribute, 'Invalid expression syntax')
           end
         end
 
@@ -453,9 +504,7 @@ module Gitlab
               record.errors.add(attribute, 'when there is more than one port, a unique name should be added')
             end
 
-            if ports_size != named_ports.uniq.size
-              record.errors.add(attribute, 'each port name must be different')
-            end
+            record.errors.add(attribute, 'each port name must be different') if ports_size != named_ports.uniq.size
           end
         end
 
@@ -467,9 +516,9 @@ module Gitlab
             ports_size = value.count
             return if ports_size <= 1
 
-            if transform_ports(value).size != ports_size
-              record.errors.add(attribute, 'each port number can only be referenced once')
-            end
+            return unless transform_ports(value).size != ports_size
+
+            record.errors.add(attribute, 'each port number can only be referenced once')
           end
 
           private
@@ -515,9 +564,9 @@ module Gitlab
             current_aliases = aliases(value)
             return if current_aliases.empty?
 
-            unless aliases_unique?(current_aliases)
-              record.errors.add(:config, 'alias must be unique in services with ports')
-            end
+            return if aliases_unique?(current_aliases)
+
+            record.errors.add(:config, 'alias must be unique in services with ports')
           end
 
           private

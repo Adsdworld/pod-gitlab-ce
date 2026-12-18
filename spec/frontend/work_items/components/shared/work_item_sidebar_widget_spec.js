@@ -122,6 +122,50 @@ describe('WorkItemSidebarWidget component', () => {
       });
     });
 
+    describe('when clicking outside while editing', () => {
+      let outsideElement;
+
+      const startEditing = async () => {
+        createComponent({ canUpdate: true });
+        findEditButton().vm.$emit('click');
+        await nextTick();
+      };
+
+      beforeEach(() => {
+        outsideElement = document.createElement('div');
+        document.body.appendChild(outsideElement);
+      });
+
+      afterEach(() => {
+        outsideElement.remove();
+      });
+
+      it('stops editing', async () => {
+        await startEditing();
+
+        outsideElement.click();
+        await nextTick();
+
+        expect(wrapper.text()).toContain('Content');
+        expect(findApplyButton().exists()).toBe(false);
+        expect(wrapper.emitted('stop-editing')).toEqual([[]]);
+      });
+
+      it('keeps editing after a click in a datepicker calendar', async () => {
+        await startEditing();
+        outsideElement.classList.add('gl-datepicker-theme');
+        const calendarDay = document.createElement('span');
+        outsideElement.appendChild(calendarDay);
+
+        calendarDay.click();
+        await nextTick();
+
+        expect(wrapper.text()).toContain('Editing');
+        expect(findApplyButton().exists()).toBe(true);
+        expect(wrapper.emitted('stop-editing')).toBeUndefined();
+      });
+    });
+
     describe('when updating', () => {
       beforeEach(() => {
         createComponent({ canUpdate: true, isUpdating: true });

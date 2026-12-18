@@ -33,10 +33,6 @@ module CloudSeed
 
       private
 
-      # Attempts to retrieve and parse the list of IPs from Google. Updates
-      # the internal cache so that the data is accessible.
-      #
-      # Returns an array of IPAddr objects consisting of subnets.
       def fetch_and_update_cache!
         parsed_response = fetch_google_ip_list
 

@@ -41,8 +41,8 @@ RSpec.describe BranchRules::SquashOptions::BaseService, feature_category: :sourc
       response = service.send(:execute_on_all_protected_branches_rule)
 
       expect(response).to be_error
-      expect(response.message).to eq('All protected branch rules cannot configure squash options')
-      expect(response.payload[:errors]).to contain_exactly('All protected branches not allowed')
+      expect(response.message).to eq(_('Cannot configure squash options with this rule type.'))
+      expect(response.payload[:errors]).to contain_exactly(_('Cannot configure squash options with this rule type.'))
       expect(response.reason).to eq(:unprocessable_entity)
     end
   end

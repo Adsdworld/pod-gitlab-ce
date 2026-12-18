@@ -63,7 +63,7 @@ export const DarkTheme = (args, { argTypes }) => ({
   beforeCreate() {
     this.originalScheme = window.gon.user_color_scheme;
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.gon.user_color_scheme = this.originalScheme;
   },
   template: '<div class="gl-h-48"><source-editor :key="editorKey" v-bind="editorProps" /></div>',
@@ -144,7 +144,7 @@ export const MarkdownLivePreview = (args, { argTypes }) => ({
       .onPost(PREVIEW_MARKDOWN_PATH)
       .reply(({ data }) => [200, { body: sanitize(marked.parse(JSON.parse(data).text)) }]);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.mock.restore();
   },
   methods: {

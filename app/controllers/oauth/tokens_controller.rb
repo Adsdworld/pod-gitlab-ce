@@ -4,6 +4,7 @@ class Oauth::TokensController < Doorkeeper::TokensController
   include EnforcesTwoFactorAuthentication
   include RequestPayloadLogger
   include Gitlab::InternalEventsTracking
+  include Gitlab::Utils::StrongMemoize
 
   # RFC 7636 Section 4.1 requires PKCE code verifiers to be at least 43 characters.
   # Track requests that use shorter verifiers to measure how many clients are non-compliant
@@ -11,6 +12,7 @@ class Oauth::TokensController < Doorkeeper::TokensController
   PKCE_MIN_CODE_VERIFIER_LENGTH = 43
   IAM_STATE_CHECK_TIMEOUT_SECONDS = 2
 
+  prepend_before_action :resolve_cimd_client_id, only: [:create, :revoke] # rubocop:disable Rails/LexicallyScopedActionFilter -- revoke is defined in Doorkeeper::TokensController
   before_action :explain_missing_dynamic_client, only: [:create]
   before_action :validate_pkce_for_dynamic_applications, only: [:create]
   before_action :track_short_pkce_verifier, only: [:create]
@@ -59,16 +61,44 @@ class Oauth::TokensController < Doorkeeper::TokensController
     render_organization_maintenance_mode_error(organization)
   end
 
+  def cimd_client_id?(client_id)
+    client_id.to_s.start_with?('https://') && Feature.enabled?(:oauth_client_id_metadata_documents, :instance)
+  end
+
+  def resolve_cimd_client_id
+    client_id = params.permit(:client_id)[:client_id].to_s
+    return unless cimd_client_id?(client_id)
+    return render(json: {}, status: :ok) if revoking_unknown_token?
+
+    application = (action_name == 'revoke' ? token : exchanged_grant_or_token)&.application
+    return unless application&.cimd? && application.cimd_url == client_id
+
+    request.parameters[:client_id] = application.uid
+    params[:client_id] = application.uid # rubocop:disable Rails/StrongParams -- Keep GitLab's own before_actions in sync
+  end
+
+  # @note Doorkeeper rejects the URL as an unknown client before #revoke runs,
+  #   but RFC 7009 answers 200 for an unknown token.
+  def revoking_unknown_token?
+    action_name == 'revoke' && token.nil?
+  end
+
   def organization_for_token_request
+    record = exchanged_grant_or_token
+    record.is_a?(Doorkeeper::AccessGrant) ? record.resource_owner_organization : record&.organization
+  end
+
+  def exchanged_grant_or_token
     token_params = params.permit(:grant_type, :refresh_token, :code)
 
     case token_params[:grant_type]
     when 'refresh_token'
-      OauthAccessToken.by_refresh_token(token_params[:refresh_token])&.organization
+      OauthAccessToken.by_refresh_token(token_params[:refresh_token])
     when 'authorization_code'
-      OauthAccessGrant.by_token(token_params[:code])&.organization
+      OauthAccessGrant.by_token(token_params[:code])
     end
   end
+  strong_memoize_attr :exchanged_grant_or_token
 
   def render_organization_maintenance_mode_error(organization)
     if organization.maintenance_time_bounded?
@@ -121,9 +151,8 @@ class Oauth::TokensController < Doorkeeper::TokensController
 
   # Fails closed: a token IAM Auth cannot vouch for is reported inactive.
   def replicated_refresh_token_active?(access_token)
-    ::Authn::IamService::GrpcClient.new(
-      timeout: IAM_STATE_CHECK_TIMEOUT_SECONDS, report_transient_errors: false, report_not_found: false
-    )
+    ::Authn::IamService::GrpcClient
+      .new(timeout: IAM_STATE_CHECK_TIMEOUT_SECONDS, report_transient_errors: false)
       .oauth_refresh_token_active?(owning_cell_id: Gitlab.config.cell.id.to_i, source_id: access_token.id)
   rescue StandardError => e
     # GrpcClient decides which of its RequestErrors reach Sentry.
@@ -145,6 +174,7 @@ class Oauth::TokensController < Doorkeeper::TokensController
     client_id = params.permit(:client_id)[:client_id]
     return if client_id.blank?
     return if Authn::OauthApplication.exists_for_uid?(client_id)
+    return if cimd_client_id?(client_id)
 
     docs_url = help_page_url(
       'user/model_context_protocol/mcp_server.md',
@@ -161,15 +191,20 @@ class Oauth::TokensController < Doorkeeper::TokensController
   end
 
   def validate_pkce_for_dynamic_applications
-    return unless server.client&.application&.dynamic?
+    application = server.client&.application
+    return unless application&.dynamic? || application&.cimd?
     # PKCE validation only applies to authorization_code grants per RFC 7636 Section 4.5.
     return unless params[:grant_type] == 'authorization_code' # rubocop:disable Rails/StrongParams -- Only accessing a single named param
     return unless params[:code_verifier].blank? # rubocop:disable Rails/StrongParams -- Only accessing a single named param
 
-    render json: {
-      error: 'invalid_request',
-      error_description: 'PKCE code_verifier is required for dynamic OAuth applications'
-    }, status: :bad_request
+    description =
+      if application.cimd?
+        'PKCE code_verifier is required for OAuth applications that use a Client ID Metadata Document'
+      else
+        'PKCE code_verifier is required for dynamic OAuth applications'
+      end
+
+    render json: { error: 'invalid_request', error_description: description }, status: :bad_request
   end
 
   def track_short_pkce_verifier

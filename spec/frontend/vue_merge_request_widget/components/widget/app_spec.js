@@ -97,6 +97,46 @@ describe('MR Widget App', () => {
       );
     });
 
+    it('removes the top border only from the first visible report row', async () => {
+      const CodeQualityStub = { name: 'CodeQualityStub', template: '<div></div>' };
+      const TestReportStub = { name: 'TestReportStub', template: '<div></div>' };
+      const SecurityStub = { name: 'SecurityStub', template: '<div></div>' };
+
+      createComponent({
+        mr: {
+          reportsTabPath: '/path/to/reports',
+          codequalityReportsPath: '/path/to/cq',
+          testResultsPath: '/path/to/tests',
+        },
+        glFeatures: { mergeRequestReportsWidgetGroup: true },
+        stubs: {
+          MergeReportsWidget,
+          MrWidget,
+          MrCodeQualityWidget: CodeQualityStub,
+          MrTestReportWidget: TestReportStub,
+          MrSecurityWidget: SecurityStub,
+        },
+      });
+      await waitForPromises();
+
+      const borderlessRows = () =>
+        [CodeQualityStub, TestReportStub, SecurityStub]
+          .filter((stub) => wrapper.findComponent(stub).classes().includes('!gl-border-t-0'))
+          .map(({ name }) => name);
+
+      wrapper.findComponent(CodeQualityStub).vm.$emit('empty', true);
+      wrapper.findComponent(TestReportStub).vm.$emit('loaded', 0, 'success');
+      wrapper.findComponent(SecurityStub).vm.$emit('loaded', 2, 'failed');
+      await nextTick();
+
+      expect(borderlessRows()).toEqual(['SecurityStub']);
+
+      wrapper.findComponent(MrWidget).vm.$emit('toggle', { expanded: true });
+      await nextTick();
+
+      expect(borderlessRows()).toEqual(['TestReportStub']);
+    });
+
     it.each`
       scenario           | glFeatures
       ${'grouped'}       | ${{ mergeRequestReportsWidgetGroup: true }}

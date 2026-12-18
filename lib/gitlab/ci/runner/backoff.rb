@@ -51,9 +51,7 @@ module Gitlab
         def initialize(started)
           @started = started
 
-          if duration < 0
-            raise ArgumentError, 'backoff duration negative'
-          end
+          raise ArgumentError, 'backoff duration negative' if duration < 0
         end
 
         def duration

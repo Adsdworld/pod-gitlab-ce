@@ -25,10 +25,6 @@ export default {
         help: __('Push the source branch up to GitLab.'),
       },
     },
-    tip: __(
-      '%{strongStart}Tip:%{strongEnd} You can also %{linkStart}check out with merge request ID%{linkEnd}.',
-    ),
-    title: __('Check out, review, and resolve locally'),
   },
   components: {
     GlModal,
@@ -108,7 +104,7 @@ export default {
   <gl-modal
     ref="modal"
     modal-id="modal-merge-info"
-    :title="$options.i18n.title"
+    :title="__('Check out, review, and resolve locally')"
     :no-enforce-focus="true"
     no-focus-on-show
     no-fade
@@ -131,7 +127,14 @@ export default {
       v-if="reviewingDocsPath"
       class="-gl-mt-4 gl-rounded-b-base gl-border-1 gl-border-solid gl-border-default gl-px-4 gl-py-3"
     >
-      <gl-sprintf data-testid="docs-tip" :message="$options.i18n.tip">
+      <gl-sprintf
+        data-testid="docs-tip"
+        :message="
+          __(
+            '%{strongStart}Tip:%{strongEnd} You can also %{linkStart}check out with merge request ID%{linkEnd}.',
+          )
+        "
+      >
         <template #strong="{ content }">
           <strong>{{ content }}</strong>
         </template>

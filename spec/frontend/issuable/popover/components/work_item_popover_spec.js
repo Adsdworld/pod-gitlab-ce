@@ -53,7 +53,7 @@ describe('IssuePopover component', () => {
 
     it('calls query', () => {
       expect(queryResponseHandler).toHaveBeenCalledWith(
-        expect.objectContaining({ fullPath: 'foo/bar', iid: '1', useWorkItemFeatures: true }),
+        expect.objectContaining({ fullPath: 'foo/bar', iid: '1' }),
       );
     });
 

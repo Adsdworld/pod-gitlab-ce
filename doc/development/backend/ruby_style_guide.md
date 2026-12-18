@@ -629,10 +629,9 @@ to enforce [type safety](https://en.wikipedia.org/wiki/Type_safety).
 
 Some of these options are supported as part of the Ruby syntax and do not require the use of specific type safety tools like [Sorbet](https://sorbet.org/) or [RBS](https://github.com/ruby/rbs). However, we might consider these tools in the future as well.
 
-For now, we can use [YARD annotations](../code_comments.md#class-and-method-documentation) to define types.
-IDEs such as RubyMine provide support for YARD when showing type-based inspection errors.
-
-For more information, see [Type safety](https://gitlab.com/gitlab-org/gitlab/-/tree/master/ee/lib/remote_development#type-safety) in the `remote_development` domain README.
+Some code keeps YARD annotations to define types for RubyMine type checks.
+For the list, see [class and method documentation](../code_comments.md#class-and-method-documentation).
+For an example, see [Type safety](https://gitlab.com/gitlab-org/gitlab/-/tree/master/ee/lib/remote_development#type-safety) in the `remote_development` domain README.
 
 ### Functional patterns
 

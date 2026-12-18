@@ -62,7 +62,7 @@ export default {
         return project?.visibleForks?.nodes.map((node) => {
           return {
             text: node.fullPath,
-            href: node.webUrl,
+            href: node.webPath,
           };
         });
       },

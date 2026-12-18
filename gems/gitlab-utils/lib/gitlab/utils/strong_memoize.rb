@@ -28,14 +28,8 @@ module Gitlab
       #     end
       #     strong_memoize_attr :enabled?
       #
-      def strong_memoize(name)
-        key = ivar(name)
-
-        if instance_variable_defined?(key)
-          instance_variable_get(key)
-        else
-          instance_variable_set(key, yield)
-        end
+      def strong_memoize(name, &block)
+        memoize_in_ivar(ivar(name), &block)
       end
 
       # Works the same way as "strong_memoize" but takes
@@ -89,6 +83,14 @@ module Gitlab
 
       private
 
+      def memoize_in_ivar(key)
+        if instance_variable_defined?(key)
+          instance_variable_get(key)
+        else
+          instance_variable_set(key, yield)
+        end
+      end
+
       def remove_memoized_ivar(key)
         return unless instance_variable_defined?(key)
 
@@ -140,10 +142,11 @@ module Gitlab
               .include? method_name
           end
 
+          # Precomputed so memoized reads don't allocate, unlike #strong_memoize.
+          key = :"@#{member_name}"
+
           klass.define_method(method_name) do |&block|
-            strong_memoize(member_name) do
-              method.bind_call(self, &block)
-            end
+            memoize_in_ivar(key) { method.bind_call(self, &block) }
           end
 
           klass.send(scope, method_name) if scope # rubocop:disable GitlabSecurity/PublicSend

@@ -10,9 +10,6 @@ import { AVATAR_SIZE } from '../../constants';
 
 export default {
   name: 'UserAvatar',
-  i18n: {
-    busy: __('Busy'),
-  },
   avatarSize: AVATAR_SIZE,
   orphanedUserLabel: __('Orphaned member'),
   safeHtmlConfig: { ADD_TAGS: ['gl-emoji'] },
@@ -92,7 +89,7 @@ export default {
       >
         <template #meta>
           <div v-if="isUserBusy" class="gl-p-1">
-            <span class="gl-text-sm gl-font-normal gl-text-subtle">({{ $options.i18n.busy }})</span>
+            <span class="gl-text-sm gl-font-normal gl-text-subtle">({{ __('Busy') }})</span>
           </div>
           <div v-if="statusEmoji" class="gl-p-1">
             <span

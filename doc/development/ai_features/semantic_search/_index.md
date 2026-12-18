@@ -422,26 +422,55 @@ curl --request DELETE \
 Or through chatops:
 
 ```plaintext
-/chatops gitlab run active_context dead_queue clear
+/chatops gitlab run active_context queue clear --target=dead_queue
 ```
 
-**Replay dead queue items into a processing queue**
+**Replay queue items into a processing queue**
 
-To move dead queue items back into a processing queue for another attempt:
+To move items from the dead queue back into a processing queue for another attempt:
 
 ```shell
 curl --request POST \
   --header "PRIVATE-TOKEN: <your_token>" \
-  --data "queue=retry_queue" \
+  --data "source_queue=dead_queue" \
+  --data "target_queue=code_retry" \
   "https://gitlab.example.com/api/v4/admin/active_context/dead_queue/replay"
 ```
 
 Or through chatops (recommended):
 
 ```plaintext
-/chatops gitlab run active_context dead_queue replay --queue=retry_queue
+/chatops gitlab run active_context queue replay --source=dead_queue --target=code_retry
 ```
 
-Valid queue values are `retry_queue`, `second_retry_queue`, `third_retry_queue`,
-`fourth_retry_queue`, `code`, and `code_backfill`. Use `retry_queue` to run items through
-the full retry chain again. Use `code` to restart the full embedding pipeline from scratch.
+Valid target queue values are `retry_queue`, `second_retry_queue`, `third_retry_queue`,
+`fourth_retry_queue`, `code_retry`, `code`, and `code_backfill`. Use `code_retry` to run
+items through the full retry chain again. Use `code` to restart the full embedding pipeline from scratch.
+The `retry_queue` is the generic retry queue. Code failures go to `code_retry`.
+
+The request has two required parameters:
+
+- `source_queue`: The queue that holds the items to replay. Use `dead_queue`, `retry_queue`, or `code_retry`.
+- `target_queue`: The queue that receives the items.
+
+To spread the `code_retry` items across the `code_retry` shards,
+use `code_retry` as both the source and the target queue.
+This helps only when `code_retry` has more than one shard.
+With one shard, the replay moves each item back into the same shard and delays it by five minutes.
+
+```shell
+curl --request POST \
+  --header "PRIVATE-TOKEN: <your_token>" \
+  --data "source_queue=code_retry" \
+  --data "target_queue=code_retry" \
+  "https://gitlab.example.com/api/v4/admin/active_context/dead_queue/replay"
+```
+
+Or through chatops:
+
+```plaintext
+/chatops gitlab run active_context queue replay --source=code_retry --target=code_retry
+```
+
+Items that are not due yet stay where they are.
+When the target is `code_retry`, replayed items become due again five minutes after the replay.

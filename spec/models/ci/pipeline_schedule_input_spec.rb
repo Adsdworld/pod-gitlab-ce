@@ -112,5 +112,25 @@ RSpec.describe Ci::PipelineScheduleInput, feature_category: :continuous_integrat
         described_class.pluck_identifiers(pipeline_schedule.id, [persisted_input.name])
       ).to contain_exactly([persisted_input.id, persisted_input.name])
     end
+
+    it 'matches stored inputs regardless of the current plan limit' do
+      second_input = create(:ci_pipeline_schedule_input, pipeline_schedule: pipeline_schedule, project: project)
+      pipeline_schedule.project.actual_limits.update!(ci_pipeline_inputs_count: 1)
+
+      result = described_class.pluck_identifiers(
+        pipeline_schedule.id, [persisted_input.name, second_input.name])
+
+      expect(result.size).to eq(2)
+    end
+
+    it 'caps the lookup at the maximum plan limit' do
+      stub_const('PlanLimits::MAX_CI_PIPELINE_INPUTS', 2)
+      other_inputs = create_list(:ci_pipeline_schedule_input, 2, pipeline_schedule: pipeline_schedule)
+      input_names = [persisted_input, *other_inputs].map(&:name)
+
+      result = described_class.pluck_identifiers(pipeline_schedule.id, input_names)
+
+      expect(result.size).to eq(2)
+    end
   end
 end

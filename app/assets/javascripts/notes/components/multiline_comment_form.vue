@@ -45,7 +45,7 @@ export default {
 
     this.highlightSelection();
   },
-  destroyed() {
+  unmounted() {
     this.setSelectedCommentPosition();
   },
   methods: {

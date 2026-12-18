@@ -47,6 +47,7 @@ describe('Release block', () => {
 
   beforeEach(() => {
     release = convertOneReleaseGraphQLResponse(originalOneReleaseQueryResponse).data;
+    deployments = [mockDeployment];
   });
 
   describe('with default props', () => {
@@ -138,32 +139,44 @@ describe('Release block', () => {
   });
 
   describe('release block deployments', () => {
-    it('renders the release block deployments when the deployments list is not empty', async () => {
-      await factory(release);
+    describe('when the deployments list is not empty', () => {
+      beforeEach(() => factory(release));
 
-      expect(wrapper.findComponent(ReleaseBlockDeployments).exists()).toBe(true);
+      it('renders the release block deployments', () => {
+        expect(wrapper.findComponent(ReleaseBlockDeployments).exists()).toBe(true);
+      });
     });
 
-    it('does not render the release block deployments when the deployments list is empty', async () => {
-      deployments = [];
+    describe('when the deployments list is empty', () => {
+      beforeEach(async () => {
+        deployments = [];
 
-      await factory(release);
+        await factory(release);
+      });
 
-      expect(wrapper.findComponent(ReleaseBlockDeployments).exists()).toBe(false);
+      it('does not render the release block deployments', () => {
+        expect(wrapper.findComponent(ReleaseBlockDeployments).exists()).toBe(false);
+      });
     });
   });
 
   describe('evidence block', () => {
-    it('renders the evidence block when the evidence is available', () => {
-      return factory(release).then(() => {
+    describe('when the evidence is available', () => {
+      beforeEach(() => factory(release));
+
+      it('renders the evidence block', () => {
         expect(wrapper.findComponent(EvidenceBlock).exists()).toBe(true);
       });
     });
 
-    it('does not render the evidence block when there is no evidence', () => {
-      release.evidences = [];
+    describe('when there is no evidence', () => {
+      beforeEach(() => {
+        release.evidences = [];
 
-      return factory(release).then(() => {
+        return factory(release);
+      });
+
+      it('does not render the evidence block', () => {
         expect(wrapper.findComponent(EvidenceBlock).exists()).toBe(false);
       });
     });

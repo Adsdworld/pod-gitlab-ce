@@ -5,8 +5,8 @@ require 'spec_helper'
 RSpec.describe 'User views Release', :js, feature_category: :continuous_delivery do
   include MobileHelpers
 
-  let(:project) { create(:project, :repository) }
-  let(:user) { create(:user) }
+  let_it_be_with_reload(:project) { create(:project, :repository) }
+  let_it_be(:user) { create(:user) }
 
   let(:release) do
     create(
@@ -17,9 +17,11 @@ RSpec.describe 'User views Release', :js, feature_category: :continuous_delivery
     )
   end
 
-  before do
+  before_all do
     project.add_developer(user)
+  end
 
+  before do
     sign_in(user)
 
     visit project_release_path(project, release)

@@ -5,6 +5,6 @@ FactoryBot.define do
     action { :add }
     issue { @overrides[:work_item] || association(:issue) }
     user { issue&.author || association(:user) }
-    child_work_item { association(:work_item, :task) }
+    child_work_item { association(:work_item, :task, **{ project: issue&.project }.compact) }
   end
 end

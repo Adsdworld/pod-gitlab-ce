@@ -19,6 +19,14 @@ RSpec.describe API::Mcp::Handlers::ListTools, feature_category: :mcp_server do
       }
     end
 
+    def post_list_tools_with_headers(headers)
+      post api('/mcp', user, oauth_access_token: access_token), params: params, headers: headers
+    end
+
+    def toolsets_header(value)
+      { 'X-Gitlab-Enabled-Mcp-Server-Toolsets' => value }
+    end
+
     def post_list_tools
       post api('/mcp', user, oauth_access_token: access_token), params: params
     end
@@ -88,6 +96,10 @@ RSpec.describe API::Mcp::Handlers::ListTools, feature_category: :mcp_server do
                                     'destructiveHint' => true, 'idempotentHint' => true, 'openWorldHint' => true },
         'add_commit' => { 'title' => 'Create commit', 'readOnlyHint' => false, 'destructiveHint' => true,
                           'idempotentHint' => false, 'openWorldHint' => true },
+        'apply_suggestion' => { 'title' => 'Apply suggestion', 'readOnlyHint' => false,
+                                'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => true },
+        'delete_pipeline' => { 'title' => 'Delete pipeline', 'readOnlyHint' => false,
+                               'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => true },
         'save_merge_request' => { 'title' => 'Create or update merge request', 'readOnlyHint' => false,
                                   'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => true },
         'save_merge_request_review' => { 'title' => 'Comment on or review merge request', 'readOnlyHint' => false,
@@ -99,8 +111,13 @@ RSpec.describe API::Mcp::Handlers::ListTools, feature_category: :mcp_server do
                              'idempotentHint' => false, 'openWorldHint' => true },
         'save_pipeline_job' => { 'title' => 'Play job', 'readOnlyHint' => false, 'destructiveHint' => true,
                                  'idempotentHint' => false, 'openWorldHint' => true },
+        'save_todo' => { 'title' => 'Update to-do item', 'readOnlyHint' => false, 'destructiveHint' => true,
+                         'idempotentHint' => true, 'openWorldHint' => false },
         'save_work_item' => { 'title' => 'Create or update work item', 'readOnlyHint' => false,
                               'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => false },
+        'save_work_item_saved_view' => { 'title' => 'Create work item saved view', 'readOnlyHint' => false,
+                                         'destructiveHint' => true, 'idempotentHint' => false,
+                                         'openWorldHint' => false },
         # read-only
         'get_artifact_file' => { 'title' => 'Get job artifact file', 'readOnlyHint' => true, 'idempotentHint' => true,
                                  'openWorldHint' => false },
@@ -124,6 +141,8 @@ RSpec.describe API::Mcp::Handlers::ListTools, feature_category: :mcp_server do
                                          'idempotentHint' => true, 'openWorldHint' => false },
         'get_user' => { 'title' => 'Get user', 'readOnlyHint' => true, 'idempotentHint' => true,
                         'openWorldHint' => false },
+        'get_wiki_page' => { 'title' => 'Get wiki page', 'readOnlyHint' => true, 'idempotentHint' => true,
+                             'openWorldHint' => false },
         'get_work_item' => { 'title' => 'Get work item', 'readOnlyHint' => true, 'idempotentHint' => true,
                              'openWorldHint' => false },
         'get_work_item_types' => { 'title' => 'Get work item types', 'readOnlyHint' => true, 'idempotentHint' => true,
@@ -167,7 +186,9 @@ RSpec.describe API::Mcp::Handlers::ListTools, feature_category: :mcp_server do
         'list_wiki_pages' => { 'title' => 'List wiki pages', 'readOnlyHint' => true, 'idempotentHint' => true,
                                'openWorldHint' => false },
         'get_group' => { 'title' => 'Get group', 'readOnlyHint' => true, 'idempotentHint' => true,
-                         'openWorldHint' => false }
+                         'openWorldHint' => false },
+        'validate_ci_file' => { 'title' => 'Validate CI file', 'readOnlyHint' => true, 'idempotentHint' => true,
+                                'openWorldHint' => false }
       }
 
       actual_annotations = json_response['result']['tools'].to_h { |tool| [tool['name'], tool['annotations']] }
@@ -369,6 +390,28 @@ RSpec.describe API::Mcp::Handlers::ListTools, feature_category: :mcp_server do
       end
     end
 
+    context 'with the top-5-by-volume aliases' do
+      it 'advertises only canonical names while still resolving each alias', :aggregate_failures do
+        post_list_tools
+
+        tool_names = json_response['result']['tools'].pluck('name')
+        manager = ::Mcp::Tools::Manager.new
+
+        {
+          'get_file_contents' => Mcp::Tools::Repositories::GetRepositoryFileService,
+          'get_file' => Mcp::Tools::Repositories::GetRepositoryFileService,
+          'get_repository_tree' => Mcp::Tools::Repositories::ListRepositoryTreeService,
+          'list_merge_request_discussions' => Mcp::Tools::MergeRequests::GetMergeRequestNotesService
+        }.each do |alias_name, canonical_tool_class|
+          expect(tool_names).not_to include(alias_name)
+          expect(manager.get_tool(name: alias_name)).to be_a(canonical_tool_class)
+        end
+
+        expect(tool_names).not_to include('list_pipeline_jobs')
+        expect(manager.get_tool(name: 'list_pipeline_jobs')).to be_a(Mcp::Tools::Base::ApiTool)
+      end
+    end
+
     context 'when a tool is unlisted' do
       let(:manager) do
         ::Mcp::Tools::Manager.new.tap do |m|
@@ -533,6 +576,48 @@ RSpec.describe API::Mcp::Handlers::ListTools, feature_category: :mcp_server do
       end
     end
 
+    context 'with read-only selection' do
+      it 'filters the default catalog by annotation' do
+        post_list_tools_with_headers('X-Gitlab-Mcp-Server-Read-Only' => 'TRUE')
+
+        expect(response).to have_gitlab_http_status(:ok)
+        returned = json_response['result']['tools']
+        expect(returned.pluck('name')).to include('get_pipeline')
+        expect(returned.pluck('name')).not_to include('save_pipeline')
+        expect(returned).to all(include('annotations' => include('readOnlyHint' => true)))
+      end
+
+      it 'filters explicitly named write operations' do
+        post_list_tools_with_headers(
+          'X-Gitlab-Mcp-Server-Read-Only' => 'true',
+          'X-Gitlab-Enabled-Mcp-Server-Tools' => 'get_pipeline,save_pipeline')
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['result']['tools'].pluck('name')).to eq(['get_pipeline'])
+      end
+
+      it 'filters the union of selected toolsets and individual names' do
+        post_list_tools_with_headers(
+          'X-Gitlab-Mcp-Server-Read-Only' => 'true',
+          'X-Gitlab-Enabled-Mcp-Server-Toolsets' => 'ci',
+          'X-Gitlab-Enabled-Mcp-Server-Tools' => 'get_work_item,save_work_item')
+
+        expect(response).to have_gitlab_http_status(:ok)
+        names = json_response['result']['tools'].pluck('name')
+        expect(names).to include('get_pipeline', 'get_work_item')
+        expect(names).not_to include('save_pipeline', 'save_work_item')
+      end
+
+      it 'keeps write operations when the header is false' do
+        post_list_tools_with_headers(
+          'X-Gitlab-Mcp-Server-Read-Only' => 'false',
+          'X-Gitlab-Enabled-Mcp-Server-Tools' => 'save_pipeline')
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['result']['tools'].pluck('name')).to eq(['save_pipeline'])
+      end
+    end
+
     context 'when x-gitlab-enabled-mcp-server-toolsets header is present' do
       def post_list_tools_with_toolsets(toolsets)
         post api('/mcp', user, oauth_access_token: access_token),
@@ -623,40 +708,33 @@ RSpec.describe API::Mcp::Handlers::ListTools, feature_category: :mcp_server do
     context 'with toolset selection tracking' do
       let(:category) { 'API::Mcp::Handlers::ListTools' }
 
-      def post_list_tools_with_headers(headers)
-        post api('/mcp', user, oauth_access_token: access_token), params: params, headers: headers
-      end
-
-      def toolsets_header(value)
-        { 'X-Gitlab-Enabled-Mcp-Server-Toolsets' => value }
-      end
-
       it 'records the default source when the header is absent' do
         expect { post_list_tools_with_headers({}) }
           .to trigger_internal_events('list_mcp_tools')
           .with(user: user, category: category,
-            additional_properties: { toolset_source: 'default', tools_header_present: 'false' })
+            additional_properties: { toolset_source: 'default', tools_header_present: 'false', read_only: 'false' })
       end
 
       it 'records the default source when the header is blank' do
         expect { post_list_tools_with_headers(toolsets_header(' , ')) }
           .to trigger_internal_events('list_mcp_tools')
           .with(user: user, category: category,
-            additional_properties: { toolset_source: 'default', tools_header_present: 'false' })
+            additional_properties: { toolset_source: 'default', tools_header_present: 'false', read_only: 'false' })
       end
 
       it 'records the all source' do
         expect { post_list_tools_with_headers(toolsets_header('all')) }
           .to trigger_internal_events('list_mcp_tools')
           .with(user: user, category: category,
-            additional_properties: { toolset_source: 'all', tools_header_present: 'false' })
+            additional_properties: { toolset_source: 'all', tools_header_present: 'false', read_only: 'false' })
       end
 
       it 'records sorted requested toolsets for an explicit selection' do
         expect { post_list_tools_with_headers(toolsets_header('wikis,code_security')) }
           .to trigger_internal_events('list_mcp_tools')
           .with(user: user, category: category, additional_properties: {
-            toolset_source: 'explicit', requested_toolsets: 'code_security,wikis', tools_header_present: 'false'
+            toolset_source: 'explicit', requested_toolsets: 'code_security,wikis',
+            tools_header_present: 'false', read_only: 'false'
           })
       end
 
@@ -664,7 +742,7 @@ RSpec.describe API::Mcp::Handlers::ListTools, feature_category: :mcp_server do
         expect { post_list_tools_with_headers(toolsets_header('CI')) }
           .to trigger_internal_events('list_mcp_tools')
           .with(user: user, category: category, additional_properties: {
-            toolset_source: 'explicit', requested_toolsets: 'ci', tools_header_present: 'false'
+            toolset_source: 'explicit', requested_toolsets: 'ci', tools_header_present: 'false', read_only: 'false'
           })
       end
 
@@ -672,7 +750,7 @@ RSpec.describe API::Mcp::Handlers::ListTools, feature_category: :mcp_server do
         expect { post_list_tools_with_headers('X-Gitlab-Enabled-Mcp-Server-Tools' => 'get_work_item') }
           .to trigger_internal_events('list_mcp_tools')
           .with(user: user, category: category,
-            additional_properties: { toolset_source: 'default', tools_header_present: 'true' })
+            additional_properties: { toolset_source: 'default', tools_header_present: 'true', read_only: 'false' })
       end
 
       it 'does not track an invalid toolset request' do

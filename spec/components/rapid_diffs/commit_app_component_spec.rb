@@ -12,6 +12,7 @@ RSpec.describe RapidDiffs::CommitAppComponent, feature_category: :code_review_wo
   let(:sign_in_path) { '/sign_in_path' }
   let(:markdown_docs_path) { '/markdown_docs_path' }
   let(:report_abuse_path) { '/report_abuse' }
+  let(:new_comment_template_paths) { [{ text: 'Your comment templates', href: '/templates' }] }
 
   let(:presenter) do
     instance_double(
@@ -24,6 +25,7 @@ RSpec.describe RapidDiffs::CommitAppComponent, feature_category: :code_review_wo
       sign_in_path: sign_in_path,
       report_abuse_path: report_abuse_path,
       markdown_docs_path: markdown_docs_path,
+      new_comment_template_paths: new_comment_template_paths,
       environment: nil
     )
   end
@@ -49,7 +51,8 @@ RSpec.describe RapidDiffs::CommitAppComponent, feature_category: :code_review_wo
         register_path: register_path,
         sign_in_path: sign_in_path,
         report_abuse_path: report_abuse_path,
-        markdown_docs_path: markdown_docs_path
+        markdown_docs_path: markdown_docs_path,
+        new_comment_template_paths: new_comment_template_paths
       },
       extra_prefetch_endpoints: [discussions_endpoint]
     )
@@ -65,7 +68,7 @@ RSpec.describe RapidDiffs::CommitAppComponent, feature_category: :code_review_wo
 
       expect(page).to have_selector('[data-new-discussion-toggle][data-click="newDiscussion"][hidden]', visible: :all)
 
-      tooltip_title = 'Add a comment to this line'
+      tooltip_title = 'Add a comment to this line or drag for multiple lines'
       expect(page).to have_selector(".rd-new-discussion-toggle.has-tooltip[title='#{tooltip_title}']", visible: :all)
     end
   end

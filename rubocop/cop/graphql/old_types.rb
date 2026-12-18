@@ -3,7 +3,7 @@
 module RuboCop
   module Cop
     module Graphql
-      # This cop checks for use of older GraphQL  types in GraphQL fields
+      # Checks for use of older GraphQL  types in GraphQL fields
       # and arguments.
       # GraphQL::ID_TYPE, GraphQL::INT_TYPE, GraphQL::STRING_TYPE, GraphQL::BOOLEAN_TYPE
       #

@@ -35,7 +35,7 @@ module API
         optional :include_ancestor_groups, type: Boolean, default: true,
           desc: 'If `true`, includes ancestor groups.'
         optional :search, type: String,
-          desc: 'Keyword to filter labels by.'
+          desc: 'Keyword to filter labels by. Returns labels with an exact, case-insensitive name match first.'
         optional :archived, type: Boolean,
           desc: 'If `true`, returns only archived labels. If `false`, returns only non-archived labels. ' \
             'If omitted, returns all labels. Introduced in GitLab 18.10.'
@@ -69,7 +69,8 @@ module API
       end
       params do
         use :label_create_params
-        optional :priority, type: Integer, desc: 'The priority of the label', allow_blank: true
+        optional :priority, type: Integer, desc: 'The priority of the label. Must be `0` or greater.',
+          allow_blank: true
       end
       route_setting :authorization, permissions: :create_label, boundary_type: :project
       post ':id/labels' do
@@ -143,8 +144,19 @@ module API
       end
 
       desc 'Delete a project label' do
-        detail 'Deletes a specified label from a project.'
+        detail 'Deletes a specified label from a project. This endpoint has a rate limit of 500 requests per minute ' \
+          'for each user by default. The limit is shared with deleting group labels and with deleting labels in ' \
+          'the UI. Administrators can change the limit with the `label_delete_limit` application setting. ' \
+          'Exceeding the limit returns `429 Too Many Requests`. The rate limit is behind a feature flag named ' \
+          '`label_delete_rate_limit`, disabled by default.'
         success Entities::ProjectLabel
+        failure [
+          { code: 400, message: 'Label is locked and was not removed' },
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' },
+          { code: 404, message: 'Label Not Found' },
+          { code: 429, message: 'Too Many Requests' }
+        ]
         tags ['labels']
       end
       params do

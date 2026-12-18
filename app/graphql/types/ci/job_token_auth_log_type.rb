@@ -7,6 +7,8 @@ module Types
       graphql_name 'CiJobTokenAuthLog'
       connection_type_class Types::CountableConnectionType
 
+      authorize_granular_token parent_authorizes: :read_job_token_scope_allowlist
+
       field :origin_project, Types::Ci::JobTokenAccessibleProjectType,
         null: false,
         experiment: { milestone: '17.6' },

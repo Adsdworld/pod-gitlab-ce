@@ -170,6 +170,16 @@ function handle_retry_rspec_in_new_process() {
   exit "${rspec_retry_status}"
 }
 
+# The selection file exists only when the coverage map picked specs.
+function file_based_selection_enabled() {
+  local test_level="${1}"
+
+  [[ "${GLCI_FILE_BASED_RSPEC_SELECTION_ENABLED:-}" == "true" ]] || return 1
+  [[ "${test_level}" =~ ^(unit_a|unit_b|integration)$ ]] || return 1
+  [[ ",${CI_MERGE_REQUEST_LABELS:-}," != *",pipeline:run-all-rspec,"* ]] || return 1
+  [[ -s "${GLCI_FILE_BASED_RSPEC_TESTS_PATH:-}" ]]
+}
+
 function rspec_parallelized_job() {
   echo "[$(date '+%H:%M:%S')] Starting rspec_parallelized_job"
 
@@ -231,6 +241,9 @@ function rspec_parallelized_job() {
 
   if [[ -n "${rspec_tests_mapping_enabled}" ]]; then
     parallel_rspec_opts+=(--filter "${RSPEC_TESTS_FILTER_FILE}")
+  elif file_based_selection_enabled "${test_level}"; then
+    echoinfo "Running only the file based selection from ${GLCI_FILE_BASED_RSPEC_TESTS_PATH}"
+    parallel_rspec_opts+=(--filter "${GLCI_FILE_BASED_RSPEC_TESTS_PATH}")
   fi
 
   if [[ -n "${RSPEC_DRY_RUN_TAGS:-}" ]]; then
@@ -361,9 +374,17 @@ function retry_failed_rspec_examples() {
   local json_retry_file="rspec/rspec-retry-${CI_JOB_ID}.json"
   local junit_retry_file="rspec/rspec-retry-${CI_JOB_ID}.xml"
 
+  # Pass the files of the failed examples. With only a pattern, RSpec loads every
+  # matching file when none of them matches the failed example IDs.
+  local failed_files=$(echo "${failed_examples}" | sed -n 's/^\([^[ ]*\)\[.*/\1/p' | sort -u | tr '\n' ' ')
+  local rspec_retry_opts="--only-failures ${failed_files}"
+  if [[ -z "${failed_files}" ]]; then
+    rspec_retry_opts="--only-failures --pattern \"${knapsack_test_file_pattern}\""
+  fi
+
   # Retry only the tests that failed on first try
   otel_span --kind test --operation rspec --attempt 2 --rspec-report "${json_retry_file}" \
-    rspec-retry -- rspec_simple_job "--only-failures --pattern \"${knapsack_test_file_pattern}\"" "${json_retry_file}" "${junit_retry_file}" || rspec_run_status=$?
+    rspec-retry -- rspec_simple_job "${rspec_retry_opts}" "${json_retry_file}" "${junit_retry_file}" || rspec_run_status=$?
 
   # Merge the reports from retry into the first-try report
   scripts/merge-reports "rspec/rspec-${CI_JOB_ID}.json" "${json_retry_file}"
@@ -429,7 +450,7 @@ function rspec_rerun_previous_failed_tests() {
   fi
 
   if [[ -n $test_files ]]; then
-    rspec_simple_job_with_retry "${test_files}"
+    rspec_simple_job_with_retry "${rspec_opts} ${test_files}"
   else
     echo "No failed test files to rerun"
   fi

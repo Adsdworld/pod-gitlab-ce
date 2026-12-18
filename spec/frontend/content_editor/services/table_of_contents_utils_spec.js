@@ -196,8 +196,32 @@ describe('content_editor/services/table_of_content_utils', () => {
       ]);
     });
 
+    it('skips headings without an anchor link', () => {
+      const element = document.createElement('div');
+      element.innerHTML = `
+        <h1><a href="#heading-1"></a>Heading 1</h1>
+        <h2>Heading without anchor</h2>
+      `;
+
+      expect(getHeadingsFromDOM(element)).toEqual([
+        { href: '#heading-1', level: 1, subHeadings: [], text: 'Heading 1' },
+      ]);
+    });
+
     it('returns an empty array if no container element is provided', () => {
       expect(getHeadingsFromDOM(null)).toEqual([]);
+    });
+
+    it('skips headings without an anchor link, such as raw HTML headings', () => {
+      const element = document.createElement('div');
+      element.innerHTML = `
+        <h1 align="center">Raw HTML heading</h1>
+        <h1><a href="#heading-1"></a>Heading 1</h1>
+      `;
+
+      expect(getHeadingsFromDOM(element)).toEqual([
+        { href: '#heading-1', level: 1, text: 'Heading 1', subHeadings: [] },
+      ]);
     });
   });
 });

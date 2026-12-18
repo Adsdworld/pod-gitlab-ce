@@ -107,18 +107,22 @@ describe('OrganizationSelect', () => {
   });
 
   describe('on mount', () => {
-    it('fetches organizations when the listbox is opened', async () => {
-      createComponent();
-      openListbox();
-      await waitForPromises();
+    describe('when the listbox is opened', () => {
+      beforeEach(async () => {
+        createComponent();
+        openListbox();
+        await waitForPromises();
+      });
 
-      const expectedItems = nodes.map((node) => ({
-        ...node,
-        text: node.name,
-        value: getIdFromGraphQLId(node.id),
-      }));
+      it('fetches organizations', () => {
+        const expectedItems = nodes.map((node) => ({
+          ...node,
+          text: node.name,
+          value: getIdFromGraphQLId(node.id),
+        }));
 
-      expect(findListbox().props('items')).toEqual(expectedItems);
+        expect(findListbox().props('items')).toEqual(expectedItems);
+      });
     });
 
     describe('with an initial selection', () => {
@@ -216,7 +220,7 @@ describe('OrganizationSelect', () => {
     });
   });
 
-  it('shows an error when fetching organizations fails', async () => {
+  it('shows an error after fetching organizations fails', async () => {
     createComponent({
       handlers: [[getCurrentUserOrganizationsQuery, jest.fn().mockRejectedValueOnce()]],
     });

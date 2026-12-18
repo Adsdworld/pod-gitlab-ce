@@ -17,12 +17,12 @@ RSpec.describe Resolvers::PackagesBaseResolver, feature_category: :package_regis
   end
 
   describe '#resolve' do
-    subject do
+    subject(:resolve_packages) do
       resolve(described_class, args: args, arg_style: :internal)
     end
 
     it 'throws an error' do
-      expect { subject }.to raise_error(NotImplementedError)
+      expect { resolve_packages }.to raise_error(Gitlab::AbstractMethodError)
     end
   end
 end

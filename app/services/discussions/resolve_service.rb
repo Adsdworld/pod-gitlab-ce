@@ -55,7 +55,10 @@ module Discussions
       end
 
       resolve_user_todos_for(discussion)
-      SystemNoteService.discussion_continued_in_issue(discussion, project, current_user, follow_up_issue) if follow_up_issue
+
+      return unless follow_up_issue
+
+      SystemNoteService.discussion_continued_in_issue(discussion, project, current_user, follow_up_issue)
     end
 
     def resolve_user_todos_for(discussion)
@@ -79,25 +82,10 @@ module Discussions
       return unless @resolved_count > 0
 
       send_graphql_triggers
-      process_auto_merge
     end
 
     def send_graphql_triggers
       GraphqlTriggers.merge_request_merge_status_updated(merge_request)
-    end
-
-    def process_auto_merge
-      return unless discussions_ready_to_merge?
-
-      Gitlab::EventStore.publish(
-        MergeRequests::DiscussionsResolvedEvent.new(
-          data: { current_user_id: current_user.id, merge_request_id: merge_request.id }
-        )
-      )
-    end
-
-    def discussions_ready_to_merge?
-      merge_request.auto_merge_enabled? && merge_request.mergeable_discussions_state?
     end
   end
 end

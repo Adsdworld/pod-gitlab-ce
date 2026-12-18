@@ -6,11 +6,16 @@ module Types
       graphql_name 'TimeTrackingTimelogCategory'
 
       authorize :read_timelog_category
+      authorize_granular_token parent_authorizes: :read_namespace
 
       field :id,
         GraphQL::Types::ID,
         null: false,
         description: 'Internal ID of the timelog category.'
+
+      field :namespace,
+        ::Types::NamespaceType,
+        description: 'Namespace of the timelog category.'
 
       field :name,
         GraphQL::Types::String,

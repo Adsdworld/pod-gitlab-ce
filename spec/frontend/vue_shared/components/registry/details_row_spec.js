@@ -62,9 +62,14 @@ describe('DetailsRow', () => {
       expect(wrapper.classes).not.toEqual(expect.arrayContaining(borderClasses));
     });
 
-    it('has a border when dashed is true', () => {
-      createComponent({ dashed: true });
-      expect(wrapper.classes()).toEqual(expect.arrayContaining(borderClasses));
+    describe('when dashed is true', () => {
+      beforeEach(() => {
+        createComponent({ dashed: true });
+      });
+
+      it('has a border', () => {
+        expect(wrapper.classes()).toEqual(expect.arrayContaining(borderClasses));
+      });
     });
   });
 });

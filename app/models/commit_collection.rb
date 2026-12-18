@@ -150,6 +150,7 @@ class CommitCollection
   def method_missing(message, *args, &block)
     commits.public_send(message, *args, &block)
   end
+  # rubocop:enable GitlabSecurity/PublicSend
 
   def next_page
     @pagination.next_page

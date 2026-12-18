@@ -23,9 +23,7 @@ module Routing
     def expose_fast_artifacts_path(project, job, action, params = {})
       path = "#{project.full_path}/-/jobs/#{job.id}/artifacts/#{action}"
 
-      unless params.empty?
-        path += "?#{params.to_query}"
-      end
+      path += "?#{params.to_query}" unless params.empty?
 
       Gitlab::Utils.append_path(Gitlab.config.gitlab.relative_url_root, path)
     end

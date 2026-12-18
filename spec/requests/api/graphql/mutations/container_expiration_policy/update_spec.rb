@@ -100,7 +100,10 @@ RSpec.describe 'Updating the container expiration policy', feature_category: :co
   end
 
   RSpec.shared_examples 'accepting the mutation request updating the container expiration policy' do
-    it_behaves_like 'updating the container expiration policy attributes', mode: :update, from: { cadence: '1d', keep_n: 10, older_than: '90d' }, to: { cadence: '3month', keep_n: 100, older_than: '14d' }
+    it_behaves_like 'updating the container expiration policy attributes',
+      mode: :update,
+      from: { cadence: '1d', keep_n: 10, older_than: '90d' },
+      to: { cadence: '3month', keep_n: 100, older_than: '14d' }
 
     it_behaves_like 'returning a success'
 

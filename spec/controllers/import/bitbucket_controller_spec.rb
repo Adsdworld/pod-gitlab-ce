@@ -112,10 +112,16 @@ RSpec.describe Import::BitbucketController, feature_category: :importers do
     end
 
     context "when token does not exist" do
-      let(:random_key) { "pure_random"  }
-      let(:external_bitbucket_auth_url) { "http://fake.bitbucket.host/url" }
+      it 'returns a redirect URL the import UI can reload, so authorization starts on the HTML request' do
+        get :status, format: :json
 
-      it 'redirects to authorize url with state included' do
+        expect(response).to have_gitlab_http_status(:not_found)
+        expect(json_response['error']['redirect']).to eq(status_import_bitbucket_url)
+      end
+
+      it 'redirects the HTML status page to the Bitbucket authorize URL' do
+        random_key = "pure_random"
+        external_bitbucket_auth_url = "http://fake.bitbucket.host/url"
         allow(SecureRandom).to receive(:base64).and_return(random_key)
         allow_next_instance_of(OAuth2::Client) do |client|
           allow(client).to receive_message_chain(:auth_code, :authorize_url)
@@ -123,9 +129,55 @@ RSpec.describe Import::BitbucketController, feature_category: :importers do
             .and_return(external_bitbucket_auth_url)
         end
 
-        get :status, format: :json
+        get :status
 
         expect(controller).to redirect_to(external_bitbucket_auth_url)
+      end
+    end
+
+    context "when the access token has expired" do
+      before do
+        session[:bitbucket_token] = token
+        session[:bitbucket_refresh_token] = refresh_token
+        session[:bitbucket_expires_at] = 1.hour.ago.to_i
+        session[:bitbucket_expires_in] = 7200
+      end
+
+      it 'clears the session and returns a redirect URL for JSON requests', :aggregate_failures do
+        expect(Bitbucket::Client).not_to receive(:new)
+
+        get :status, format: :json
+
+        expect(response).to have_gitlab_http_status(:not_found)
+        expect(json_response['error']['redirect']).to eq(status_import_bitbucket_url)
+        expect(session[:bitbucket_token]).to be_nil
+        expect(session[:bitbucket_refresh_token]).to be_nil
+        expect(session[:bitbucket_expires_at]).to be_nil
+      end
+
+      it 'keeps namespace_id on the JSON redirect URL', :aggregate_failures do
+        expect(Bitbucket::Client).not_to receive(:new)
+
+        get :status, params: { namespace_id: 42 }, format: :json
+
+        expect(response).to have_gitlab_http_status(:not_found)
+        expect(json_response['error']['redirect']).to eq(status_import_bitbucket_url(namespace_id: 42))
+        expect(session[:bitbucket_token]).to be_nil
+      end
+
+      it 'clears the session and redirects the HTML status page to Bitbucket', :aggregate_failures do
+        allow_next_instance_of(OAuth2::Client) do |client|
+          allow(client).to receive_message_chain(:auth_code, :authorize_url)
+            .and_return('http://fake.bitbucket.host/url')
+        end
+
+        expect(Bitbucket::Client).not_to receive(:new)
+
+        get :status
+
+        expect(controller).to redirect_to('http://fake.bitbucket.host/url')
+        expect(session[:bitbucket_token]).to be_nil
+        expect(session[:bitbucket_refresh_token]).to be_nil
       end
     end
 
@@ -147,6 +199,25 @@ RSpec.describe Import::BitbucketController, feature_category: :importers do
         let(:import_source) { @repo.full_name }
         let(:provider_name) { 'bitbucket' }
         let(:client_repos_field) { :multi_workspace_repos }
+      end
+
+      context 'when rendering the HTML status page with a namespace_id', :aggregate_failures do
+        render_views
+
+        let(:user) { create(:user, :with_namespace) }
+        let(:group) { create(:group).tap { |g| g.add_owner(user) } }
+
+        it 'includes namespace_id on the JSON endpoint data attributes' do
+          get :status, params: { namespace_id: group.id }
+
+          expect(response).to have_gitlab_http_status(:ok)
+
+          element = Nokogiri::HTML(response.body).at_css('#import-projects-mount-element')
+
+          expect(element['data-repos-path']).to include("namespace_id=#{group.id}")
+          expect(element['data-jobs-path']).to include("namespace_id=#{group.id}")
+          expect(element['data-import-path']).to include("namespace_id=#{group.id}")
+        end
       end
 
       it 'returns invalid repos' do
@@ -330,6 +401,47 @@ RSpec.describe Import::BitbucketController, feature_category: :importers do
       expect(response).to have_gitlab_http_status(:ok)
     end
 
+    context 'when the access token has expired' do
+      before do
+        session[:bitbucket_expires_at] = 1.hour.ago.to_i
+        session[:bitbucket_refresh_token] = refresh_token
+        session[:bitbucket_expires_in] = 7200
+      end
+
+      it 'clears the session and returns a redirect URL instead of refreshing', :aggregate_failures do
+        expect(Bitbucket::Client).not_to receive(:new)
+        expect(Gitlab::BitbucketImport::ProjectCreator).not_to receive(:new)
+
+        post :create, format: :json
+
+        expect(response).to have_gitlab_http_status(:not_found)
+        expect(json_response['error']['redirect']).to eq(status_import_bitbucket_url)
+        expect(session[:bitbucket_token]).to be_nil
+        expect(session[:bitbucket_refresh_token]).to be_nil
+      end
+    end
+
+    it 'passes the client connection credentials, which may have been refreshed in memory' do
+      refreshed = {
+        token: 'rotated-token',
+        expires_at: 2.hours.from_now.to_i,
+        expires_in: 7200,
+        refresh_token: 'rotated-refresh'
+      }
+      allow_next_instance_of(Bitbucket::Client) do |client|
+        allow(client).to receive(:connection)
+          .and_return(instance_double(Bitbucket::OauthConnection, **refreshed))
+      end
+
+      expect(Gitlab::BitbucketImport::ProjectCreator)
+        .to receive(:new).with(bitbucket_repo, bitbucket_repo.name, user.namespace, user, refreshed)
+        .and_return(double(execute: project))
+
+      post :create, format: :json
+
+      expect(response).to have_gitlab_http_status(:ok)
+    end
+
     it 'stashes request_channel: :ui for the created import state', :request_store do
       allow(Gitlab::BitbucketImport::ProjectCreator)
         .to receive(:new).with(bitbucket_repo, bitbucket_repo.name, user.namespace, user, access_params)
@@ -478,6 +590,24 @@ RSpec.describe Import::BitbucketController, feature_category: :importers do
 
             post :create, format: :json
           end
+
+          it "clears session credentials and returns a redirect URL the import UI can reload", :aggregate_failures do
+            session[:bitbucket_refresh_token] = refresh_token
+            session[:bitbucket_expires_at] = 1.hour.from_now.to_i
+            session[:bitbucket_expires_in] = 7200
+
+            expect(Bitbucket::Client).to receive(:new).and_raise(error)
+            allow(controller).to receive(:log_exception)
+
+            post :create, format: :json
+
+            expect(response).to have_gitlab_http_status(:not_found)
+            expect(json_response['error']['redirect']).to eq(status_import_bitbucket_url)
+            expect(session[:bitbucket_token]).to be_nil
+            expect(session[:bitbucket_refresh_token]).to be_nil
+            expect(session[:bitbucket_expires_at]).to be_nil
+            expect(session[:bitbucket_expires_in]).to be_nil
+          end
         end
 
         context "for OAuth2 errors" do
@@ -598,6 +728,32 @@ RSpec.describe Import::BitbucketController, feature_category: :importers do
         expect(response).to have_gitlab_http_status(:unprocessable_entity)
         expect(response.parsed_body['errors']).to eq(s_('BitbucketImport|You are not allowed to import projects in this namespace.'))
       end
+    end
+  end
+
+  describe 'GET realtime_changes' do
+    it 'returns import status when the access token is present but expired', :aggregate_failures do
+      assign_session_tokens
+      session[:bitbucket_refresh_token] = refresh_token
+      session[:bitbucket_expires_at] = 1.hour.ago.to_i
+      session[:bitbucket_expires_in] = 7200
+
+      expect(Bitbucket::Client).not_to receive(:new)
+
+      get :realtime_changes, format: :json
+
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(response.parsed_body).to be_an(Array)
+      expect(session[:bitbucket_token]).to eq(token)
+      expect(session[:bitbucket_refresh_token]).to eq(refresh_token)
+      expect(session[:bitbucket_expires_at]).to be_present
+    end
+
+    it 'returns a redirect URL when the access token is missing' do
+      get :realtime_changes, format: :json
+
+      expect(response).to have_gitlab_http_status(:not_found)
+      expect(json_response['error']['redirect']).to eq(status_import_bitbucket_url)
     end
   end
 end

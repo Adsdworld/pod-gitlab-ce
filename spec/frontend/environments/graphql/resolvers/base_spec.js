@@ -69,20 +69,26 @@ describe('~/frontend/environments/graphql/resolvers', () => {
         data: { interval: undefined },
       });
     });
-    it('should set the poll interval when there is one', async () => {
+    describe('when the response has a poll interval', () => {
       const cache = { writeQuery: jest.fn() };
-      const scope = 'stopped';
       const interval = 3000;
-      mock
-        .onGet(ENDPOINT, { params: { nested: true, scope, page: 1, search: '' } })
-        .reply(HTTP_STATUS_OK, environmentsApp, {
-          'poll-interval': interval,
-        });
 
-      await mockResolvers.Query.environmentApp(null, { scope, page: 1, search: '' }, { cache });
-      expect(cache.writeQuery).toHaveBeenCalledWith({
-        query: pollIntervalQuery,
-        data: { interval },
+      beforeEach(async () => {
+        const scope = 'stopped';
+        mock
+          .onGet(ENDPOINT, { params: { nested: true, scope, page: 1, search: '' } })
+          .reply(HTTP_STATUS_OK, environmentsApp, {
+            'poll-interval': interval,
+          });
+
+        await mockResolvers.Query.environmentApp(null, { scope, page: 1, search: '' }, { cache });
+      });
+
+      it('should set the poll interval', () => {
+        expect(cache.writeQuery).toHaveBeenCalledWith({
+          query: pollIntervalQuery,
+          data: { interval },
+        });
       });
     });
     it('should set page info if there is any', async () => {
@@ -188,20 +194,28 @@ describe('~/frontend/environments/graphql/resolvers', () => {
       });
       expect(cache.evict).toHaveBeenCalledWith({ fieldName: 'folder' });
     });
-    it('should not reload the page when stopping from the environments list', async () => {
-      mock.onPost(ENDPOINT).reply(HTTP_STATUS_OK);
+    describe('when stopping from the environments list', () => {
+      beforeEach(async () => {
+        mock.onPost(ENDPOINT).reply(HTTP_STATUS_OK);
 
-      await mockResolvers.Mutation.stopEnvironmentREST(null, { environment }, { client, cache });
+        await mockResolvers.Mutation.stopEnvironmentREST(null, { environment }, { client, cache });
+      });
 
-      expect(refreshCurrentPage).not.toHaveBeenCalled();
+      it('should not reload the page', () => {
+        expect(refreshCurrentPage).not.toHaveBeenCalled();
+      });
     });
-    it('should reload the page when stopping from the environment details page', async () => {
-      mock.onPost(ENDPOINT).reply(HTTP_STATUS_OK);
-      environment.onSingleEnvironmentPage = true;
+    describe('when stopping from the environment details page', () => {
+      beforeEach(async () => {
+        mock.onPost(ENDPOINT).reply(HTTP_STATUS_OK);
+        environment.onSingleEnvironmentPage = true;
 
-      await mockResolvers.Mutation.stopEnvironmentREST(null, { environment }, { client, cache });
+        await mockResolvers.Mutation.stopEnvironmentREST(null, { environment }, { client, cache });
+      });
 
-      expect(refreshCurrentPage).toHaveBeenCalled();
+      it('should reload the page', () => {
+        expect(refreshCurrentPage).toHaveBeenCalled();
+      });
     });
     it('should not force the stop by default', async () => {
       mock.onPost(ENDPOINT).reply(HTTP_STATUS_OK);
@@ -212,19 +226,25 @@ describe('~/frontend/environments/graphql/resolvers', () => {
         expect.objectContaining({ url: ENDPOINT, data: JSON.stringify({ force: false }) }),
       );
     });
-    it('should post force to the stop environment path when requested', async () => {
-      mock.onPost(ENDPOINT).reply(HTTP_STATUS_OK);
+    describe('when force is requested', () => {
+      let result;
 
-      const result = await mockResolvers.Mutation.stopEnvironmentREST(
-        null,
-        { environment, force: true },
-        { client, cache },
-      );
+      beforeEach(async () => {
+        mock.onPost(ENDPOINT).reply(HTTP_STATUS_OK);
 
-      expect(result).toEqual({ errors: [], __typename: 'LocalEnvironmentErrors' });
-      expect(mock.history.post).toContainEqual(
-        expect.objectContaining({ url: ENDPOINT, data: JSON.stringify({ force: true }) }),
-      );
+        result = await mockResolvers.Mutation.stopEnvironmentREST(
+          null,
+          { environment, force: true },
+          { client, cache },
+        );
+      });
+
+      it('should post force to the stop environment path', () => {
+        expect(result).toEqual({ errors: [], __typename: 'LocalEnvironmentErrors' });
+        expect(mock.history.post).toContainEqual(
+          expect.objectContaining({ url: ENDPOINT, data: JSON.stringify({ force: true }) }),
+        );
+      });
     });
     it('should set is stopping to false if stop fails', async () => {
       mock.onPost(ENDPOINT).reply(HTTP_STATUS_INTERNAL_SERVER_ERROR);

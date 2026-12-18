@@ -17,8 +17,12 @@ export default () => {
     return false;
   }
 
-  const { exploreAnalyticsDashboardsPath, dataSourceClickhouse, gitlabCreditsDashboardPath } =
-    convertObjectPropsToCamelCase(el.dataset);
+  const {
+    exploreAnalyticsDashboardsPath,
+    dataSourceClickhouse,
+    mergeRequestThroughputDataSourceClickhouse,
+    gitlabCreditsDashboardPath,
+  } = convertObjectPropsToCamelCase(el.dataset);
 
   Vue.use(VueApollo);
   const apolloProvider = new VueApollo({
@@ -47,6 +51,9 @@ export default () => {
       exploreAnalyticsDashboardsPath,
       breadcrumbState,
       dataSourceClickhouse: parseBoolean(dataSourceClickhouse),
+      mergeRequestThroughputDataSourceClickhouse: parseBoolean(
+        mergeRequestThroughputDataSourceClickhouse,
+      ),
       gitlabCreditsDashboardPath,
     },
     component: App,

@@ -48,25 +48,33 @@ describe('RunnerActionsCell', () => {
       expect(findEditBtn().props('size')).toBe('small');
     });
 
-    it('Does not render the runner edit link when user cannot update', () => {
-      createComponent({
-        runner: {
-          userPermissions: {
-            ...mockRunner.userPermissions,
-            updateRunner: false,
+    describe('when user cannot update', () => {
+      beforeEach(() => {
+        createComponent({
+          runner: {
+            userPermissions: {
+              ...mockRunner.userPermissions,
+              updateRunner: false,
+            },
           },
-        },
+        });
       });
 
-      expect(findEditBtn().exists()).toBe(false);
+      it('Does not render the runner edit link', () => {
+        expect(findEditBtn().exists()).toBe(false);
+      });
     });
 
-    it('Does not render the runner edit link when editUrl is not provided', () => {
-      createComponent({
-        editUrl: null,
+    describe('when editUrl is not provided', () => {
+      beforeEach(() => {
+        createComponent({
+          editUrl: null,
+        });
       });
 
-      expect(findEditBtn().exists()).toBe(false);
+      it('Does not render the runner edit link', () => {
+        expect(findEditBtn().exists()).toBe(false);
+      });
     });
   });
 
@@ -86,17 +94,21 @@ describe('RunnerActionsCell', () => {
       expect(findRunnerPauseBtn().props('size')).toBe('small');
     });
 
-    it('Does not render the runner pause button when user cannot update', () => {
-      createComponent({
-        runner: {
-          userPermissions: {
-            ...mockRunner.userPermissions,
-            updateRunner: false,
+    describe('when user cannot update', () => {
+      beforeEach(() => {
+        createComponent({
+          runner: {
+            userPermissions: {
+              ...mockRunner.userPermissions,
+              updateRunner: false,
+            },
           },
-        },
+        });
       });
 
-      expect(findRunnerPauseBtn().exists()).toBe(false);
+      it('Does not render the runner pause button', () => {
+        expect(findRunnerPauseBtn().exists()).toBe(false);
+      });
     });
   });
 
@@ -146,17 +158,21 @@ describe('RunnerActionsCell', () => {
       expect(wrapper.emitted('deleted')).toEqual([[value]]);
     });
 
-    it('Does not render the runner delete button when user cannot delete', () => {
-      createComponent({
-        runner: {
-          userPermissions: {
-            ...mockRunner.userPermissions,
-            deleteRunner: false,
+    describe('when user cannot delete', () => {
+      beforeEach(() => {
+        createComponent({
+          runner: {
+            userPermissions: {
+              ...mockRunner.userPermissions,
+              deleteRunner: false,
+            },
           },
-        },
+        });
       });
 
-      expect(findDeleteBtn().exists()).toBe(false);
+      it('Does not render the runner delete button', () => {
+        expect(findDeleteBtn().exists()).toBe(false);
+      });
     });
   });
 

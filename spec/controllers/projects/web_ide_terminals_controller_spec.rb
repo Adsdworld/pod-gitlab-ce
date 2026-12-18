@@ -160,7 +160,7 @@ RSpec.describe Projects::WebIdeTerminalsController, feature_category: :web_ide d
         end
       end
 
-      context 'access rights' do
+      context 'for access rights' do
         it_behaves_like 'terminal access rights' do
           before do
             subject

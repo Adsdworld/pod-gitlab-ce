@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ErrorTracking::ListIssuesService, feature_category: :observability do
+RSpec.describe ErrorTracking::ListIssuesService, feature_category: :incident_management do
   include_context 'sentry error tracking context'
   include ReactiveCachingHelpers
 
@@ -80,10 +80,6 @@ RSpec.describe ErrorTracking::ListIssuesService, feature_category: :observabilit
             }
           end
 
-          before do
-            stub_feature_flags(error_tracking_sentry_cache_entry_limit: true)
-          end
-
           def stub_limits(per_user:, per_project: false)
             allow(::Gitlab::ApplicationRateLimiter).to receive(:throttled?)
               .with(:error_tracking_sentry_cache_entries_per_user, scope: { user: user, project: project })
@@ -155,16 +151,6 @@ RSpec.describe ErrorTracking::ListIssuesService, feature_category: :observabilit
               other_user = create(:user, developer_of: project)
               expect(described_class.new(project, other_user, search_term: 'one-more').execute[:status]).to eq(:success)
             end
-
-            context 'when the feature flag is disabled' do
-              before do
-                stub_feature_flags(error_tracking_sentry_cache_entry_limit: false)
-              end
-
-              it 'counts in log mode without throttling' do
-                expect(statuses_for(user, per_user_limit + 1)).to all(eq(:success))
-              end
-            end
           end
         end
 
@@ -227,7 +213,6 @@ RSpec.describe ErrorTracking::ListIssuesService, feature_category: :observabilit
           end
 
           it 'does not check the Sentry cache entry limits' do
-            stub_feature_flags(error_tracking_sentry_cache_entry_limit: true)
             expect(::Gitlab::ApplicationRateLimiter).not_to receive(:throttled?)
 
             expect(result[:status]).to eq(:success)

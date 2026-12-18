@@ -28,7 +28,7 @@ RSpec.describe Projects::MergeRequests::CreationsController, feature_category: :
   end
 
   describe 'GET new' do
-    context 'merge request that removes a submodule' do
+    context 'with merge request that removes a submodule' do
       it 'renders new merge request widget template' do
         get :new, params: get_diff_params
 
@@ -36,7 +36,7 @@ RSpec.describe Projects::MergeRequests::CreationsController, feature_category: :
       end
     end
 
-    context 'merge request with some commits' do
+    context 'for merge request with some commits' do
       render_views
 
       let(:large_diff_params) do
@@ -279,7 +279,7 @@ RSpec.describe Projects::MergeRequests::CreationsController, feature_category: :
       expect(response).to have_gitlab_http_status(:ok)
     end
 
-    context 'no target_project_id provided' do
+    context 'without target_project_id provided' do
       before do
         project.add_maintainer(user)
       end
@@ -296,7 +296,7 @@ RSpec.describe Projects::MergeRequests::CreationsController, feature_category: :
         expect(response).to have_gitlab_http_status(:ok)
       end
 
-      context 'project is a fork' do
+      context 'when project is a fork' do
         it 'calls to project defaults to selects a correct target project' do
           get :branch_to, params: base_params.merge(ref: 'master')
 

@@ -7,6 +7,7 @@ import PinnedSection from '~/super_sidebar/components/pinned_section.vue';
 import Draggable from '~/lib/utils/vue3compat/draggable_compat.vue';
 import MenuSection from '~/super_sidebar/components/menu_section.vue';
 import NavItem from '~/super_sidebar/components/nav_item.vue';
+import { sidebarMenuState } from '~/super_sidebar/state';
 import {
   PINNED_NAV_STORAGE_KEY,
   SIDEBAR_PINS_EXPANDED_COOKIE,
@@ -202,6 +203,20 @@ describe('PinnedSection component', () => {
     });
   });
 
+  describe('gapBelow prop', () => {
+    it('pads below the items when true', () => {
+      createWrapper({ gapBelow: true });
+
+      expect(findList().classes()).toContain('gl-pb-3');
+    });
+
+    it('does not pad below the items by default', () => {
+      createWrapper();
+
+      expect(findList().classes()).not.toContain('gl-pb-3');
+    });
+  });
+
   describe('asyncCount prop', () => {
     it('passes asyncCount to MenuSection so the flyout shows correct pill counts when collapsed', () => {
       const asyncCount = { openIssuesCount: 5, openMergeRequestsCount: 3 };
@@ -243,6 +258,24 @@ describe('PinnedSection component', () => {
         'Repository',
         'Something else',
       ]);
+    });
+  });
+
+  describe('when a pinned item becomes active after mount', () => {
+    beforeEach(async () => {
+      sidebarMenuState.items = [{ id: 'files', title: 'Repository', is_active: false }];
+      createWrapper({ items: sidebarMenuState.items });
+
+      sidebarMenuState.items[0].is_active = true;
+      await nextTick();
+    });
+
+    afterEach(() => {
+      sidebarMenuState.items = [];
+    });
+
+    it('marks the rendered item as active', () => {
+      expect(wrapper.findComponent(NavItem).props('item').is_active).toBe(true);
     });
   });
 

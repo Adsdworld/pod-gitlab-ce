@@ -2,7 +2,7 @@
 
 FactoryBot.define do
   factory :ml_candidate_metrics, class: '::Ml::CandidateMetric' do
-    association :candidate, factory: :ml_candidates
+    candidate { association(:ml_candidates, **@overrides.slice(:project).compact) }
 
     sequence(:name) { |n| "metric#{n}" }
     value { 2.0 }

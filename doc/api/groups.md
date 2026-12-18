@@ -23,6 +23,7 @@ Endpoint responses might vary based on the [permissions](../user/permissions.md)
 
 - `require_two_factor_authentication_from_ancestor` response attribute [introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/352728) in GitLab 19.6.
 - `duo_remote_flows_enabled` and `lock_duo_remote_flows_enabled` response attributes [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269538) in GitLab 19.6.
+- `marked_for_deletion` response attribute [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/277193) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -228,11 +229,19 @@ Example response:
   "lock_math_rendering_limits_enabled": false,
   "require_sha_for_merge": false,
   "lock_require_sha_for_merge": false,
-  "require_two_factor_authentication_from_ancestor": false
+  "require_two_factor_authentication_from_ancestor": false,
+  "marked_for_deletion_on": null,
+  "marked_for_deletion": false
 }
 ```
 
 The `prevent_sharing_groups_outside_hierarchy` attribute is present only on top-level groups.
+
+The `marked_for_deletion` attribute is `true` when the group or one of its ancestors is
+scheduled for deletion, or when the group is being deleted. The `marked_for_deletion_on`
+attribute is the date when the group itself was marked for deletion, and is `null` when only
+an ancestor is scheduled. A group whose ancestor is scheduled for deletion is deleted with
+that ancestor.
 
 The `require_two_factor_authentication` attribute is the group's own setting.
 The `require_two_factor_authentication_from_ancestor` attribute is `true` when an ancestor group
@@ -244,7 +253,6 @@ Users of [GitLab Premium or Ultimate](https://about.gitlab.com/pricing/) also se
 
 - `shared_runners_minutes_limit`
 - `extra_shared_runners_minutes_limit`
-- `marked_for_deletion_on`
 - `membership_lock`
 - `wiki_access_level`
 - `duo_features_enabled`
@@ -265,7 +273,6 @@ Additional response attributes:
   "description": "Aliquid qui quis dignissimos distinctio ut commodi voluptas est.",
   "shared_runners_minutes_limit": 133,
   "extra_shared_runners_minutes_limit": 133,
-  "marked_for_deletion_on": "2020-04-03",
   "membership_lock": false,
   "wiki_access_level": "disabled",
   "duo_features_enabled": true,
@@ -283,6 +290,7 @@ Additional response attributes:
     "prompt_injection_protection_level": "no_checks",
     "web_search_enabled": false,
     "duo_workflow_file_attachments_enabled": false,
+    "external_agent_audit_event_content_enabled": true,
     "include_recommended_allowed": false,
     "allow_all_unix_sockets": false,
     "allow_project_extension": true,
@@ -319,7 +327,8 @@ when GitLab Duo Agent Platform is available for the group. The object contains t
 | `duo_agent_platform_enabled` | boolean | When `true`, GitLab Duo Agent Platform features are enabled for this group. Premium and Ultimate. Also available on the Free tier on GitLab.com with GitLab Credits. |
 | `duo_workflow_file_attachments_enabled` | boolean | When `true`, file attachments are allowed in GitLab Duo Chat for this group. Returned only for top-level groups on GitLab.com. |
 | `duo_workflow_mcp_enabled` | boolean | When `true`, MCP support for GitLab Duo Agent Platform is enabled. Premium and Ultimate. Also available on the Free tier on GitLab.com with GitLab Credits. |
-| `foundational_agents_default_enabled` | boolean | When `true`, new foundational agents are enabled by default for this group. Premium and Ultimate. Also available on the Free tier on GitLab.com with GitLab Credits. |
+| `external_agent_audit_event_content_enabled` | boolean | When `true`, AI audit events from external agent sessions that `glab` uploads keep content such as prompts and tool arguments. When `false`, they keep metadata only. Returned for top-level groups only, and applies to all their subgroups and projects. |
+| `foundational_agents_default_enabled` | boolean | When `false`, all [foundational agents](../user/duo_agent_platform/agents/foundational_agents/_index.md#turn-foundational-agents-on-or-off) are turned off for this top-level group. When `true`, each agent can be turned on or off individually. GitLab.com only. Not used for subgroups or on GitLab Self-Managed and GitLab Dedicated. Premium and Ultimate. Also available on the Free tier on GitLab.com with GitLab Credits. |
 | `include_recommended_allowed` | boolean | When `true`, recommended domains are included in the network access allowlist for GitLab Duo Agent Platform. |
 | `minimum_access_level_enable_on_projects` | string | The minimum access level required to enable GitLab Duo Agent Platform on projects. One of `developer`, `maintainer`, or `owner`. Returned when the `dap_group_customizable_permissions` feature flag is enabled. |
 | `minimum_access_level_execute` | string | The minimum access level required for users to interact with GitLab Duo Agent Platform features. One of `guest`, `planner`, `reporter`, `developer`, `maintainer`, or `owner`. Returned when the `dap_group_customizable_permissions` feature flag is enabled. |
@@ -387,7 +396,7 @@ Parameters:
 | `min_access_level`       | integer           | no       | Limit to groups where current user has at least the specified access level. Possible values: `10` (Guest), `15` (Planner), `20` (Reporter), `25` (Security Manager), `30` (Developer), `40` (Maintainer), or `50` (Owner). |
 | `top_level_only`         | boolean           | no       | Limit to top-level groups, excluding all subgroups. |
 | `repository_storage`     | string            | no       | Filter by repository storage used by the group (administrators only). Premium and Ultimate only. |
-| `marked_for_deletion_on` | date              | no       | Filter by date when group was marked for deletion. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/429315) in GitLab 17.1. Premium and Ultimate only. |
+| `marked_for_deletion_on` | date              | no       | Filter by date when group was marked for deletion. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/429315) in GitLab 17.1. |
 | `active`                 | boolean           | no       | Limit by groups that are not archived and not marked for deletion. |
 | `archived`               | boolean           | no       | Limit by groups that are archived. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/519587) in GitLab 18.2. |
 
@@ -583,9 +592,28 @@ GET /groups?search=foobar
 
 ### List projects
 
+{{< history >}}
+
+- Keyset pagination [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/278611) in GitLab 19.7 [with a flag](../administration/feature_flags/_index.md) named `keyset_pagination_on_group_projects_api`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of keyset pagination is controlled by a feature flag.
+> For more information, see the history.
+
 List projects in a group. When accessed without authentication, only public projects are returned.
 
 By default, this request returns 20 results at a time because the API results [are paginated](rest/_index.md#pagination).
+To list all projects in a large group, use [keyset-based pagination](rest/_index.md#keyset-based-pagination) with `order_by=id`.
+Requests ordered by anything other than `id` get offset pagination.
+Do not add `page` to the first keyset request.
+A request with `page` gets offset pagination, unless it sends `page=1` with `id_after` or `id_before`, as the keyset `Link` header does.
+For groups with many subgroups or projects, keyset pages with `include_subgroups=true` can read a cached list of the group's projects.
+A project created in or moved into the group in the last few minutes can be missing until that list is refreshed.
+
+The first page always returns an exact `X-Total` and `X-Total-Pages`. On later pages, GitLab can reuse a count
+from the last 15 minutes, so the totals can be up to 15 minutes old.
 
 ```plaintext
 GET /groups/:id/projects
@@ -598,6 +626,8 @@ Parameters:
 | `id`                          | integer or string | yes      | The ID or [URL-encoded path](rest/_index.md#namespaced-paths) of the group. |
 | `active`                      | boolean        | no       | Limit by project status. When `true`, returns active projects. When `false`, returns projects that are archived or marked for deletion. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/218053) in GitLab 18.8. |
 | `archived`                    | boolean        | no       | Limit by archived status. |
+| `id_after`                    | integer        | no       | Limit results to projects with IDs greater than the specified ID. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/278611) in GitLab 19.7. |
+| `id_before`                   | integer        | no       | Limit results to projects with IDs less than the specified ID. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/278611) in GitLab 19.7. |
 | `visibility`                  | string         | no       | Limit by visibility `public`, `internal`, or `private`. |
 | `order_by`                    | string         | no       | Return projects ordered by `id`, `name`, `path`, `created_at`, `updated_at`, `similarity`[^orders-results-similarity], `star_count` or `last_activity_at` fields. Default is `created_at`. |
 | `sort`                        | string         | no       | Return projects sorted in `asc` or `desc` order. Default is `desc`. |
@@ -1499,6 +1529,11 @@ DELETE /groups/:id
 
 If successful, returns a [`202 Accepted`](rest/troubleshooting.md#status-codes) status code.
 
+If an ancestor of the group is already scheduled for deletion, a request without `permanently_remove`
+returns `202 Accepted` and does not schedule the group. The group is deleted with that ancestor.
+To check this state, [retrieve the group](#retrieve-a-group) and read its
+`marked_for_deletion` attribute.
+
 Example request:
 
 ```shell
@@ -1921,8 +1956,11 @@ Returns `204` and no content on success.
 - `built_in_project_templates_enabled` and `lock_built_in_project_templates_enabled` [generally available](https://gitlab.com/gitlab-org/gitlab/-/work_items/593623) in GitLab 19.2. Feature flag `use_built_in_project_templates_enabled` removed.
 - `ai_audit_events_storage_enabled` and `lock_ai_audit_events_storage_enabled` [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/245843) in GitLab 19.2.
 - `ai_governance_enabled` and `lock_ai_governance_enabled` [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/261994) in GitLab 19.6.
+- `ai_governance_dap_dashboard_enabled`, `ai_governance_external_agents_dashboard_enabled`, `ai_governance_mcp_auditing_enabled`, and their `lock_` settings [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/642466) in GitLab 19.7 [with a feature flag](../administration/feature_flags/_index.md) named `ai_governance_settings_page`. Disabled by default.
 - `duo_code_review_depth_allowed` and `duo_code_review_default_depth` [introduced](https://gitlab.com/groups/gitlab-org/-/work_items/23598) as a [beta](../policy/development_stages_support.md#beta) in GitLab 19.6 [with a feature flag](../administration/feature_flags/_index.md) named `duo_code_review_deep_flow`. Disabled by default.
-- Feature flag [renamed](https://gitlab.com/groups/gitlab-org/-/work_items/23598) to `duo_code_review_standard_flow`, and `duo_code_review_default_depth` values `standard` and `deep` renamed to `lite` and `standard` in GitLab 19.7.
+- Feature flag `duo_code_review_deep_flow` [renamed](https://gitlab.com/groups/gitlab-org/-/work_items/23598) to `duo_code_review_standard_flow`, and `duo_code_review_default_depth` values `standard` and `deep` renamed to `lite` and `standard` in GitLab 19.7.
+- `duo_code_review_depth_allowed` and `duo_code_review_default_depth` [renamed](https://gitlab.com/groups/gitlab-org/-/work_items/23598) to `duo_code_review_level_allowed` and `duo_code_review_default_level` in GitLab 19.7.
+- `duo_code_review_level_allowed` and `duo_code_review_default_level` [enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268528) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -1968,6 +2006,7 @@ PUT /groups/:id
 | `file_template_project_id`                           | integer           | no       | The ID of a project to load custom file templates from. Premium and Ultimate only. |
 | `membership_lock`                                    | boolean           | no       | Users cannot be added to projects in this group. Premium and Ultimate only. |
 | `prevent_forking_outside_group`                      | boolean           | no       | When enabled, users can not fork projects from this group to external namespaces. Premium and Ultimate only. |
+| `service_access_tokens_expiration_enforced`          | boolean           | no       | If `true`, personal access tokens for service accounts in this group must have an expiration date. Available only on top-level groups. Applies only to service accounts created in the group on GitLab.com. For more information, see [Create a service account personal access token with no expiry date](../user/profile/personal_access_tokens.md#create-a-service-account-personal-access-token-with-no-expiry-date). Premium and Ultimate only. |
 | `shared_runners_minutes_limit`                       | integer           | no       | Can be set by administrators only. Maximum number of monthly compute minutes for this group. Can be `nil` (default; inherit system default), `0` (unlimited), or `> 0`. GitLab Self-Managed, Premium and Ultimate only. |
 | `unique_project_download_limit`                      | integer           | no       | Maximum number of unique projects a user can download in the specified time period before they are banned. Available only on top-level groups. Default: 0, Maximum: 10,000. Ultimate only. |
 | `unique_project_download_limit_interval_in_seconds`  | integer           | no       | Time period during which a user can download a maximum amount of projects before they are banned. Available only on top-level groups. Default: 0, Maximum: 864,000 seconds (10 days). Ultimate only. |
@@ -1987,12 +2026,18 @@ PUT /groups/:id
 | `lock_require_sha_for_merge`                         | boolean           | no       | Enforces the `require_sha_for_merge` setting for all descendant groups. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/256966) in GitLab 19.5. |
 | `duo_features_enabled`                               | boolean           | no       | Indicates whether GitLab Duo features are enabled for this group. GitLab Self-Managed, Premium and Ultimate only. |
 | `lock_duo_features_enabled`                          | boolean           | no       | Indicates whether the GitLab Duo features enabled setting is enforced for all subgroups. GitLab Self-Managed, Premium and Ultimate only. |
-| `duo_code_review_depth_allowed`                       | boolean           | no       | If `true`, Code Review Flow can run reviews at different depths in this group. Beta. |
-| `duo_code_review_default_depth`                       | string            | no       | Default review depth for Code Review Flow. One of `lite` or `standard`. If `duo_code_review_depth_allowed` is `false`, `standard` is saved as `lite`. Beta. |
+| `duo_code_review_level_allowed`                       | boolean           | no       | If `true`, Code Review Flow can run Standard reviews in this group. See [review level](../user/duo_agent_platform/flows/foundational_flows/code_review/_index.md#review-level). Beta. |
+| `duo_code_review_default_level`                       | string            | no       | Default review level for Code Review Flow. One of `lite` or `standard`. If `duo_code_review_level_allowed` is `false`, `standard` is saved as `lite`. See [review level](../user/duo_agent_platform/flows/foundational_flows/code_review/_index.md#review-level). Beta. |
 | `ai_audit_events_storage_enabled`                    | boolean           | no       | Indicates whether AI audit events are stored for the group. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/245843) in GitLab 19.2. Premium and Ultimate only. |
 | `lock_ai_audit_events_storage_enabled`               | boolean           | no       | Indicates whether the AI audit events storage setting is enforced for all subgroups and projects. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/245843) in GitLab 19.2. Premium and Ultimate only. |
 | `ai_governance_enabled`                              | boolean           | no       | Indicates whether AI Governance is turned on for the group, its subgroups, and its projects. Off by default. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/261994) in GitLab 19.6. Premium and Ultimate only. |
 | `lock_ai_governance_enabled`                         | boolean           | no       | Indicates whether the AI Governance setting is enforced for all subgroups and projects. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/261994) in GitLab 19.6. Premium and Ultimate only. |
+| `ai_governance_dap_dashboard_enabled`                | boolean           | no       | Indicates whether the AI Governance dashboard for GitLab Duo Agent Platform is turned on for the group, its subgroups, and its projects. Off by default. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/642466) in GitLab 19.7. Premium and Ultimate only. |
+| `lock_ai_governance_dap_dashboard_enabled`           | boolean           | no       | Indicates whether the `ai_governance_dap_dashboard_enabled` setting is enforced for all subgroups and projects. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/642466) in GitLab 19.7. Premium and Ultimate only. |
+| `ai_governance_external_agents_dashboard_enabled`                | boolean           | no       | Indicates whether the AI Governance dashboard for external agents is turned on for the group, its subgroups, and its projects. Off by default. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/642466) in GitLab 19.7. Premium and Ultimate only. |
+| `lock_ai_governance_external_agents_dashboard_enabled`           | boolean           | no       | Indicates whether the `ai_governance_external_agents_dashboard_enabled` setting is enforced for all subgroups and projects. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/642466) in GitLab 19.7. Premium and Ultimate only. |
+| `ai_governance_mcp_auditing_enabled`                 | boolean           | no       | Indicates whether MCP auditing is turned on for the group, its subgroups, and its projects. Off by default. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/642466) in GitLab 19.7. Premium and Ultimate only. |
+| `lock_ai_governance_mcp_auditing_enabled`            | boolean           | no       | Indicates whether the `ai_governance_mcp_auditing_enabled` setting is enforced for all subgroups and projects. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/642466) in GitLab 19.7. Premium and Ultimate only. |
 | `max_artifacts_size`                                 | integer           | No       | The maximum file size in megabytes for individual job artifacts. |
 | `web_based_commit_signing_enabled`                  | boolean           | No       | Enables web-based commit signing for commits created from the GitLab UI. Available only for top-level groups on GitLab.com. When enabled for a group, applies to all projects in the group. |
 | `only_allow_merge_if_pipeline_succeeds`             | boolean           | no       | Only allow merging merge requests if the pipeline succeeds. When enabled for a group, applies to all projects in the group. Premium and Ultimate only. |
@@ -2121,6 +2166,10 @@ The `shared_runners_setting` attribute determines whether instance runners are e
 - `web_search_enabled` [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/253643) in GitLab 19.4.
 - `require_sandbox` [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/262117) in GitLab 19.6.
 - `duo_workflow_file_attachments_enabled` [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268538) in GitLab 19.6.
+- `foundational_agents_default_enabled` [changed](https://gitlab.com/groups/gitlab-org/-/work_items/23651) to turn all foundational agents on or off for top-level groups in GitLab 19.6 [with a feature flag](../administration/feature_flags/_index.md) named `duo_group_agent_readiness_settings`. Disabled by default.
+  - [Enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/work_items/630145) in GitLab 19.7.
+- `external_agent_audit_event_content_enabled` [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/270245) in GitLab 19.7.
+- `auto_model_routing_enabled` [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272874) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -2133,10 +2182,12 @@ All attributes are optional.
 | `ai_usage_data_collection_enabled` | boolean | When `true`, enables AI usage data collection for this group. GitLab.com only. |
 | `allow_all_unix_sockets` | boolean | When `true`, allows all Unix sockets for GitLab Duo Agent Platform. |
 | `allow_project_extension` | boolean | When `true`, allows projects to extend the network access domain allowlist for GitLab Duo Agent Platform. |
+| `auto_model_routing_enabled` | boolean | When `true`, turns on Auto model routing for Duo Developer. Can only be set on top-level groups. GitLab.com only. Ignored on GitLab Self-Managed and GitLab Dedicated. |
 | `duo_agent_platform_enabled` | boolean | When `true`, enables GitLab Duo Agent Platform features for this group. Available on Premium and Ultimate. Also available on the Free tier on GitLab.com with GitLab Credits. |
 | `duo_workflow_file_attachments_enabled` | boolean | When `true`, allows file attachments in GitLab Duo Chat for this group. Can only be set on top-level groups. GitLab.com only. Ignored on GitLab Self-Managed and GitLab Dedicated. |
 | `duo_workflow_mcp_enabled` | boolean | When `true`, enables MCP support for GitLab Duo Agent Platform. Available on Premium and Ultimate. Also available on the Free tier on GitLab.com with GitLab Credits. |
-| `foundational_agents_default_enabled` | boolean | When `true`, new foundational agents are enabled by default for this group. Available on Premium and Ultimate. Also available on the Free tier on GitLab.com with GitLab Credits. |
+| `external_agent_audit_event_content_enabled` | boolean | When `false`, AI audit events from external agent sessions that `glab` uploads keep metadata only, without prompts, tool arguments, or other content. Defaults to `true`. Can only be set on top-level groups. |
+| `foundational_agents_default_enabled` | boolean | When `false`, turns off all [foundational agents](../user/duo_agent_platform/agents/foundational_agents/_index.md#turn-foundational-agents-on-or-off) for this top-level group. When `true`, each agent can be turned on or off individually. GitLab.com only. Not used for subgroups or on GitLab Self-Managed and GitLab Dedicated. Available on Premium and Ultimate. Also available on the Free tier on GitLab.com with GitLab Credits. |
 | `include_recommended_allowed` | boolean | When `true`, includes recommended domains in the network access allowlist for GitLab Duo Agent Platform. |
 | `minimum_access_level_enable_on_projects` | integer | The minimum access level required to enable GitLab Duo Agent Platform on projects. Valid values: `30` (Developer), `40` (Maintainer), `50` (Owner). Available when the `dap_group_customizable_permissions` feature flag is enabled. |
 | `minimum_access_level_execute` | integer | The minimum access level required for users to use GitLab Duo Agent Platform features. Valid values: `10` (Guest), `15` (Planner), `20` (Reporter), `30` (Developer), `40` (Maintainer), `50` (Owner). Available when the `dap_group_customizable_permissions` feature flag is enabled. |

@@ -136,9 +136,38 @@ describe('StageTable', () => {
       );
     });
 
+    it('links the author to the user path', () => {
+      expect(wrapper.findByTestId('vsa-stage-event-author').find('a').attributes('href')).toBe(
+        firstIssueEvent.author.path,
+      );
+    });
+
     it('will render the created at date', () => {
       expect(wrapper.findByTestId('vsa-stage-event-date').text()).toContain(
         firstIssueEvent.createdAt,
+      );
+    });
+  });
+
+  describe('build event', () => {
+    beforeEach(() => {
+      wrapper = createComponent({
+        stageEvents: [
+          {
+            ...firstIssueEvent,
+            id: 1,
+            branch: { name: 'main', url: '/foo/bar/-/tree/main' },
+            shortSha: 'abc123',
+            commitUrl: '/foo/bar/-/commit/abc123',
+            date: '1 day ago',
+          },
+        ],
+      });
+    });
+
+    it('links the author to the user path', () => {
+      expect(wrapper.find('.issue-author-link').attributes('href')).toBe(
+        firstIssueEvent.author.path,
       );
     });
   });

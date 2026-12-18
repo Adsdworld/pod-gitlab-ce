@@ -21,11 +21,14 @@ permissions:
   - update_custom_field
   - update_epic
   - update_epic_board
+  - update_epic_board_list
   - update_epic_issue
   - update_epic_link
   - update_epic_note
   - update_issue
   - update_work_item
+  - update_work_item_decision
+  - update_work_item_hierarchy
   - update_issue_board
   - update_issue_board_list
   - update_issue_discussion

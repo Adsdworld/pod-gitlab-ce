@@ -12,7 +12,6 @@ module Users
 
       if update_user(user)
         log_event(user)
-        track_event(user)
         success
       else
         messages = user.errors.full_messages
@@ -24,19 +23,16 @@ module Users
 
     attr_reader :current_user
 
-    # Overridden in Users::BanService
-    def track_event(_); end
-
     def state_error(user)
-      error(_("You cannot %{action} %{state} users.") % { action: action.to_s, state: user.state }, :forbidden)
+      error(format(_("You cannot %{action} %{state} users."), action: action.to_s, state: user.state), :forbidden)
     end
 
     def allowed?
-      can?(current_user, :admin_all_resources)
+      Ability.allowed?(current_user, :admin_all_resources)
     end
 
     def permission_error
-      error(_("You are not allowed to %{action} a user") % { action: action.to_s }, :forbidden)
+      error(format(_("You are not allowed to %{action} a user"), action: action.to_s), :forbidden)
     end
 
     def log_event(user)

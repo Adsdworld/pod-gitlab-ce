@@ -42,6 +42,9 @@ const IDLE = 'IDLE';
 const CREATING = 'CREATING';
 const CREATED = 'CREATED';
 
+// Values of `pipeline_unavailable_reason` from the widget endpoint
+const PIPELINE_UNAVAILABLE_MISSING = 'missing';
+
 export default {
   name: 'MRWidgetPipeline',
   apollo: {
@@ -100,6 +103,11 @@ export default {
           );
 
           if (hasNewerPipeline) {
+            eventHub.$emit('mr-widget-check-status');
+          } else if (!hasInProgress && this.creationState === CREATING) {
+            // The creation ended without a pipeline, for example because of `workflow:rules`.
+            // CREATED, not IDLE, so the retargeted prompt does not come back.
+            this.creationState = CREATED;
             eventHub.$emit('mr-widget-check-status');
           }
         },
@@ -198,6 +206,11 @@ export default {
       required: false,
       default: null,
     },
+    pipelineUnavailableReason: {
+      type: String,
+      required: false,
+      default: null,
+    },
   },
   data() {
     return {
@@ -288,6 +301,9 @@ export default {
     showPipelineCreatingMessage() {
       return this.creationState === CREATING;
     },
+    showMissingPipelineMessage() {
+      return !this.hasPipeline && this.pipelineUnavailableReason === PIPELINE_UNAVAILABLE_MISSING;
+    },
     showRetargetedMessage() {
       // Once creation has started for the retargeted branch, yield to the
       // creating/live-pipeline states so the widget advances in place without a refresh.
@@ -350,6 +366,24 @@ export default {
         </p>
       </div>
     </template>
+    <template v-else-if="showMissingPipelineMessage">
+      <gl-icon name="status_notfound" class="gl-mr-3 gl-self-center" />
+      <p
+        class="gl-mb-0 gl-ml-3 gl-flex gl-grow gl-text-subtle"
+        data-testid="missing-pipeline-message"
+      >
+        {{ s__('Pipeline|No pipeline ran for the latest commit.') }}
+        <gl-link
+          v-gl-tooltip
+          :href="ciTroubleshootingDocsPath"
+          target="_blank"
+          :title="__('Get more information about troubleshooting pipelines')"
+          class="gl-ml-2 gl-flex gl-items-center"
+        >
+          <help-icon :aria-label="__('Link to go to GitLab pipeline documentation')" />
+        </gl-link>
+      </p>
+    </template>
     <template v-else-if="!hasPipeline">
       <gl-loading-icon size="sm" />
       <p class="gl-mb-0 gl-ml-3 gl-flex gl-grow" data-testid="monitoring-pipeline-message">
@@ -367,7 +401,9 @@ export default {
     </template>
     <template v-else-if="hasPipeline">
       <ci-icon :status="status" class="gl-mr-3 gl-mt-2 gl-self-start" />
-      <div class="ci-widget-container gl-flex">
+      <div
+        class="gl-flex gl-flex-1 gl-flex-col gl-justify-between @md/panel:gl-flex-row @md/panel:gl-items-center"
+      >
         <div class="ci-widget-content">
           <div class="media-body">
             <div
@@ -436,7 +472,11 @@ export default {
               />
             </div>
 
-            <div v-if="pipeline.coverage" class="coverage gl-mt-1" data-testid="pipeline-coverage">
+            <div
+              v-if="pipeline.coverage"
+              class="gl-mt-1 gl-text-sm gl-leading-normal gl-text-subtle"
+              data-testid="pipeline-coverage"
+            >
               {{ s__('Pipeline|Test coverage') }} {{ pipeline.coverage }}%
               <span
                 v-if="pipelineCoverageDelta"

@@ -1,7 +1,6 @@
 <script>
 import { GlIcon, GlSprintf, GlTooltipDirective } from '@gitlab/ui';
 import { numberToHumanSize } from '~/lib/utils/number_utils';
-import { __ } from '~/locale';
 import MetadataItem from '~/vue_shared/components/registry/metadata_item.vue';
 import TitleArea from '~/vue_shared/components/registry/title_area.vue';
 import timeagoMixin from '~/vue_shared/mixins/timeago';
@@ -19,9 +18,6 @@ export default {
     GlTooltip: GlTooltipDirective,
   },
   mixins: [timeagoMixin, glSlotsMixin],
-  i18n: {
-    packageInfo: __('v%{version} published %{timeAgo}'),
-  },
   props: {
     packageEntity: {
       type: Object,
@@ -49,7 +45,7 @@ export default {
   <title-area :title="packageEntity.name">
     <template #sub-header>
       <gl-icon name="eye" class="gl-mr-3" />
-      <gl-sprintf :message="$options.i18n.packageInfo">
+      <gl-sprintf :message="__('v%{version} published %{timeAgo}')">
         <template #version>
           {{ packageEntity.version }}
         </template>

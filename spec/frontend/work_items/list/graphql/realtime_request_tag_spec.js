@@ -116,6 +116,7 @@ describe('~/work_items/list/graphql/realtime_request_tag', () => {
       expect(COUNT_OPERATIONS).toEqual([
         'getWorkItemsCountOnly',
         'getWorkItemsCountOnlyEE',
+        'getBoardColumnTotalsEE',
         'hasWorkItems',
       ]);
     });

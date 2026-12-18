@@ -1,4 +1,5 @@
 import { GlAvatar, GlBadge, GlTab, GlTabs, GlIcon, GlSprintf, GlLink } from '@gitlab/ui';
+import { visitUrlWithAlerts } from '@gitlab/frontend-utils';
 import Vue from 'vue';
 import VueApollo from 'vue-apollo';
 import VueRouter from 'vue-router';
@@ -12,8 +13,8 @@ import createMockApollo from 'helpers/mock_apollo_helper';
 import ModelDetail from '~/ml/model_registry/components/model_detail.vue';
 import waitForPromises from 'helpers/wait_for_promises';
 import setWindowLocation from 'helpers/set_window_location_helper';
+import { stubComponent } from 'helpers/stub_component';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
-import { visitUrlWithAlerts } from '~/lib/utils/url_utility';
 import destroyModelMutation from '~/ml/model_registry/graphql/mutations/destroy_model.mutation.graphql';
 import getModelQuery from '~/ml/model_registry/graphql/queries/get_model.query.graphql';
 import ActionsDropdown from '~/ml/model_registry/components/actions_dropdown.vue';
@@ -55,8 +56,8 @@ jest.mock('~/ml/model_registry/components/model_detail.vue', () => {
   };
 });
 
-jest.mock('~/lib/utils/url_utility', () => ({
-  ...jest.requireActual('~/lib/utils/url_utility'),
+jest.mock('@gitlab/frontend-utils', () => ({
+  ...jest.requireActual('@gitlab/frontend-utils'),
   visitUrlWithAlerts: jest.fn(),
 }));
 
@@ -100,7 +101,13 @@ describe('ml/model_registry/apps/show_ml_model', () => {
         markdownPreviewPath: '/markdown-preview',
         createModelVersionPath: 'project/path/create/model/version',
       },
-      stubs: { GlTab, DeleteModel, LoadOrErrorOrShow, GlSprintf, TimeAgoTooltip },
+      stubs: {
+        GlTab: stubComponent(GlTab, { template: '<div><slot name="title" /><slot /></div>' }),
+        DeleteModel,
+        LoadOrErrorOrShow,
+        GlSprintf,
+        TimeAgoTooltip,
+      },
     });
 
     return waitForPromises();
@@ -142,7 +149,7 @@ describe('ml/model_registry/apps/show_ml_model', () => {
         'Wednesday, December 6, 2023 at 12:41:48 PM GMT',
       );
 
-      expect(findModelMetadata().findComponent(GlLink).attributes('href')).toBe('path/to/user');
+      expect(findModelMetadata().findComponent(GlLink).attributes('href')).toBe('/path/to/user');
       expect(findModelMetadata().findComponent(GlLink).text()).toBe('Root');
     });
 
@@ -208,7 +215,7 @@ describe('ml/model_registry/apps/show_ml_model', () => {
     beforeEach(() => createWrapper());
 
     it('has a details tab', () => {
-      expect(findDetailTab().attributes('title')).toBe('Model card');
+      expect(findDetailTab().props('title')).toBe('Model card');
     });
 
     it('shows the number of versions in the tab', () => {
@@ -238,26 +245,30 @@ describe('ml/model_registry/apps/show_ml_model', () => {
   });
 
   describe('Model loading', () => {
-    it('displays model detail when query is successful', async () => {
-      await createWrapper({ mountFn: mountExtended });
+    describe('when query is successful', () => {
+      it('displays model detail', async () => {
+        await createWrapper({ mountFn: mountExtended });
 
-      expect(findModelDetail().props('model')).toMatchObject(model);
+        expect(findModelDetail().props('model')).toMatchObject(model);
+      });
     });
 
-    it('shows error when query fails', async () => {
-      const error = new Error('Failure!');
-      await createWrapper({ modelDetailsResolver: jest.fn().mockRejectedValue(error) });
+    describe('when query fails', () => {
+      it('shows error', async () => {
+        const error = new Error('Failure!');
+        await createWrapper({ modelDetailsResolver: jest.fn().mockRejectedValue(error) });
 
-      expect(findLoadOrErrorOrShow().props('errorMessage')).toBe(
-        'Failed to load model with error: Failure!',
-      );
-      expect(Sentry.captureException).toHaveBeenCalled();
-      expect(findModelDetail().exists()).toBe(false);
+        expect(findLoadOrErrorOrShow().props('errorMessage')).toBe(
+          'Failed to load model with error: Failure!',
+        );
+        expect(Sentry.captureException).toHaveBeenCalled();
+        expect(findModelDetail().exists()).toBe(false);
+      });
     });
   });
 
   describe('Navigation', () => {
-    it.each(['#/', '#/unknown-tab'])('shows details when location hash is `%s`', async (path) => {
+    it.each(['#/', '#/unknown-tab'])('shows details if location hash is `%s`', async (path) => {
       await createWrapper({ mountFn: mountExtended });
 
       await wrapper.vm.$router.push({ path });
@@ -268,28 +279,32 @@ describe('ml/model_registry/apps/show_ml_model', () => {
       expect(findCandidateList().exists()).toBe(false);
     });
 
-    it('shows model version list when clicks versions tabs', async () => {
-      await createWrapper({ mountFn: mountExtended });
+    describe('when clicks versions tabs', () => {
+      it('shows model version list', async () => {
+        await createWrapper({ mountFn: mountExtended });
 
-      findVersionsTab().vm.$emit('click');
-      await waitForPromises();
+        findVersionsTab().vm.$emit('click');
+        await waitForPromises();
 
-      expect(findTabs().props('value')).toBe(1);
-      expect(findModelDetail().exists()).toBe(false);
-      expect(findModelVersionList().props('modelId')).toBe(model.id);
-      expect(findCandidateList().exists()).toBe(false);
+        expect(findTabs().props('value')).toBe(1);
+        expect(findModelDetail().exists()).toBe(false);
+        expect(findModelVersionList().props('modelId')).toBe(model.id);
+        expect(findCandidateList().exists()).toBe(false);
+      });
     });
 
-    it('shows candidate list when user clicks candidates tab', async () => {
-      await createWrapper({ mountFn: mountExtended });
+    describe('when user clicks candidates tab', () => {
+      it('shows candidate list', async () => {
+        await createWrapper({ mountFn: mountExtended });
 
-      findCandidateTab().vm.$emit('click');
-      await waitForPromises();
+        findCandidateTab().vm.$emit('click');
+        await waitForPromises();
 
-      expect(findTabs().props('value')).toBe(2);
-      expect(findModelDetail().exists()).toBe(false);
-      expect(findModelVersionList().exists()).toBe(false);
-      expect(findCandidateList().props('modelId')).toBe(model.id);
+        expect(findTabs().props('value')).toBe(2);
+        expect(findModelDetail().exists()).toBe(false);
+        expect(findModelVersionList().exists()).toBe(false);
+        expect(findCandidateList().props('modelId')).toBe(model.id);
+      });
     });
 
     describe.each`
@@ -368,7 +383,7 @@ describe('ml/model_registry/apps/show_ml_model', () => {
     const findExperimentLabel = () => wrapper.findByTestId('sidebar-experiment-label');
 
     it('displays sidebar author link', () => {
-      expect(findSidebarAuthorLink().attributes('href')).toBe('path/to/user');
+      expect(findSidebarAuthorLink().attributes('href')).toBe('/path/to/user');
       expect(findSidebarAuthorLink().text()).toBe('Root');
     });
 
@@ -384,10 +399,12 @@ describe('ml/model_registry/apps/show_ml_model', () => {
         expect(findLatestVersionLink().text()).toBe('1.0.4999');
       });
 
-      it('does not display sidebar latest version link when model does not have a latest version', () => {
-        createWrapper({ latestVersion: null });
-        expect(findLatestVersionLink().exists()).toBe(false);
-        expect(wrapper.findByTestId('sidebar-latest-version').text()).toBe('None');
+      describe('when model does not have a latest version', () => {
+        it('does not display sidebar latest version link', () => {
+          createWrapper({ latestVersion: null });
+          expect(findLatestVersionLink().exists()).toBe(false);
+          expect(wrapper.findByTestId('sidebar-latest-version').text()).toBe('None');
+        });
       });
     });
 

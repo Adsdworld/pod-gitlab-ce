@@ -9,9 +9,7 @@ class AddIndexSecurityFindingsOnScanIdSeverityAndId < Gitlab::Database::Migratio
   INDEX_NAME = 'index_security_findings_on_scan_id_and_severity_and_id'
 
   def up
-    # rubocop:disable Migration/PreventIndexCreation -- https://gitlab.com/gitlab-org/database-team/team-tasks/-/work_items/637
     add_concurrent_partitioned_index :security_findings, [:scan_id, :severity, :id], name: INDEX_NAME
-    # rubocop:enable Migration/PreventIndexCreation
   end
 
   def down

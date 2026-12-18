@@ -186,7 +186,7 @@ RSpec.describe ContainerRegistry::Client, feature_category: :container_registry 
       }
     end
 
-    subject { client.blob('group/test', 'sha256:0123456789012345') }
+    subject(:blob_result) { client.blob('group/test', 'sha256:0123456789012345') }
 
     it 'GET /v2/:name/blobs/:digest' do
       stub_request(method, url)
@@ -195,7 +195,7 @@ RSpec.describe ContainerRegistry::Client, feature_category: :container_registry 
 
       expect_new_faraday
 
-      expect(subject).to eq('Blob')
+      expect(blob_result).to eq('Blob')
     end
 
     context 'with a 307 redirect' do
@@ -242,7 +242,7 @@ RSpec.describe ContainerRegistry::Client, feature_category: :container_registry 
   end
 
   describe '#upload_blob' do
-    subject { client.upload_blob('path', 'content', 'sha256:123') }
+    subject(:upload_result) { client.upload_blob('path', 'content', 'sha256:123') }
 
     context 'with successful uploads' do
       it 'starts the upload and posts the blob' do
@@ -250,7 +250,7 @@ RSpec.describe ContainerRegistry::Client, feature_category: :container_registry 
 
         expect_new_faraday(timeout: false)
 
-        expect(subject).to be_success
+        expect(upload_result).to be_success
       end
     end
 
@@ -260,13 +260,13 @@ RSpec.describe ContainerRegistry::Client, feature_category: :container_registry 
       end
 
       it 'returns a failure' do
-        expect(subject).not_to be_success
+        expect(upload_result).not_to be_success
       end
     end
   end
 
   describe '#generate_empty_manifest' do
-    subject { client.generate_empty_manifest('path') }
+    subject(:manifest_result) { client.generate_empty_manifest('path') }
 
     let(:result_manifest) do
       {
@@ -281,14 +281,21 @@ RSpec.describe ContainerRegistry::Client, feature_category: :container_registry 
     end
 
     it 'uploads a random image and returns the manifest' do
-      stub_upload('path', "{\n  \"config\": {}\n}", 'sha256:627025e22fcdc17810e8edb86c703b2359c5b27f72289013793049a92ab735bf')
+      stub_upload(
+        'path', "{\n  \"config\": {}\n}", 'sha256:627025e22fcdc17810e8edb86c703b2359c5b27f72289013793049a92ab735bf'
+      )
 
-      expect(subject).to eq(result_manifest)
+      expect(manifest_result).to eq(result_manifest)
     end
 
     context 'when upload fails' do
       before do
-        stub_upload('path', "{\n  \"config\": {}\n}", 'sha256:627025e22fcdc17810e8edb86c703b2359c5b27f72289013793049a92ab735bf', 500)
+        stub_upload(
+          'path',
+          "{\n  \"config\": {}\n}",
+          'sha256:627025e22fcdc17810e8edb86c703b2359c5b27f72289013793049a92ab735bf',
+          500
+        )
       end
 
       it { is_expected.to be_nil }
@@ -305,7 +312,7 @@ RSpec.describe ContainerRegistry::Client, feature_category: :container_registry 
       }
     end
 
-    subject { client.put_tag('path', 'tagA', { foo: :bar }) }
+    subject(:put_tag_result) { client.put_tag('path', 'tagA', { foo: :bar }) }
 
     it 'uploads the manifest and returns the digest' do
       stub_request(:put, "http://container-registry/v2/path/manifests/tagA")
@@ -314,7 +321,7 @@ RSpec.describe ContainerRegistry::Client, feature_category: :container_registry 
 
       expect_new_faraday(timeout: false)
 
-      expect(subject).to eq 'sha256:123'
+      expect(put_tag_result).to eq 'sha256:123'
     end
   end
 
@@ -353,9 +360,12 @@ RSpec.describe ContainerRegistry::Client, feature_category: :container_registry 
   end
 
   describe '#supports_tag_delete?' do
-    subject { client.supports_tag_delete? }
+    subject(:tag_delete_support) { client.supports_tag_delete? }
 
-    where(:registry_tags_support_enabled, :is_on_dot_com, :container_registry_features, :expect_registry_to_be_pinged, :expected_result) do
+    where(
+      :registry_tags_support_enabled, :is_on_dot_com, :container_registry_features, :expect_registry_to_be_pinged,
+      :expected_result
+    ) do
       true  | true  | [described_class::REGISTRY_TAG_DELETE_FEATURE] | false | true
       true  | false | [described_class::REGISTRY_TAG_DELETE_FEATURE] | true  | true
       true  | true  | []                                             | true  | true
@@ -382,7 +392,7 @@ RSpec.describe ContainerRegistry::Client, feature_category: :container_registry 
           expect(Faraday::Connection).not_to receive(:new)
         end
 
-        expect(subject).to be expected_result
+        expect(tag_delete_support).to be expected_result
       end
     end
   end
@@ -394,9 +404,12 @@ RSpec.describe ContainerRegistry::Client, feature_category: :container_registry 
   end
 
   describe '.supports_tag_delete?' do
-    subject { described_class.supports_tag_delete? }
+    subject(:class_tag_delete_support) { described_class.supports_tag_delete? }
 
-    where(:registry_api_url, :registry_enabled, :registry_tags_support_enabled, :is_on_dot_com, :container_registry_features, :expect_registry_to_be_pinged, :expected_result) do
+    where(
+      :registry_api_url, :registry_enabled, :registry_tags_support_enabled, :is_on_dot_com,
+      :container_registry_features, :expect_registry_to_be_pinged, :expected_result
+    ) do
       'http://sandbox.local' | true  | true  | true  | [described_class::REGISTRY_TAG_DELETE_FEATURE] | false | true
       'http://sandbox.local' | true  | true  | false | [described_class::REGISTRY_TAG_DELETE_FEATURE] | true  | true
       'http://sandbox.local' | true  | false | true  | [described_class::REGISTRY_TAG_DELETE_FEATURE] | false | true
@@ -434,7 +447,9 @@ RSpec.describe ContainerRegistry::Client, feature_category: :container_registry 
     with_them do
       before do
         allow(::Gitlab).to receive(:com_except_jh?).and_return(is_on_dot_com)
-        stub_container_registry_config(enabled: registry_enabled, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key')
+        stub_container_registry_config(
+          enabled: registry_enabled, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key'
+        )
         stub_registry_tags_support(registry_tags_support_enabled)
         stub_application_setting(container_registry_features: container_registry_features)
       end
@@ -448,7 +463,7 @@ RSpec.describe ContainerRegistry::Client, feature_category: :container_registry 
           expect(Faraday::Connection).not_to receive(:new)
         end
 
-        expect(subject).to be expected_result
+        expect(class_tag_delete_support).to be expected_result
       end
     end
   end
@@ -456,16 +471,18 @@ RSpec.describe ContainerRegistry::Client, feature_category: :container_registry 
   describe '#repository_tags' do
     let(:path) { 'repository/path' }
 
-    subject { client.repository_tags(path) }
+    subject(:tags_result) { client.repository_tags(path) }
 
     before do
-      stub_container_registry_config(enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key')
+      stub_container_registry_config(
+        enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key'
+      )
     end
 
     it 'returns a successful response' do
       stub_registry_tags_list(query_params: { n: described_class::DEFAULT_TAGS_PAGE_SIZE }, tags: %w[t1 t2])
 
-      expect(subject).to eq('tags' => %w[t1 t2])
+      expect(tags_result).to eq('tags' => %w[t1 t2])
     end
   end
 
@@ -473,34 +490,40 @@ RSpec.describe ContainerRegistry::Client, feature_category: :container_registry 
     subject { described_class.registry_info }
 
     before do
-      stub_container_registry_config(enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key')
+      stub_container_registry_config(
+        enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key'
+      )
     end
 
     it_behaves_like 'handling registry info'
   end
 
   describe '#connected?' do
-    subject { client.connected? }
+    subject(:connected_result) { client.connected? }
 
     context 'with a valid connection' do
       before do
-        stub_container_registry_config(enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key')
+        stub_container_registry_config(
+          enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key'
+        )
         stub_registry_info
       end
 
       it 'returns true' do
-        expect(subject).to be true
+        expect(connected_result).to be true
       end
     end
 
     context 'with an invalid connection' do
       before do
-        stub_container_registry_config(enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key')
+        stub_container_registry_config(
+          enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key'
+        )
         stub_registry_info(status: 500)
       end
 
       it 'returns false' do
-        expect(subject).to be false
+        expect(connected_result).to be false
       end
     end
   end

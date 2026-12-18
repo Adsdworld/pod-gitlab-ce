@@ -196,7 +196,7 @@ For comprehensive analysis of these factors, see [reference architecture sizing]
 - Component-specific scaling recommendations for different workload patterns.
 - Network bandwidth analysis for heavy data transfer scenarios.
 
-If this situation applies to you, reach out to your GitLab representative or our [Support team](https://about.gitlab.com/support/)
+If this situation applies to you, reach out to your GitLab representative or our [Support team](https://support.gitlab.com/hc/en-us/articles/11626483177756-GitLab-Support)
 for further guidance.
 
 ### Cloud provider services
@@ -284,7 +284,7 @@ You might have to adjust the suggested specifications to compensate if you use:
 - [System hooks](../system_hooks.md).
 
 Generally, you should have robust monitoring in place to measure the impact of any additional workloads to
-inform any changes needed to be made. Reach out to your GitLab representative or our [Support team](https://about.gitlab.com/support/)
+inform any changes needed to be made. Reach out to your GitLab representative or our [Support team](https://support.gitlab.com/hc/en-us/articles/11626483177756-GitLab-Support)
 for further guidance.
 
 ## Infrastructure and services
@@ -314,27 +314,13 @@ However, it is still an additional layer and might add some support complexities
 
 ### Unsupported designs
 
-While we try to have a good range of support for GitLab environment designs, certain approaches don't work effectively. The following sections detail these unsupported approaches.
-
-#### Stateful components in Kubernetes
-
-[Running stateful components in Kubernetes, such as Postgres and Redis, is not supported](https://docs.gitlab.com/charts/installation/#configure-the-helm-chart-to-use-external-stateful-data).
-
-You can use other supported cloud provider services, unless specifically called out as unsupported.
-
-Individual Gitaly nodes can be deployed on Kubernetes and are generally available. This provides a non-HA solution where each repository is stored on a single node. For context on Gitaly deployment options and limitations, see [Gitaly on Kubernetes](../gitaly/kubernetes.md#context).
-
-For reference architectures that deploy Gitaly in Kubernetes as part of a fully cloud-native setup, see [Cloud Native reference architectures](cloud_native.md).
+While we try to have a good range of support for GitLab environment designs, certain approaches don't work effectively.
+The following section details an unsupported approach.
 
 #### Deploying one environment over multiple regions
 
-GitLab does not support deploying a single environment across multiple regions. These setups can result in significant issues, such as excessive network latency or split-brain scenarios if connectivity between regions fails.
-
-Several GitLab components perform synchronous replication or require an odd number of nodes to function correctly, such as Consul, Redis Sentinel, and Praefect. Distributing these components across multiple regions with high latency can severely impact their functionality and the overall system performance.
-
-This limitation applies to all potential GitLab environment setups, including Cloud Native Hybrid alternatives.
-
-For deploying GitLab over multiple data centers or regions, we offer [GitLab Geo](../geo/_index.md) as a comprehensive solution.
+GitLab does not support deploying a single environment across multiple regions, and strongly recommends against
+deploying across multiple data centers. For more information, see [high availability requirements](../../install/requirements.md#high-availability).
 
 ## How specifications are derived
 
@@ -358,11 +344,9 @@ Each reference architecture is tested against specific throughput targets based 
 The listed RPS targets were selected based on real customer data of total environmental loads corresponding to the user count, including CI and other workloads.
 
 > [!note]
->
-> - These RPS breakdowns represent test targets based on typical workload patterns. Your actual workload composition may
->   vary. For guidance on assessing your specific RPS composition and when adjustments are needed, see
->   [Understanding RPS composition](../../install/sizing.md#understanding-rps-composition-and-workload-patterns).
-> - Network latency between components in test environments was observed at <5 ms but note this is not intended as a hard requirement.
+> These RPS breakdowns represent test targets based on typical workload patterns. Your actual workload composition may
+> vary. For guidance on assessing your specific RPS composition and when adjustments are needed, see
+> [Understanding RPS composition](../../install/sizing.md#understanding-rps-composition-and-workload-patterns).
 
 ### Test coverage and results
 
@@ -381,7 +365,7 @@ In this section you can find links to documentation for relevant areas and speci
 The reference architectures are designed as validated starting points based on typical workload patterns, not final configurations. Most production deployments benefit from adjustments based on actual usage patterns that emerge through monitoring. The architectures are scalable throughout, and you can tune them iteratively as your workload characteristics become clear. Scaling can be done component-by-component or wholesale to the next architecture size when metrics indicate sustained resource pressure.
 
 > [!note]
-> If a component is continuously exhausting its given resources, reach out to our [Support team](https://about.gitlab.com/support/) before performing any significant scaling.
+> If a component is continuously exhausting its given resources, reach out to our [Support team](https://support.gitlab.com/hc/en-us/articles/11626483177756-GitLab-Support) before performing any significant scaling.
 
 #### When to scale
 
@@ -454,7 +438,7 @@ You should take an iterative approach when scaling downwards, to ensure there ar
 In some cases, scaling a component significantly may result in knock on effects for downstream components, impacting performance. The architectures are designed with balance in mind to ensure components that depend on each other are congruent in terms of specifications. Notably scaling a component may result in additional throughput being passed to the other components it depends on. As a result, you could have to scale these other dependent components as well. To determine this, monitor the saturation metrics of all dependent services before scaling. If multiple interdependent components show saturation, they should be scaled together in a coordinated manner rather than sequentially, preventing bottlenecks from simply shifting between components.
 
 > [!note]
-> The architectures have been designed to have elasticity to accommodate an upstream component being scaled. However, reach out to our [Support team](https://about.gitlab.com/support/) before you make any significant changes to your environment to be safe.
+> The architectures have been designed to have elasticity to accommodate an upstream component being scaled. However, reach out to our [Support team](https://support.gitlab.com/hc/en-us/articles/11626483177756-GitLab-Support) before you make any significant changes to your environment to be safe.
 
 The following components can impact others when they have been significantly scaled:
 

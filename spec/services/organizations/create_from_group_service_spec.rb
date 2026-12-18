@@ -114,7 +114,7 @@ RSpec.describe Organizations::CreateFromGroupService, feature_category: :organiz
 
           expect(result).to be_success
           expect(organization).to be_unconfirmed
-          expect(organization.owner?(user)).to be(true)
+          expect(::Organizations::OrganizationUser.owner?(organization, user)).to be(true)
           expect(group.reload.organization).to eq(organization)
         end
       end

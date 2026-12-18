@@ -21,6 +21,12 @@ module Gitlab
           ::Users::UserUrlConstraint
         ].freeze
 
+        # These answer from the path alone for most requests and report nil only
+        # for the paths that do need a lookup.
+        PARTIAL_CONSTRAINTS = [
+          ::Repositories::OrganizationScopedUrlConstraint
+        ].freeze
+
         # Built at boot from RequestsRackMiddleware.initialize_slis!, so a block never
         # builds it. Singleton locks the first .instance call.
         def initialize
@@ -31,17 +37,19 @@ module Gitlab
 
         # @param env [Hash] the Rack env, with a normalized PATH_INFO. Only the method,
         #   path and Accept header are read, so the body is never parsed.
-        # @return [String, nil] the endpoint_id, or nil when no route resolves without a
-        #   database lookup
-        def endpoint_id(env)
+        # @return [Array(String, String | nil), Array(nil, nil)] the endpoint_id and the
+        #   feature_category its route declares (nil when it declares none), or nils when
+        #   no route resolves without a database lookup
+        def resolve(env)
           request = ::ActionDispatch::Request.new(routing_env(env))
           endpoint_id = nil
+          feature_category = nil
 
           ::Rails.application.routes.router.recognize(request) do |route, params|
             app = route.app
 
             if grape_mount?(app)
-              served, endpoint_id = grape_match(request.request_method, request.path_info)
+              served, endpoint_id, feature_category = grape_match(request.request_method, request.path_info)
               # Grape passes a path it has no route for back to Rails, so keep walking.
               next unless served
 
@@ -55,11 +63,11 @@ module Gitlab
             match = constraints_match(app, request)
             next if match == false
 
-            endpoint_id = controller_endpoint_id(params) if match
+            endpoint_id, feature_category = controller_match(params) if match
             break
           end
 
-          endpoint_id
+          [endpoint_id, feature_category]
         end
 
         private
@@ -99,29 +107,40 @@ module Gitlab
             constraint.call(request) ? true : false
           when *PATH_CONSTRAINTS
             constraint.matches?(request, existence_check: false) ? nil : false
+          when *PARTIAL_CONSTRAINTS
+            constraint.matches_without_database?(request)
           end
         rescue StandardError
           # A lambda that reads more than the request we pass (a session, warden) cannot tell.
           nil
         end
 
-        # Same id as Gitlab::EndpointAttributes#endpoint_id_for_action.
-        def controller_endpoint_id(params)
-          "#{params[:controller].camelize}Controller##{params[:action]}"
+        # Same id as Gitlab::EndpointAttributes#endpoint_id_for_action. safe_constantize and
+        # try, because gem controllers may be missing or lack EndpointAttributes.
+        def controller_match(params)
+          name = "#{params[:controller].camelize}Controller"
+          category = name.safe_constantize.try(:feature_category_for_action, params[:action])
+
+          ["#{name}##{params[:action]}", category&.to_s]
         end
 
         # The order Grape::Router#transaction uses: the method's routes, then for OPTIONS
         # the generated handler of any route on the path (no endpoint_id), then the :any
         # routes. HEAD is served by a HEAD copy of the GET route.
-        # Returns whether Grape serves the path, and the endpoint_id it would record.
+        # Returns whether Grape serves the path, and the endpoint_id and feature_category
+        # it would record.
         def grape_match(method, path)
           route = grape_route(method == 'HEAD' ? 'GET' : method, path)
-          return [true, "#{method} #{route.origin}"] if route
-          return [true, nil] if method == 'OPTIONS' && grape_path_known?(path)
+          if route
+            category = route.app.options[:for].try(:feature_category_for_app, route.app)
+            return [true, "#{method} #{route.origin}", category&.to_s]
+          end
+
+          return [true, nil, nil] if method == 'OPTIONS' && grape_path_known?(path)
 
           # The only :any routes are the catch-alls. They skip the context push, so an
           # unblocked request records unknown.
-          [grape_route('*', path).present?, nil]
+          [grape_route('*', path).present?, nil, nil]
         end
 
         def grape_path_known?(path)

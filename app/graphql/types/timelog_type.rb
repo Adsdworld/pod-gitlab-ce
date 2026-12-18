@@ -7,6 +7,12 @@ module Types
     connection_type_class Types::TimeTracking::TimelogConnectionType
 
     authorize :read_issuable
+    # A timelog on a group-level work item has no project: its boundary is the group.
+    authorize_granular_token permissions: :read_timelog,
+      boundaries: [
+        { boundary: :project, boundary_type: :project },
+        { boundary: :namespace, boundary_type: :group }
+      ]
 
     expose_permissions Types::PermissionTypes::Timelog
 

@@ -34,12 +34,8 @@ RSpec.describe Integrations::PropagateService, feature_category: :integrations d
       end
     end
 
-    context 'when simplified_instance_propagation_batching is enabled' do
+    context 'when propagating to projects and groups in the organization' do
       let(:project_ids) { Project.in_organization(instance_integration.organization).ids }
-
-      before do
-        stub_feature_flags(simplified_instance_propagation_batching: instance_integration.organization)
-      end
 
       context 'with projects with and without the integration' do
         let_it_be(:another_project) { create(:project) }
@@ -105,58 +101,6 @@ RSpec.describe Integrations::PropagateService, feature_category: :integrations d
           expect(Integrations::Jira.where(project: project)).to contain_exactly(not_inherited_integration)
           expect(Integrations::Jira.find_by(project: project_in_other_org)).to be_nil
           expect(Integrations::Jira.find_by(group: group_in_other_org)).to be_nil
-        end
-      end
-    end
-
-    context 'when simplified_instance_propagation_batching is disabled' do
-      before do
-        stub_feature_flags(simplified_instance_propagation_batching: false)
-      end
-
-      context 'with a project without integration' do
-        let_it_be(:another_project) { create(:project) }
-
-        it 'calls to PropagateIntegrationProjectWorker only for the project without integration' do
-          expect(PropagateIntegrationProjectWorker).to receive(:perform_async)
-            .with(instance_integration.id, another_project.id, another_project.id)
-
-          described_class.new(instance_integration).execute
-        end
-      end
-
-      context 'with a group without integration' do
-        it 'calls to PropagateIntegrationGroupWorker' do
-          expect(PropagateIntegrationGroupWorker).to receive(:perform_async)
-            .with(instance_integration.id, group.id, group.id)
-
-          described_class.new(instance_integration).execute
-        end
-      end
-
-      context 'when the only project missing the integration is in a different organization' do
-        let_it_be(:other_organization) { create(:organization) }
-        let_it_be(:project_in_other_org) { create(:project, group: create(:group, organization: other_organization)) }
-
-        it 'does not call PropagateIntegrationProjectWorker' do
-          expect(PropagateIntegrationProjectWorker).not_to receive(:perform_async)
-
-          described_class.new(instance_integration).execute
-        end
-      end
-
-      context 'when the only group missing the integration is in a different organization' do
-        let_it_be(:other_organization) { create(:organization) }
-        let_it_be(:group_in_other_org) { create(:group, organization: other_organization) }
-
-        before do
-          create(:jira_integration, :group, group: group)
-        end
-
-        it 'does not call PropagateIntegrationGroupWorker' do
-          expect(PropagateIntegrationGroupWorker).not_to receive(:perform_async)
-
-          described_class.new(instance_integration).execute
         end
       end
     end

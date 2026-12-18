@@ -20,6 +20,7 @@ export const initAccessDropdown = (el, options) => {
   return new Vue({
     el,
     name: 'AccessDropdownRoot',
+    emits: ['select', 'shown', 'hidden'],
     data() {
       return { preselected };
     },

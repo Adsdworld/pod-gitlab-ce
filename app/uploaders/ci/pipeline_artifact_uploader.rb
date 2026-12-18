@@ -33,15 +33,6 @@ module Ci
       end
     end
 
-    # A HEAD request on some Fog providers returns no file for errors other than not found, such as a
-    # timeout on Google Cloud Storage. We confirm with a GET, which returns no file only for a 404.
-    def stored_file_missing?
-      return false if file.exists?
-      return true if file_storage?
-
-      storage.connection.directories.new(key: fog_directory).files.get(file.path).nil?
-    end
-
     def store_dir
       dynamic_segment
     end
@@ -53,14 +44,14 @@ module Ci
     end
 
     def encryption_key
-      db_key_base_lockbox_key(encryption_key_context)
+      db_key_base_lockbox_key(db_key_base_lockbox_context)
     end
 
     def previous_encryption_key_versions
-      db_key_base_lockbox_previous_versions(encryption_key_context)
+      db_key_base_lockbox_previous_versions(db_key_base_lockbox_context)
     end
 
-    def encryption_key_context
+    def db_key_base_lockbox_context
       "pipeline_artifact:#{model.project_id}"
     end
   end

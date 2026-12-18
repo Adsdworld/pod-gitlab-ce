@@ -4,13 +4,13 @@ require 'spec_helper'
 
 RSpec.describe Mcp::Tools::WorkItems::WorkItemsQueryBuilder, feature_category: :mcp_server do
   describe '.build_query' do
-    it 'defaults to the full projection with widget fragments', :aggregate_failures do
+    it 'defaults to the full projection with feature selections', :aggregate_failures do
       query = described_class.build_query
 
       expect(query).to include('query GetWorkItemsFull(')
       expect(query).to include('author {')
-      expect(query).to include('widgets {')
-      expect(query).to include('... on WorkItemWidgetAssignees')
+      expect(query).to include('features {')
+      expect(query).to include('assignees {')
     end
 
     context 'with the compact projection' do
@@ -34,11 +34,10 @@ RSpec.describe Mcp::Tools::WorkItems::WorkItemsQueryBuilder, feature_category: :
         GRAPHQL
       end
 
-      it 'contains no widget fragments', :aggregate_failures do
+      it 'contains no feature selections', :aggregate_failures do
         query = described_class.build_query(projection: :compact)
 
-        expect(query).not_to include('... on WorkItemWidget')
-        expect(query).not_to include('widgets {')
+        expect(query).not_to include('features {')
         expect(query).not_to include('author {')
       end
 

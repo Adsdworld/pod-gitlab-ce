@@ -62,7 +62,6 @@ export default {
     MountSpy,
   },
   mixins: [glListenersMixin, glSlotsMixin],
-  inheritAttrs: false,
   props: {
     emptyMessage: {
       type: String,
@@ -119,7 +118,7 @@ export default {
 };
 </script>
 <template>
-  <gl-tab :lazy="isLazy" v-bind="$attrs" v-on="glListeners()">
+  <gl-tab :lazy="isLazy" v-on="glListeners()">
     <template #title>
       <span>{{ title }}</span>
     </template>
@@ -133,7 +132,7 @@ export default {
       __('Your CI/CD configuration syntax is invalid. Select the Validate tab for more details.')
     }}</gl-alert>
     <template v-else>
-      <slot v-for="slot in Object.keys(glSlots())" :name="slot"></slot>
+      <slot v-for="slot in Object.keys(glSlots())" :name="slot" />
       <mount-spy @mounted="onContentMounted" />
     </template>
   </gl-tab>

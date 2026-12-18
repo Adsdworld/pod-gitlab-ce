@@ -74,7 +74,7 @@ module Gitlab
         end
 
         # Either form of DETACH errors on a partition awaiting FINALIZE.
-        # DetachedPartitionDropper finalizes it once retention elapses.
+        # PendingDetachPartitionFinalizer finalizes it on its next run.
         def not_pending_detach?
           return true unless pg_partition&.pending_detach
 

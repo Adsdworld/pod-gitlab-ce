@@ -11,61 +11,105 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
   let(:service) { described_class }
 
   describe '#execute' do
+    # Repository writes are not rolled back between examples, so contexts that create or move
+    # refs include 'with records created for each example' instead of using these.
+    let_it_be(:shared_records) { create_records }
+
     before do
-      @user = create(:user)
+      # Refind rather than reload: projects and merge requests memoize Git data.
+      assign_records(shared_records.transform_values { |record| record.class.find(record.id) })
+    end
+
+    shared_context 'with records created for each example' do |**options|
+      before do
+        assign_records(create_records(**options))
+      end
+    end
+
+    def create_records(with_fork: true, with_merge_requests: true)
       group = create(:group)
-      group.add_owner(@user)
+      user = create(:user, owner_of: group)
 
-      @project = create(:project, :repository, namespace: group)
-      @fork_project = fork_project(@project, @user, repository: true)
+      project = create(:project, :repository, namespace: group)
+      forked_project = fork_project(project, user, repository: true) if with_fork
 
-      @merge_request = create(
+      return { user: user, project: project, fork_project: forked_project } unless with_merge_requests
+
+      merge_request = create(
         :merge_request,
-        source_project: @project,
+        source_project: project,
         source_branch: 'master',
         target_branch: 'feature',
-        target_project: @project,
+        target_project: project,
         auto_merge_enabled: true,
         auto_merge_strategy: AutoMergeService::STRATEGY_MERGE_WHEN_CHECKS_PASS,
-        merge_user: @user
+        merge_user: user
       )
 
-      @another_merge_request = create(
+      another_merge_request = create(
         :merge_request,
-        source_project: @project,
+        source_project: project,
         source_branch: 'master',
         target_branch: 'test',
-        target_project: @project,
+        target_project: project,
         auto_merge_enabled: true,
         auto_merge_strategy: AutoMergeService::STRATEGY_MERGE_WHEN_CHECKS_PASS,
-        merge_user: @user
+        merge_user: user
       )
 
-      @fork_merge_request = create(
-        :merge_request,
-        source_project: @fork_project,
-        source_branch: 'master',
-        target_branch: 'feature',
-        target_project: @project
-      )
+      if with_fork
+        fork_merge_request = create(
+          :merge_request,
+          source_project: forked_project,
+          source_branch: 'master',
+          target_branch: 'feature',
+          target_project: project
+        )
+      end
 
-      @build_failed_todo = create(
+      build_failed_todo = create(
         :todo,
         :build_failed,
-        user: @user,
-        project: @project,
-        target: @merge_request,
-        author: @user
+        user: user,
+        project: project,
+        target: merge_request,
+        author: user
       )
 
-      @fork_build_failed_todo = create(
+      fork_build_failed_todo = create(
         :todo,
         :build_failed,
-        user: @user,
-        project: @project,
-        target: @merge_request,
-        author: @user
+        user: user,
+        project: project,
+        target: merge_request,
+        author: user
       )
+
+      {
+        user: user,
+        project: project,
+        fork_project: forked_project,
+        merge_request: merge_request,
+        another_merge_request: another_merge_request,
+        fork_merge_request: fork_merge_request,
+        build_failed_todo: build_failed_todo,
+        fork_build_failed_todo: fork_build_failed_todo
+      }
+    end
+
+    def assign_records(records)
+      @user = records[:user]
+      @project = records[:project]
+      @fork_project = records[:fork_project]
+      @merge_request = records[:merge_request]
+      @another_merge_request = records[:another_merge_request]
+      @fork_merge_request = records[:fork_merge_request]
+      @build_failed_todo = records[:build_failed_todo]
+      @fork_build_failed_todo = records[:fork_build_failed_todo]
+
+      # Every project has the same seed repository, so the revisions of the shared records also
+      # fit records created without merge requests.
+      return unless @merge_request
 
       @commits = @merge_request.commits
 
@@ -98,7 +142,7 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
         end
       end
 
-      it 'refreshes the merge requests' do
+      it 'refreshes the merge requests and notifies about the push', :aggregate_failures do
         expect(MergeRequests::Refresh::NotifyAboutPushWorker).to receive(:perform_async).twice do |*args|
           merge_request_id, user_id, new_commits_data, total_new, existing_commits_data, total_existing = args
 
@@ -115,6 +159,40 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
           end
         end
 
+        expect(MergeRequests::Refresh::WebHooksWorker).to receive(:perform_async)
+          .with(
+            @project.id,
+            @user.id,
+            @oldrev,
+            @newrev,
+            'refs/heads/master'
+          )
+
+        # A pushed event for each merge request of the source branch only
+        expect(Gitlab::EventStore).to receive(:publish_group) do |events|
+          expect(events).to all(be_a(MergeRequests::PushedCloudEvent))
+          expect(events.map { |event| event.event_data[:merge_request_id] })
+            .to match_array([@merge_request.id, @another_merge_request.id])
+          expect(events.map(&:event_data)).to all(include(oldrev: @oldrev, newrev: @newrev))
+        end
+
+        expect(GraphqlTriggers).to receive(:merge_request_merge_status_updated).with(@merge_request)
+        expect(GraphqlTriggers).to receive(:merge_request_merge_status_updated).with(@another_merge_request)
+        expect(GraphqlTriggers).not_to receive(:merge_request_merge_status_updated).with(@fork_merge_request)
+
+        expect_next_instance_of(Suggestions::OutdateService) do |service|
+          expect(service).to receive(:execute).with(@merge_request).and_call_original
+          expect(service).to receive(:execute).with(@another_merge_request).and_call_original
+        end
+
+        expect(Gitlab::UsageDataCounters::MergeRequestActivityUniqueCounter)
+          .to receive(:track_mr_including_ci_config)
+          .with(user: @merge_request.author, merge_request: @merge_request)
+
+        expect(Gitlab::UsageDataCounters::MergeRequestActivityUniqueCounter)
+          .to receive(:track_mr_including_ci_config)
+          .with(user: @another_merge_request.author, merge_request: @another_merge_request)
+
         refresh_service.execute(@oldrev, @newrev, 'refs/heads/master')
         reload_mrs
 
@@ -128,25 +206,22 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
         expect(@fork_build_failed_todo).to be_done
       end
 
-      it 'calls the web hooks worker async' do
-        expect(MergeRequests::Refresh::WebHooksWorker).to receive(:perform_async)
-          .with(
-            @project.id,
-            @user.id,
-            @oldrev,
-            @newrev,
-            'refs/heads/master'
+      it 'publishes a pushed event when a force push moves the branch to an older commit' do
+        expect { refresh_service.execute(@newrev, @oldrev, 'refs/heads/master') }
+          .to publish_event(MergeRequests::PushedCloudEvent).with(
+            merge_request_id: @merge_request.id, merge_request_iid: @merge_request.iid,
+            project_id: @project.id, oldrev: @newrev, newrev: @oldrev
           )
-
-        refresh_service.execute(@oldrev, @newrev, 'refs/heads/master')
       end
 
-      it 'triggers mergeRequestMergeStatusUpdated GraphQL subscription conditionally' do
-        expect(GraphqlTriggers).to receive(:merge_request_merge_status_updated).with(@merge_request)
-        expect(GraphqlTriggers).to receive(:merge_request_merge_status_updated).with(@another_merge_request)
-        expect(GraphqlTriggers).not_to receive(:merge_request_merge_status_updated).with(@fork_merge_request)
+      it 'does not publish a pushed event when the head of the branch does not change' do
+        expect { refresh_service.execute(@newrev, @newrev, 'refs/heads/master') }
+          .not_to publish_event(MergeRequests::PushedCloudEvent)
+      end
 
-        refresh_service.execute(@oldrev, @newrev, 'refs/heads/master')
+      it 'does not publish a pushed event when the push deletes the branch' do
+        expect { refresh_service.execute(@newrev, Gitlab::Git::SHA1_BLANK_SHA, 'refs/heads/master') }
+          .not_to publish_event(MergeRequests::PushedCloudEvent)
       end
 
       context 'with several MRs affected by the push' do
@@ -299,30 +374,14 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
         }
       end
 
-      it 'outdates MR suggestions' do
-        expect_next_instance_of(Suggestions::OutdateService) do |service|
-          expect(service).to receive(:execute).with(@merge_request).and_call_original
-          expect(service).to receive(:execute).with(@another_merge_request).and_call_original
-        end
-
-        refresh_service.execute(@oldrev, @newrev, 'refs/heads/master')
-      end
-
       context 'when source branch ref does not exists' do
+        include_context 'with records created for each example'
+
         before do
           ::Branches::DeleteService.new(@project, @user).execute(@merge_request.source_branch)
         end
 
-        it 'closes MRs without source branch ref' do
-          expect { refresh_service.execute(@oldrev, @newrev, 'refs/heads/master') }
-            .to change { @merge_request.reload.state }
-            .from('opened')
-            .to('closed')
-
-          expect(@fork_merge_request.reload).to be_open
-        end
-
-        it 'logs when closing MR due to missing source branch' do
+        it 'closes and logs MRs without source branch ref, keeping their diff', :aggregate_failures do
           allow(Gitlab::AppLogger).to receive(:info)
 
           expect(Gitlab::AppLogger).to receive(:info).with(
@@ -335,25 +394,12 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
             )
           ).and_call_original
 
-          refresh_service.execute(@oldrev, @newrev, 'refs/heads/master')
-        end
-
-        it 'does not change the merge request diff' do
           expect { refresh_service.execute(@oldrev, @newrev, 'refs/heads/master') }
-            .not_to change { @merge_request.reload.merge_request_diff }
+            .to change { @merge_request.reload.state }.from('opened').to('closed')
+            .and not_change { @merge_request.reload.merge_request_diff }
+
+          expect(@fork_merge_request.reload).to be_open
         end
-      end
-
-      it 'calls the merge request activity counter' do
-        expect(Gitlab::UsageDataCounters::MergeRequestActivityUniqueCounter)
-          .to receive(:track_mr_including_ci_config)
-          .with(user: @merge_request.author, merge_request: @merge_request)
-
-        expect(Gitlab::UsageDataCounters::MergeRequestActivityUniqueCounter)
-          .to receive(:track_mr_including_ci_config)
-          .with(user: @another_merge_request.author, merge_request: @another_merge_request)
-
-        refresh_service.execute(@oldrev, @newrev, 'refs/heads/master')
       end
     end
 
@@ -362,12 +408,10 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
 
       subject { service.new(project: @project, current_user: @user).execute(@oldrev, @newrev, 'refs/heads/master') }
 
-      it 'updates the head_pipeline_id for @merge_request', :sidekiq_inline do
-        expect { subject }.to change { @merge_request.reload.head_pipeline_id }.from(nil).to(pipeline.id)
-      end
-
-      it 'does not update the head_pipeline_id for @fork_merge_request' do
-        expect { subject }.not_to change { @fork_merge_request.reload.head_pipeline_id }
+      it 'updates the head_pipeline_id for @merge_request only', :sidekiq_inline, :aggregate_failures do
+        expect { subject }
+          .to change { @merge_request.reload.head_pipeline_id }.from(nil).to(pipeline.id)
+          .and not_change { @fork_merge_request.reload.head_pipeline_id }
       end
     end
 
@@ -391,7 +435,7 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
 
       subject { service.new(project: project, current_user: @user, params: { push_options: {}, gitaly_context: { nested: "value" } }).execute(@oldrev, @newrev, ref) }
 
-      it 'calls the pipeline worker async, forwarding properly formatted push_options and gitaly_context' do
+      it 'calls the pipeline worker async with push_options and gitaly_context instead of creating pipelines inline' do
         expect(MergeRequests::Refresh::PipelineWorker).to receive(:perform_async)
           .with(
             @project.id,
@@ -405,32 +449,8 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
             }
           )
 
-        subject
-      end
-
-      it 'does not create the pipelines inline' do
         expect { subject }
           .not_to change { @merge_request.pipelines_for_merge_request.count + @another_merge_request.pipelines_for_merge_request.count }
-      end
-    end
-
-    context 'push to origin repo source branch' do
-      let(:refresh_service) { service.new(project: @project, current_user: @user) }
-
-      before do
-        refresh_service.execute(@oldrev, @newrev, 'refs/heads/master')
-        reload_mrs
-      end
-
-      it 'refreshes the merge requests' do
-        expect(@merge_request.notes).not_to be_empty
-        expect(@merge_request).to be_open
-        expect(@merge_request.auto_merge_enabled).to be_falsey
-        expect(@merge_request.diff_head_sha).to eq(@newrev)
-        expect(@fork_merge_request).to be_open
-        expect(@fork_merge_request.notes).to be_empty
-        expect(@build_failed_todo).to be_done
-        expect(@fork_build_failed_todo).to be_done
       end
     end
 
@@ -447,14 +467,9 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
         )
       end
 
-      it 'resolves every merge request in one lookup instead of one per merge request' do
-        expect(MergeRequestDiff).to receive(:ids_including_any_commits).once.and_call_original
-
-        refresh_service.execute(@oldrev, @newrev, 'refs/heads/master')
-      end
-
-      it 'keeps the full push commit list' do
+      it 'resolves every merge request in one lookup and keeps the full push commit list' do
         push_commit_count = @project.repository.count_commits_between(@oldrev, @newrev)
+        expect(MergeRequestDiff).to receive(:ids_including_any_commits).once.and_call_original
 
         refresh_service.execute(@oldrev, @newrev, 'refs/heads/master')
 
@@ -532,6 +547,8 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
 
     context 'push to origin repo target branch' do
       context 'when a fast-forward merge includes a stacked MR' do
+        include_context 'with records created for each example'
+
         let(:stacked_head) { @project.repository.commit(@newrev).parent_ids.first }
         let(:stacked_merge_request) do
           @project.repository.create_branch('stacked-base', stacked_head)
@@ -686,6 +703,8 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
       end
 
       context 'manual merge of source branch' do
+        include_context 'with records created for each example'
+
         before do
           # Merge master -> feature branch
           @project.repository.merge(@user, @merge_request.diff_head_sha, @merge_request, 'Test message')
@@ -719,6 +738,8 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
       # rebased and pushed, then the target branch is fast-forwarded to it before the source
       # branch refresh has stored the rebased head.
       context 'when a rebased source branch reaches the target branch before its refresh' do
+        include_context 'with records created for each example', with_fork: false
+
         let(:tip) { @project.repository.commit(@newrev) }
 
         # The tip's change, author and authored date under another SHA, like the head before the rebase.
@@ -727,8 +748,12 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
           @project.repository.cherry_pick(@user, tip, 'pre-rebase', tip.message)
         end
 
+        # The tip's parent merged this commit, so the merge request's commits are that parent and the
+        # pre-rebase head, and a push of the target branch's history can share one with the stale diff.
         let!(:race_merge_request) do
           @project.repository.create_branch('race-src', pre_rebase_sha)
+          merged_by_parent = @project.repository.commit(tip.parent_id).parent_ids.last
+          @project.repository.raw_repository.write_ref('refs/heads/feature', merged_by_parent)
 
           create(:merge_request, source_project: @project, source_branch: 'race-src',
             target_project: @project, target_branch: 'feature')
@@ -752,15 +777,25 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
           push_rebased_source_and_target
         end
 
-        it 'marks the merge request as merged when the target branch refresh runs first' do
+        # The reload's empty diff has no changes, and PostMergeService deletes the files of
+        # every diff that isn't the latest, so the diff with the changes must stay the latest.
+        it 'marks the merge request as merged when the target branch refresh runs first, keeping its diff',
+          :aggregate_failures do
+          previous_diff = race_merge_request.merge_request_diff
+          allow(DeleteDiffFilesWorker).to receive(:bulk_perform_in)
+
           refresh_target
 
           expect(race_merge_request.reload).to be_open
 
           refresh_source
 
-          expect(race_merge_request.reload).to be_merged
+          race_merge_request.reload
+          expect(race_merge_request).to be_merged
           expect(race_merge_request.merge_commit_sha).to eq(@newrev)
+          expect(race_merge_request.merge_request_diff).to eq(previous_diff)
+          expect(race_merge_request.merge_request_diff.merge_request_diff_files).not_to be_empty
+          expect(DeleteDiffFilesWorker).not_to have_received(:bulk_perform_in).with(anything, include([previous_diff.id]))
         end
 
         # The source branch refresh stores an empty diff, which the target branch refresh skips.
@@ -771,22 +806,6 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
           expect(race_merge_request.merge_commit_sha).to eq(@newrev)
 
           expect { refresh_target }.not_to raise_error
-        end
-
-        # The reload's empty diff has no changes, and PostMergeService deletes the files of
-        # every diff that isn't the latest.
-        it 'keeps the diff with the changes as the latest and its files' do
-          previous_diff = race_merge_request.merge_request_diff
-          allow(DeleteDiffFilesWorker).to receive(:bulk_perform_in)
-
-          refresh_target
-          refresh_source
-
-          race_merge_request.reload
-          expect(race_merge_request).to be_merged
-          expect(race_merge_request.merge_request_diff).to eq(previous_diff)
-          expect(race_merge_request.merge_request_diff.merge_request_diff_files).not_to be_empty
-          expect(DeleteDiffFilesWorker).not_to have_received(:bulk_perform_in).with(anything, include([previous_diff.id]))
         end
 
         # The target branch refresh reloads a diff that contains pushed commits, which empties it.
@@ -804,7 +823,11 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
             stub_feature_flags(detect_manual_merge_by_emptied_diff: false)
           end
 
-          it 'leaves the merge request open with an empty diff when the target branch refresh runs first' do
+          # The reloaded merge requests have been reset, so the detector would load them again.
+          it 'leaves the merge request open with an empty diff when the target branch refresh runs first, ' \
+            'without running the detector', :aggregate_failures do
+            expect(Gitlab::MergeRequests::EmptiedDiffMergeDetector).not_to receive(:new)
+
             refresh_target
             refresh_source
 
@@ -818,14 +841,6 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
 
             expect(race_merge_request.reload).to be_open
             expect(race_merge_request.merge_request_diff.state).to eq('empty')
-          end
-
-          # The reloaded merge requests have been reset, so the detector would load them again.
-          it 'does not run the detector' do
-            expect(Gitlab::MergeRequests::EmptiedDiffMergeDetector).not_to receive(:new)
-
-            refresh_target
-            refresh_source
           end
         end
 
@@ -946,6 +961,8 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
       end
 
       context 'With merged MR that contains the same SHA' do
+        include_context 'with records created for each example'
+
         before do
           @merge_request.head_pipeline = create(
             :ci_pipeline,
@@ -982,6 +999,8 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
       end
 
       context 'when the MR that merged the same SHA has not finished its post-merge work' do
+        include_context 'with records created for each example'
+
         let(:merge_commit_sha) { @project.repository.commit('feature').id }
 
         before do
@@ -1055,15 +1074,15 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
       end
 
       context 'open fork merge request' do
-        it 'calls MergeRequests::LinkLfsObjectsService#execute' do
+        it 'refreshes the merge requests, links LFS objects and outdates suggestions', :aggregate_failures do
           expect_next_instance_of(MergeRequests::LinkLfsObjectsService) do |svc|
             expect(svc).to receive(:execute).with(@fork_merge_request, oldrev: @oldrev, newrev: @newrev)
           end
 
-          refresh
-        end
+          expect_next_instance_of(Suggestions::OutdateService) do |service|
+            expect(service).to receive(:execute).with(@fork_merge_request).and_call_original
+          end
 
-        it 'refreshes the merge requests' do
           refresh
 
           expect(@merge_request.notes).to be_empty
@@ -1072,14 +1091,6 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
           expect(@fork_merge_request).to be_open
           expect(@build_failed_todo).to be_pending
           expect(@fork_build_failed_todo).to be_pending
-        end
-
-        it 'outdates opened forked MR suggestions' do
-          expect_next_instance_of(Suggestions::OutdateService) do |service|
-            expect(service).to receive(:execute).with(@fork_merge_request).and_call_original
-          end
-
-          refresh
         end
       end
 
@@ -1102,32 +1113,26 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
     end
 
     context 'push to fork repo target branch' do
-      describe 'changes to merge requests' do
-        before do
+      it 'leaves the merge requests unchanged and does not reload the diff of the one made from fork',
+        :aggregate_failures do
+        expect do
           service.new(project: @fork_project, current_user: @user).execute(@oldrev, @newrev, 'refs/heads/feature')
-          reload_mrs
-        end
+        end.not_to change { @fork_merge_request.reload.merge_request_diff }
 
-        it 'updates the merge request state' do
-          expect(@merge_request.notes).to be_empty
-          expect(@merge_request).to be_open
-          expect(@fork_merge_request.notes).to be_empty
-          expect(@fork_merge_request).to be_open
-          expect(@build_failed_todo).to be_pending
-          expect(@fork_build_failed_todo).to be_pending
-        end
-      end
+        reload_mrs
 
-      describe 'merge request diff' do
-        it 'does not reload the diff of the merge request made from fork' do
-          expect do
-            service.new(project: @fork_project, current_user: @user).execute(@oldrev, @newrev, 'refs/heads/feature')
-          end.not_to change { @fork_merge_request.reload.merge_request_diff }
-        end
+        expect(@merge_request.notes).to be_empty
+        expect(@merge_request).to be_open
+        expect(@fork_merge_request.notes).to be_empty
+        expect(@fork_merge_request).to be_open
+        expect(@build_failed_todo).to be_pending
+        expect(@fork_build_failed_todo).to be_pending
       end
     end
 
     context 'forked projects with the same source branch name as target branch' do
+      include_context 'with records created for each example', with_merge_requests: false
+
       let!(:first_commit) do
         @fork_project.repository.create_file(
           @user,
@@ -1163,28 +1168,24 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
       it 'reloads a new diff for a push to the forked project' do
         expect do
           service.new(project: @fork_project, current_user: @user).execute(@oldrev, first_commit, 'refs/heads/master')
-          reload_mrs
         end.to change { forked_master_mr.merge_request_diffs.count }.by(1)
       end
 
       it 'reloads a new diff for a force push to the source branch' do
         expect do
           service.new(project: @fork_project, current_user: @user).execute(@oldrev, force_push_commit, 'refs/heads/master')
-          reload_mrs
         end.to change { forked_master_mr.merge_request_diffs.count }.by(1)
       end
 
       it 'reloads a new diff for a force push to the target branch' do
         expect do
           service.new(project: @project, current_user: @user).execute(@oldrev, force_push_commit, 'refs/heads/master')
-          reload_mrs
         end.to change { forked_master_mr.merge_request_diffs.count }.by(1)
       end
 
       it 'reloads a new diff for a push to the target project that contains a commit in the MR' do
         expect do
           service.new(project: @project, current_user: @user).execute(@oldrev, first_commit, 'refs/heads/master')
-          reload_mrs
         end.to change { forked_master_mr.merge_request_diffs.count }.by(1)
       end
 
@@ -1199,12 +1200,13 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
 
         expect do
           service.new(project: @project, current_user: @user).execute(@newrev, new_commit, 'refs/heads/master')
-          reload_mrs
         end.not_to change { forked_master_mr.merge_request_diffs.count }
       end
     end
 
     context 'push to origin repo target branch after fork project was removed' do
+      include_context 'with records created for each example'
+
       before do
         @fork_project.destroy!
         service.new(project: @project, current_user: @user).execute(@oldrev, @newrev, 'refs/heads/feature')
@@ -1429,13 +1431,13 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
 
   describe 'updating merge_commit' do
     let(:service) { described_class.new(project: project, current_user: user) }
-    let(:user) { create(:user) }
-    let(:project) { create(:project, :repository) }
+    let_it_be(:user) { create(:user) }
+    let_it_be_with_refind(:project) { create(:project, :repository) }
 
     let(:oldrev) { TestEnv::BRANCH_SHA['merge-commit-analyze-before'] }
     let(:newrev) { TestEnv::BRANCH_SHA['merge-commit-analyze-after'] } # Pretend branch is now updated
 
-    let!(:merge_request) do
+    let_it_be_with_refind(:merge_request) do
       create(
         :merge_request,
         source_project: project,
@@ -1446,7 +1448,7 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
       )
     end
 
-    let!(:merge_request_side_branch) do
+    let_it_be_with_refind(:merge_request_side_branch) do
       create(
         :merge_request,
         source_project: project,
@@ -1594,9 +1596,35 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
       merge_request.reload
     end
 
+    def abort_note
+      merge_request.notes.find { |note| note.note.start_with?('aborted the automatic merge') }
+    end
+
     it 'aborts auto merge for merge requests' do
       expect(merge_request.auto_merge_enabled?).to be_falsey
       expect(merge_request.merge_user).to be_nil
+    end
+
+    it 'files the abort note with its own action' do
+      expect(abort_note.system_note_metadata.action).to eq('auto_merge_aborted_source_branch_updated')
+    end
+
+    context 'when the project has an external issue tracker' do
+      let_it_be(:reporter) { create(:user, reporter_of: project) }
+      let_it_be(:non_member) { create(:user) }
+
+      before_all do
+        create(:jira_integration, project: project)
+      end
+
+      it 'shows the abort note to users who can read the merge request', :aggregate_failures do
+        expect(abort_note.project.default_issues_tracker?).to be(false)
+        expect(Ability.allowed?(reporter, :read_note, abort_note)).to be(true)
+      end
+
+      it 'hides the abort note from users who cannot read the merge request' do
+        expect(Ability.allowed?(non_member, :read_note, abort_note)).to be(false)
+      end
     end
 
     context 'when merge params contains up-to-date sha' do
@@ -1828,39 +1856,6 @@ RSpec.describe MergeRequests::RefreshService, feature_category: :code_review_wor
       refresh(oldrev, head)
 
       expect(merged_by(c)).to eq('b-branch')
-    end
-
-    context 'when merge_source_resolver is disabled' do
-      before do
-        stub_feature_flags(merge_source_resolver: false)
-      end
-
-      it 'credits the merging MR once it has finished merging' do
-        oldrev = repository.commit(target).id
-        commit_on('a-branch', 'a.txt')
-        commit_on('b-branch', 'b.txt', start_branch: 'a-branch')
-        a = open_mr('a-branch')
-        b = open_mr('b-branch')
-        newrev = gitlab_merge(b)
-        finish_merge(b, newrev)
-
-        refresh(oldrev, newrev)
-
-        expect(merged_by(a)).to eq('b-branch')
-      end
-
-      it 'credits the commit while the merging MR is still locked' do
-        oldrev = repository.commit(target).id
-        commit_on('a-branch', 'a.txt')
-        commit_on('b-branch', 'b.txt', start_branch: 'a-branch')
-        a = open_mr('a-branch')
-        newrev = gitlab_merge(open_mr('b-branch'))
-
-        refresh(oldrev, newrev)
-
-        expect(merged_by(a)).to be_nil
-        expect(a.reload.resource_state_events.merged.last.source_commit).to eq(newrev)
-      end
     end
   end
 end

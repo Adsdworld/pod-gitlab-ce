@@ -14,12 +14,11 @@ module Gitlab
           @project = project
           @client = client
           @parallel = parallel
-          @already_imported_cache_key = ALREADY_IMPORTED_CACHE_KEY %
-            { project: project.id, collection: collection_method }
-          @job_waiter_cache_key = JOB_WAITER_CACHE_KEY %
-            { project: project.id, collection: collection_method }
-          @job_waiter_remaining_cache_key = JOB_WAITER_REMAINING_CACHE_KEY %
-            { project: project.id, collection: collection_method }
+          @already_imported_cache_key = format(ALREADY_IMPORTED_CACHE_KEY, project: project.id,
+            collection: collection_method)
+          @job_waiter_cache_key = format(JOB_WAITER_CACHE_KEY, project: project.id, collection: collection_method)
+          @job_waiter_remaining_cache_key = format(JOB_WAITER_REMAINING_CACHE_KEY, project: project.id,
+            collection: collection_method)
         end
 
         # In single endpoint there is no issue info to which associated related
@@ -88,7 +87,7 @@ module Gitlab
         end
 
         def page_keyset_id(issuable)
-          PROCESSED_PAGE_CACHE_KEY % { issuable_iid: issuable.iid, collection: collection_method }
+          format(PROCESSED_PAGE_CACHE_KEY, issuable_iid: issuable.iid, collection: collection_method)
         end
 
         def id_for_already_imported_cache(event)

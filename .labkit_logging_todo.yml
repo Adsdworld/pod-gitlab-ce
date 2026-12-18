@@ -974,18 +974,10 @@ offenses:
   callsite: ee/app/models/preloaders/user_member_roles_in_projects_preloader.rb
   deprecated_field: user_id
   standard_field: Labkit::Fields::GL_USER_ID
-- logger_class: Gitlab::ActiveContext::Logger
-  callsite: ee/app/services/ai/active_context/code/indexing_service_base.rb
-  deprecated_field: project_id
-  standard_field: Labkit::Fields::GL_PROJECT_ID
 - logger_class: Ai::Catalog::Logger
   callsite: ee/app/services/ai/catalog/item_consumers/bulk_create_service.rb
   deprecated_field: project_id
   standard_field: Labkit::Fields::GL_PROJECT_ID
-- logger_class: Gitlab::AppJsonLogger
-  callsite: ee/app/services/ai/catalog/mcp_servers/revoke_token_service.rb
-  deprecated_field: error
-  standard_field: Labkit::Fields::ERROR_MESSAGE
 - logger_class: Gitlab::AppJsonLogger
   callsite: ee/app/services/ai/duo_workflows/concerns/workload_metrics.rb
   deprecated_field: pipeline_id
@@ -1456,14 +1448,6 @@ offenses:
   standard_field: Labkit::Fields::ERROR_MESSAGE
 - logger_class: Gitlab::ActiveContext::Logger
   callsite: ee/app/workers/ai/active_context/code/repository_delete_worker.rb
-  deprecated_field: project_id
-  standard_field: Labkit::Fields::GL_PROJECT_ID
-- logger_class: Gitlab::ActiveContext::Logger
-  callsite: ee/app/workers/ai/active_context/code/repository_index_worker.rb
-  deprecated_field: project_id
-  standard_field: Labkit::Fields::GL_PROJECT_ID
-- logger_class: Gitlab::AppJsonLogger
-  callsite: ee/app/workers/ai/risk_assessment/timeout_worker.rb
   deprecated_field: project_id
   standard_field: Labkit::Fields::GL_PROJECT_ID
 - logger_class: Gitlab::Elasticsearch::Logger
@@ -1946,6 +1930,10 @@ offenses:
   callsite: ee/lib/gitlab/security/parsers/sarif.rb
   deprecated_field: project_id
   standard_field: Labkit::Fields::GL_PROJECT_ID
+- logger_class: Gitlab::AppJsonLogger
+  callsite: ee/lib/gitlab/vulnerability_scanning/advisory_utils.rb
+  deprecated_field: error
+  standard_field: Labkit::Fields::ERROR_MESSAGE
 - logger_class: Gitlab::AppJsonLogger
   callsite: ee/lib/gitlab_subscriptions/member_management/seat_aware_provisioning.rb
   deprecated_field: user_id

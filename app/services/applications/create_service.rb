@@ -30,6 +30,16 @@ module Applications
       # A joined transaction would swallow the ActiveRecord::Rollback that undoes a refused set
       raise InsideTransactionError if granular_scope_inputs && ::ApplicationRecord.inside_transaction?
 
+      save_application
+
+      @application
+    end
+
+    private
+
+    attr_reader :granular_scope_inputs, :access_token
+
+    def save_application(retry_claim: true)
       # One transaction so that a refused scope set leaves no application behind
       Authn::OauthApplication.transaction do
         next unless @application.save
@@ -41,13 +51,15 @@ module Applications
         @application.errors.add(:base, @declaration.message)
         raise ActiveRecord::Rollback
       end
+    rescue Cells::TransactionRecord::Error => e
+      raise unless e.cause.is_a?(GRPC::BadStatus)
 
-      @application
+      Gitlab::ErrorTracking.track_exception(e, feature_category: :system_access)
+      return unless retry_claim
+
+      @application = Authn::OauthApplication.new(params)
+      save_application(retry_claim: false)
     end
-
-    private
-
-    attr_reader :granular_scope_inputs, :access_token
 
     def declare_granular_scopes
       ::Authz::OauthApplicationGranularScopes::DeclareService.new(

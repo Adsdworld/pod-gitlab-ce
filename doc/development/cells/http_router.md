@@ -1,5 +1,5 @@
 ---
-stage: Runtime
+stage: Tenant Scale
 group: Cells Infrastructure
 info: Any user with at least the Maintainer role can merge updates to this content.
   For details, see <https://docs.gitlab.com/development/development_processes/#development-guidelines-review>.
@@ -192,6 +192,13 @@ case regenerating alone reports no change, and you need to rebase first:
 git fetch origin master && git rebase origin/master
 bundle exec rake gitlab:cells:routes:generate
 ```
+
+When a merge request changes the snapshot or its generator, the merge train pipeline runs the
+`cells-routes:up-to-date-merge-train` job. This job checks the snapshot again on the merge train
+ref, which includes every merge request ahead of yours in the merge train. If this job fails,
+your merge request leaves the merge train. After the merge requests ahead of yours merge, rebase,
+regenerate the snapshot with the previous commands, and add the merge request to the merge train
+again.
 
 ### Generation environment
 

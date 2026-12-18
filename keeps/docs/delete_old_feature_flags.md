@@ -10,7 +10,7 @@ Before this MR, the keep patched one file at a time. It made one large language 
 
 After this MR, the keep can hand the whole job to one Duo Agent Platform session per feature flag. This document calls it a "flow session". The session runs in a continuous integration (CI) pipeline and has the full repository.
 
-The session path is behind the environment switch `FF_REMOVAL_USE_DUO=true`. It is off by default, so a scheduled run still uses the per-file path until the session has been compared with it on real flags.
+The session path is behind the environment switch `FF_REMOVAL_USE_DUO=true`. It is off by default. The scheduled `housekeeper:delete-old-feature-flags` job in `.gitlab/ci/housekeeping.gitlab-ci.yml` sets it to `false` for now, because sessions can't use write tools yet (https://gitlab.com/gitlab-org/gitlab/-/work_items/639320).
 
 The keep still owns everything except editing code. The session only edits code.
 
@@ -137,7 +137,7 @@ The editor sends `POST https://gitlab.com/api/v4/ai/duo_workflows/workflows`. Th
 |-------|-------|
 | `project_id` | Default `gitlab-org/gitlab` (env `DUO_WORKFLOW_PROJECT_PATH`) |
 | `goal` | The goal text |
-| `workflow_definition` | `software_development` |
+| `workflow_definition` | Default `software_development` (env `FF_REMOVAL_DUO_WORKFLOW_DEFINITION`) |
 | `environment` | `ambient` (run in a CI pipeline, not an IDE) |
 | `source_branch` | The pushed branch |
 | `agent_privileges` | `[1, 4, 5, 8]` |
@@ -261,13 +261,13 @@ The script does this:
 2. Skips any MR URL already present in a note on the tracking issue. The regex is anchored so `/merge_requests/1` is not matched by `/merge_requests/12`.
 3. Posts one note listing the rest.
 
-The tracking issue defaults to work item 597 in `gitlab-org/quality/engineering-productivity/team` (env `FEATURE_FLAG_REMOVAL_TRACKING_ISSUE_URL`). Group-level work item URLs are rejected.
+The tracking issue defaults to work item 639081 in `gitlab-org/gitlab` (env `FEATURE_FLAG_REMOVAL_TRACKING_ISSUE_URL`). Group-level work item URLs are rejected.
 
 The token is `FEATURE_FLAG_REMOVAL_API_TOKEN`. It falls back to `HOUSEKEEPER_GITLAB_API_TOKEN`.
 
 Rationale: a script keeps the gem API unchanged. It produces one readable note instead of one note per MR.
 
-The CI job that would run the script is not part of the MR.
+The scheduled `housekeeper:delete-old-feature-flags` job runs the script after the keep.
 
 ## Diagrams
 
@@ -368,9 +368,10 @@ flowchart LR
 | Variable | Purpose |
 |----------|---------|
 | `FF_REMOVAL_USE_DUO` | `true` selects the session path. Default off. |
+| `FF_REMOVAL_DUO_WORKFLOW_DEFINITION` | Flow the session starts. Defaults to `software_development`. `developer/v1` is the flow that can run on the background tool governance surface. |
 | `DUO_WORKFLOW_API_TOKEN` | Token with `api` scope and push access. Falls back to `HOUSEKEEPER_GITLAB_API_TOKEN`. |
 | `DUO_WORKFLOW_TIMEOUT_SECONDS` | Per-session timeout. Default 3600. |
 | `DUO_WORKFLOW_PROJECT_PATH` | Project that hosts the session. Default `gitlab-org/gitlab`. |
 | `FEATURE_FLAG_REMOVAL_TRACKING_ISSUE_URL` | Tracking issue for the digest. |
-| `FEATURE_FLAG_REMOVAL_API_TOKEN` | Token for posting the digest note. Falls back to `HOUSEKEEPER_GITLAB_API_TOKEN`. |
+| `FEATURE_FLAG_REMOVAL_API_TOKEN` | Token for reading rollout issues (many are confidential) and posting the digest note. Falls back to `HOUSEKEEPER_GITLAB_API_TOKEN`. Without either, rollout issues are fetched anonymously and confidential ones return 404. |
 | `FEATURE_FLAG_REMOVAL_LOOKBACK_DAYS` | Digest window. Default 7. |

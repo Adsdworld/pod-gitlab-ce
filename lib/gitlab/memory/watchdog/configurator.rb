@@ -4,6 +4,8 @@ module Gitlab
   module Memory
     class Watchdog
       class Configurator
+        # Compared against VmRSS, which includes memory shared with the Puma primary,
+        # so even an idle worker reports most of the primary's RSS.
         DEFAULT_PUMA_WORKER_RSS_LIMIT_MB = 1500
         DEFAULT_SLEEP_INTERVAL_S = 60
         DEFAULT_SIDEKIQ_SLEEP_INTERVAL_S = 3
@@ -49,6 +51,8 @@ module Gitlab
               if Gitlab::Utils.to_boolean(ENV['DISABLE_PUMA_WORKER_KILLER'])
                 max_heap_frag = ENV.fetch('GITLAB_MEMWD_MAX_HEAP_FRAG', DEFAULT_MAX_HEAP_FRAG).to_f
                 max_mem_growth = ENV.fetch('GITLAB_MEMWD_MAX_MEM_GROWTH', DEFAULT_MAX_MEM_GROWTH).to_f
+                track_primary_memory =
+                  Gitlab::Utils.to_boolean(ENV['GITLAB_MEMWD_TRACK_PRIMARY_MEMORY'], default: false)
 
                 # stack.push MonitorClass, args*, max_strikes:, kwargs**, &block
                 stack.push Gitlab::Memory::Watchdog::Monitor::HeapFragmentation,
@@ -57,9 +61,13 @@ module Gitlab
 
                 stack.push Gitlab::Memory::Watchdog::Monitor::UniqueMemoryGrowth,
                   max_mem_growth: max_mem_growth,
+                  track_primary_memory: track_primary_memory,
                   max_strikes: max_strikes
               else
-                memory_limit = ENV.fetch('PUMA_WORKER_MAX_MEMORY', DEFAULT_PUMA_WORKER_RSS_LIMIT_MB).to_i
+                # Treat an empty value like an unset one.
+                # The Helm chart renders an empty value when no limit is set,
+                # and ENV.fetch would turn "" into a 0 MB limit.
+                memory_limit = (ENV['PUMA_WORKER_MAX_MEMORY'].presence || DEFAULT_PUMA_WORKER_RSS_LIMIT_MB).to_i
 
                 stack.push Gitlab::Memory::Watchdog::Monitor::RssMemoryLimit,
                   memory_limit_bytes: memory_limit.megabytes,

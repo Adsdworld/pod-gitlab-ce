@@ -2,7 +2,7 @@
 
 require 'fast_spec_helper'
 
-RSpec.describe Gitlab::Ci::Parsers do
+RSpec.describe Gitlab::Ci::Parsers, feature_category: :code_testing do
   describe '.fabricate!' do
     subject { described_class.fabricate!(file_type) }
 

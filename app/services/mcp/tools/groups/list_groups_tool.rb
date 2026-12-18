@@ -8,9 +8,12 @@ module Mcp
         include Mcp::Tools::Concerns::CursorPagination
 
         register_version VERSIONS[:v0_1_0], {
-          graphql_operation: load_graphql('groups/list_groups.query.graphql'),
-          operation_name: 'groups'
+          graphql_operation: load_graphql('groups/list_groups.query.graphql')
         }
+
+        def governed_containers
+          [parent_group]
+        end
 
         def build_variables
           parent_path = parent_full_path
@@ -35,9 +38,11 @@ module Mcp
         private
 
         def parent_full_path
-          return unless params[:group_id].present?
+          parent_group&.full_path
+        end
 
-          find_parent_by_id_or_path!(:group, params[:group_id]).full_path
+        def parent_group
+          find_parent_by_id_or_path!(:group, params[:group_id]) if params[:group_id].present?
         end
 
         # Unwrap GIDs to numeric IDs so the output chains directly back into

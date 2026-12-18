@@ -10,7 +10,6 @@ class SwapScannerExternalIdIndexOnSecurityScans < Gitlab::Database::Migration[2.
 
   def up
     unless index_exists_by_name?(:security_scans, NEW_UNIQUE_INDEX)
-      # rubocop:disable Migration/PreventIndexCreation -- https://gitlab.com/gitlab-org/database-team/team-tasks/-/work_items/621
       add_concurrent_index(
         :security_scans,
         [:build_id, :scan_type, :scanner_external_id],
@@ -18,7 +17,6 @@ class SwapScannerExternalIdIndexOnSecurityScans < Gitlab::Database::Migration[2.
         nulls_not_distinct: true,
         name: NEW_UNIQUE_INDEX
       )
-      # rubocop:enable Migration/PreventIndexCreation
     end
 
     remove_concurrent_index_by_name :security_scans, OLD_UNIQUE_INDEX

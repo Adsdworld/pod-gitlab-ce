@@ -4,11 +4,10 @@
  * with webpack public path via postMessage
  */
 /* eslint-disable global-require */
+import waitForPromises from 'helpers/wait_for_promises';
 
 const mockMermaid = () => ({
-  mermaidAPI: {
-    render: jest.fn().mockResolvedValue({ svg: '<svg></svg>' }),
-  },
+  render: jest.fn().mockResolvedValue({ svg: '<svg></svg>' }),
   initialize: jest.fn(),
 });
 
@@ -19,60 +18,36 @@ jest.mock('dompurify', () => ({
   addHook: jest.fn(),
 }));
 
-jest.mock('~/lib/utils/webpack');
+jest.mock('~/lib/logger');
 
 [['mermaid_v12', 'mermaid-v12']].forEach(([entrypoint, mermaidModule]) => {
   describe(`${entrypoint} module - path validation integration`, () => {
-    let resetServiceWorkersPublicPath;
-
     beforeEach(() => {
+      jest.spyOn(window, 'addEventListener');
       jest.resetModules();
-      delete window.gon;
 
       const appDiv = document.createElement('div');
       appDiv.id = 'app';
       document.body.appendChild(appDiv);
-
-      resetServiceWorkersPublicPath = require('~/lib/utils/webpack').resetServiceWorkersPublicPath;
     });
 
     afterEach(() => {
       document.getElementById('app')?.remove();
+      window.addEventListener.mock.calls
+        .filter(([type]) => ['message', 'resize'].includes(type))
+        .forEach(([type, listener]) => window.removeEventListener(type, listener));
     });
 
-    const loadMermaidAndPostMessage = (relativeRootPath, originOverride = null) => {
+    const loadMermaidAndPostMessage = () => {
       require(`~/lib/${entrypoint}`);
 
-      const origin = originOverride ?? window.location.origin;
-
-      const event = new MessageEvent('message', {
-        data: { source: 'graph TD', relativeRootPath },
-        origin,
-      });
-
-      window.dispatchEvent(event);
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { source: 'graph TD' },
+          origin: window.location.origin,
+        }),
+      );
     };
-
-    it('should initialize webpack and set window.gon when relativeRootPath is provided', () => {
-      loadMermaidAndPostMessage('/gitlab');
-
-      expect(resetServiceWorkersPublicPath).toHaveBeenCalled();
-      expect(window.gon).toEqual({ relative_url_root: '/gitlab' });
-    });
-
-    it('should not initialize webpack or set window.gon when relativeRootPath is null', () => {
-      loadMermaidAndPostMessage(null);
-
-      expect(resetServiceWorkersPublicPath).not.toHaveBeenCalled();
-      expect(window.gon).toBeUndefined();
-    });
-
-    it("should not initialize webpack or set window.gon when the origin doesn't match", () => {
-      loadMermaidAndPostMessage('/gitlab', 'elsewhere.example');
-
-      expect(resetServiceWorkersPublicPath).not.toHaveBeenCalled();
-      expect(window.gon).toBeUndefined();
-    });
 
     it('initializes mermaid with the shared sandbox config', () => {
       const mermaid = require(mermaidModule);
@@ -86,6 +61,101 @@ jest.mock('~/lib/utils/webpack');
           flowchart: expect.objectContaining({ useMaxWidth: true, htmlLabels: true }),
         }),
       );
+    });
+
+    describe('when the parent posts a diagram source', () => {
+      it("renders it through mermaid's render", async () => {
+        const mermaid = require(mermaidModule);
+
+        loadMermaidAndPostMessage();
+        await waitForPromises();
+
+        expect(mermaid.render).toHaveBeenCalledWith('mermaid', 'graph TD');
+      });
+    });
+
+    describe('when the parent posts two diagram sources back to back', () => {
+      let mermaid;
+      let logError;
+      let resolveFirstRender;
+      let rejectFirstRender;
+
+      const findAppSvg = () => document.querySelector('#app > svg');
+
+      const postSource = (source) => {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            data: { source, proxiedUrls: null },
+            origin: window.location.origin,
+          }),
+        );
+      };
+
+      beforeEach(async () => {
+        jest.spyOn(window.parent, 'postMessage').mockImplementation(() => {});
+        mermaid = require(mermaidModule);
+        logError = require('~/lib/logger').logError;
+        mermaid.render.mockImplementationOnce(
+          () =>
+            new Promise((resolve, reject) => {
+              resolveFirstRender = resolve;
+              rejectFirstRender = reject;
+            }),
+        );
+
+        require(`~/lib/${entrypoint}`);
+        postSource('graph TD; First');
+        postSource('graph TD; Second');
+        await waitForPromises();
+      });
+
+      it('does not render the second while the first is pending', () => {
+        expect(mermaid.render).toHaveBeenCalledTimes(1);
+        expect(mermaid.render).toHaveBeenCalledWith('mermaid', 'graph TD; First');
+      });
+
+      describe('when the first render resolves', () => {
+        let appSvgIdWhenSecondRenders;
+
+        beforeEach(async () => {
+          mermaid.render.mockImplementationOnce(() => {
+            appSvgIdWhenSecondRenders = findAppSvg()?.id;
+            return Promise.resolve({ svg: '<svg id="second"></svg>' });
+          });
+
+          resolveFirstRender({ svg: '<svg id="first"></svg>' });
+          await waitForPromises();
+        });
+
+        it('inserts the first diagram before rendering the second', () => {
+          expect(appSvgIdWhenSecondRenders).toBe('first');
+        });
+
+        it('renders and inserts the second diagram', () => {
+          expect(mermaid.render).toHaveBeenLastCalledWith('mermaid', 'graph TD; Second');
+          expect(findAppSvg().id).toBe('second');
+        });
+      });
+
+      describe('when the first render fails', () => {
+        const error = new Error('Parse error');
+
+        beforeEach(async () => {
+          mermaid.render.mockResolvedValueOnce({ svg: '<svg id="second"></svg>' });
+
+          rejectFirstRender(error);
+          await waitForPromises();
+        });
+
+        it('reports the failure', () => {
+          expect(logError).toHaveBeenCalledWith(error);
+        });
+
+        it('renders and inserts the second diagram', () => {
+          expect(mermaid.render).toHaveBeenLastCalledWith('mermaid', 'graph TD; Second');
+          expect(findAppSvg().id).toBe('second');
+        });
+      });
     });
 
     describe('link click delegation', () => {
@@ -143,6 +213,67 @@ jest.mock('~/lib/utils/webpack');
 
         expect(event.defaultPrevented).toBe(defaultPrevented);
         expect(postMessageSpy).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('rendered size message', () => {
+      let postMessageSpy;
+
+      beforeEach(() => {
+        postMessageSpy = jest.spyOn(window.parent, 'postMessage').mockImplementation(() => {});
+        jest.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1000);
+        jest.spyOn(document.getElementById('app'), 'clientWidth', 'get').mockReturnValue(984);
+      });
+
+      const renderDiagram = async (svg) => {
+        const mermaid = require(mermaidModule);
+        mermaid.render.mockResolvedValue({ svg });
+
+        loadMermaidAndPostMessage(null);
+        await waitForPromises();
+      };
+
+      it('sends the natural width plus the body margin for a diagram with a max-width', async () => {
+        await renderDiagram('<svg style="max-width: 500px"></svg>');
+
+        expect(postMessageSpy.mock.calls).toEqual([
+          [{ h: 0, w: 0, nw: 516 }, window.location.origin],
+        ]);
+      });
+
+      it('sends only the rendered size for a diagram without a max-width', async () => {
+        await renderDiagram('<svg></svg>');
+
+        expect(postMessageSpy.mock.calls).toEqual([[{ h: 0, w: 0 }, window.location.origin]]);
+      });
+
+      it('sends only the rendered size for a gantt chart, which takes its width from the iframe', async () => {
+        await renderDiagram('<svg aria-roledescription="gantt" style="max-width: 500px"></svg>');
+
+        expect(postMessageSpy.mock.calls).toEqual([[{ h: 0, w: 0 }, window.location.origin]]);
+      });
+
+      describe('when the iframe resizes', () => {
+        beforeEach(async () => {
+          await renderDiagram('<svg style="max-width: 500px"></svg>');
+          postMessageSpy.mockClear();
+        });
+
+        it('sends the rendered size again when the width changed', () => {
+          jest.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1216);
+          jest.spyOn(document.getElementById('app'), 'clientWidth', 'get').mockReturnValue(1200);
+          window.dispatchEvent(new Event('resize'));
+
+          expect(postMessageSpy.mock.calls).toEqual([
+            [{ h: 0, w: 0, nw: 516 }, window.location.origin],
+          ]);
+        });
+
+        it('does not send the size again when only the height changed', () => {
+          window.dispatchEvent(new Event('resize'));
+
+          expect(postMessageSpy).not.toHaveBeenCalled();
+        });
       });
     });
   });

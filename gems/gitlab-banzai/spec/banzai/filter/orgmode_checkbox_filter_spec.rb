@@ -34,7 +34,7 @@ RSpec.describe Banzai::Filter::OrgmodeCheckboxFilter, :aggregate_failures do
 
         inputs = result.css('li input')
         expect(inputs.size).to eq 3
-        expect(inputs.map { |i| i['class'] }).to all eq 'task-list-item-checkbox'
+        expect(inputs.pluck('class')).to all eq 'task-list-item-checkbox'
 
         # [-]: indeterminate parent
         expect(inputs[0]['checked']).to be_nil

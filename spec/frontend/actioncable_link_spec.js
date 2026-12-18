@@ -76,39 +76,51 @@ describe('~/actioncable_link', () => {
       );
     });
 
-    it('when "unsubscribe", unsubscribes underlying cable subscription', () => {
-      subscription.unsubscribe();
+    describe('when "unsubscribe"', () => {
+      beforeEach(() => {
+        subscription.unsubscribe();
+      });
 
-      expect(getSubscriptionCount()).toBe(0);
+      it('unsubscribes underlying cable subscription', () => {
+        expect(getSubscriptionCount()).toBe(0);
+      });
     });
 
-    it('when receives data, triggers observer until no ".more"', () => {
-      notify(
-        { result: 'test result', more: true },
-        { result: 'test result 2', more: true },
-        { result: 'test result 3' },
-        { result: 'test result 4' },
-      );
+    describe('when receives data', () => {
+      beforeEach(() => {
+        notify(
+          { result: 'test result', more: true },
+          { result: 'test result 2', more: true },
+          { result: 'test result 3' },
+          { result: 'test result 4' },
+        );
+      });
 
-      expect(spy.mock.calls).toEqual([
-        ['next', 'test result'],
-        ['next', 'test result 2'],
-        ['next', 'test result 3'],
-        ['complete'],
-      ]);
+      it('triggers observer until no ".more"', () => {
+        expect(spy.mock.calls).toEqual([
+          ['next', 'test result'],
+          ['next', 'test result 2'],
+          ['next', 'test result 3'],
+          ['complete'],
+        ]);
+      });
     });
 
-    it('when receives errors, triggers observer', () => {
-      notify(
-        { result: 'test result', more: true },
-        { result: 'test result 2', errors: ['boom!'], more: true },
-        { result: 'test result 3' },
-      );
+    describe('when receives errors', () => {
+      beforeEach(() => {
+        notify(
+          { result: 'test result', more: true },
+          { result: 'test result 2', errors: ['boom!'], more: true },
+          { result: 'test result 3' },
+        );
+      });
 
-      expect(spy.mock.calls).toEqual([
-        ['next', 'test result'],
-        ['error', ['boom!']],
-      ]);
+      it('triggers observer', () => {
+        expect(spy.mock.calls).toEqual([
+          ['next', 'test result'],
+          ['error', ['boom!']],
+        ]);
+      });
     });
 
     it('emits "actioncable:reconnected" event on reconnected', () => {
@@ -127,15 +139,18 @@ describe('~/actioncable_link', () => {
       expect(eventSpy).not.toHaveBeenCalled();
     });
 
-    it.each([false, true])(
-      'calls onSubscriptionConfirmed from the context when confirmed (reconnected: %s)',
-      (reconnected) => {
-        expect(onSubscriptionConfirmed).not.toHaveBeenCalled();
+    it('does not call onSubscriptionConfirmed from the context before confirmation', () => {
+      expect(onSubscriptionConfirmed).not.toHaveBeenCalled();
+    });
 
+    describe.each([false, true])('when confirmed with reconnected: %s', (reconnected) => {
+      beforeEach(() => {
         cable.subscriptions.subscriptions[0].connected({ reconnected });
+      });
 
+      it('calls onSubscriptionConfirmed from the context', () => {
         expect(onSubscriptionConfirmed).toHaveBeenCalledTimes(1);
-      },
-    );
+      });
+    });
   });
 });

@@ -139,15 +139,21 @@ describe('Job Variables Form', () => {
       await createComponent();
     });
 
-    it('expands when toggle button is clicked', async () => {
+    it('is collapsed', () => {
       expect(findCollapse().props('visible')).toBe(false);
       expect(findChevron().props('isOn')).toBe(false);
+    });
 
-      await findToggleButton().trigger('click');
+    describe('when the toggle button is clicked', () => {
+      beforeEach(async () => {
+        await findToggleButton().trigger('click');
+      });
 
-      expect(findCollapse().props('visible')).toBe(true);
-      expect(findToggleButton().attributes('aria-expanded')).toBe('true');
-      expect(findChevron().props('isOn')).toBe(true);
+      it('expands', () => {
+        expect(findCollapse().props('visible')).toBe(true);
+        expect(findToggleButton().attributes('aria-expanded')).toBe('true');
+        expect(findChevron().props('isOn')).toBe(true);
+      });
     });
   });
 
@@ -195,7 +201,7 @@ describe('Job Variables Form', () => {
       await findToggleButton().trigger('click');
     });
 
-    it('creates a new variable when user enters a new key value', async () => {
+    it('creates a new variable after a new key is entered', async () => {
       expect(findAllVariables()).toHaveLength(1);
 
       await setCiVariableKey();
@@ -236,12 +242,18 @@ describe('Job Variables Form', () => {
       expect(findAllCiVariableKeys().at(2).element.value).toBe('');
     });
 
-    it('delete variable button should only show when there is more than one variable', async () => {
+    it('does not show the delete variable button with a single variable', () => {
       expect(findDeleteVarBtn().exists()).toBe(false);
+    });
 
-      await setCiVariableKey();
+    describe('when there is more than one variable', () => {
+      beforeEach(async () => {
+        await setCiVariableKey();
+      });
 
-      expect(findDeleteVarBtn().exists()).toBe(true);
+      it('shows the delete variable button', () => {
+        expect(findDeleteVarBtn().exists()).toBe(true);
+      });
     });
   });
 
@@ -251,7 +263,7 @@ describe('Job Variables Form', () => {
       await findToggleButton().trigger('click');
     });
 
-    it('delete variable button placeholder should only exist when a user cannot remove', () => {
+    it('renders the delete variable button placeholder', () => {
       expect(findDeleteVarBtnPlaceholder().exists()).toBe(true);
     });
 
@@ -276,29 +288,36 @@ describe('Job Variables Form', () => {
       await findToggleButton().trigger('click');
     });
 
-    it('emits update-variables event when data changes', async () => {
-      const newVariable = { key: 'new key', value: 'test-value' };
-      const emptyVariable = { key: '', value: '' };
+    const emptyVariable = { key: '', value: '' };
 
+    it('emits update-variables event with an empty variable initially', () => {
       const initialEvent = wrapper.emitted('update-variables').at(0)[0];
       expect(initialEvent).toHaveLength(1);
       expect(initialEvent).toEqual(
         expect.arrayContaining([expect.objectContaining({ ...emptyVariable })]),
       );
+    });
 
-      await setCiVariableKey();
-      await findCiVariableValue().setValue(newVariable.value);
+    describe('when the user enters a key and a value', () => {
+      const newVariable = { key: 'new key', value: 'test-value' };
 
-      const lastEvent = wrapper.emitted('update-variables').at(-1)[0];
-      expect(lastEvent).toHaveLength(2);
-      expect(lastEvent).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            ...newVariable,
-          }),
-          expect.objectContaining({ ...emptyVariable }),
-        ]),
-      );
+      beforeEach(async () => {
+        await setCiVariableKey();
+        await findCiVariableValue().setValue(newVariable.value);
+      });
+
+      it('emits update-variables event with the new variable', () => {
+        const lastEvent = wrapper.emitted('update-variables').at(-1)[0];
+        expect(lastEvent).toHaveLength(2);
+        expect(lastEvent).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              ...newVariable,
+            }),
+            expect.objectContaining({ ...emptyVariable }),
+          ]),
+        );
+      });
     });
   });
 });

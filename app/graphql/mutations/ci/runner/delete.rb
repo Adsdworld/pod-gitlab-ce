@@ -20,7 +20,7 @@ module Mutations
           required: true,
           description: 'ID of the runner to delete.'
 
-        def resolve(id:, **runner_attrs)
+        def resolve(id:, **_runner_attrs)
           runner = authorized_find!(id: id)
 
           ::Ci::Runners::UnregisterRunnerService.new(runner, current_user).execute

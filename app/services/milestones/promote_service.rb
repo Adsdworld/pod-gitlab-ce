@@ -16,9 +16,7 @@ module Milestones
         destroy_old_milestones(milestone)
 
         # Rollback if milestone is not valid
-        unless group_milestone.valid?
-          raise_error(group_milestone.errors.full_messages.to_sentence)
-        end
+        raise_error(group_milestone.errors.full_messages.to_sentence) unless group_milestone.valid?
 
         group_milestone
       end
@@ -88,7 +86,7 @@ module Milestones
     end
 
     def raise_error(message)
-      raise PromoteMilestoneError, s_("PromoteMilestone|Promotion failed - %{message}") % { message: message }
+      raise PromoteMilestoneError, format(s_("PromoteMilestone|Promotion failed - %{message}"), message: message)
     end
   end
 end

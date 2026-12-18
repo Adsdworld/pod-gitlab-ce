@@ -3,7 +3,7 @@
 module Lfs
   class LockFileService < BaseFileLockService
     def execute
-      unless can?(current_user, :push_code, project)
+      unless Ability.allowed?(current_user, :push_code, project)
         raise Gitlab::GitAccess::ForbiddenError, 'You have no permissions'
       end
 

@@ -3,6 +3,15 @@
 require 'spec_helper'
 
 RSpec.describe ConfirmationsController, :with_current_organization, feature_category: :system_access do
+  shared_context 'with a signed-in user who must set up 2FA' do
+    before do
+      stub_application_setting_enum('email_confirmation_setting', 'soft')
+      create(:group, require_two_factor_authentication: true, two_factor_grace_period: 0, developers: user)
+      user.update!(require_two_factor_authentication_from_group: true)
+      sign_in(user)
+    end
+  end
+
   describe '#show' do
     let_it_be_with_reload(:user) { create(:user, :unconfirmed) }
     let(:expected_context) do
@@ -60,6 +69,15 @@ RSpec.describe ConfirmationsController, :with_current_organization, feature_cate
     include_examples 'set_current_context'
 
     include_examples 'confirmation response', 'user'
+    context 'when the signed-in user must set up 2FA' do
+      include_context 'with a signed-in user who must set up 2FA'
+
+      it 'confirms the user instead of redirecting to 2FA setup', :aggregate_failures do
+        expect { perform_request }.to change { user.reload.confirmed? }.from(false).to(true)
+
+        expect(response).to redirect_to(root_path)
+      end
+    end
 
     context 'when user cannot be found because incorrect organization specified' do
       let(:another_organization) { create(:organization) }
@@ -139,6 +157,19 @@ RSpec.describe ConfirmationsController, :with_current_organization, feature_cate
         # legacy behavior; to be removed in 18.11 or beyond once all
         # confirmations emails are guaranteed to have user_id parameter
         include_examples 'confirmation response', 'email'
+      end
+    end
+  end
+
+  describe '#create' do
+    let_it_be_with_reload(:user) { create(:user, :unconfirmed) }
+
+    context 'when the signed-in user must set up 2FA' do
+      include_context 'with a signed-in user who must set up 2FA'
+
+      it 'resends the confirmation instructions' do
+        expect { post user_confirmation_path, params: { user: { email: user.email } } }
+          .to have_enqueued_mail(DeviseMailer, :confirmation_instructions)
       end
     end
   end

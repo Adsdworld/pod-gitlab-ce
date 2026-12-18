@@ -101,7 +101,10 @@ module API
           route_setting :authorization, permissions: :upload_debian_package, boundary_type: :project
           put do
             authorize_upload!(project_or_group)
-            bad_request!('File is too large') if project_or_group.actual_limits.exceeded?(:debian_max_file_size, params[:file].size)
+
+            if project_or_group.actual_limits.exceeded?(:debian_max_file_size, params[:file].size)
+              bad_request!('File is too large')
+            end
 
             file_params = {
               file: params['file'],

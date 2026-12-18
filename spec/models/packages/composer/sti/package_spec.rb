@@ -110,7 +110,7 @@ RSpec.describe Packages::Composer::Sti::Package, feature_category: :package_regi
       end
 
       it 'updates the composer package' do
-        expect(Gitlab::Json.parse(composer_package['composer_json'])).to eq(composer_json)
+        expect(Gitlab::Json::SafeParser.parse(composer_package['composer_json'])).to eq(composer_json)
       end
     end
 

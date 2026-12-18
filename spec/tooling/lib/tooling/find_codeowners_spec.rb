@@ -153,12 +153,12 @@ RSpec.describe Tooling::FindCodeowners do
     end
 
     def expect_hash_keys_to_be_symbols(object)
-      if object.is_a?(Hash)
-        object.each do |key, value|
-          expect(key).to be_a(Symbol)
+      return unless object.is_a?(Hash)
 
-          expect_hash_keys_to_be_symbols(value)
-        end
+      object.each do |key, value|
+        expect(key).to be_a(Symbol)
+
+        expect_hash_keys_to_be_symbols(value)
       end
     end
   end

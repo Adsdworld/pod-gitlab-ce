@@ -82,7 +82,7 @@ RSpec.describe SupplyChain::ProvenancePublisher, feature_category: :artifact_sec
 
       let(:expected_command) do
         [
-          'cosign', 'attest-blob', '--new-bundle-format', '--predicate', '-', '--type', 'slsaprovenance1',
+          'cosign', 'attest-blob', '--predicate', '-', '--type', 'slsaprovenance1',
           '--hash', hash,
           '--yes',
           '--bundle', real_tmp_files.first.path,

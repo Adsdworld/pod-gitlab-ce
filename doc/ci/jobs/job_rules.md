@@ -400,6 +400,9 @@ string. Both single quotes and double quotes are valid. The variable has to be o
 - `if: $VARIABLE == "some value"`
 - `if: $VARIABLE != "some value"`
 
+Comparisons with `==` and `!=` are case-sensitive. To compare values without matching case,
+use a [regular expression](#compare-a-variable-to-a-regular-expression).
+
 You can compare the values of two variables. For example:
 
 - `if: $VARIABLE_1 == $VARIABLE_2`
@@ -419,6 +422,23 @@ You can check if a variable is both defined and not empty by using just the vari
 the expression. For example:
 
 - `if: $VARIABLE`
+
+In expressions joined with `&&` or `||`, this check only works for the last variable, for example:
+
+- `if: $VARIABLE_1_DOES_NOT_WORK && $VARIABLE_2_WORKS`
+
+Instead, compare the variable to both `null` and `""`.
+This check works in any position, with both `&&` and `||`:
+
+- `if: ($VARIABLE_1 != null && $VARIABLE_1 != "") || $VARIABLE_2`
+
+For `||`, you can also use a separate rule for each variable:
+
+```yaml
+rules:
+  - if: $VARIABLE_1
+  - if: $VARIABLE_2
+```
 
 You can also:
 
@@ -441,8 +461,6 @@ For example:
 
 Additionally:
 
-- Single-character regular expressions, like `/./`, are not supported and
-  produce an `invalid expression syntax` error.
 - Pattern matching is case-sensitive by default. Use the `i` flag modifier to make a
   pattern case-insensitive. For example: `/pattern/i`.
 - Only the tag or branch name can be matched by a regular expression.

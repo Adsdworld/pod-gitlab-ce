@@ -1,6 +1,6 @@
 ---
 stage: Application Security Testing
-group: Static Analysis
+group: Code Scanning
 info: To determine the technical writer assigned to the Stage/Group associated with this page, see <https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments>
 title: Advanced SAST configuration for additional languages
 ---
@@ -100,6 +100,15 @@ Cache reuse requires the runner to have access to the previous cache.
 If your instance uses multiple runners without [distributed caching](https://docs.gitlab.com/runner/configuration/autoscale/#distributed-runners-caching),
 the store might not be available and the analyzer performs a full scan.
 
+### Diff-based scanning
+
+These languages do not support [diff-based scanning](gitlab_advanced_sast.md#diff-based-scanning).
+When you set `ADVANCED_SAST_PARTIAL_SCAN` to `differential`, the `gitlab-advanced-sast-ext` job
+runs an incremental scan instead, even if `GITLAB_ADVANCED_SAST_EXT_INCREMENTAL_ENABLED` is `"false"`.
+Because the incremental scan covers every file, findings for these languages appear on the
+{{< ui text="ciReport|Full scan" >}} tab of the merge request security widget, not on the
+{{< ui text="ciReport|Diff-based" >}} tab, and fixed vulnerabilities are reported.
+
 ### Turn off incremental scanning
 
 To turn off incremental scanning and scan all code on every run, set the `GITLAB_ADVANCED_SAST_EXT_INCREMENTAL_ENABLED` variable
@@ -160,12 +169,30 @@ In pipelines that use [FIPS-enabled images](_index.md#fips-enabled-images), the
 `gitlab-advanced-sast-ext` job still runs, and fails because it cannot pull a FIPS-enabled image.
 To use SAST in a FIPS-compliant manner, [turn off the analysis](#turn-off-analysis).
 
+## Offline environment
+
+To run analysis of these languages in an offline environment, mirror the
+`gitlab-advanced-sast-ext` analyzer image into your local registry before you run the scan.
+The `gitlab-advanced-sast` image does not include this analyzer.
+You must mirror this image separately.
+
+To mirror the `gitlab-advanced-sast-ext` image, use the
+[`Secure-Binaries.gitlab-ci.yml` template](https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/gitlab/ci/templates/Security/Secure-Binaries.gitlab-ci.yml).
+This template includes a `gitlab-advanced-sast-ext` job that pulls the
+`gitlab-advanced-sast-ext` image and pushes it to your registry.
+
+Then set `SECURE_ANALYZERS_PREFIX` to your local registry, as described in
+[running SAST in an offline environment](_index.md#running-sast-in-an-offline-environment).
+The analyzer does not require network access during the scan.
+[Incremental scanning](#incremental-scanning) uses the runner cache and works offline.
+
+For more information about setting up an offline environment,
+see [offline environments](../offline_deployments/_index.md).
+
 ## Known issues
 
 During the beta, analysis of these languages has the following known issues:
 
-- [Offline environments](../offline_deployments/_index.md) are not supported.
 - Findings are not fully deduplicated against findings from the Semgrep-based SAST analyzer. In
   Kotlin, Scala, and Swift files, some vulnerabilities might be reported twice.
 - [Custom rulesets](customize_rulesets.md) are not supported.
-- [Diff-based scanning](gitlab_advanced_sast.md#diff-based-scanning) is not supported.

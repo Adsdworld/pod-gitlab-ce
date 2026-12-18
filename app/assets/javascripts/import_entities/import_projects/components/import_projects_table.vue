@@ -6,10 +6,11 @@ import {
   GlModal,
   GlSearchBoxByClick,
 } from '@gitlab/ui';
-// eslint-disable-next-line no-restricted-imports
-import { mapActions, mapState, mapGetters } from 'vuex';
+import { mapActions, mapState } from 'pinia';
 import { n__, __, sprintf } from '~/locale';
 
+import { isProjectImportable } from '../utils';
+import { useImportProjects } from '../store';
 import ProviderRepoTableRow from './provider_repo_table_row.vue';
 import AdvancedSettings from './advanced_settings.vue';
 
@@ -62,18 +63,32 @@ export default {
         this.optionalStages.map(({ name, selected }) => [name, selected]),
       ),
       isAdvancedSettingsExpanded: this.isAdvancedSettingsPanelInitiallyExpanded,
+      syncBlockedRepoIds: {},
     };
   },
 
   computed: {
-    ...mapState(['filter', 'repositories', 'pageInfo', 'isLoadingRepos']),
-    ...mapGetters([
+    ...mapState(useImportProjects, [
+      'filter',
+      'repositories',
+      'pageInfo',
+      'isLoadingRepos',
       'isImportingAnyRepo',
       'importingRepoCount',
       'hasImportableRepos',
       'hasIncompatibleRepos',
       'importAllCount',
     ]),
+
+    hasSyncBlockedImportableRepos() {
+      return this.repositories.some(
+        (repo) => this.syncBlockedRepoIds[repo.importSource.id] && isProjectImportable(repo),
+      );
+    },
+
+    importAllDisabled() {
+      return !this.hasImportableRepos || this.hasSyncBlockedImportableRepos;
+    },
 
     pagePaginationStateKey() {
       return `${this.filter}-${this.repositories.length}-${this.pageInfo.page}`;
@@ -109,13 +124,13 @@ export default {
     this.fetchRepos();
   },
 
-  beforeDestroy() {
+  beforeUnmount() {
     this.stopJobsPolling();
     this.clearJobsEtagPoll();
   },
 
   methods: {
-    ...mapActions([
+    ...mapActions(useImportProjects, [
       'fetchRepos',
       'fetchJobs',
       'stopJobsPolling',
@@ -127,24 +142,30 @@ export default {
     showImportAllModal() {
       this.$refs.importAllModal.show();
     },
+
+    onSyncBlockedChange(repoId, blocked) {
+      this.syncBlockedRepoIds = { ...this.syncBlockedRepoIds, [repoId]: blocked };
+    },
   },
 };
 </script>
 
 <template>
   <div>
-    <p class="gl-mt-3 gl-whitespace-nowrap gl-text-default">
-      {{ s__('ImportProjects|Select the repositories you want to import') }}
+    <p class="gl-mt-3 gl-text-default">
+      <slot name="repositories-notice">{{
+        s__('ImportProjects|Select the repositories you want to import')
+      }}</slot>
     </p>
     <template v-if="hasIncompatibleRepos">
       <slot name="incompatible-repos-warning"></slot>
     </template>
-    <slot name="filter" v-bind="{ showImportAllModal, importAllButtonText }">
+    <slot name="filter" v-bind="{ showImportAllModal, importAllButtonText, importAllDisabled }">
       <div class="gl-mb-5 gl-flex gl-flex-wrap gl-justify-between">
         <gl-button
           variant="confirm"
           :loading="isImportingAnyRepo"
-          :disabled="!hasImportableRepos"
+          :disabled="importAllDisabled"
           type="button"
           @click="showImportAllModal"
           >{{ importAllButtonText }}</gl-button
@@ -207,6 +228,7 @@ export default {
               :repo="repo"
               :optional-stages="optionalStagesSelection"
               :cancelable="cancelable"
+              @sync-blocked-change="onSyncBlockedChange(repo.importSource.id, $event)"
             />
           </template>
         </tbody>

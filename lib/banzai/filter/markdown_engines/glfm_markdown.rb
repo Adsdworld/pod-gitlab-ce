@@ -21,10 +21,14 @@ module Banzai
           escaped_char_spans: true,
           footnotes: true,
           full_info_string: true,
+          grid_table: true,
+          grid_table_widths: true,
+          grid_table_width_unit: 'ch',
           hardbreaks: false,
           header_accessibility: true,
           header_id_prefix: Banzai::Renderer::USER_CONTENT_ID_PREFIX,
           inapplicable_tasks: true,
+          link_attributes: true,
           math_code: true,
           math_dollars: true,
           multiline_block_quotes: true,
@@ -42,6 +46,13 @@ module Banzai
           wikilinks_title_before_pipe: true,
           unsafe: true
         }.freeze
+
+        # @param text [String] plain text input
+        # @return [String] correctly-escaped GLFM that represents the input text
+        def self.escape_plain_text(text)
+          # We take care to avoid already-escaped characters, lest we escape the escapes and unescape the escaped!
+          ::GLFMMarkdown.escape_commonmark_inline(text).gsub(/\\.|[@%$^]/) { |m| m.size == 2 ? m : "\\#{m}" }
+        end
 
         def render(text)
           # GLFMMarkdown requires UTF-8 input and raises on anything else.
@@ -66,10 +77,7 @@ module Banzai
         private
 
         def render_options
-          customized_options.merge(
-            github_pre_lang: Feature.disabled?(:use_css_language_classes, resolve_project),
-            header_slug_prefix: filename_prefix
-          )
+          customized_options.merge(header_slug_prefix: filename_prefix)
         end
 
         def filename_prefix
@@ -111,10 +119,6 @@ module Banzai
           return true unless Banzai::FeatureFlags.markdown_placeholders_enabled?(project, group)
 
           context[:disable_placeholders] || context[:broadcast_message_placeholders]
-        end
-
-        def resolve_project
-          context[:project].respond_to?(:project) ? context[:project].project : context[:project]
         end
       end
     end

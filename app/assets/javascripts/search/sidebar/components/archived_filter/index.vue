@@ -3,7 +3,6 @@ import { GlFormCheckboxGroup, GlFormCheckbox, GlTooltipDirective } from '@gitlab
 // eslint-disable-next-line no-restricted-imports
 import { mapState, mapActions } from 'vuex';
 import { parseBoolean } from '@gitlab/frontend-utils';
-import { s__ } from '~/locale';
 import Tracking from '~/tracking';
 import {
   ARCHIVED_TRACKING_NAMESPACE,
@@ -21,11 +20,6 @@ export default {
   },
   directives: {
     GlTooltip: GlTooltipDirective,
-  },
-  i18n: {
-    tooltip: s__('GlobalSearch|Include search results from archived projects'),
-    headerLabel: s__('GlobalSearch|Archived'),
-    checkboxLabel: s__('GlobalSearch|Include archived'),
   },
   computed: {
     ...mapState(['urlQuery']),
@@ -59,15 +53,18 @@ export default {
 <template>
   <gl-form-checkbox-group v-model="selectedFilter">
     <div class="gl-mb-2 gl-text-sm gl-font-bold" data-testid="archived-filter-title">
-      {{ $options.i18n.headerLabel }}
+      {{ s__('GlobalSearch|Archived') }}
     </div>
     <gl-form-checkbox
       class="gl-inline-flex gl-w-full gl-grow gl-justify-between"
       :class="$options.LABEL_DEFAULT_CLASSES"
       :value="true"
     >
-      <span v-gl-tooltip="$options.i18n.tooltip" data-testid="label">
-        {{ $options.i18n.checkboxLabel }}
+      <span
+        v-gl-tooltip="s__('GlobalSearch|Include search results from archived projects')"
+        data-testid="label"
+      >
+        {{ s__('GlobalSearch|Include archived') }}
       </span>
     </gl-form-checkbox>
   </gl-form-checkbox-group>

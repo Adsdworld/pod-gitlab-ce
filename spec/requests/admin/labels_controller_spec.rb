@@ -60,4 +60,34 @@ RSpec.describe Admin::LabelsController, :enable_admin_mode, :with_current_organi
       end
     end
   end
+
+  describe 'DELETE /admin/labels/:id' do
+    context 'when current user has ability to destroy the label' do
+      it 'removes the label and redirects to the admin labels page' do
+        expect do
+          delete admin_label_path(label1)
+        end.to change { Label.exists?(label1.id) }.from(true).to(false)
+
+        expect(response).to redirect_to(admin_labels_path)
+      end
+    end
+
+    context 'when current user does not have ability to destroy the label' do
+      let_it_be(:group) { create(:group) }
+      let_it_be(:project) { create(:project, namespace: group) }
+      let_it_be(:another_user) { create(:user, maintainer_of: project) }
+
+      before do
+        sign_in(another_user)
+      end
+
+      it 'responds with status 404' do
+        expect do
+          delete admin_label_path(label1)
+        end.to not_change { Label.exists?(label1.id) }
+
+        expect(response).to have_gitlab_http_status(:not_found)
+      end
+    end
+  end
 end

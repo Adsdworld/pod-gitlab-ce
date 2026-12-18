@@ -15,7 +15,16 @@ class IssueEmailParticipant < ApplicationRecord
   scope :with_emails, ->(emails) { iwhere(email: emails) }
   scope :with_issue_and_project_ordered, -> { preload(issue: :project).order(id: :asc) }
 
+  # @note Checks only the format, so unlike #valid? it doesn't query the database.
+  # @param email [String, nil]
+  # @return [Boolean]
+  def self.valid_email?(email)
+    ValidateEmail.valid?(email)
+  end
+
   def validate_email_format
-    self.errors.add(:email, I18n.t(:invalid, scope: 'valid_email.validations.email')) unless ValidateEmail.valid?(self.email)
+    return if self.class.valid_email?(email)
+
+    errors.add(:email, I18n.t(:invalid, scope: 'valid_email.validations.email'))
   end
 end

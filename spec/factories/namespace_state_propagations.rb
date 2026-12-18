@@ -3,6 +3,7 @@
 FactoryBot.define do
   factory :namespace_state_propagation, class: 'Namespaces::StatePropagation' do
     namespace { association :namespace }
+    traversal_ids { namespace.traversal_ids }
     source_state { :ancestor_inherited }
     target_state { :archived }
     status { :pending }

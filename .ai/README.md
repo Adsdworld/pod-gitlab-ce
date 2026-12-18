@@ -35,6 +35,7 @@ via `.ai/...` paths.
   git.md                   # Git workflow guidelines
   merge-requests.md        # Merge request workflow guidelines
   code-review.md           # Code review methodology and standards
+  database-review/         # Review rules that the Database MR Reviewer flows read
   principles/              # SSOT-derived development principles
     manifest.yml           # Manifest: doc paths, file filters, baselines
     distilled/             # Auto-generated principle files (one per manifest entry)
@@ -129,13 +130,13 @@ To add a new shared module that all contributors benefit from:
 
 ## Local Overrides
 
-Create `CLAUDE.local.md` at the repository root for personal customizations.
-`AGENTS.md` references it explicitly via `Read @CLAUDE.local.md`,
+Create `AGENTS.local.md` at the repository root for personal customizations.
+`AGENTS.md` references it explicitly via `Read @AGENTS.local.md`,
 so every agent picks it up. It can in turn reference any additional gitignored
 files you keep in `.ai/` or elsewhere.
 
-`AGENTS.local.md` is also gitignored and reserved for the same purpose, but
-nothing references it today, so it will not be loaded unless you add a reference.
+If you have a `CLAUDE.local.md`, rename it to `AGENTS.local.md`. Claude Code
+still loads `CLAUDE.local.md` on its own, but other agents no longer read it.
 
 Neither file is committed. Both may be symlinked from a local source-controlled repo.
 

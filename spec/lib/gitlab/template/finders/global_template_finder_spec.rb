@@ -117,7 +117,7 @@ RSpec.describe Gitlab::Template::Finders::GlobalTemplateFinder do
         end
       end
 
-      context 'while listed as an exclusion' do
+      context 'while matching an exclusion pattern' do
         let(:excluded_patterns) { [%r{\.latest$}] }
 
         it 'excludes the template matched the pattern' do

@@ -3,23 +3,29 @@
 module Import
   module Github
     class StoreUserCredentialService
-      def initialize(user, token, provider_host:)
+      # @param host [String, nil] GitHub API host for GitHub Enterprise; nil means github.com
+      # @param github_user [Hash, nil] the authenticated GitHub user, when the caller already fetched it
+      def initialize(user, token, provider_host:, host: nil, github_user: nil)
         @user = user
         @token = token
         @provider_host = provider_host
+        @host = host
+        @github_user = github_user
       end
 
       # @return [ServiceResponse]
       def execute
-        Import::UserCredential.store!(
+        github_user = @github_user || Gitlab::GithubImport::Client.new(token.token, host: host).octokit.user.to_h
+
+        credential = Import::UserCredential.store!(
           user: user,
           provider: :github,
           provider_host: provider_host,
-          provider_account_xid: Gitlab::GithubImport::Client.new(token.token).octokit.user.to_h[:id],
+          provider_account_xid: github_user[:id],
           **token_attributes
         )
 
-        ServiceResponse.success
+        ServiceResponse.success(payload: { login: github_user[:login], user_credential_id: credential.id })
       rescue Octokit::Error, Faraday::Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => e
         Gitlab::GithubImport::Logger.error(
           message: 'Failed to store GitHub OAuth credential',
@@ -32,7 +38,7 @@ module Import
 
       private
 
-      attr_reader :user, :token, :provider_host
+      attr_reader :user, :token, :provider_host, :host
 
       def token_attributes
         refresh_token_expires_in = token['refresh_token_expires_in']

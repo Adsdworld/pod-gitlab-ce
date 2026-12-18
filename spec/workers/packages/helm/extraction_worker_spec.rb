@@ -23,7 +23,7 @@ RSpec.describe Packages::Helm::ExtractionWorker, feature_category: :package_regi
 
     let(:expected_metadata) { helm_chart_yaml_attributes }
 
-    subject { described_class.new.perform(channel, package_file_id) }
+    subject(:perform_extraction) { described_class.new.perform(channel, package_file_id) }
 
     shared_examples 'valid package file' do
       it_behaves_like 'an idempotent worker' do
@@ -121,7 +121,7 @@ RSpec.describe Packages::Helm::ExtractionWorker, feature_category: :package_regi
       let(:package_file_id) { 5555 }
 
       it "doesn't update helm_file_metadatum", :aggregate_failures do
-        expect { subject }
+        expect { perform_extraction }
           .to not_change { Packages::Package.count }
           .and not_change { Packages::PackageFile.count }
           .and not_change { Packages::Helm::FileMetadatum.count }
@@ -133,7 +133,7 @@ RSpec.describe Packages::Helm::ExtractionWorker, feature_category: :package_regi
       context 'with an empty package file' do
         before do
           expect_next_instance_of(Gem::Package::TarReader) do |tar_reader|
-            expect(tar_reader).to receive(:each).and_return([])
+            allow(tar_reader).to receive(:each).and_return([])
           end
         end
 
@@ -143,7 +143,7 @@ RSpec.describe Packages::Helm::ExtractionWorker, feature_category: :package_regi
       context 'with an invalid YAML' do
         before do
           expect_next_instance_of(Gem::Package::TarReader::Entry) do |entry|
-            expect(entry).to receive(:read).and_return('{')
+            allow(entry).to receive(:read).and_return('{')
           end
         end
 
@@ -153,7 +153,7 @@ RSpec.describe Packages::Helm::ExtractionWorker, feature_category: :package_regi
       context 'with an invalid Chart.yaml' do
         before do
           expect_next_instance_of(Gem::Package::TarReader::Entry) do |entry|
-            expect(entry).to receive(:read).and_return('{}')
+            allow(entry).to receive(:read).and_return('{}')
           end
         end
 
@@ -179,7 +179,7 @@ RSpec.describe Packages::Helm::ExtractionWorker, feature_category: :package_regi
       end
 
       it 'raises the error' do
-        expect { subject }.to raise_error(exception.class)
+        expect { perform_extraction }.to raise_error(exception.class)
       end
     end
   end

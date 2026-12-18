@@ -1,6 +1,6 @@
 ---
-source_checksum: 845e2a2f616941ed
-distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
+source_checksum: d9db78a51a5c33f7
+distilled_at_sha: afe7e52b56c35810bcdf48113e8db76b04c90341
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -73,6 +73,7 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - DO NOT add new `parent_authorizes:` entries to `config/authz/graphql/authorization_todo.txt`.
 - Ensure every path to a field on another skipped type checks the declared permission further up the path, or starts from a mutation with its own granular token check. Give a field returning an interface or union its own directive when the possible types declare different permissions.
 - Tag a type, mutation, or resolver with `assignable_when:` on the `authorize_granular_token` call when it restricts access beyond membership (e.g., to administrators); the tag applies to every directive the call emits (primary boundary and every `boundaries:` entry). Individual hashes inside `boundaries:` can also set their own `assignable_when` to add conditions for that boundary only. The tag is NOT a security control — the type or mutation must still enforce the restriction itself. The validation task rejects unknown condition names and checks tags against the assignable permission YAML's `assignable_when` conditions.
+- Set `per_target: true` with `boundary_type` only (no `boundary` or `boundary_argument`) on a mutation whose targets can belong to several projects or groups; the token is not checked before `resolve`, so call `authorize_granular_token_targets!(containers)` (raises when the token does not cover a target) or `granular_token_permits?(container)` (returns a boolean, for skipping or reporting denied targets) for every target before changing anything; `BaseMutation` raises when a `per_target` mutation resolves without calling either.
 
 ### Traversal Between Authorized Types
 
@@ -84,10 +85,6 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - Understand that `BoundaryExtractors::Preloader` batch-loads boundary associations across all nodes in a collection before authorization runs, avoiding N+1 queries (e.g., `issue.project` for each resolved issue); the loaded records are cached in `Gitlab::SafeRequestStore` and reused by the boundary extractors.
 - Understand that legacy (non-granular) PATs skip granular authorization entirely; granular authorization only runs when the token is granular. Exception: when a boundary's root namespace has `granular_tokens_enforced?` enabled, legacy tokens are held to the same permission checks as granular tokens.
 
-### Feature Flag
-
-- Ensure the `granular_personal_access_tokens` feature flag is enabled for the token's user during development and testing; when the flag is disabled, granular PATs do not work for GraphQL requests.
-
 ### Documentation and Validation
 
 - Run `bundle exec rake gitlab:permissions:graphql:compile_docs` to regenerate the fine-grained token reference documentation at `doc/auth/tokens/fine_grained_access_tokens_graphql.md`; DO NOT edit that file by hand.
@@ -96,10 +93,11 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 ### Authorization Tests
 
 - Use the `'authorizing granular token permissions for GraphQL'` shared example for both query and mutation specs; provide `user`, `boundary_object`, and `request` let-bindings.
+- Pass `additional_boundaries:` to that shared example (queries only) when a request returns types that check permissions on other boundaries; map each boundary to the permission checked on it, keyed by the name of a `let` holding the project or group, or by `:user`, `:instance`, or `:all_memberships` for a standalone boundary (a standalone key always names that boundary, never a `let`). DO NOT use it for mutations — a mutation fails the check when a token without the additional scope cannot run it.
 - Use the `'authorizing granular token permissions for GraphQL with a skipped child type'` shared example to verify that a skipped child's data is returned only when its parent is authorized; provide `user`, `boundary_object`, `request`, and `skipped_data_path` let-bindings.
 - Set `boundary_object` to match the `boundary_type`: `project` for `:project`, `group` for `:group`, `:user` for `:user`, `:instance` for `:instance`.
 - Ensure the `user` has access to the `boundary_object` namespace (project or group) when the boundary type is `:project` or `:group`; authorization is denied otherwise.
-- Verify that the shared example covers: legacy PATs still grant access, legacy tokens are denied when the boundary's top-level group enforces fine-grained tokens, granular PATs with the required permission grant access, granular PATs without the required permission are denied (unauthorized queries return `null` data with a `200` response; unauthorized mutations return a top-level GraphQL error), and the `granular_personal_access_tokens` feature flag is enforced.
+- Verify that the shared example covers: legacy PATs still grant access, legacy tokens are denied when the boundary's top-level group enforces fine-grained tokens, granular PATs with the required permission grant access, granular PATs without the required permission are denied (unauthorized queries return `null` data with a `200` response; unauthorized mutations return a top-level GraphQL error), and, for each boundary in `additional_boundaries`, a token without its scope still gets every root field but less data than a token with every scope.
 
 ## Authoritative sources
 

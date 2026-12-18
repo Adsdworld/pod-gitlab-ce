@@ -549,7 +549,8 @@ end
 
 Reindexes all documents in the database to the elastic search index respecting the `limited_indexing` setting.
 
-Requires the `DOCUMENT_TYPE` constant and `respect_limited_indexing?` method.
+Requires the `DOCUMENT_TYPE` constant and the `respect_limited_indexing?` and `item_to_preload` methods.
+`item_to_preload` returns the associations to preload for each batch, or `[]` for none.
 
 ```ruby
 class MigrationName < Elastic::Migration
@@ -565,12 +566,48 @@ class MigrationName < Elastic::Migration
   def respect_limited_indexing?
     true
   end
+
+  def item_to_preload
+    { project: :namespace }
+  end
 end
 ```
+
+You can override these optional methods:
+
+- `referenceable_documents(documents)`: returns the documents that can be serialized into a reference.
+  Use it to skip records that would raise in `track!`, such as a record whose project was deleted.
+- `preload_for_serialization(documents)`: loads data that `es_parent` needs and that `item_to_preload` can't preload
+  because it isn't an association.
+  It runs right before `track!`, and only when the batch has documents left to track.
+  For example, `Group#es_parent` reads `root_ancestor`, so group migrations run `GroupRootAncestorPreloader`:
+
+  ```ruby
+  extend ::Gitlab::Utils::Override
+
+  override :preload_for_serialization
+  def preload_for_serialization(groups)
+    ::Namespaces::Preloaders::GroupRootAncestorPreloader.new(groups).execute
+  end
+  ```
 
 You can test this migration with the `'migration reindexes all data'` shared examples.
 If the factory name differs from `DOCUMENT_TYPE`, override `factory_to_create_objects`
 with the correct factory name.
+
+The shared examples check for N+1 queries by running the migration on 1 record, then on 3.
+By default, they create the records with `create_list(factory_name, count)`.
+If an N+1 query happens only for some records, such as groups 3 or more levels deep,
+override `create_objects_for_query_count` to create those records:
+
+```ruby
+include_examples 'migration reindexes all data' do
+  let(:objects) { create_list(:group, 3) }
+  let(:create_objects_for_query_count) do
+    ->(count) { Array.new(count) { create(:group, parent: create(:group, parent: create(:group))) } }
+  end
+end
+```
 
 ```ruby
 include_examples 'migration reindexes all data' do
@@ -648,10 +685,6 @@ end
 Migrations must implement the `batch_update_script(projects)` method to enable batch processing in speed mode:
 
 ```ruby
-# Returns a Painless script that works across multiple projects
-# Receives an array of Project objects in this batch
-# @param projects [Array<Project>] Projects being batched together
-# @return [Hash] Script with :source and :params keys
 def batch_update_script(projects)
   # Build a lookup map from project data
   # IMPORTANT: Convert project IDs to strings to match keyword fields in Elasticsearch
@@ -665,13 +698,14 @@ end
 
 ##### Optional overrides
 
+Override `project_id_field` to change the Elasticsearch field that stores the project ID. The default is `'rid'`.
+Override `project_relation` to change eager loading. The default is `Project.with_namespace`.
+
 ```ruby
-# Override to change the Elasticsearch field storing project ID (default: 'rid')
 def project_id_field
   'rid'
 end
 
-# Override to customize eager loading (default: Project.with_namespace)
 def project_relation
   Project.includes(:namespace, :route)
 end

@@ -6,6 +6,15 @@ ignored_columns:
 replication_targets:
   - name: clickhouse_main
     target: siphon_labels
+    consistency_checks:
+      - identifier: labels
+        columns:
+          - color
+          - group_id
+          - id
+          - organization_id
+          - project_id
+          - title
     dedup_by:
       - id
     reconcile:

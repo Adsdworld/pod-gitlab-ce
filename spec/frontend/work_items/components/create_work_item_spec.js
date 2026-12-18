@@ -532,7 +532,6 @@ describe('Create work item component', () => {
 
         expect(createWorkItemSuccessHandler).toHaveBeenCalledWith({
           input: expect.objectContaining({ title: 'Preserved title' }),
-          useWorkItemFeatures: true,
         });
       });
 
@@ -554,7 +553,6 @@ describe('Create work item component', () => {
           input: expect.objectContaining({
             descriptionWidget: { description: 'Preserved description' },
           }),
-          useWorkItemFeatures: true,
         });
       });
     });
@@ -770,7 +768,6 @@ describe('Create work item component', () => {
       // there is a mismatch between the response and the expected workItem object between CE and EE fixture
       // so we need to remove the `promotedToEpicUrl` property from the expected workItem object
       delete workItem.promotedToEpicUrl;
-      delete workItem.widgets;
 
       createComponent();
       await resolveAll();
@@ -795,7 +792,6 @@ describe('Create work item component', () => {
           },
         ],
       ]);
-      expect(wrapper.emitted('work-item-created')[0][0].workItem.widgets).toBeUndefined();
     });
 
     it('clears autosave draft on successful mutation', async () => {
@@ -833,7 +829,6 @@ describe('Create work item component', () => {
           title: 'Test title',
           confidential: true,
         }),
-        useWorkItemFeatures: true,
       });
     });
 
@@ -849,7 +844,6 @@ describe('Create work item component', () => {
         input: expect.objectContaining({
           hierarchyWidget: { parentId },
         }),
-        useWorkItemFeatures: true,
       });
     });
 
@@ -866,7 +860,6 @@ describe('Create work item component', () => {
         input: expect.objectContaining({
           namespacePath: fullPath,
         }),
-        useWorkItemFeatures: true,
       });
     });
 
@@ -975,7 +968,6 @@ describe('Create work item component', () => {
         input: expect.objectContaining({
           createSource: WORK_ITEM_CREATE_SOURCES.WORK_ITEM_LIST,
         }),
-        useWorkItemFeatures: true,
       });
     });
 
@@ -991,7 +983,6 @@ describe('Create work item component', () => {
         input: expect.objectContaining({
           createSource: WORK_ITEM_CREATE_SOURCES.VULNERABILITY,
         }),
-        useWorkItemFeatures: true,
       });
     });
 
@@ -1006,7 +997,6 @@ describe('Create work item component', () => {
         input: expect.not.objectContaining({
           createSource: expect.anything(),
         }),
-        useWorkItemFeatures: true,
       });
     });
 
@@ -1026,7 +1016,6 @@ describe('Create work item component', () => {
         input: expect.objectContaining({
           createSource: WORK_ITEM_CREATE_SOURCES.GLOBAL_NAV, // Uses prop, not VULNERABILITY
         }),
-        useWorkItemFeatures: true,
       });
     });
   });
@@ -1284,7 +1273,6 @@ describe('Create work item component', () => {
             workItemsIds: [id],
           },
         }),
-        useWorkItemFeatures: true,
       });
     });
 
@@ -1293,13 +1281,42 @@ describe('Create work item component', () => {
       findRelatesToCheckbox().vm.$emit('input', false);
       await submitCreateForm();
 
-      expect(createWorkItemSuccessHandler).not.toHaveBeenCalledWith({
+      expect(createWorkItemSuccessHandler).toHaveBeenCalledTimes(1);
+      expect(createWorkItemSuccessHandler.mock.calls[0][0].input).not.toHaveProperty(
+        'linkedItemsWidget',
+      );
+    });
+
+    it('links the new issue and the incident of origin', async () => {
+      const incidentId = 'gid://gitlab/WorkItem/2';
+
+      createComponent({
+        props: {
+          preselectedWorkItemType: WORK_ITEM_TYPE_NAME_ISSUE,
+          relatedItem: {
+            id: incidentId,
+            type: 'Incident',
+            reference: 'related-full-path#2',
+            webUrl,
+          },
+        },
+      });
+      await resolveAll();
+
+      expect(findRelatesToCheckbox().text()).toMatchInterpolatedText(
+        'Mark this item as related to: incident #2',
+      );
+
+      await updateWorkItemTitle();
+      await submitCreateForm();
+
+      expect(createWorkItemSuccessHandler).toHaveBeenCalledWith({
         input: expect.objectContaining({
+          workItemTypeId: 'gid://gitlab/WorkItems::Type/1',
           linkedItemsWidget: {
-            workItemsIds: [id],
+            workItemsIds: [incidentId],
           },
         }),
-        useWorkItemFeatures: true,
       });
     });
   });
@@ -1562,7 +1579,6 @@ describe('Create work item component', () => {
             noteableId: 'gid://gitlab/MergeRequest/13',
           },
         }),
-        useWorkItemFeatures: true,
       });
     });
 
@@ -1618,7 +1634,6 @@ describe('Create work item component', () => {
               noteableId: 'gid://gitlab/MergeRequest/13',
             },
           }),
-          useWorkItemFeatures: true,
         });
       });
     });

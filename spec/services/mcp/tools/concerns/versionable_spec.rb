@@ -29,6 +29,7 @@ RSpec.describe Mcp::Tools::Concerns::Versionable, feature_category: :mcp_server 
       }
 
       register_version '2.0.0', {
+        human_description: 'Test tool for people',
         description: 'Major version with breaking changes',
         input_schema: {
           type: 'object',
@@ -63,6 +64,25 @@ RSpec.describe Mcp::Tools::Concerns::Versionable, feature_category: :mcp_server 
       invalid_versions.each do |version|
         expect(version).not_to match(described_class::VERSION_FORMAT)
       end
+    end
+  end
+
+  describe 'VERSIONS constant' do
+    it 'maps version keys to version strings' do
+      # Pins the wire values of the existing versions, so add each new version here.
+      expect(described_class::VERSIONS).to eq(v0_1_0: '0.1.0', v0_2_0: '0.2.0')
+    end
+
+    it 'is frozen' do
+      expect(described_class::VERSIONS).to be_frozen
+    end
+
+    it 'contains only semantic versions' do
+      expect(described_class::VERSIONS.values).to all(match(described_class::VERSION_FORMAT))
+    end
+
+    it 'resolves on a class that includes the concern' do
+      expect(test_class::VERSIONS).to be(described_class::VERSIONS)
     end
   end
 
@@ -249,6 +269,16 @@ RSpec.describe Mcp::Tools::Concerns::Versionable, feature_category: :mcp_server 
       instance = test_class_without_description.new(version: '1.0.0')
       expect { instance.description }
         .to raise_error(NoMethodError, 'Description not defined for version 1.0.0')
+    end
+  end
+
+  describe '#human_description' do
+    it 'returns the human description for the current version' do
+      expect(test_class.new(version: '2.0.0').human_description).to eq('Test tool for people')
+    end
+
+    it 'returns nil when the human description is not defined' do
+      expect(test_class.new(version: '1.1.0').human_description).to be_nil
     end
   end
 
@@ -460,52 +490,6 @@ RSpec.describe Mcp::Tools::Concerns::Versionable, feature_category: :mcp_server 
 
         expect { instance.graphql_operation }
           .to raise_error(NotImplementedError, 'GraphQL operation not defined for version 1.0.0')
-      end
-    end
-  end
-
-  describe '#operation_name' do
-    context 'when operation_name is defined in version metadata' do
-      let(:graphql_class) do
-        Class.new do
-          include Mcp::Tools::Concerns::Versionable
-
-          register_version '1.0.0', {
-            operation_name: 'createIssue',
-            graphql_operation: 'mutation { createIssue }'
-          }
-
-          register_version '2.0.0', {
-            operation_name: 'createWorkItem',
-            graphql_operation: 'mutation { createWorkItem }'
-          }
-
-          def initialize(version: nil)
-            initialize_version(version)
-          end
-        end
-      end
-
-      it 'returns operation_name from metadata' do
-        instance = graphql_class.new(version: '1.0.0')
-        expect(instance.operation_name).to eq('createIssue')
-      end
-
-      it 'returns different operation names for different versions' do
-        instance_v1 = graphql_class.new(version: '1.0.0')
-        instance_v2 = graphql_class.new(version: '2.0.0')
-
-        expect(instance_v1.operation_name).to eq('createIssue')
-        expect(instance_v2.operation_name).to eq('createWorkItem')
-      end
-    end
-
-    context 'when operation_name is not defined in metadata' do
-      it 'raises NotImplementedError' do
-        instance = test_class.new(version: '1.0.0')
-
-        expect { instance.operation_name }
-          .to raise_error(NotImplementedError, 'operation_name must be defined')
       end
     end
   end
@@ -824,6 +808,39 @@ RSpec.describe Mcp::Tools::Concerns::Versionable, feature_category: :mcp_server 
       end
     end
 
+    context 'when only the latest registered version has an implementation' do
+      let(:fallback_service_class) do
+        Class.new do
+          include Mcp::Tools::Concerns::Versionable
+
+          register_version '1.0.0'
+          register_version '2.0.0'
+
+          def initialize(version:)
+            initialize_version(version)
+          end
+
+          def execute(arguments)
+            perform(arguments)
+          end
+
+          protected
+
+          def perform_v2_0_0(arguments)
+            { version: '2.0.0', arguments: arguments }
+          end
+        end
+      end
+
+      it 'forwards arguments to the latest implementation' do
+        service = fallback_service_class.new(version: '1.0.0')
+
+        expect(service.execute({ name: 'Alice' })).to eq(
+          version: '2.0.0', arguments: { name: 'Alice' }
+        )
+      end
+    end
+
     context 'when neither version method nor default exists' do
       let(:service_no_default_class) do
         Class.new do
@@ -844,6 +861,36 @@ RSpec.describe Mcp::Tools::Concerns::Versionable, feature_category: :mcp_server 
         service = service_no_default_class.new(version: '4.0.0')
         expect { service.send(:perform, {}) }
           .to raise_error(NoMethodError, 'No implementation found for version 4.0.0')
+      end
+
+      context 'when a newer version also has no implementation' do
+        before do
+          service_no_default_class.register_version '5.0.0'
+        end
+
+        it 'names the requested version in the error' do
+          service = service_no_default_class.new(version: '4.0.0')
+
+          expect { service.send(:perform, {}) }
+            .to raise_error(NoMethodError, 'No implementation found for version 4.0.0')
+        end
+      end
+    end
+  end
+
+  describe '#perform_default' do
+    context 'when no versions are registered' do
+      let(:empty_class) do
+        Class.new do
+          include Mcp::Tools::Concerns::Versionable
+        end
+      end
+
+      it 'raises NoMethodError' do
+        instance = empty_class.new
+
+        expect { instance.send(:perform_default, {}) }
+          .to raise_error(NoMethodError, 'No implementation found for version ')
       end
     end
   end

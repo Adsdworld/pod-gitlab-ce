@@ -41,7 +41,7 @@ $whats-new-drawer-size: 500px;
   /* stylelint-enable gitlab/no-gl-class */
 }
 
-h4.whats-new-release-heading:not(:first-of-type) {
+.whats-new-release-heading:not(:first-child) {
   @apply gl-mt-6;
 }
 

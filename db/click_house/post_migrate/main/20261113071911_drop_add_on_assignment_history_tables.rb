@@ -70,7 +70,7 @@ class DropAddOnAssignmentHistoryTables < ClickHouse::Migration
       )
       ENGINE = AggregatingMergeTree
       ORDER BY (namespace_path, user_id, assignment_id)
-      SETTINGS index_granularity = 8192
+      #{allow_dimensions_outside_sorting_key}
     SQL
 
     execute <<~SQL

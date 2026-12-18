@@ -63,7 +63,7 @@ RSpec.describe Projects::Ml::ModelFinder, feature_category: :mlops do
     with_them do
       let(:params) { { order_by: order_by, sort: direction } }
 
-      it { expect(subject).to eq(project_models.values_at(*expected_order)) }
+      it { is_expected.to eq(project_models.values_at(*expected_order)) }
     end
   end
 end

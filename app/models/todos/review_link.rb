@@ -10,5 +10,8 @@ module Todos
     belongs_to :todo, inverse_of: :review_link, optional: false
     belongs_to :project, optional: false
     belongs_to :review, optional: false
+
+    scope :for_review, ->(review) { where(review: review) }
+    scope :with_todo_action, ->(action) { joins(:todo).where(todos: { action: action }) }
   end
 end

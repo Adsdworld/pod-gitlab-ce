@@ -73,6 +73,11 @@ module API
     resource :projects, requirements: ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS do
       desc 'Workhorse authorize the project import upload' do
         detail 'This feature was introduced in GitLab 12.9'
+        success code: 200
+        failure [
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' }
+        ]
         tags ['project_import']
       end
       route_setting :authorization, skip_granular_token_authorization: :workhorse_pre_authorization
@@ -295,6 +300,11 @@ module API
 
       desc 'Authorize project relation import' do
         detail 'Authorizes uploading a project relation import file. This feature was introduced in GitLab 16.11.'
+        success code: 200
+        failure [
+          { code: 401, message: 'Unauthorized' },
+          { code: 403, message: 'Forbidden' }
+        ]
         tags ['project_import']
       end
       route_setting :authorization, skip_granular_token_authorization: :workhorse_pre_authorization

@@ -4,6 +4,9 @@ module MergeRequests
   class UpdateService < MergeRequests::BaseService
     include Gitlab::InternalEventsTracking
     extend ::Gitlab::Utils::Override
+    prepend RateLimitedService
+
+    rate_limit key: :merge_requests_update, opts: { scope: { user: :current_user } }
 
     def initialize(project:, current_user: nil, params: {})
       super
@@ -12,9 +15,7 @@ module MergeRequests
     end
 
     def execute(merge_request)
-      if Gitlab::Utils.to_boolean(params[:draft])
-        merge_request.title = merge_request.draft_title
-      end
+      merge_request.title = merge_request.draft_title if Gitlab::Utils.to_boolean(params[:draft])
 
       update_merge_request_with_specialized_service(merge_request) || general_fallback(merge_request)
     end
@@ -172,8 +173,13 @@ module MergeRequests
     end
 
     def track_time_estimate_and_spend_edits(merge_request, old_timelogs, changed_fields)
-      merge_request_activity_counter.track_time_estimate_changed_action(user: current_user) if changed_fields.include?('time_estimate')
-      merge_request_activity_counter.track_time_spent_changed_action(user: current_user) if old_timelogs != merge_request.timelogs
+      if changed_fields.include?('time_estimate')
+        merge_request_activity_counter.track_time_estimate_changed_action(user: current_user)
+      end
+
+      return if old_timelogs == merge_request.timelogs
+
+      merge_request_activity_counter.track_time_spent_changed_action(user: current_user)
     end
 
     def track_labels_change(merge_request, old_labels)
@@ -207,7 +213,9 @@ module MergeRequests
     end
 
     def resolve_todos(merge_request, old_labels, old_assignees, old_reviewers)
-      return unless has_changes?(merge_request, old_labels: old_labels, old_assignees: old_assignees, old_reviewers: old_reviewers)
+      unless has_changes?(merge_request, old_labels: old_labels, old_assignees: old_assignees, old_reviewers: old_reviewers)
+        return
+      end
 
       resolve_todos_for(merge_request)
     end
@@ -362,7 +370,8 @@ module MergeRequests
     def attempt_specialized_update_services(merge_request, attribute)
       case attribute
       when :assignee_ids, :assignee_id
-        assignees_service.execute(merge_request)
+        # This call has already been counted against the rate limit.
+        assignees_service.execute_without_rate_limiting(merge_request)
       when :spend_time
         add_time_spent_service.execute(merge_request)
       end

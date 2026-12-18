@@ -1,7 +1,7 @@
 <script>
 import { GlSprintf } from '@gitlab/ui';
 import ProtectedBadge from '~/vue_shared/components/badges/protected_badge.vue';
-import { __, s__, sprintf } from '~/locale';
+import { s__, sprintf } from '~/locale';
 import { localeDateFormat } from '~/lib/utils/datetime/locale_dateformat';
 import { newDate } from '~/lib/utils/datetime_utility';
 import PackageTags from '~/packages_and_registries/shared/components/package_tags.vue';
@@ -24,11 +24,6 @@ export default {
   },
   mixins: [glSlotsMixin],
   inject: ['isGroupPage'],
-  i18n: {
-    lastDownloadedAt: s__('PackageRegistry|Last downloaded %{dateTime}'),
-    packageInfo: __('v%{version} published %{timeAgo}'),
-    badgeProtectedTooltipText: s__('PackageRegistry|A protection rule exists for this package.'),
-  },
   props: {
     packageEntity: {
       type: Object,
@@ -37,7 +32,7 @@ export default {
   },
   computed: {
     packageLastDownloadedAtDisplay() {
-      return sprintf(this.$options.i18n.lastDownloadedAt, {
+      return sprintf(s__('PackageRegistry|Last downloaded %{dateTime}'), {
         dateTime: localeDateFormat.asDate.format(newDate(this.packageEntity.lastDownloadedAt)),
       });
     },
@@ -67,7 +62,7 @@ export default {
   <title-area :title="packageEntity.name" :avatar="packageIcon" :inline-actions="false">
     <template #sub-header>
       <div data-testid="sub-header" class="gl-flex gl-flex-wrap gl-items-baseline gl-gap-2">
-        <gl-sprintf :message="$options.i18n.packageInfo">
+        <gl-sprintf :message="__('v%{version} published %{timeAgo}')">
           <template #version>{{ packageEntity.version }}</template>
 
           <template #timeAgo>
@@ -84,7 +79,7 @@ export default {
 
         <protected-badge
           v-if="showBadgeProtected"
-          :tooltip-text="$options.i18n.badgeProtectedTooltipText"
+          :tooltip-text="s__('PackageRegistry|A protection rule exists for this package.')"
         />
       </div>
     </template>

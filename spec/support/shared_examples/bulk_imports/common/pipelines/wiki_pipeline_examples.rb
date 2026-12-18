@@ -35,6 +35,22 @@ RSpec.shared_examples 'wiki pipeline imports a wiki for an entity' do
       end
     end
 
+    context 'when the repository exists cache is stale', :clean_gitlab_redis_repository_cache do
+      it 'creates the destination wiki repository' do
+        expect(subject).to receive(:source_wiki_exists?).and_return(true)
+
+        allow_next_instance_of(Gitlab::GitalyClient::RepositoryService) do |repository_service|
+          allow(repository_service).to receive(:fetch_remote).and_return(0)
+        end
+
+        parent.wiki.repository.cache.write(:exists?, true)
+
+        subject.run
+
+        expect(parent.wiki.repository.raw_repository.exists?).to be(true)
+      end
+    end
+
     context 'when DNS rebinding protection resolves to a different IP' do
       it 'passes the resolved address to fetch_remote' do
         expect(subject).to receive(:source_wiki_exists?).and_return(true)

@@ -1,10 +1,13 @@
 <script>
-import { GlButton, GlFilteredSearch, GlPagination, GlSorting } from '@gitlab/ui';
+import { GlButton, GlFilteredSearch, GlLink, GlPagination, GlSorting, GlSprintf } from '@gitlab/ui';
 import { mapActions, mapState } from 'pinia';
+import CrudComponent from '~/vue_shared/components/crud_component.vue';
 import PageHeading from '~/vue_shared/components/page_heading.vue';
 import { scrollTo } from '~/lib/utils/scroll_utils';
 import { FILTER_OPTIONS, SORT_OPTIONS } from '~/access_tokens/constants';
 import { initializeValuesFromQuery } from '~/access_tokens/utils';
+import { helpPagePath } from '~/helpers/help_page_helper';
+import { s__ } from '~/locale';
 import { navigateToQuery } from '../utils';
 
 import { useAccessTokens } from '../stores/access_tokens';
@@ -19,8 +22,11 @@ export default {
   components: {
     GlButton,
     GlFilteredSearch,
+    GlLink,
     GlPagination,
     GlSorting,
+    GlSprintf,
+    CrudComponent,
     PageHeading,
     AccessToken,
     AccessTokenForm,
@@ -54,6 +60,12 @@ export default {
       required: false,
       default: () => [],
     },
+    tokenType: {
+      type: String,
+      required: false,
+      default: 'personal',
+      validator: (value) => ['personal', 'impersonation'].includes(value),
+    },
   },
   computed: {
     ...mapState(useAccessTokens, [
@@ -68,6 +80,18 @@ export default {
       'total',
       'urlParams',
     ]),
+    heading() {
+      if (this.isImpersonation) {
+        return s__('AccessTokens|Impersonation tokens');
+      }
+      return s__('AccessTokens|Personal access tokens');
+    },
+    isImpersonation() {
+      return this.tokenType === 'impersonation';
+    },
+    impersonationTokensHelpPath() {
+      return helpPagePath('api/rest/authentication.md', { anchor: 'impersonation-tokens' });
+    },
   },
   created() {
     this.setup({
@@ -90,7 +114,7 @@ export default {
       }
     });
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('popstate', this.handlePopState);
     this.unsubscribeFromActions();
   },
@@ -150,18 +174,13 @@ export default {
 <template>
   <div>
     <user-avatar v-if="showAvatar" :id="id" />
-    <page-heading :heading="s__('AccessTokens|Personal access tokens')">
+    <page-heading v-if="!isImpersonation" :heading="heading">
       <template #description>
         {{
           s__(
             'AccessTokens|You can generate a personal access token for each application you use that needs access to the GitLab API. You can also use personal access tokens to authenticate against Git over HTTP. They are the only accepted password when you have Two-Factor Authentication (2FA) enabled.',
           )
         }}
-      </template>
-      <template #actions>
-        <gl-button variant="confirm" data-testid="add-new-token-button" @click="addAccessToken">
-          {{ s__('AccessTokens|Add new token') }}
-        </gl-button>
       </template>
     </page-heading>
     <access-token v-if="token" />
@@ -193,15 +212,42 @@ export default {
       />
     </div>
 
-    <access-token-table :busy="busy" :tokens="tokens" />
+    <crud-component :title="heading" :count="total" icon="token">
+      <template v-if="isImpersonation" #description>
+        <gl-sprintf
+          :message="
+            s__(
+              'AccessTokens|Impersonation tokens act on behalf of this user for API calls and Git actions. To see all the user\'s personal access tokens, you must impersonate them first. %{linkStart}Learn more.%{linkEnd}',
+            )
+          "
+        >
+          <template #link="{ content }">
+            <gl-link :href="impersonationTokensHelpPath" target="_blank">{{ content }}</gl-link>
+          </template>
+        </gl-sprintf>
+      </template>
+      <template #actions>
+        <gl-button
+          v-if="!showCreateForm"
+          size="small"
+          data-testid="add-new-token-button"
+          @click="addAccessToken"
+        >
+          {{ s__('AccessTokens|Generate token') }}
+        </gl-button>
+      </template>
 
-    <gl-pagination
-      :value="page"
-      :per-page="perPage"
-      :total-items="total"
-      align="center"
-      class="gl-mt-5"
-      @input="pageChanged"
-    />
+      <access-token-table :busy="busy" :tokens="tokens" />
+
+      <template #pagination>
+        <gl-pagination
+          :value="page"
+          :per-page="perPage"
+          :total-items="total"
+          align="center"
+          @input="pageChanged"
+        />
+      </template>
+    </crud-component>
   </div>
 </template>

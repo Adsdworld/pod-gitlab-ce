@@ -1,3 +1,4 @@
+# @feature_category: design_management
 #import "./fragments/design_note.fragment.graphql"
 #import "./fragments/discussion_resolved_status.fragment.graphql"
 #import "./fragments/design_todo_item.fragment.graphql"

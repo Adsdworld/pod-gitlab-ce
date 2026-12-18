@@ -17,7 +17,7 @@ RSpec.describe 'Projects > Snippets > User deletes a snippet', :js, feature_cate
   end
 
   it 'deletes a snippet' do
-    expect(page).to have_content(snippet.title)
+    expect(page).to have_text(snippet.title)
 
     click_on 'Snippet actions'
 
@@ -34,7 +34,7 @@ RSpec.describe 'Projects > Snippets > User deletes a snippet', :js, feature_cate
     # This assertion also confirms we did not end up on an error page
     expect(current_url).to end_with(project_snippets_path(project))
     expect(page).to have_link('New snippet')
-    expect(page).not_to have_content(snippet.title)
+    expect(page).to have_no_text(snippet.title)
     expect(project.snippets.length).to eq(0)
   end
 end

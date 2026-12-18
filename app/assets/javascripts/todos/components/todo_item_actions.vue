@@ -1,10 +1,9 @@
 <script>
-import { GlButton, GlTooltipDirective, GlToastMixin } from '@gitlab/ui';
+import { GlButton, GlTooltipDirective, GlToastMixin, hideGlTooltip } from '@gitlab/ui';
 import { reportToSentry } from '~/ci/utils';
 import { s__ } from '~/locale';
 import { InternalEvents } from '~/tracking';
 import { updateGlobalTodoCount } from '~/sidebar/utils';
-import { hideGlTooltip } from '~/vue_shared/utils/tooltips';
 import { INSTRUMENT_TODO_ITEM_CLICK, TODO_STATE_DONE, TODO_STATE_PENDING } from '../constants';
 import markAsDoneMutation from './mutations/mark_as_done.mutation.graphql';
 import markAsPendingMutation from './mutations/mark_as_pending.mutation.graphql';
@@ -64,7 +63,7 @@ export default {
       });
     },
     hideTooltips() {
-      hideGlTooltip(this);
+      hideGlTooltip();
     },
     async toggleStatus() {
       this.trackEvent(INSTRUMENT_TODO_ITEM_CLICK, {
@@ -118,7 +117,7 @@ export default {
 </script>
 
 <template>
-  <div class="gl-flex gl-gap-3">
+  <div class="gl-flex gl-gap-2">
     <toggle-snoozed-status
       :todo="todo"
       :is-snoozed="isSnoozed"

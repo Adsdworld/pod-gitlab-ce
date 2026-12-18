@@ -52,44 +52,96 @@ module Repositories
     #         ...
     #       end
     #     end
-    def each_page(trailer)
-      return to_enum(__method__, trailer) unless block_given?
+    def each_page(trailer, &block)
+      return to_enum(__method__, trailer) unless block
 
-      offset = 0
-      reverted = Set.new
-      response = fetch_commits
-
-      while response.any?
-        commits = []
-
-        response.each do |commit|
-          # If the commit is reverted in the same range (by a newer commit), we
-          # won't include it. This works here because commits are processed in
-          # reverse order (= newer first).
-          next if reverted.include?(commit.id)
-
-          if (sha = revert_commit_sha(commit))
-            reverted << sha
-          end
-
-          commits.push(commit) if commit.trailers.key?(trailer)
-        end
-
-        yield commits
-
-        offset += response.length
-        response = fetch_commits(offset)
+      if filter_in_gitaly?(trailer)
+        each_filtered_page(trailer, &block)
+      else
+        each_unfiltered_page(trailer, &block)
       end
     end
 
     private
 
-    def fetch_commits(offset = 0)
-      range = "#{@from}..#{@to}"
+    def each_unfiltered_page(trailer)
+      offset = 0
+      reverted = Set.new
+      response = fetch_commits
 
-      @project
-        .repository
-        .commits(range, limit: @per_page, offset: offset, trailers: true)
+      while response.any?
+        yield commits_with_trailer(response, trailer, reverted)
+
+        offset += response.length
+        response = fetch_commits(offset)
+      end
+
+      nil
+    end
+
+    def each_filtered_page(trailer)
+      reverted = Set.new
+      patterns = message_patterns(trailer)
+      page_token = nil
+
+      loop do
+        response = fetch_filtered_commits(patterns, page_token)
+        break if response.none?
+
+        yield commits_with_trailer(response, trailer, reverted)
+
+        page_token = response.next_cursor
+        break unless page_token
+      end
+
+      nil
+    end
+
+    # @note Commits must be processed newest first so reverts precede their targets.
+    def commits_with_trailer(response, trailer, reverted)
+      commits = []
+
+      response.each do |commit|
+        next if reverted.include?(commit.id)
+
+        if (sha = revert_commit_sha(commit))
+          reverted << sha
+        end
+
+        commits.push(commit) if commit.trailers.key?(trailer)
+      end
+
+      commits
+    end
+
+    # @note Git splits patterns on newlines and rejects NUL bytes.
+    def filter_in_gitaly?(trailer)
+      !trailer.match?(/[[:cntrl:]]/) && Feature.enabled?(:changelog_commits_message_filter, @project)
+    end
+
+    # @note `Repository#list_commits` always sets `ignore_case`, which the revert
+    #   pattern needs to match `REVERT_REGEX`'s `/i`. Ruby checks trailer keys exactly.
+    def message_patterns(trailer)
+      escaped_trailer = trailer.gsub(/[\\.\[*^$]/) { |char| "\\#{char}" }
+
+      ["^#{escaped_trailer}[[:space:]]*:", '^This reverts commit ']
+    end
+
+    def fetch_filtered_commits(patterns, page_token)
+      @project.repository.list_commits(
+        ref: range,
+        query: patterns,
+        trailers: true,
+        pagination_params: { page_token: page_token, limit: @per_page }
+      )
+    end
+
+    def fetch_commits(offset = 0)
+      @project.repository.commits(range, limit: @per_page, offset: offset, trailers: true)
+    end
+
+    def range
+      "#{@from}..#{@to}"
     end
 
     def revert_commit_sha(commit)

@@ -10,6 +10,22 @@ RSpec.describe Gitlab::Git::Finders::BranchesFinder, feature_category: :source_c
   let(:params) { {} }
   let(:include_commits) { false }
 
+  describe '#per_page' do
+    let(:params) { { per_page: 150 } }
+
+    it 'caps at the maximum page size' do
+      expect(finder.per_page).to eq(Gitlab::PaginationDelegate::MAX_PER_PAGE)
+    end
+
+    context 'when per_page is blank' do
+      let(:params) { { per_page: nil } }
+
+      it 'returns nil' do
+        expect(finder.per_page).to be_nil
+      end
+    end
+  end
+
   describe '#execute' do
     subject(:branches) { finder.execute }
 

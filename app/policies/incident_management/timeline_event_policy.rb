@@ -6,7 +6,7 @@ module IncidentManagement
 
     condition(:is_editable, scope: :subject, score: 0) { @subject.editable? }
 
-    rule { ~can?(:admin_incident_management_timeline_event) }.policy do
+    rule { ~can?(:update_timeline_event) }.policy do
       prevent :edit_incident_management_timeline_event
     end
 

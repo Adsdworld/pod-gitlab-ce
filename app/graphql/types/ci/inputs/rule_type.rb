@@ -8,6 +8,8 @@ module Types
         graphql_name 'CiInputsRule'
         description 'Conditional rule for dynamic input options'
 
+        authorize_granular_token skip_reason: :parent_authorizes
+
         field :condition_tree, Types::Ci::Inputs::ConditionType,
           null: true,
           description: 'Parsed condition tree for frontend eval.'

@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 class MergeRequest::MetricsFinder
-  include Gitlab::Allowable
-
   def initialize(current_user, params = {})
     @current_user = current_user
     @params = params
@@ -38,7 +36,7 @@ class MergeRequest::MetricsFinder
   end
 
   def user_not_authorized?
-    !can?(current_user, :read_merge_request, target_project)
+    !Ability.allowed?(current_user, :read_merge_request, target_project)
   end
 
   def init_collection

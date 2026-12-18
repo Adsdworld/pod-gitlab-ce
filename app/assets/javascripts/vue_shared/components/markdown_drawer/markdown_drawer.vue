@@ -1,7 +1,6 @@
 <script>
 import { GlDrawer, GlAlert, GlSkeletonLoader } from '@gitlab/ui';
 import SafeHtml from '~/vue_shared/directives/safe_html';
-import { s__ } from '~/locale';
 import { contentTop } from '~/lib/utils/common_utils';
 import { renderGFM } from '~/behaviors/markdown/render_gfm';
 import { DRAWER_Z_INDEX } from '~/lib/utils/constants';
@@ -18,9 +17,6 @@ export default {
   },
   directives: {
     SafeHtml,
-  },
-  i18n: {
-    alert: s__('MardownDrawer|Could not fetch help contents.'),
   },
   props: {
     documentPath: {
@@ -109,7 +105,9 @@ export default {
     </template>
     <template #default>
       <div v-if="hasFetchError">
-        <gl-alert :dismissible="false" variant="danger">{{ $options.i18n.alert }}</gl-alert>
+        <gl-alert :dismissible="false" variant="danger">{{
+          s__('MardownDrawer|Could not fetch help contents.')
+        }}</gl-alert>
       </div>
       <gl-skeleton-loader v-else-if="loading" />
       <div

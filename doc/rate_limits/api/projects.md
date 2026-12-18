@@ -63,8 +63,17 @@ For more information about project API endpoints, see the [projects API](../../a
 
 ## Configure rate limits on deleting project members
 
+{{< history >}}
+
+- Web interface [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/264646) in GitLab 19.7 [with a feature flag](../../administration/feature_flags/_index.md) named `member_mutation_rate_limit`. Disabled by default.
+
+{{< /history >}}
+
 Configure the rate limit for each project and user for requests to the
 [delete members endpoint](../../api/project_members.md#remove-a-direct-member-of-a-project).
+
+When the `member_mutation_rate_limit` feature flag is enabled, the same limit also applies to removing
+members of a group or project in the web interface.
 
 Prerequisites:
 
@@ -94,7 +103,7 @@ after one minute.
 
 {{< history >}}
 
-- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/578527) in GitLab 18.6.
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/211239) in GitLab 18.6.
 
 {{< /history >}}
 
@@ -128,3 +137,67 @@ Requests over the rate limit are logged into the `auth.log` file.
 For example, if you set a limit of 200, requests to the API endpoint that
 exceed a rate of 200 requests per minute
 are blocked. Access to the endpoint resumes after one minute.
+
+## Configure rate limits on comparing repository refs
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268459) in GitLab 19.7 [with a feature flag](../../administration/feature_flags/_index.md) named `compare_api_rate_limit`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+
+Configure the rate limits for requests to the
+[compare endpoint](../../api/repositories.md#compare-branches-tags-or-commits).
+
+| Request type    | GitLab.com limit            | Applies to      | Application setting |
+|-----------------|-----------------------------|-----------------|---------------------|
+| Authenticated   | 5,000 requests every minute | Each user       | `project_repositories_compare_limit` |
+| Unauthenticated | 100 requests every minute   | Each IP address | `project_repositories_compare_unauthenticated_limit` |
+
+On GitLab Self-Managed and GitLab Dedicated, both limits are `0` by default, which disables them.
+
+Requests to this endpoint also count against the general user and IP rate limits.
+On GitLab.com, authenticated users reach the general limit of 2,000 requests every minute first.
+
+Prerequisites:
+
+- Administrator access.
+
+To turn on or change a limit, use the [application settings API](../../api/settings.md#available-settings).
+
+Requests over the rate limit are logged into the `auth.log` file.
+
+## Configure rate limits on deleting merged branches
+
+{{< history >}}
+
+- Rate limit [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269510) in GitLab 19.6 [with a feature flag](../../administration/feature_flags/_index.md) named `delete_merged_branches_rate_limit`. Disabled by default.
+- `delete_merged_branches_limit` setting [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272637) in GitLab 19.7, replacing a hard-coded limit of 60.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+
+Configure the rate limit for [deleting all merged branches](../../api/branches.md#delete-all-merged-branches)
+with `DELETE /projects/:id/repository/merged_branches` or the **Delete merged branches** button.
+The limit is shared between the API and the UI.
+
+| Request type  | GitLab.com limit         | Applies to | Application setting |
+|---------------|--------------------------|------------|---------------------|
+| Authenticated | 60 requests every minute | Each user  | `delete_merged_branches_limit` |
+
+On GitLab Self-Managed and GitLab Dedicated, the limit is `0` by default, which disables it.
+
+Prerequisites:
+
+- Administrator access.
+
+To turn on or change the limit, use the [application settings API](../../api/settings.md#available-settings).
+
+Requests over the rate limit are logged into the `auth.log` file.

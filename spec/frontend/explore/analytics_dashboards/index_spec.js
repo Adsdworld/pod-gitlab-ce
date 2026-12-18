@@ -43,6 +43,21 @@ describe('Explore analytics dashboards index', () => {
     });
   });
 
+  describe('mergeRequestThroughputDataSourceClickhouse', () => {
+    it.each`
+      attributes                                                        | description   | expected
+      ${'data-merge-request-throughput-data-source-clickhouse="true"'}  | ${'enabled'}  | ${true}
+      ${'data-merge-request-throughput-data-source-clickhouse="false"'} | ${'disabled'} | ${false}
+      ${''}                                                             | ${'absent'}   | ${false}
+    `('provides $expected when the setting is $description', ({ attributes, expected }) => {
+      setUpElement(attributes);
+
+      initExploreAnalyticsDashboards();
+
+      expect(provided().mergeRequestThroughputDataSourceClickhouse).toBe(expected);
+    });
+  });
+
   describe('with the element present', () => {
     beforeEach(() => {
       setUpElement('data-data-source-clickhouse="true"');

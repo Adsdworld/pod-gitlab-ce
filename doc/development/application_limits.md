@@ -283,6 +283,10 @@ To add a setting:
    - In a LabKit request throttle, read the settings through `Gitlab::Throttle.settings` in the
      throttle definition.
 
+1. If you made an existing `Gitlab::ApplicationRateLimiter` key configurable, remove the
+   `default_rules` from its entry in the rate limit contract in `config/rate_limits/`
+   or `ee/config/rate_limits/`.
+
 ## Implement request rate limits with LabKit
 
 The `Gitlab::Middleware::LabkitRackRateLimit` middleware rate limits Rails controllers,
@@ -291,7 +295,9 @@ The middleware runs after Warden authenticates the request and before the reques
 A request over the limit receives a `429 Too Many Requests` response.
 
 LabKit enforces these rate limits.
-`Rack::Attack` is still in the middleware stack, but it does not throttle requests.
+`Rack::Attack` throttles requests that LabKit does not block until every rollout cohort has its shadow
+and enforce feature flags enabled.
+For more information, see [Rack::Attack fallback](../rate_limits/precedence.md#rackattack-fallback).
 LabKit reads each limit and period from the throttle definitions in `Gitlab::RackAttack`,
 so new throttles still start there.
 
@@ -365,6 +371,41 @@ identity facts with the classification facts. Add the throttle's `setting_*` fac
 `ClassifiedRequest#classification_facts`, or to the EE module for an EE throttle.
 Add a classification fact only for a condition that a path regular expression cannot express.
 
+The exception is a path class that a rule loaded from YAML must match.
+Such a rule cannot name a Ruby regular expression, so the EE `ClassifiedRequest` sets the path class
+as a boolean fact, for example `git_or_dependency_proxy`.
+These facts run on every GitLab.com request before any rule, so each regular expression carries the
+Labkit match timeout.
+A timeout fails open: the request is served without rate limiting and counted as
+`gitlab_labkit_rate_limiter_checks_total{error="true"}`.
+
+#### Change rule order or exclusions
+
+`ThrottleRegistry.meta` lists the registry rules in evaluation order.
+
+`Limiters.synthetic_rules` in `lib/gitlab/rack_attack/labkit_rate_limit/limiters.rb` defines the skip rules:
+
+- `bypass_header` and `user_allowlist` apply to every limiter.
+- `ThrottleRegistry.skip_matches` rules apply to `GENERAL`, `PROTECTED`, `GIT_PROJECT`, and `COST_BUDGET` only.
+  `GIT_PROJECT` needs these rules because its rules shadow the Git rules in `GENERAL`.
+  These rules skip only unauthenticated requests to internal API, health check, and container registry event paths.
+  In EE, these rules also skip unauthenticated requests to virtual registry paths and verified Geo requests.
+  `COST_BUDGET` has cost rules only on GitLab.com.
+- `runner_jobs` applies to `GENERAL` only and matches `runner_jobs: true, requester_id: /./`.
+  The rule requires a requester.
+
+When you change a registry rule's exclusions, update the corresponding `throttle_*?` predicate in
+`lib/gitlab/rack_attack/request.rb`.
+`Rack::Attack` evaluates these predicates for requests that LabKit does not block.
+Use `should_be_skipped?` for `skip_matches` and `runner_jobs_request?` for `runner_jobs`.
+
+For example, `throttle_authenticated_api?` excludes frontend requests with `!frontend_request?`.
+The predicate also excludes packages, files, and deprecated API requests only while their respective
+throttles are enabled.
+
+When you change rule order, a `match` exclusion, or a path regular expression, also update
+[request rate limit precedence](../rate_limits/precedence.md).
+
 ### Tier-aware request rate limits
 
 On GitLab.com, `Gitlab::RateLimit::PlanRules` adds request rate limits that depend on the
@@ -412,6 +453,25 @@ Each rate limit key is a LabKit rule.
      `resource:` instead of counting calls. For an example, see the EE
      `unique_project_downloads_for_application` key in
      `ee/lib/ee/gitlab/application_rate_limiter/labkit_adapter/supported_rate_limits.rb`.
+1. Add an `applimiter_<key>` entry to the rate limit contract in `config/rate_limits/unowned.yaml`,
+   or in `ee/config/rate_limits/unowned.yaml` for an EE-only key.
+   Under `available_properties`, list every property the rule uses:
+
+   ```yaml
+   applimiter_issues_create:
+     description: Gitlab::ApplicationRateLimiter key issues_create. The rule and its limits live in SupportedRateLimits.
+     available_properties:
+       - project
+       - user
+       - external_author
+   ```
+
+   If the limit is a fixed number instead of a setting, also add the rule under `default_rules`
+   in the contract format.
+   For examples, see `applimiter_auto_rollback_deployment`, or `applimiter_badge_write` for a key
+   defined with `staged_rule`.
+   The specs in `spec/lib/gitlab/rate_limit/` fail when the entry does not match the rule.
+   To find a format error in a contract file, run `bundle exec rake gitlab:rate_limits:validate`.
 1. Check the key from the code that performs the action.
 
 A spec requires every key to define a limit and a period. Keys that receive their limit from
@@ -429,6 +489,7 @@ Each code path has one entry point:
 | Grape API endpoint                     | `check_rate_limit!` from `API::Helpers::RateLimiter`, which `API::API` includes.                  |
 | Service                                | `rate_limit` from the `RateLimitedService` concern.                                               |
 | GraphQL mutation                       | `Gitlab::ApplicationRateLimiter.throttled?`, then raise `RateLimitedService::RateLimitedError`.   |
+| GraphQL field                          | The `Gitlab::Graphql::Limit::FieldCallRateLimit` field extension.                                 |
 | Sidekiq worker, model, or library code | `Gitlab::ApplicationRateLimiter.throttled?`.                                                      |
 
 Every entry point takes the key and a `scope:` hash keyed by the characteristic names the key
@@ -512,6 +573,29 @@ end
 
 Elsewhere, decide what the code does when the action is over the limit, such as skipping the
 work or dropping the event.
+
+#### GraphQL fields
+
+To limit requests that resolve an expensive field for many objects, add the
+`Gitlab::Graphql::Limit::FieldCallRateLimit` extension to the field:
+
+```ruby
+field :widget_summary, GraphQL::Types::String,
+  null: true,
+  description: 'Summary of the widget.',
+  extensions: [::Gitlab::Graphql::Limit::FieldCallRateLimit => { key: :graphql_widget_summary, threshold: 20 }]
+```
+
+- A request that resolves the field more than `threshold` times counts once against the key,
+  scoped by `user`, or by `ip` for unauthenticated requests. The key must register both characteristics.
+- Fields with the same `key` share one count, and so do the queries of a multiplexed request.
+  The threshold belongs to the key, so fields that share a key must use the same threshold.
+- When the caller is over the limit, the extension raises `RateLimitedService::RateLimitedError`,
+  which `GraphqlController` turns into a `429 Too Many Requests` response.
+- Subscription updates are not counted, because each update resolves one object.
+
+To share one configuration between several fields, subclass the extension and override `key` and `threshold`,
+as `Gitlab::Graphql::Limit::ParticipantFieldsRateLimit` does.
 
 #### Other check methods and options
 

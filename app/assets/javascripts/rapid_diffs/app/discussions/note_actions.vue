@@ -24,7 +24,6 @@ export default {
     editCommentLabel: __('Edit comment'),
     deleteCommentLabel: __('Delete comment'),
     moreActionsLabel: __('More actions'),
-    reportAbuse: __('Report abuse'),
   },
   components: {
     AbuseCategorySelector,
@@ -50,6 +49,11 @@ export default {
     authorId: {
       type: Number,
       required: true,
+    },
+    reportedUserId: {
+      type: Number,
+      required: false,
+      default: null,
     },
     noteId: {
       type: [String, Number],
@@ -319,7 +323,7 @@ export default {
             data-testid="report-abuse-button"
             @action="abuseDrawerOpen = true"
           >
-            <template #list-item>{{ $options.i18n.reportAbuse }}</template>
+            <template #list-item>{{ __('Report abuse') }}</template>
           </gl-disclosure-dropdown-item>
           <gl-disclosure-dropdown-item
             v-if="isAmazonQCodeReview && !feedbackReceived"
@@ -341,7 +345,7 @@ export default {
     />
     <abuse-category-selector
       v-if="canReportAsAbuse && abuseDrawerOpen"
-      :reported-user-id="authorId"
+      :reported-user-id="reportedUserId ?? authorId"
       :reported-from-url="noteUrl"
       :show-drawer="abuseDrawerOpen"
       @close-drawer="abuseDrawerOpen = false"

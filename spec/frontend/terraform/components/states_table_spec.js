@@ -155,7 +155,7 @@ describe('StatesTable', () => {
   `(
     'displays the name and locked information "$name" for line "$lineNumber"',
     ({ name, toolTipText, hasBadge, loading, lineNumber }) => {
-      const states = wrapper.findAll('[data-testid="terraform-states-table-name"]');
+      const states = wrapper.findAllByTestId('terraform-states-table-name');
       const state = states.at(lineNumber);
 
       expect(state.text()).toContain(name);
@@ -178,7 +178,7 @@ describe('StatesTable', () => {
     ${'user-3 updated 4 days ago'} | ${2}
     ${'updated 6 days ago'}        | ${3}
   `('displays the time "$updateTime" for line "$lineNumber"', ({ updateTime, lineNumber }) => {
-    const states = wrapper.findAll('[data-testid="terraform-states-table-updated"]');
+    const states = wrapper.findAllByTestId('terraform-states-table-updated');
 
     const state = states.at(lineNumber);
 
@@ -194,7 +194,7 @@ describe('StatesTable', () => {
   `(
     'displays the pipeline information for line "$lineNumber"',
     ({ pipelineText, toolTipAdded, lineNumber }) => {
-      const states = wrapper.findAll('[data-testid="terraform-states-table-pipeline"]');
+      const states = wrapper.findAllByTestId('terraform-states-table-pipeline');
       const state = states.at(lineNumber);
 
       expect(state.findComponent(GlTooltip).exists()).toBe(toolTipAdded);
@@ -207,7 +207,7 @@ describe('StatesTable', () => {
     ${defaultProps.states[0].errorMessages[0]} | ${0}
     ${defaultProps.states[3].errorMessages[0]} | ${1}
   `('displays table error message "$errorMessage"', ({ errorMessage, lineNumber }) => {
-    const states = wrapper.findAll('[data-testid="terraform-states-table-error"]');
+    const states = wrapper.findAllByTestId('terraform-states-table-error');
     const state = states.at(lineNumber);
 
     expect(state.text()).toBe(errorMessage);

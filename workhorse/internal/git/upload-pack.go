@@ -73,7 +73,7 @@ func handleUploadPack(w *HTTPResponseWriter, r *http.Request, a *api.Response) (
 
 	gitProtocol := r.Header.Get("Git-Protocol")
 
-	clientRequest, serve := cr, handleUploadPackWithGitaly
+	clientRequest, serve := io.Reader(cr), handleUploadPackWithGitaly
 	if gitProtocol == gitProtocolV2 && a.BundleURIDedicatedRPC {
 		// Buffer the body so the command can be peeked at without consuming it, leaving the
 		// request intact for whichever RPC ends up serving it.

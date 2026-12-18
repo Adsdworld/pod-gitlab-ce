@@ -63,14 +63,8 @@ RSpec.describe Packages::Npm::DeprecatePackageService, feature_category: :packag
           execute
         end
 
-        # 1. each_batch lower bound
-        # 2. each_batch upper bound
-        # 3. SELECT packages_packages.id, packages_packages.version FROM packages_packages
-        # 4. SELECT packages_npm_metadata.* FROM packages_npm_metadata
-        # 5. TRANSACTION
-        # 6. INSERT INSERT INTO packages_npm_metadata (...) VALUES (...) DO UPDATE SET ...
-        # 7. UPDATE packages_packages SET status =
-        # 8. TRANSACTION
+        # each_batch bounds (2), packages and npm metadata selects (2), then a transaction
+        # around the metadata upsert and the status update (2 + 2).
         expect(queries.count).to eq(8)
       end
 

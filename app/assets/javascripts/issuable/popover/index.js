@@ -49,7 +49,14 @@ function popoverProps(
   },
 ) {
   if (type === 'comment') return { target };
-  if (type === 'commit') return { target, commitSha, projectPath };
+  if (type === 'commit') {
+    return {
+      target,
+      commitSha,
+      projectPath,
+      pageProjectPath: document.body.dataset.projectFullPath,
+    };
+  }
 
   return {
     target,

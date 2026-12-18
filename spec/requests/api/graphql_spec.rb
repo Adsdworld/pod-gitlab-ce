@@ -79,6 +79,20 @@ RSpec.describe 'GraphQL', feature_category: :shared do
     end
   end
 
+  describe 'gon variables' do
+    it 'does not build them for a request whose format resolves to HTML' do
+      expect_next_instance_of(GraphqlController) do |controller|
+        expect(controller).not_to receive(:add_gon_variables)
+      end
+
+      post_graphql(query, current_user: user)
+
+      expect(request.format).to be_html
+      expect(response).to have_gitlab_http_status(:ok)
+      expect(graphql_data_at(:echo)).to eq("#{user.username.inspect} says: Hello world")
+    end
+  end
+
   context 'when executing mutations' do
     let(:mutation_with_variables) do
       <<~GQL
@@ -350,6 +364,58 @@ RSpec.describe 'GraphQL', feature_category: :shared do
         expect(graphql_data['echo']).to eq("\"#{token.user.username}\" says: Hello world")
       end
 
+      context 'when authorizing a list of objects' do
+        let_it_be(:project) { create(:project, :public) }
+
+        let(:issues_query) do
+          graphql_query_for(:project, { full_path: project.full_path },
+            query_graphql_field(:issues, nil, 'nodes { id title }'))
+        end
+
+        let(:validations) { [] }
+
+        before do
+          allow(AccessTokenValidationService).to receive(:new).and_wrap_original do |method, *args, **kwargs|
+            validations << args
+            method.call(*args, **kwargs)
+          end
+        end
+
+        def validation_count
+          validations.clear
+
+          post_graphql(issues_query, headers: { 'PRIVATE-TOKEN' => token.token })
+
+          expect(graphql_errors).to be_nil
+
+          validations.size
+        end
+
+        it 'validates the token scopes once per scope set, not once per authorized field' do
+          create(:issue, project: project)
+          control = validation_count
+
+          create_list(:issue, 3, project: project)
+
+          expect(validation_count).to eq(control)
+        end
+
+        context 'when the memoize_token_scope_validation feature flag is disabled' do
+          before do
+            stub_feature_flags(memoize_token_scope_validation: false)
+          end
+
+          it 'validates the token scopes once per authorized field' do
+            create(:issue, project: project)
+            control = validation_count
+
+            create_list(:issue, 3, project: project)
+
+            expect(validation_count).to be > control
+          end
+        end
+      end
+
       context 'when two-factor authentication is required' do
         before do
           stub_application_setting(require_two_factor_authentication: true)
@@ -614,7 +680,7 @@ RSpec.describe 'GraphQL', feature_category: :shared do
 
   describe 'testing for Gitaly calls' do
     let(:project) { create(:project, :repository) }
-    let(:user) { create(:user) }
+    let(:user) { create(:user, developer_of: project) }
 
     let(:query) do
       graphql_query_for(
@@ -622,10 +688,6 @@ RSpec.describe 'GraphQL', feature_category: :shared do
         { full_path: project.full_path },
         'id'
       )
-    end
-
-    before do
-      project.add_developer(user)
     end
 
     it_behaves_like 'a working graphql query' do

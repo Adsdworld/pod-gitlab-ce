@@ -67,7 +67,7 @@ RSpec.describe 'Project Pages Deployments query', feature_category: :pages do
     }
   end
 
-  def match_deployment_node_for(deployment)
+  def expect_deployment_node_for(deployment)
     expect(deployments_response.first).to match({
       'cursor' => instance_of(String),
       'node' => fields_for_deployment(deployment)
@@ -104,7 +104,7 @@ RSpec.describe 'Project Pages Deployments query', feature_category: :pages do
 
     describe 'response' do
       it 'returns a deployment with all of the expected fields' do
-        match_deployment_node_for(expected_deployment)
+        expect_deployment_node_for(expected_deployment)
       end
     end
 
@@ -131,7 +131,7 @@ RSpec.describe 'Project Pages Deployments query', feature_category: :pages do
       let(:expected_deployment) { pages_deployments[pages_deployments.length - 1] }
 
       it 'returns the expected deployment' do
-        match_deployment_node_for(expected_deployment)
+        expect_deployment_node_for(expected_deployment)
       end
     end
 

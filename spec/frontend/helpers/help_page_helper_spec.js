@@ -1,7 +1,7 @@
 import { helpPagePath } from '~/helpers/help_page_helper';
 
 describe('help page helper', () => {
-  it.each`
+  describe.each`
     relative_url_root | path                         | anchor                  | expected
     ${undefined}      | ${undefined}                 | ${undefined}            | ${'/help'}
     ${undefined}      | ${'administration/index'}    | ${undefined}            | ${'/help/administration/index'}
@@ -20,11 +20,15 @@ describe('help page helper', () => {
     ${''}             | ${'/administration/index/'}  | ${undefined}            | ${'/help/administration/index/'}
     ${'/'}            | ${'/administration/index'}   | ${undefined}            | ${'/help/administration/index'}
   `(
-    'generates correct URL when path is `$path`, relative url is `$relative_url_root` and anchor is `$anchor`',
+    'when path is `$path`, relative url is `$relative_url_root` and anchor is `$anchor`',
     ({ relative_url_root, anchor, path, expected }) => {
-      window.gon = { relative_url_root };
+      beforeEach(() => {
+        window.gon = { relative_url_root };
+      });
 
-      expect(helpPagePath(path, { anchor })).toBe(expected);
+      it('generates correct URL', () => {
+        expect(helpPagePath(path, { anchor })).toBe(expected);
+      });
     },
   );
 });

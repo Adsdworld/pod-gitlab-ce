@@ -235,13 +235,19 @@ describe('PipelinesDashboardClickhouse', () => {
       );
     });
 
-    it('removes popstate event listener when destroyed', () => {
-      const spy = jest.spyOn(window, 'removeEventListener');
+    describe('when destroyed', () => {
+      let spy;
 
-      createComponent();
-      wrapper.destroy();
+      beforeEach(() => {
+        spy = jest.spyOn(window, 'removeEventListener');
 
-      expect(spy).toHaveBeenCalledWith('popstate', wrapper.vm.updateParamsFromQuery);
+        createComponent();
+        wrapper.destroy();
+      });
+
+      it('removes the popstate event listener', () => {
+        expect(spy).toHaveBeenCalledWith('popstate', wrapper.vm.updateParamsFromQuery);
+      });
     });
   });
 

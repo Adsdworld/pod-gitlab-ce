@@ -44,6 +44,7 @@ import { SIMPLE_BLOB_VIEWER, RICH_BLOB_VIEWER, BLAME_VIEWER } from '~/blob/compo
 import { useFileTreeBrowserVisibility } from '~/repository/stores/file_tree_browser_visibility';
 import eventHub from '~/notes/event_hub';
 import { PanelBreakpointInstance } from '~/panel_breakpoint_instance';
+import { Mousetrap } from '~/lib/mousetrap';
 import { performanceMarkAndMeasure } from '~/performance/utils';
 import {
   simpleViewerMock,
@@ -163,7 +164,7 @@ const createComponent = async (mockData = {}, mountFn = shallowMount) => {
     mountFn(BlobContentViewer, {
       store: createMockStore(),
       apolloProvider: fakeApollo,
-      pinia,
+      global: { plugins: [pinia] },
       propsData: { ...propsMock, path },
       mixins: [getRefMixin, highlightMixin, glAbilitiesMixin(), InternalEvents.mixin()],
       provide: {
@@ -234,9 +235,8 @@ describe('Blob content viewer component', () => {
       });
     });
 
-    it.each(['rich', 'legacy'])(
-      'starts timing when the file defaults to a %s viewer',
-      async (viewer) => {
+    describe.each(['rich', 'legacy'])('when the file defaults to a %s viewer', (viewer) => {
+      beforeEach(async () => {
         loadViewer.mockReset();
         if (viewer === 'rich') loadViewer.mockReturnValue(EmptyViewer);
         mockAxios
@@ -246,7 +246,9 @@ describe('Blob content viewer component', () => {
         await createComponent({
           blob: { ...richViewerMock, path: 'README.md', webPath: '/README.md' },
         });
+      });
 
+      it('starts timing', () => {
         expect(findBlobHeader().props('activeViewerType')).toBe(RICH_BLOB_VIEWER);
         if (viewer === 'rich') {
           expect(wrapper.findComponent(EmptyViewer).exists()).toBe(true);
@@ -257,22 +259,25 @@ describe('Blob content viewer component', () => {
           mark: 'repository-blob-load-start',
           sync: true,
         });
-      },
-    );
-
-    it('keeps the first measurement when more content arrives', async () => {
-      await createComponent();
-      performanceMarkAndMeasure.mockClear();
-
-      findSourceViewer().vm.$emit('content-rendered');
-      findSourceViewer().vm.$emit('content-rendered');
-
-      expect(performanceMarkAndMeasure).toHaveBeenCalledTimes(1);
+      });
     });
 
-    it.each([true, false])(
-      'starts a fresh timing when recreated, previous file highlighted: %s',
-      async (highlighted) => {
+    describe('when more content arrives', () => {
+      beforeEach(async () => {
+        await createComponent();
+        performanceMarkAndMeasure.mockClear();
+
+        findSourceViewer().vm.$emit('content-rendered');
+        findSourceViewer().vm.$emit('content-rendered');
+      });
+
+      it('keeps the first measurement', () => {
+        expect(performanceMarkAndMeasure).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe.each([true, false])('when recreated, previous file highlighted: %s', (highlighted) => {
+      beforeEach(async () => {
         jest.spyOn(performance, 'clearMarks');
         await createComponent();
         if (highlighted) findSourceViewer().vm.$emit('content-rendered');
@@ -282,10 +287,15 @@ describe('Blob content viewer component', () => {
         wrapper.destroy();
         loadViewer.mockReturnValueOnce(SourceViewer);
         await createComponent({ path: 'another-file' });
+      });
 
+      it('starts a fresh timing', () => {
         expect(performance.clearMarks).toHaveBeenCalledWith('repository-blob-load-start');
         expect(performance.clearMarks).toHaveBeenCalledWith(
           'repository-blob-first-highlighted-content',
+        );
+        expect(performance.clearMarks).toHaveBeenCalledWith(
+          'repository-blob-full-highlighted-content',
         );
         expect(performanceMarkAndMeasure).toHaveBeenCalledWith({
           mark: 'repository-blob-load-start',
@@ -298,8 +308,8 @@ describe('Blob content viewer component', () => {
             measures: expect.any(Array),
           }),
         );
-      },
-    );
+      });
+    });
 
     it.each(['viewer-changed', 'blame'])(
       'does not measure highlighted content after the user triggers %s in a rich viewer',
@@ -321,16 +331,187 @@ describe('Blob content viewer component', () => {
     );
   });
 
+  describe('full content timing', () => {
+    // simpleViewerMock.rawTextBlob is a single line
+    const fullChunks = [{ startingFrom: 0, totalLines: 1, highlightedContent: 'raw' }];
+    const fullReply = (chunks = fullChunks) => ({
+      data: {
+        requestId: highlightWorker.postMessage.mock.lastCall[0].requestId,
+        chunks,
+      },
+    });
+    const fullContentMeasure = {
+      mark: 'repository-blob-full-highlighted-content',
+      measures: [
+        {
+          name: 'Repository File Viewer: Full highlighted content',
+          start: 'repository-blob-load-start',
+        },
+      ],
+      sync: true,
+    };
+
+    beforeEach(() => {
+      loadViewer.mockReturnValue(SourceViewer);
+    });
+
+    afterEach(() => {
+      loadViewer.mockReset();
+    });
+
+    describe('when highlighting finishes first', () => {
+      beforeEach(async () => {
+        await createComponent();
+
+        highlightWorker.onmessage(fullReply());
+        await nextTick();
+      });
+
+      it('measures full content after the first render', () => {
+        expect(performanceMarkAndMeasure).not.toHaveBeenCalledWith(fullContentMeasure);
+
+        findSourceViewer().vm.$emit('content-rendered');
+
+        expect(performanceMarkAndMeasure.mock.calls.slice(-2).map(([call]) => call.mark)).toEqual([
+          'repository-blob-first-highlighted-content',
+          'repository-blob-full-highlighted-content',
+        ]);
+      });
+    });
+
+    it('measures once the worker returns the whole file', async () => {
+      await createComponent();
+      findSourceViewer().vm.$emit('content-rendered');
+      performanceMarkAndMeasure.mockClear();
+
+      highlightWorker.onmessage(fullReply());
+      await nextTick();
+
+      expect(findSourceViewer().props('chunks')).toEqual(fullChunks);
+      expect(performanceMarkAndMeasure).toHaveBeenCalledWith(fullContentMeasure);
+    });
+
+    describe('while the rich viewer is showing', () => {
+      beforeEach(async () => {
+        loadViewer.mockReturnValue(undefined);
+        mockAxios
+          .onGet('/some_file.js?format=json&viewer=rich')
+          .replyOnce(HTTP_STATUS_OK, axiosMockResponse);
+        await createComponent({ blob: richViewerMock });
+        performanceMarkAndMeasure.mockClear();
+      });
+
+      it('does not measure the worker reply', async () => {
+        expect(findBlobHeader().props('activeViewerType')).toBe(RICH_BLOB_VIEWER);
+        expect(findBlobContent().props('richViewer')).toBe(axiosMockResponse.html);
+
+        highlightWorker.onmessage(fullReply());
+        await nextTick();
+
+        expect(performanceMarkAndMeasure).not.toHaveBeenCalledWith(fullContentMeasure);
+      });
+    });
+
+    describe('while the too-large viewer is showing', () => {
+      beforeEach(async () => {
+        loadViewer.mockReturnValue(TooLargeViewer);
+        await createComponent({
+          blob: { ...simpleViewerMock, size: FILE_SIZE_3MB, rawSize: FILE_SIZE_3MB },
+        });
+        performanceMarkAndMeasure.mockClear();
+      });
+
+      it('does not measure the worker reply', async () => {
+        expect(wrapper.findComponent(TooLargeViewer).exists()).toBe(true);
+
+        highlightWorker.onmessage(fullReply());
+        await nextTick();
+
+        expect(performanceMarkAndMeasure).not.toHaveBeenCalledWith(fullContentMeasure);
+      });
+    });
+
+    describe.each(['viewer-changed', 'blame'])(
+      'when the user triggers %s before highlighting finishes',
+      (event) => {
+        beforeEach(async () => {
+          await createComponent();
+          findBlobHeader().vm.$emit(event, SIMPLE_BLOB_VIEWER);
+          await nextTick();
+          performanceMarkAndMeasure.mockClear();
+        });
+
+        it('does not measure the worker reply', async () => {
+          highlightWorker.onmessage(fullReply());
+          await nextTick();
+
+          expect(performanceMarkAndMeasure).not.toHaveBeenCalledWith(fullContentMeasure);
+        });
+      },
+    );
+
+    describe('when the worker replies again', () => {
+      beforeEach(async () => {
+        await createComponent();
+        findSourceViewer().vm.$emit('content-rendered');
+        performanceMarkAndMeasure.mockClear();
+
+        highlightWorker.onmessage(fullReply());
+        highlightWorker.onmessage(fullReply());
+        await nextTick();
+      });
+
+      it('keeps the first measurement', () => {
+        expect(performanceMarkAndMeasure).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('when the new file has the same line count', () => {
+      beforeEach(async () => {
+        await createComponent({ path: 'old.js' });
+        const previousReply = fullReply();
+        wrapper.destroy();
+
+        await createComponent({
+          path: 'new.js',
+          blob: { ...simpleViewerMock, rawTextBlob: 'different content' },
+        });
+        findSourceViewer().vm.$emit('content-rendered');
+        performanceMarkAndMeasure.mockClear();
+
+        highlightWorker.onmessage(previousReply);
+        await nextTick();
+      });
+
+      it('ignores the previous file reply', async () => {
+        expect(performanceMarkAndMeasure).not.toHaveBeenCalled();
+        expect(findSourceViewer().props('chunks')[0].rawContent).toBe('different content');
+
+        const newChunks = [
+          { startingFrom: 0, totalLines: 1, highlightedContent: 'new highlighted file' },
+        ];
+        highlightWorker.onmessage(fullReply(newChunks));
+        await nextTick();
+
+        expect(performanceMarkAndMeasure).toHaveBeenCalledTimes(1);
+        expect(performanceMarkAndMeasure).toHaveBeenCalledWith(fullContentMeasure);
+        expect(findSourceViewer().props('chunks')).toEqual(newChunks);
+      });
+    });
+  });
+
   it('renders a GlLoadingIcon component', () => {
     createComponent();
 
     expect(findLoadingIcon().exists()).toBe(true);
   });
 
-  it('does not render an empty state when the blob loads successfully', async () => {
-    await createComponent();
+  describe('when the blob loads successfully', () => {
+    beforeEach(() => createComponent());
 
-    expect(findEmptyState().exists()).toBe(false);
+    it('does not render an empty state', () => {
+      expect(findEmptyState().exists()).toBe(false);
+    });
   });
 
   describe('when the blobInfo query fails', () => {
@@ -485,38 +666,47 @@ describe('Blob content viewer component', () => {
           expect(findBlobHeader().props('showBlameToggle')).toEqual(false);
         });
 
-        it('renders a blame toggle while blame is shown, so it can be turned off', async () => {
+        it('does not render a blame toggle while blame is shown', async () => {
           await createComponent({
             blob: simpleViewerMock,
             urlParams: { path: '/', query: { blame: '1' } },
           });
 
-          expect(findBlobHeader().props('showBlameToggle')).toEqual(true);
+          expect(findBlobHeader().props('showBlameToggle')).toEqual(false);
         });
 
-        it('renders a blame toggle when the panel widens past the breakpoint', async () => {
-          await createComponent({ blob: simpleViewerMock });
-          const [onBreakpointChange] =
-            PanelBreakpointInstance.addBreakpointListener.mock.calls.at(-1);
+        describe('when the panel widens past the breakpoint', () => {
+          beforeEach(async () => {
+            await createComponent({ blob: simpleViewerMock });
+            const [onBreakpointChange] =
+              PanelBreakpointInstance.addBreakpointListener.mock.calls.at(-1);
 
-          PanelBreakpointInstance.isBreakpointUp.mockReturnValue(true);
-          onBreakpointChange();
-          await nextTick();
+            PanelBreakpointInstance.isBreakpointUp.mockReturnValue(true);
+            onBreakpointChange();
+            await nextTick();
+          });
 
-          expect(findBlobHeader().props('showBlameToggle')).toEqual(true);
+          it('renders a blame toggle', () => {
+            expect(findBlobHeader().props('showBlameToggle')).toEqual(true);
+          });
         });
       });
 
-      it('removes the breakpoint listener when destroyed', async () => {
-        await createComponent({ blob: simpleViewerMock });
-        const [onBreakpointChange] =
-          PanelBreakpointInstance.addBreakpointListener.mock.calls.at(-1);
+      describe('when destroyed', () => {
+        let onBreakpointChange;
 
-        wrapper.destroy();
+        beforeEach(async () => {
+          await createComponent({ blob: simpleViewerMock });
+          [onBreakpointChange] = PanelBreakpointInstance.addBreakpointListener.mock.calls.at(-1);
 
-        expect(PanelBreakpointInstance.removeBreakpointListener).toHaveBeenCalledWith(
-          onBreakpointChange,
-        );
+          wrapper.destroy();
+        });
+
+        it('removes the breakpoint listener', () => {
+          expect(PanelBreakpointInstance.removeBreakpointListener).toHaveBeenCalledWith(
+            onBreakpointChange,
+          );
+        });
       });
 
       it('adds blame param to the URL and passes `showBlame` to the SourceViewer', async () => {
@@ -544,34 +734,38 @@ describe('Blob content viewer component', () => {
         expect(findSourceViewer().props('showBlame')).toBe(false);
       });
 
-      it('preserves the line number hash when toggling blame', async () => {
-        loadViewer.mockReturnValueOnce(SourceViewer);
-        await createComponent({ blob: simpleViewerMock });
-        window.location.hash = '#L42';
+      describe('when toggling blame', () => {
+        beforeEach(async () => {
+          loadViewer.mockReturnValueOnce(SourceViewer);
+          await createComponent({ blob: simpleViewerMock });
+          window.location.hash = '#L42';
 
-        await triggerBlame();
-
-        expect(mockRouterPush).toHaveBeenCalledWith({
-          path: '/',
-          query: { blame: '1' },
-          hash: '#L42',
+          await triggerBlame();
         });
 
-        await router.replace({ path: '/', query: { blame: '1' }, hash: '#L42' });
-        mockRouterPush.mockClear();
-        await triggerBlame();
-        findBlobHeader().vm.$emit('viewer-changed', SIMPLE_BLOB_VIEWER);
-        await nextTick();
+        it('preserves the line number hash', async () => {
+          expect(mockRouterPush).toHaveBeenCalledWith({
+            path: '/',
+            query: { blame: '1' },
+            hash: '#L42',
+          });
 
-        expect(mockRouterPush).toHaveBeenCalledTimes(1);
-        expect(mockRouterPush).toHaveBeenCalledWith({
-          path: '/',
-          query: { plain: '1' },
-          hash: '#L42',
+          await router.replace({ path: '/', query: { blame: '1' }, hash: '#L42' });
+          mockRouterPush.mockClear();
+          await triggerBlame();
+          findBlobHeader().vm.$emit('viewer-changed', SIMPLE_BLOB_VIEWER);
+          await nextTick();
+
+          expect(mockRouterPush).toHaveBeenCalledTimes(1);
+          expect(mockRouterPush).toHaveBeenCalledWith({
+            path: '/',
+            query: { plain: '1' },
+            hash: '#L42',
+          });
         });
       });
 
-      it('opens blame with the line number hash in a single navigation when a line link is clicked', async () => {
+      describe('when a line link is clicked', () => {
         const ViewerWithLineLink = {
           name: 'ViewerWithLineLink',
           inject: ['blameActions'],
@@ -583,33 +777,43 @@ describe('Blob content viewer component', () => {
             });
           },
         };
-        loadViewer.mockReturnValueOnce(ViewerWithLineLink);
-        await createComponent(
-          { blob: simpleViewerMock, inject: { highlightWorker, hasRevsFile: false } },
-          mount,
-        );
 
-        await wrapper.findByTestId('line-link').trigger('click');
+        beforeEach(async () => {
+          loadViewer.mockReturnValueOnce(ViewerWithLineLink);
+          await createComponent(
+            { blob: simpleViewerMock, inject: { highlightWorker, hasRevsFile: false } },
+            mount,
+          );
 
-        expect(mockRouterPush).toHaveBeenCalledTimes(1);
-        expect(mockRouterPush).toHaveBeenCalledWith({
-          path: '/',
-          query: { blame: '1' },
-          hash: '#L42',
+          await wrapper.findByTestId('line-link').trigger('click');
         });
-        expect(wrapper.findComponent(ViewerWithLineLink).props('showBlame')).toBe(true);
+
+        it('opens blame with the line number hash in a single navigation', () => {
+          expect(mockRouterPush).toHaveBeenCalledTimes(1);
+          expect(mockRouterPush).toHaveBeenCalledWith({
+            path: '/',
+            query: { blame: '1' },
+            hash: '#L42',
+          });
+          expect(wrapper.findComponent(ViewerWithLineLink).props('showBlame')).toBe(true);
+        });
       });
 
-      it('hides the blame when route changes', async () => {
-        loadViewer.mockReturnValueOnce(SourceViewer);
-        await createComponent({ blob: simpleViewerMock });
-        await triggerBlame(); // First open blame
+      describe('when route changes', () => {
+        beforeEach(async () => {
+          loadViewer.mockReturnValueOnce(SourceViewer);
+          await createComponent({ blob: simpleViewerMock });
+          await triggerBlame(); // First open blame
 
-        await router.replace({ path: '/mock_path', query: {} }); // Close it by removing blame param
-        expect(findSourceViewer().props('showBlame')).toBe(false);
+          await router.replace({ path: '/mock_path', query: {} }); // Close it by removing blame param
+        });
 
-        await router.replace({ path: '/mock_path', query: { blame: '1' } }); // Open it via param
-        expect(findSourceViewer().props('showBlame')).toBe(true);
+        it('hides the blame', async () => {
+          expect(findSourceViewer().props('showBlame')).toBe(false);
+
+          await router.replace({ path: '/mock_path', query: { blame: '1' } }); // Open it via param
+          expect(findSourceViewer().props('showBlame')).toBe(true);
+        });
       });
 
       it('hides the blame whenever the viewer changes', async () => {
@@ -624,26 +828,34 @@ describe('Blob content viewer component', () => {
       });
 
       describe('when viewing rich content', () => {
-        it('shows the blame when clicking on the blame button', async () => {
-          loadViewer.mockReturnValueOnce(SourceViewer);
-          await createComponent({
-            blob: simpleViewerMock,
-            urlParams: { path: '/', query: { plain: '0' } },
+        describe('when clicking on the blame button', () => {
+          beforeEach(async () => {
+            loadViewer.mockReturnValueOnce(SourceViewer);
+            await createComponent({
+              blob: simpleViewerMock,
+              urlParams: { path: '/', query: { plain: '0' } },
+            });
+            await triggerBlame();
           });
-          await triggerBlame();
 
-          expect(findSourceViewer().props('showBlame')).toBe(true);
+          it('shows the blame', () => {
+            expect(findSourceViewer().props('showBlame')).toBe(true);
+          });
         });
 
-        it('hides the blame when clicking on the blame button while blame is open', async () => {
-          loadViewer.mockReturnValueOnce(SourceViewer).mockReturnValueOnce(SourceViewer);
-          await createComponent({
-            blob: simpleViewerMock,
-            urlParams: { path: '/', query: { plain: '0', blame: '1' } },
+        describe('when clicking on the blame button while blame is open', () => {
+          beforeEach(async () => {
+            loadViewer.mockReturnValueOnce(SourceViewer).mockReturnValueOnce(SourceViewer);
+            await createComponent({
+              blob: simpleViewerMock,
+              urlParams: { path: '/', query: { plain: '0', blame: '1' } },
+            });
+            await triggerBlame();
           });
-          await triggerBlame();
 
-          expect(findSourceViewer().props('showBlame')).toBe(false);
+          it('hides the blame', () => {
+            expect(findSourceViewer().props('showBlame')).toBe(false);
+          });
         });
       });
 
@@ -661,29 +873,45 @@ describe('Blob content viewer component', () => {
           expect(findBlobHeader().props('showBlameInfo')).toBe(false);
         });
 
-        it('does not pass showBlameInfo when blame is closed', async () => {
-          await createComponent({ blob: simpleViewerMock });
+        describe('when blame is closed', () => {
+          beforeEach(() => createComponent({ blob: simpleViewerMock }));
 
-          expect(findBlobHeader().props('showBlameInfo')).toBe(false);
+          it('does not pass showBlameInfo', () => {
+            expect(findBlobHeader().props('showBlameInfo')).toBe(false);
+          });
         });
 
-        it('passes showBlameInfo when blame is open', async () => {
-          await createComponent({ blob: simpleViewerMock });
-          await triggerBlame();
+        describe('when blame is open', () => {
+          beforeEach(async () => {
+            await createComponent({ blob: simpleViewerMock });
+            await triggerBlame();
+          });
 
-          expect(findBlobHeader().props('showBlameInfo')).toBe(true);
+          it('passes showBlameInfo', () => {
+            expect(findBlobHeader().props('showBlameInfo')).toBe(true);
+          });
         });
 
-        it('sets shouldPreloadBlame prop on the viewer when header emits preload event', async () => {
-          loadViewer.mockReturnValueOnce(SourceViewer);
-          await createComponent({ blob: simpleViewerMock });
+        describe('blame preloading', () => {
+          beforeEach(async () => {
+            loadViewer.mockReturnValueOnce(SourceViewer);
+            await createComponent({ blob: simpleViewerMock });
+          });
 
-          expect(findSourceViewer().props('shouldPreloadBlame')).toBe(false); // does not preload by default
+          it('does not preload blame by default', () => {
+            expect(findSourceViewer().props('shouldPreloadBlame')).toBe(false);
+          });
 
-          findBlobHeader().vm.$emit('preload-blame');
-          await nextTick();
+          describe('when header emits preload event', () => {
+            beforeEach(async () => {
+              findBlobHeader().vm.$emit('preload-blame');
+              await nextTick();
+            });
 
-          expect(findSourceViewer().props('shouldPreloadBlame')).toBe(true); // preloads after receiving event
+            it('sets shouldPreloadBlame prop on the viewer', () => {
+              expect(findSourceViewer().props('shouldPreloadBlame')).toBe(true);
+            });
+          });
         });
       });
 
@@ -692,42 +920,60 @@ describe('Blob content viewer component', () => {
           localStorage.clear();
         });
 
-        it('collapses FTB when blame button is clicked', async () => {
-          loadViewer.mockReturnValueOnce(SourceViewer);
-          await createComponent({ blob: simpleViewerMock });
+        describe('when blame button is clicked', () => {
+          let spy;
 
-          const store = useFileTreeBrowserVisibility();
-          store.fileTreeBrowserIsExpanded = true;
-          const spy = jest.spyOn(store, 'collapseForBlame');
+          beforeEach(async () => {
+            loadViewer.mockReturnValueOnce(SourceViewer);
+            await createComponent({ blob: simpleViewerMock });
 
-          findBlobHeader().vm.$emit('blame');
-          await nextTick();
+            const store = useFileTreeBrowserVisibility();
+            store.fileTreeBrowserIsExpanded = true;
+            spy = jest.spyOn(store, 'collapseForBlame');
 
-          expect(spy).toHaveBeenCalledTimes(1);
+            findBlobHeader().vm.$emit('blame');
+            await nextTick();
+          });
+
+          it('collapses FTB', () => {
+            expect(spy).toHaveBeenCalledTimes(1);
+          });
         });
 
-        it('collapses FTB when route changes to ?blame=1', async () => {
-          loadViewer.mockReturnValueOnce(SourceViewer);
-          await createComponent({ blob: simpleViewerMock });
+        describe('when route changes to ?blame=1', () => {
+          let spy;
 
-          const store = useFileTreeBrowserVisibility();
-          store.fileTreeBrowserIsExpanded = true;
-          const spy = jest.spyOn(store, 'collapseForBlame');
+          beforeEach(async () => {
+            loadViewer.mockReturnValueOnce(SourceViewer);
+            await createComponent({ blob: simpleViewerMock });
 
-          await router.replace({ path: '/', query: { blame: '1' } });
+            const store = useFileTreeBrowserVisibility();
+            store.fileTreeBrowserIsExpanded = true;
+            spy = jest.spyOn(store, 'collapseForBlame');
 
-          expect(spy).toHaveBeenCalledTimes(1);
+            await router.replace({ path: '/', query: { blame: '1' } });
+          });
+
+          it('collapses FTB', () => {
+            expect(spy).toHaveBeenCalledTimes(1);
+          });
         });
 
-        it('does not collapse FTB when blame is turned off', async () => {
-          await createComponent({ blob: simpleViewerMock });
+        describe('when blame is turned off while it is already off', () => {
+          let spy;
 
-          const store = useFileTreeBrowserVisibility();
-          const spy = jest.spyOn(store, 'collapseForBlame');
+          beforeEach(async () => {
+            await createComponent({ blob: simpleViewerMock });
 
-          wrapper.vm.setShowBlame(false);
+            const store = useFileTreeBrowserVisibility();
+            spy = jest.spyOn(store, 'collapseForBlame');
 
-          expect(spy).not.toHaveBeenCalled();
+            wrapper.vm.setShowBlame(false);
+          });
+
+          it('does not collapse FTB', () => {
+            expect(spy).not.toHaveBeenCalled();
+          });
         });
 
         it('keeps FTB collapsed on load with ?blame=1 and restores the stored preference after', async () => {
@@ -762,7 +1008,7 @@ describe('Blob content viewer component', () => {
           expect(store.expandedBeforeBlame).toBeNull();
         });
 
-        describe('when blame is turned off', () => {
+        describe('after blame collapses FTB', () => {
           let store;
 
           beforeEach(async () => {
@@ -775,25 +1021,39 @@ describe('Blob content viewer component', () => {
             await nextTick();
           });
 
-          it('restores FTB when the route drops ?blame=1', async () => {
+          it('collapses FTB', () => {
             expect(store.fileTreeBrowserIsExpanded).toBe(false);
-
-            await router.replace({ path: '/mock_path' });
-
-            expect(store.fileTreeBrowserIsExpanded).toBe(true);
           });
 
-          it('restores FTB when the viewer changes', async () => {
-            findBlobHeader().vm.$emit('viewer-changed', SIMPLE_BLOB_VIEWER);
-            await nextTick();
+          describe('when the route drops ?blame=1', () => {
+            beforeEach(async () => {
+              await router.replace({ path: '/mock_path' });
+            });
 
-            expect(store.fileTreeBrowserIsExpanded).toBe(true);
+            it('restores FTB', () => {
+              expect(store.fileTreeBrowserIsExpanded).toBe(true);
+            });
           });
 
-          it('restores FTB when the viewer is destroyed', () => {
-            wrapper.destroy();
+          describe('when the viewer changes', () => {
+            beforeEach(async () => {
+              findBlobHeader().vm.$emit('viewer-changed', SIMPLE_BLOB_VIEWER);
+              await nextTick();
+            });
 
-            expect(store.fileTreeBrowserIsExpanded).toBe(true);
+            it('restores FTB', () => {
+              expect(store.fileTreeBrowserIsExpanded).toBe(true);
+            });
+          });
+
+          describe('when the viewer is destroyed', () => {
+            beforeEach(() => {
+              wrapper.destroy();
+            });
+
+            it('restores FTB', () => {
+              expect(store.fileTreeBrowserIsExpanded).toBe(true);
+            });
           });
 
           it('does not write the collapse to localStorage', () => {
@@ -803,13 +1063,17 @@ describe('Blob content viewer component', () => {
       });
     });
 
-    it('creates an alert when the BlobHeader component emits an error', async () => {
-      await createComponent();
+    describe('when the BlobHeader component emits an error', () => {
+      beforeEach(async () => {
+        await createComponent();
 
-      findBlobHeader().vm.$emit('error');
+        findBlobHeader().vm.$emit('error');
+      });
 
-      expect(createAlert).toHaveBeenCalledWith({
-        message: 'An error occurred while loading the file. Please try again.',
+      it('creates an alert', () => {
+        expect(createAlert).toHaveBeenCalledWith({
+          message: 'An error occurred while loading the file. Please try again.',
+        });
       });
     });
 
@@ -836,57 +1100,74 @@ describe('Blob content viewer component', () => {
     describe('legacy viewers', () => {
       const fileType = 'text';
 
-      it('loads a legacy viewer when the source viewer emits an error', async () => {
-        loadViewer.mockReturnValueOnce(SourceViewer);
-        await createComponent();
-        findSourceViewer().vm.$emit('error');
-        await waitForPromises();
+      describe('when the source viewer emits an error', () => {
+        beforeEach(async () => {
+          loadViewer.mockReturnValueOnce(SourceViewer);
+          await createComponent();
+          findSourceViewer().vm.$emit('error');
+          await waitForPromises();
+        });
 
-        expect(mockAxios.history.get).toHaveLength(1);
-        expect(mockAxios.history.get[0].url).toBe(legacyViewerUrl);
-        expect(findBlobHeader().props('showBlameToggle')).toEqual(true);
+        it('loads a legacy viewer', () => {
+          expect(mockAxios.history.get).toHaveLength(1);
+          expect(mockAxios.history.get[0].url).toBe(legacyViewerUrl);
+          expect(findBlobHeader().props('showBlameToggle')).toEqual(true);
+        });
       });
 
-      it('loads a legacy viewer when a viewer component is not available', async () => {
-        await createComponent({ blob: { ...simpleViewerMock, fileType: 'unknown' } });
+      describe('when a viewer component is not available', () => {
+        beforeEach(() => createComponent({ blob: { ...simpleViewerMock, fileType: 'unknown' } }));
 
-        expect(mockAxios.history.get).toHaveLength(1);
-        expect(mockAxios.history.get[0].url).toBe(legacyViewerUrl);
+        it('loads a legacy viewer', () => {
+          expect(mockAxios.history.get).toHaveLength(1);
+          expect(mockAxios.history.get[0].url).toBe(legacyViewerUrl);
+        });
       });
 
-      it.each(LEGACY_FILE_TYPES)(
-        'loads the legacy viewer when a file type is identified as legacy',
-        async (type) => {
-          await createComponent({ blob: { ...simpleViewerMock, fileType: type, webPath: type } });
+      describe.each(LEGACY_FILE_TYPES)('when the file type %s is identified as legacy', (type) => {
+        beforeEach(() =>
+          createComponent({ blob: { ...simpleViewerMock, fileType: type, webPath: type } }),
+        );
+
+        it('loads the legacy viewer', () => {
           expect(mockAxios.history.get[0].url).toBe(`/${type}?format=json&viewer=simple`);
-        },
-      );
-
-      it('passes the fetched HTML as content when blame is active on load', async () => {
-        const type = 'go_mod';
-        mockAxios
-          .onGet(`/${type}?format=json&viewer=blame`)
-          .replyOnce(HTTP_STATUS_OK, { html: 'test', binary: false });
-        await createComponent({
-          blob: { ...simpleViewerMock, fileType: type, webPath: type },
-          urlParams: { path: '/', query: { blame: '1' } },
         });
-
-        expect(mockAxios.history.get[0].url).toBe(`/${type}?format=json&viewer=blame`);
-        expect(findBlobContent().props('content')).toBe('test');
       });
 
-      it('renders CodeIntelligence when blame is active on load for a legacy file', async () => {
+      describe('when blame is active on load', () => {
         const type = 'go_mod';
-        mockAxios
-          .onGet(`/${type}?format=json&viewer=blame`)
-          .replyOnce(HTTP_STATUS_OK, { html: 'test', binary: false });
-        await createComponent({
-          blob: { ...simpleViewerMock, fileType: type, webPath: type },
-          urlParams: { path: '/', query: { blame: '1' } },
+
+        beforeEach(async () => {
+          mockAxios
+            .onGet(`/${type}?format=json&viewer=blame`)
+            .replyOnce(HTTP_STATUS_OK, { html: 'test', binary: false });
+          await createComponent({
+            blob: { ...simpleViewerMock, fileType: type, webPath: type },
+            urlParams: { path: '/', query: { blame: '1' } },
+          });
         });
 
-        expect(findCodeIntelligence().exists()).toBe(true);
+        it('passes the fetched HTML as content', () => {
+          expect(mockAxios.history.get[0].url).toBe(`/${type}?format=json&viewer=blame`);
+          expect(findBlobContent().props('content')).toBe('test');
+        });
+      });
+
+      describe('when blame is active on load for a legacy file', () => {
+        beforeEach(async () => {
+          const type = 'go_mod';
+          mockAxios
+            .onGet(`/${type}?format=json&viewer=blame`)
+            .replyOnce(HTTP_STATUS_OK, { html: 'test', binary: false });
+          await createComponent({
+            blob: { ...simpleViewerMock, fileType: type, webPath: type },
+            urlParams: { path: '/', query: { blame: '1' } },
+          });
+        });
+
+        it('renders CodeIntelligence', () => {
+          expect(findCodeIntelligence().exists()).toBe(true);
+        });
       });
 
       it('does not refetch the legacy viewer once blame has loaded', async () => {
@@ -937,7 +1218,7 @@ describe('Blob content viewer component', () => {
       it('loads the LineHighlighter', async () => {
         mockAxios.onGet(legacyViewerUrl).replyOnce(HTTP_STATUS_OK, 'test');
         await createComponent({ blob: { ...simpleViewerMock, fileType } });
-        expect(LineHighlighter).toHaveBeenCalled();
+        expect(LineHighlighter).toHaveBeenCalledWith({ router });
       });
 
       it('does not load the LineHighlighter for RichViewers', async () => {
@@ -977,63 +1258,81 @@ describe('Blob content viewer component', () => {
       });
     });
 
-    it('changes to simple viewer when URL has code line hash', async () => {
-      jest.spyOn(urlUtility, 'getLocationHash').mockReturnValueOnce('L5');
+    describe('when URL has code line hash', () => {
+      beforeEach(async () => {
+        jest.spyOn(urlUtility, 'getLocationHash').mockReturnValueOnce('L5');
 
-      await createComponent({ blob: richViewerMock });
+        await createComponent({ blob: richViewerMock });
+      });
 
-      expect(findBlobContent().props('activeViewer')).toEqual(
-        expect.objectContaining({
-          type: SIMPLE_BLOB_VIEWER,
-        }),
-      );
-      expect(findBlobHeader().props('activeViewerType')).toEqual(SIMPLE_BLOB_VIEWER);
-    });
-
-    it('updates viewer type when viewer changed is clicked', async () => {
-      await createComponent({ blob: richViewerMock });
-      await router.replace('/mock_path');
-
-      expect(findBlobContent().props('activeViewer')).toEqual(
-        expect.objectContaining({
-          type: RICH_BLOB_VIEWER,
-        }),
-      );
-      expect(findBlobHeader().props('activeViewerType')).toEqual(RICH_BLOB_VIEWER);
-
-      findBlobHeader().vm.$emit('viewer-changed', SIMPLE_BLOB_VIEWER);
-      await nextTick();
-
-      expect(findBlobHeader().props('activeViewerType')).toEqual(SIMPLE_BLOB_VIEWER);
-      expect(findBlobContent().props('activeViewer')).toEqual(
-        expect.objectContaining({
-          type: SIMPLE_BLOB_VIEWER,
-        }),
-      );
-      expect(mockRouterPush).toHaveBeenCalledWith({
-        path: '/mock_path',
-        query: {
-          plain: '1',
-        },
-        hash: window.location.hash,
+      it('changes to simple viewer', () => {
+        expect(findBlobContent().props('activeViewer')).toEqual(
+          expect.objectContaining({
+            type: SIMPLE_BLOB_VIEWER,
+          }),
+        );
+        expect(findBlobHeader().props('activeViewerType')).toEqual(SIMPLE_BLOB_VIEWER);
       });
     });
 
-    it('drops the line hash when switching to the rich viewer', async () => {
-      await createComponent({ blob: richViewerMock });
-      await router.replace('/mock_path');
-      window.location.hash = '#L42';
-      urlUtility.getLocationHash.mockReturnValueOnce('L42');
+    describe('with the rich viewer open', () => {
+      beforeEach(async () => {
+        await createComponent({ blob: richViewerMock });
+        await router.replace('/mock_path');
+      });
 
-      findBlobHeader().vm.$emit('viewer-changed', RICH_BLOB_VIEWER);
-      await nextTick();
+      it('shows the rich viewer', () => {
+        expect(findBlobContent().props('activeViewer')).toEqual(
+          expect.objectContaining({
+            type: RICH_BLOB_VIEWER,
+          }),
+        );
+        expect(findBlobHeader().props('activeViewerType')).toEqual(RICH_BLOB_VIEWER);
+      });
 
-      expect(mockRouterPush).toHaveBeenCalledWith({
-        path: '/mock_path',
-        query: {
-          plain: '0',
-        },
-        hash: '',
+      describe('when viewer changed is clicked', () => {
+        beforeEach(async () => {
+          findBlobHeader().vm.$emit('viewer-changed', SIMPLE_BLOB_VIEWER);
+          await nextTick();
+        });
+
+        it('updates viewer type', () => {
+          expect(findBlobHeader().props('activeViewerType')).toEqual(SIMPLE_BLOB_VIEWER);
+          expect(findBlobContent().props('activeViewer')).toEqual(
+            expect.objectContaining({
+              type: SIMPLE_BLOB_VIEWER,
+            }),
+          );
+          expect(mockRouterPush).toHaveBeenCalledWith({
+            path: '/mock_path',
+            query: {
+              plain: '1',
+            },
+            hash: window.location.hash,
+          });
+        });
+      });
+    });
+
+    describe('when switching to the rich viewer', () => {
+      beforeEach(async () => {
+        await createComponent({ blob: richViewerMock });
+        await router.replace('/mock_path');
+        window.location.hash = '#L42';
+        urlUtility.getLocationHash.mockReturnValueOnce('L42');
+
+        findBlobHeader().vm.$emit('viewer-changed', RICH_BLOB_VIEWER);
+        await nextTick();
+      });
+
+      it('drops the line hash', () => {
+        expect(mockRouterPush).toHaveBeenCalledWith({
+          path: '/mock_path',
+          query: {
+            plain: '0',
+          },
+          hash: '',
+        });
       });
     });
 
@@ -1228,12 +1527,171 @@ describe('Blob content viewer component', () => {
     });
   });
 
-  describe('legacy viewers', () => {
-    it('loads a legacy viewer when a viewer component is not available', async () => {
-      await createComponent({ blob: { ...richViewerMock, fileType: 'unknown' } });
+  describe('blame keyboard shortcut', () => {
+    const pressKey = (key, target = document) => {
+      target.dispatchEvent(
+        new KeyboardEvent('keypress', { key, which: key.charCodeAt(0), bubbles: true }),
+      );
+    };
+    const pressB = (target = document) => pressKey('b', target);
 
-      expect(mockAxios.history.get).toHaveLength(1);
-      expect(mockAxios.history.get[0].url).toEqual('/some_file.js?format=json&viewer=rich');
+    const blameUrl = { path: '/', query: { blame: '1' }, hash: '' };
+
+    beforeEach(() => {
+      window.gon.keyboard_shortcuts_enabled = true;
+    });
+
+    describe('when b is pressed', () => {
+      beforeEach(async () => {
+        loadViewer.mockReturnValueOnce(SourceViewer);
+        await createComponent({ blob: simpleViewerMock });
+
+        pressB();
+        await nextTick();
+      });
+
+      it('shows blame and adds it to the URL', () => {
+        expect(mockRouterPush).toHaveBeenCalledWith(blameUrl);
+        expect(findSourceViewer().props('showBlame')).toBe(true);
+      });
+
+      it('tracks that blame was opened', () => {
+        const { trackEventSpy } = bindInternalEventDocument(wrapper.element);
+
+        expect(trackEventSpy).toHaveBeenCalledWith('open_blame_viewer_on_blob_page', {}, undefined);
+      });
+    });
+
+    describe('when b is pressed while blame is shown', () => {
+      beforeEach(async () => {
+        loadViewer.mockReturnValueOnce(SourceViewer).mockReturnValueOnce(SourceViewer);
+        await createComponent({
+          blob: simpleViewerMock,
+          urlParams: { path: '/', query: { plain: '0', blame: '1' } },
+        });
+
+        pressB();
+        await nextTick();
+      });
+
+      it('hides blame', () => {
+        expect(findSourceViewer().props('showBlame')).toBe(false);
+      });
+    });
+
+    describe('when b is pressed below the sm panel breakpoint', () => {
+      beforeEach(async () => {
+        PanelBreakpointInstance.isBreakpointUp.mockReturnValue(false);
+        await createComponent({ blob: simpleViewerMock });
+
+        pressB();
+        await nextTick();
+      });
+
+      it('adds blame to the URL, although the header shows no Blame button', () => {
+        expect(mockRouterPush).toHaveBeenCalledWith(blameUrl);
+      });
+    });
+
+    describe('when b is pressed on a binary file', () => {
+      beforeEach(async () => {
+        await createComponent({
+          blob: {
+            ...simpleViewerMock,
+            simpleViewer: { ...simpleViewerMock.simpleViewer, fileType: 'image' },
+          },
+          isBinary: true,
+        });
+
+        pressB();
+        await nextTick();
+      });
+
+      it('does not show blame', () => {
+        expect(mockRouterPush).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('when b is typed in a text field', () => {
+      let input;
+
+      beforeEach(async () => {
+        await createComponent({ blob: simpleViewerMock });
+        input = document.createElement('input');
+        document.body.appendChild(input);
+
+        pressB(input);
+        await nextTick();
+      });
+
+      afterEach(() => {
+        input.remove();
+      });
+
+      it('does not show blame', () => {
+        expect(mockRouterPush).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('when b ends the g b shortcut', () => {
+      const goToIssueBoards = jest.fn();
+
+      beforeEach(async () => {
+        Mousetrap.bind('g b', goToIssueBoards);
+        await createComponent({ blob: simpleViewerMock });
+
+        pressKey('g');
+        pressB();
+        await nextTick();
+      });
+
+      afterEach(() => {
+        Mousetrap.unbind('g b');
+      });
+
+      it('runs only the g b shortcut', () => {
+        expect(goToIssueBoards).toHaveBeenCalled();
+        expect(mockRouterPush).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('when keyboard shortcuts are turned off', () => {
+      beforeEach(async () => {
+        window.gon.keyboard_shortcuts_enabled = false;
+        await createComponent({ blob: simpleViewerMock });
+
+        pressB();
+        await nextTick();
+      });
+
+      it('does not show blame', () => {
+        expect(mockRouterPush).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('when b is pressed after the page is destroyed', () => {
+      beforeEach(async () => {
+        await createComponent({ blob: simpleViewerMock });
+        wrapper.destroy();
+
+        pressB();
+        await nextTick();
+      });
+
+      it('does not show blame', () => {
+        expect(mockRouterPush).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe('legacy viewers', () => {
+    describe('when a viewer component is not available', () => {
+      beforeEach(() => createComponent({ blob: { ...richViewerMock, fileType: 'unknown' } }));
+
+      it('loads a legacy viewer', () => {
+        expect(mockAxios.history.get).toHaveLength(1);
+        expect(mockAxios.history.get[0].url).toEqual('/some_file.js?format=json&viewer=rich');
+      });
     });
   });
 
@@ -1255,12 +1713,16 @@ describe('Blob content viewer component', () => {
       });
     });
 
-    it('does not load a CodeIntelligence component when no viewers are loaded', async () => {
-      const url = '/some_file.js?format=json&viewer=rich';
-      mockAxios.onGet(url).replyOnce(HTTP_STATUS_INTERNAL_SERVER_ERROR);
-      await createComponent({ blob: { ...richViewerMock, fileType: 'unknown' } });
+    describe('when no viewers are loaded', () => {
+      beforeEach(async () => {
+        const url = '/some_file.js?format=json&viewer=rich';
+        mockAxios.onGet(url).replyOnce(HTTP_STATUS_INTERNAL_SERVER_ERROR);
+        await createComponent({ blob: { ...richViewerMock, fileType: 'unknown' } });
+      });
 
-      expect(findCodeIntelligence().exists()).toBe(false);
+      it('does not load a CodeIntelligence component', () => {
+        expect(findCodeIntelligence().exists()).toBe(false);
+      });
     });
 
     it('does not render a BlobContent component if a Blob viewer is available', async () => {
@@ -1280,65 +1742,201 @@ describe('Blob content viewer component', () => {
       },
     );
 
-    it.each`
-      language  | size             | tooLarge | renderError    | expectedTooLarge
+    describe.each`
+      language  | rawSize          | tooLarge | renderError    | expectedTooLarge
       ${'ruby'} | ${100}           | ${false} | ${null}        | ${false}
       ${'ruby'} | ${FILE_SIZE_3MB} | ${false} | ${null}        | ${true}
       ${'nyan'} | ${FILE_SIZE_3MB} | ${true}  | ${null}        | ${true}
       ${'nyan'} | ${null}          | ${false} | ${'collapsed'} | ${true}
     `(
-      'correctly handles file size limits when language=$language, size=$size, tooLarge=$tooLarge, renderError=$renderError',
-      async ({ language, size, tooLarge, renderError, expectedTooLarge }) => {
-        await createComponent({
-          blob: {
-            ...simpleViewerMock,
-            language,
-            size,
-            simpleViewer: {
-              ...simpleViewerMock.simpleViewer,
-              tooLarge,
-              renderError,
+      'when language=$language, rawSize=$rawSize, tooLarge=$tooLarge, renderError=$renderError',
+      ({ language, rawSize, tooLarge, renderError, expectedTooLarge }) => {
+        beforeEach(() =>
+          createComponent({
+            blob: {
+              ...simpleViewerMock,
+              language,
+              size: rawSize,
+              rawSize,
+              simpleViewer: {
+                ...simpleViewerMock.simpleViewer,
+                tooLarge,
+                renderError,
+              },
             },
-          },
+          }),
+        );
+
+        it('correctly handles file size limits', async () => {
+          if (tooLarge) {
+            const { trackEventSpy } = bindInternalEventDocument(wrapper.element);
+            expect(trackEventSpy).toHaveBeenCalledWith(
+              'repository_file_size_limit_exceeded',
+              {
+                label: language,
+                property: String(rawSize),
+              },
+              undefined,
+            );
+          }
+
+          await waitForPromises();
+          expect(loadViewer).toHaveBeenCalledWith('text', false, expectedTooLarge);
         });
-
-        if (tooLarge) {
-          const { trackEventSpy } = bindInternalEventDocument(wrapper.element);
-          expect(trackEventSpy).toHaveBeenCalledWith(
-            'repository_file_size_limit_exceeded',
-            {
-              label: language,
-              property: String(size),
-            },
-            undefined,
-          );
-        }
-
-        await waitForPromises();
-        expect(loadViewer).toHaveBeenCalledWith('text', false, expectedTooLarge);
       },
     );
 
-    it.each`
+    describe.each`
       language  | size    | tooLarge | renderError    | expectedTooLarge
       ${'nyan'} | ${null} | ${true}  | ${null}        | ${true}
       ${'nyan'} | ${null} | ${false} | ${'collapsed'} | ${true}
       ${'nyan'} | ${null} | ${false} | ${'too_large'} | ${true}
       ${'nyan'} | ${null} | ${false} | ${null}        | ${false}
     `(
-      'correctly handles file size limits when language=$language, size=$size, tooLarge=$tooLarge, renderError=$renderError',
-      async ({ tooLarge, renderError, expectedTooLarge }) => {
-        await createComponent({
-          blob: {
-            ...richViewerMock,
-            richViewer: { ...richViewerMock.richViewer, tooLarge, renderError },
-          },
-        });
+      'when language=$language, size=$size, tooLarge=$tooLarge, renderError=$renderError',
+      ({ tooLarge, renderError, expectedTooLarge }) => {
+        beforeEach(() =>
+          createComponent({
+            blob: {
+              ...richViewerMock,
+              richViewer: { ...richViewerMock.richViewer, tooLarge, renderError },
+            },
+          }),
+        );
 
-        await waitForPromises();
-        expect(loadViewer).toHaveBeenCalledWith('markup', false, expectedTooLarge);
+        it('correctly handles file size limits', async () => {
+          await waitForPromises();
+          expect(loadViewer).toHaveBeenCalledWith('markup', false, expectedTooLarge);
+        });
       },
     );
+  });
+
+  describe('file size limit for LFS and non-LFS files', () => {
+    const findTooLargeViewer = () => wrapper.findComponent(TooLargeViewer);
+    // `size` is the LFS pointer's, and the backend never collapses a file stored externally
+    const lfsBlob = (overrides = {}) => ({
+      ...simpleViewerMock,
+      language: 'plaintext',
+      storedExternally: true,
+      externalStorage: 'lfs',
+      size: 134,
+      rawSize: FILE_SIZE_3MB,
+      simpleViewer: {
+        ...simpleViewerMock.simpleViewer,
+        renderError: 'server_side_but_stored_externally',
+      },
+      ...overrides,
+    });
+
+    beforeEach(() => {
+      highlightWorker.postMessage.mockClear();
+      loadViewer.mockImplementation((type, isUsingLfs, isTooLarge) =>
+        isTooLarge ? TooLargeViewer : SourceViewer,
+      );
+    });
+
+    afterEach(() => {
+      loadViewer.mockReset();
+    });
+
+    describe('when an LFS file is 2 MB or larger', () => {
+      beforeEach(async () => {
+        await createComponent({ blob: lfsBlob() });
+      });
+
+      it('shows the too-large viewer without the option to load it anyway', () => {
+        expect(findTooLargeViewer().exists()).toBe(true);
+        expect(findTooLargeViewer().props('canExpand')).toBe(false);
+      });
+
+      it('does not download the LFS object or start highlighting', () => {
+        expect(mockAxios.history.get).toHaveLength(0);
+        expect(highlightWorker.postMessage).not.toHaveBeenCalled();
+      });
+
+      it('tracks the size of the LFS object, not the pointer', () => {
+        const { trackEventSpy } = bindInternalEventDocument(wrapper.element);
+
+        expect(trackEventSpy).toHaveBeenCalledWith(
+          'repository_file_size_limit_exceeded',
+          { label: 'plaintext', property: String(FILE_SIZE_3MB) },
+          undefined,
+        );
+      });
+    });
+
+    describe('when an LFS file is 2 MB or larger and loads with ?blame=1', () => {
+      beforeEach(async () => {
+        await createComponent({ blob: lfsBlob(), urlParams: { query: { blame: '1' } } });
+      });
+
+      it('shows the too-large viewer without the option to load it anyway', () => {
+        expect(findTooLargeViewer().exists()).toBe(true);
+        expect(findTooLargeViewer().props('canExpand')).toBe(false);
+      });
+
+      it('does not download the LFS object or start highlighting', () => {
+        expect(mockAxios.history.get).toHaveLength(0);
+        expect(highlightWorker.postMessage).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('when an LFS file is smaller than 2 MB', () => {
+      beforeEach(() => {
+        mockAxios.onGet(simpleViewerMock.rawPath).reply(HTTP_STATUS_OK, 'content');
+      });
+
+      describe('on load', () => {
+        beforeEach(() => createComponent({ blob: lfsBlob({ rawSize: 100 }) }));
+
+        it('downloads the LFS object and highlights it', () => {
+          expect(mockAxios.history.get.map(({ url }) => url)).toEqual([simpleViewerMock.rawPath]);
+          expect(highlightWorker.postMessage).toHaveBeenCalledTimes(1);
+          expect(wrapper.findComponent(SourceViewer).exists()).toBe(true);
+        });
+      });
+
+      describe('with ?blame=1', () => {
+        beforeEach(() =>
+          createComponent({
+            blob: lfsBlob({ rawSize: 100 }),
+            urlParams: { query: { blame: '1' } },
+          }),
+        );
+
+        it('renders blame on load', () => {
+          expect(wrapper.findComponent(SourceViewer).exists()).toBe(true);
+          expect(highlightWorker.postMessage).toHaveBeenCalledTimes(1);
+        });
+      });
+    });
+
+    describe('when a file that is not in LFS is smaller than 2 MB', () => {
+      beforeEach(async () => {
+        await createComponent({ blob: { ...simpleViewerMock, size: 100, rawSize: 100 } });
+      });
+
+      it('highlights it without a request', () => {
+        expect(mockAxios.history.get).toHaveLength(0);
+        expect(highlightWorker.postMessage).toHaveBeenCalled();
+        expect(wrapper.findComponent(SourceViewer).exists()).toBe(true);
+      });
+    });
+
+    describe('when a file that is not in LFS is 2 MB or larger', () => {
+      beforeEach(async () => {
+        await createComponent({
+          blob: { ...simpleViewerMock, size: FILE_SIZE_3MB, rawSize: FILE_SIZE_3MB },
+        });
+      });
+
+      it('shows the too-large viewer and highlights the content in the background without a request', () => {
+        expect(findTooLargeViewer().exists()).toBe(true);
+        expect(mockAxios.history.get).toHaveLength(0);
+        expect(highlightWorker.postMessage).toHaveBeenCalled();
+      });
+    });
   });
 
   describe('collapsed files', () => {
@@ -1372,26 +1970,64 @@ describe('Blob content viewer component', () => {
       expect(findTooLargeViewer().props('canExpand')).toBe(false);
     });
 
-    it('renders the already fetched content without a new request when expanded', async () => {
-      await createComponent({ blob: collapsedBlob() });
+    describe('when expanded', () => {
+      beforeEach(async () => {
+        await createComponent({ blob: collapsedBlob() });
 
-      findTooLargeViewer().vm.$emit('expand');
-      await nextTick();
-
-      expect(findTooLargeViewer().exists()).toBe(false);
-      expect(findSourceViewer().exists()).toBe(true);
-      expect(blobInfoMockResolver).toHaveBeenCalledTimes(1);
-      expect(mockAxios.history.get).toHaveLength(0);
-    });
-
-    it('renders the content on load when the URL has `expanded`', async () => {
-      await createComponent({
-        blob: collapsedBlob(),
-        urlParams: { path: '/', query: { expanded: 'true' } },
+        findTooLargeViewer().vm.$emit('expand');
+        await nextTick();
       });
 
-      expect(findTooLargeViewer().exists()).toBe(false);
-      expect(findSourceViewer().exists()).toBe(true);
+      it('renders the already fetched content without a new request', () => {
+        expect(findTooLargeViewer().exists()).toBe(false);
+        expect(findSourceViewer().exists()).toBe(true);
+        expect(blobInfoMockResolver).toHaveBeenCalledTimes(1);
+        expect(mockAxios.history.get).toHaveLength(0);
+      });
+    });
+
+    describe('when the URL has `expanded`', () => {
+      beforeEach(() =>
+        createComponent({
+          blob: collapsedBlob(),
+          urlParams: { path: '/', query: { expanded: 'true' } },
+        }),
+      );
+
+      it('renders the content on load', () => {
+        expect(findTooLargeViewer().exists()).toBe(false);
+        expect(findSourceViewer().exists()).toBe(true);
+      });
+    });
+
+    describe('when a line is too long to display', () => {
+      const tooLongLineBlob = () =>
+        collapsedBlob('collapsed', { rawTextBlob: 'a'.repeat(1000001) });
+
+      describe('on load', () => {
+        beforeEach(() => createComponent({ blob: tooLongLineBlob() }));
+
+        it('explains why and does not offer to load it anyway', () => {
+          expect(findTooLargeViewer().props()).toMatchObject({
+            canExpand: false,
+            isLineTooLong: true,
+          });
+        });
+      });
+
+      describe('when the URL has `expanded`', () => {
+        beforeEach(() =>
+          createComponent({
+            blob: tooLongLineBlob(),
+            urlParams: { path: '/', query: { expanded: 'true' } },
+          }),
+        );
+
+        it('shows the explanation', () => {
+          expect(findTooLargeViewer().props('isLineTooLong')).toBe(true);
+          expect(findSourceViewer().exists()).toBe(false);
+        });
+      });
     });
 
     describe('when the file is larger than the raw text limit', () => {
@@ -1515,30 +2151,38 @@ describe('Blob content viewer component', () => {
 
   describe('BlobHeader action slot', () => {
     describe('blob header binary file', () => {
-      it('passes the correct isBinary value when viewing a binary file', async () => {
-        mockAxios.onGet(legacyViewerUrl).replyOnce(HTTP_STATUS_OK, axiosMockResponse);
-        await createComponent();
+      describe('when viewing a binary file', () => {
+        beforeEach(async () => {
+          mockAxios.onGet(legacyViewerUrl).replyOnce(HTTP_STATUS_OK, axiosMockResponse);
+          await createComponent();
+        });
 
-        expect(findBlobHeader().props('isBinary')).toBe(true);
+        it('passes the correct isBinary value', () => {
+          expect(findBlobHeader().props('isBinary')).toBe(true);
+        });
       });
 
-      it('passes the correct header props when viewing a non-text file', async () => {
-        await createComponent(
-          {
-            blob: {
-              ...simpleViewerMock,
-              simpleViewer: {
-                ...simpleViewerMock.simpleViewer,
-                fileType: 'image',
+      describe('when viewing a non-text file', () => {
+        beforeEach(() =>
+          createComponent(
+            {
+              blob: {
+                ...simpleViewerMock,
+                simpleViewer: {
+                  ...simpleViewerMock.simpleViewer,
+                  fileType: 'image',
+                },
               },
+              isBinary: true,
             },
-            isBinary: true,
-          },
-          mount,
+            mount,
+          ),
         );
 
-        expect(findBlobHeader().props('hideViewerSwitcher')).toBe(true);
-        expect(findBlobHeader().props('isBinary')).toBe(true);
+        it('passes the correct header props', () => {
+          expect(findBlobHeader().props('hideViewerSwitcher')).toBe(true);
+          expect(findBlobHeader().props('isBinary')).toBe(true);
+        });
       });
     });
   });
@@ -1598,7 +2242,7 @@ describe('Blob content viewer component', () => {
   });
 
   describe('active viewer based on plain attribute', () => {
-    it.each`
+    describe.each`
       hasRichViewer | plain  | blame   | activeViewer          | activeViewerType
       ${true}       | ${'0'} | ${null} | ${RICH_BLOB_VIEWER}   | ${RICH_BLOB_VIEWER}
       ${true}       | ${'1'} | ${null} | ${SIMPLE_BLOB_VIEWER} | ${SIMPLE_BLOB_VIEWER}
@@ -1606,38 +2250,46 @@ describe('Blob content viewer component', () => {
       ${false}      | ${'1'} | ${null} | ${SIMPLE_BLOB_VIEWER} | ${SIMPLE_BLOB_VIEWER}
       ${true}       | ${'0'} | ${'1'}  | ${SIMPLE_BLOB_VIEWER} | ${BLAME_VIEWER}
     `(
-      'activeViewerType is `$activeViewerType` when hasRichViewer is $hasRichViewer, plain is set to $plain, and blame is set to $blame',
-      async ({ hasRichViewer, plain, blame, activeViewer, activeViewerType }) => {
-        const urlParams = blame ? `?plain=${plain}&blame=${blame}` : `?plain=${plain}`;
-        await createComponent(
-          { blob: hasRichViewer ? richViewerMock : simpleViewerMock, urlParams },
-          shallowMount,
-        );
+      'when hasRichViewer is $hasRichViewer, plain is set to $plain, and blame is set to $blame',
+      ({ hasRichViewer, plain, blame, activeViewer, activeViewerType }) => {
+        beforeEach(() => {
+          const urlParams = blame ? `?plain=${plain}&blame=${blame}` : `?plain=${plain}`;
 
-        expect(findBlobContent().props('activeViewer')).toEqual(
-          expect.objectContaining({
-            type: activeViewer,
-          }),
-        );
-        expect(findBlobHeader().props('activeViewerType')).toEqual(activeViewerType);
+          return createComponent(
+            { blob: hasRichViewer ? richViewerMock : simpleViewerMock, urlParams },
+            shallowMount,
+          );
+        });
+
+        it(`sets activeViewerType to \`${activeViewerType}\``, () => {
+          expect(findBlobContent().props('activeViewer')).toEqual(
+            expect.objectContaining({
+              type: activeViewer,
+            }),
+          );
+          expect(findBlobHeader().props('activeViewerType')).toEqual(activeViewerType);
+        });
       },
     );
   });
 
   describe('file navigation', () => {
-    it('fetches fresh content when recreated for a different file', async () => {
-      mockAxios.onGet(/format=json/).reply(HTTP_STATUS_OK, { html: 'content', binary: false });
+    describe('when recreated for a different file', () => {
+      beforeEach(async () => {
+        mockAxios.onGet(/format=json/).reply(HTTP_STATUS_OK, { html: 'content', binary: false });
 
-      await createComponent({ blob: { ...richViewerMock, fileType: 'unknown' } });
-      expect(mockAxios.history.get[0].url).toContain('some_file.js');
-
-      wrapper.destroy();
-      await createComponent({
-        path: 'different_file.js',
-        blob: { ...richViewerMock, fileType: 'unknown', webPath: '/different_file.js' },
+        await createComponent({ blob: { ...richViewerMock, fileType: 'unknown' } });
+        wrapper.destroy();
+        await createComponent({
+          path: 'different_file.js',
+          blob: { ...richViewerMock, fileType: 'unknown', webPath: '/different_file.js' },
+        });
       });
 
-      expect(mockAxios.history.get[1].url).toContain('different_file.js');
+      it('fetches fresh content', () => {
+        expect(mockAxios.history.get[0].url).toContain('some_file.js');
+        expect(mockAxios.history.get[1].url).toContain('different_file.js');
+      });
     });
   });
 });

@@ -20,8 +20,9 @@ RSpec.describe PurgeDependencyProxyCacheWorker, feature_category: :virtual_regis
   describe '#perform' do
     shared_examples 'not expiring blobs and manifests' do
       it 'does not expire blobs and manifests', :aggregate_failures do
-        expect { subject }.not_to change { blob.status }
-        expect { subject }.not_to change { manifest.status }
+        expect { subject }
+          .to not_change { blob.status }
+          .and not_change { manifest.status }
         expect(subject).to be_nil
       end
     end

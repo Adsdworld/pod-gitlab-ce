@@ -21,7 +21,12 @@ module Gitlab
         end
 
         def compose!(deps = nil, &blk)
-          super(deps, &blk)
+          super
+
+          # Child entries do not exist yet in `validate(:new)`, so a validation that reads them needs `on: :composed`.
+          # Without such validations, `validate(:composed)` runs the same validations again and finds the same errors,
+          # so we skip it.
+          return if opt(:ci_config_skip_unneeded_composed_validation) && !self.class.validator.composed_validations?
 
           validate(:composed)
         end
@@ -33,9 +38,7 @@ module Gitlab
         class_methods do
           def validator
             @validator ||= Class.new(Entry::Validator).tap do |validator|
-              if defined?(@validations)
-                @validations.each { |rules| validator.class_eval(&rules) }
-              end
+              @validations.each { |rules| validator.class_eval(&rules) } if defined?(@validations)
             end
           end
 

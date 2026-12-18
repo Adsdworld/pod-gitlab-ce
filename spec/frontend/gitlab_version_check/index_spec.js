@@ -15,9 +15,9 @@ import {
 describe('initGitlabVersionCheck', () => {
   let wrapper;
 
-  const createApp = (fixture) => {
+  const createApp = async (fixture) => {
     setHTMLFixture(fixture);
-    initGitlabVersionCheck();
+    await initGitlabVersionCheck();
     wrapper = createWrapper(document.body);
   };
 
@@ -34,8 +34,8 @@ describe('initGitlabVersionCheck', () => {
     ${'with security modal el'}                           | ${SECURITY_MODAL_FIXTURE}                                    | ${[SECURITY_MODAL_FINDER]}                             | ${[SECURITY_MODAL_TEXT]}
     ${'with security modal and version badge els'}        | ${`${SECURITY_MODAL_FIXTURE}${VERSION_CHECK_BADGE_FIXTURE}`} | ${[SECURITY_MODAL_FINDER, VERSION_CHECK_BADGE_FINDER]} | ${[SECURITY_MODAL_TEXT, VERSION_BADGE_TEXT]}
   `('$description', ({ fixture, finders, componentTexts }) => {
-    beforeEach(() => {
-      createApp(fixture);
+    beforeEach(async () => {
+      await createApp(fixture);
     });
 
     it(`correctly renders the Version Check Components`, () => {
@@ -43,6 +43,71 @@ describe('initGitlabVersionCheck', () => {
       const renderedComponentTexts = finders.map((f) => wrapper.find(f)?.element?.innerText.trim());
 
       expect(renderedComponentTexts).toStrictEqual(componentTexts);
+    });
+  });
+
+  describe('lazy loading', () => {
+    const mockMountVersionCheckApps = jest.fn().mockReturnValue([]);
+
+    beforeEach(() => {
+      jest.resetModules();
+      jest.doMock('~/gitlab_version_check/mount_version_check_apps', () => ({
+        mountVersionCheckApps: mockMountVersionCheckApps,
+      }));
+    });
+
+    afterEach(() => {
+      jest.dontMock('~/gitlab_version_check/mount_version_check_apps');
+      mockMountVersionCheckApps.mockClear();
+    });
+
+    const init = async (fixture) => {
+      setHTMLFixture(fixture);
+      const { default: lazyInit } = await import('~/gitlab_version_check');
+      return lazyInit();
+    };
+
+    it('does not load the version check apps when the page has no version check elements', async () => {
+      await expect(init('<div></div>')).resolves.toEqual([]);
+
+      expect(mockMountVersionCheckApps).not.toHaveBeenCalled();
+    });
+
+    it('loads the version check apps with the elements it found', async () => {
+      await init(`${SECURITY_MODAL_FIXTURE}${VERSION_CHECK_BADGE_FIXTURE}`);
+
+      expect(mockMountVersionCheckApps).toHaveBeenCalledWith({
+        securityPatchUpgradeAlertModal: document.getElementById(
+          'js-security-patch-upgrade-alert-modal',
+        ),
+        versionCheckBadges: [document.querySelector('.js-gitlab-version-check-badge')],
+      });
+    });
+
+    describe('when the version check apps fail to load', () => {
+      const error = new Error('Loading chunk gitlabVersionCheck failed');
+      const mockCaptureException = jest.fn();
+
+      beforeEach(() => {
+        jest.doMock('~/gitlab_version_check/mount_version_check_apps', () => {
+          throw error;
+        });
+        jest.doMock('~/sentry/sentry_browser_wrapper', () => ({
+          captureException: mockCaptureException,
+        }));
+      });
+
+      afterEach(() => {
+        jest.dontMock('~/sentry/sentry_browser_wrapper');
+        mockCaptureException.mockClear();
+      });
+
+      it('reports the error to Sentry and resolves with no apps', async () => {
+        await expect(init(SECURITY_MODAL_FIXTURE)).resolves.toEqual([]);
+
+        expect(mockCaptureException).toHaveBeenCalledWith(error);
+        expect(mockMountVersionCheckApps).not.toHaveBeenCalled();
+      });
     });
   });
 });

@@ -5,7 +5,7 @@ class Ci::CommitWithPipeline < SimpleDelegator
 
   def initialize(commit)
     @latest_pipelines = {}
-    super(commit)
+    super
   end
 
   def pipelines

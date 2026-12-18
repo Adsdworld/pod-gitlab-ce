@@ -96,12 +96,21 @@ describe('TypeFilter', () => {
       expect(findCheckboxByValue('objective')).toBeUndefined();
     });
 
-    it('falls back to showing all types when aggregation data is empty', () => {
-      createComponent({
-        ...defaultGetters,
-        workItemTypeAggregationBuckets: jest.fn(() => []),
+    describe('when aggregation data is empty', () => {
+      beforeEach(() => {
+        createComponent({
+          ...defaultGetters,
+          workItemTypeAggregationBuckets: jest.fn(() => []),
+        });
       });
-      expect(findAllCheckboxes()).toHaveLength(mockWorkItemTypes.length);
+
+      it('falls back to showing all types', () => {
+        expect(findAllCheckboxes()).toHaveLength(mockWorkItemTypes.length);
+      });
+
+      it('does not show counts', () => {
+        expect(findAllCounts()).toHaveLength(0);
+      });
     });
 
     it('sorts types by count descending', () => {
@@ -130,14 +139,6 @@ describe('TypeFilter', () => {
       expect(counts.at(2).text()).toBe('3');
     });
 
-    it('does not show counts when aggregation data is empty', () => {
-      createComponent({
-        ...defaultGetters,
-        workItemTypeAggregationBuckets: jest.fn(() => []),
-      });
-      expect(findAllCounts()).toHaveLength(0);
-    });
-
     it('renders a WorkItemTypeIcon for each work item type', () => {
       expect(findAllWorkItemTypeIcons()).toHaveLength(mockAggregationBuckets.length);
     });
@@ -160,26 +161,35 @@ describe('TypeFilter', () => {
       createComponent();
     });
 
-    it('updates selection when checkbox is checked', async () => {
+    describe('when checkbox is checked', () => {
       const newSelection = ['issue', 'task'];
-      findFormCheckboxGroup().vm.$emit('input', newSelection);
 
-      await nextTick();
+      beforeEach(async () => {
+        findFormCheckboxGroup().vm.$emit('input', newSelection);
 
-      expect(actionSpies.setQuery).toHaveBeenCalledWith(expect.any(Object), {
-        key: WORK_ITEM_TYPE_FILTER_PARAM,
-        value: newSelection,
+        await nextTick();
+      });
+
+      it('updates selection', () => {
+        expect(actionSpies.setQuery).toHaveBeenCalledWith(expect.any(Object), {
+          key: WORK_ITEM_TYPE_FILTER_PARAM,
+          value: newSelection,
+        });
       });
     });
 
-    it('calls setQuery with empty array when all selections are cleared', async () => {
-      findFormCheckboxGroup().vm.$emit('input', []);
+    describe('when all selections are cleared', () => {
+      beforeEach(async () => {
+        findFormCheckboxGroup().vm.$emit('input', []);
 
-      await nextTick();
+        await nextTick();
+      });
 
-      expect(actionSpies.setQuery).toHaveBeenCalledWith(expect.any(Object), {
-        key: WORK_ITEM_TYPE_FILTER_PARAM,
-        value: [],
+      it('calls setQuery with empty array', () => {
+        expect(actionSpies.setQuery).toHaveBeenCalledWith(expect.any(Object), {
+          key: WORK_ITEM_TYPE_FILTER_PARAM,
+          value: [],
+        });
       });
     });
   });

@@ -75,8 +75,8 @@ describe('DeployKeysTable', () => {
       expect(emptyState.exists()).toBe(true);
       expect(emptyState.props()).toMatchObject({
         svgPath: EMPTY_STATE_SVG_URL,
-        title: DeployKeysTable.i18n.emptyStateTitle,
-        description: DeployKeysTable.i18n.emptyStateDescription,
+        title: 'No public deploy keys',
+        description: 'Deploy keys grant read/write access to all repositories in your instance.',
         primaryButtonText: DeployKeysTable.i18n.newDeployKeyButtonText,
         primaryButtonLink: '/admin/deploy_keys/new',
       });
@@ -101,7 +101,7 @@ describe('DeployKeysTable', () => {
     });
 
     it('renders page title', () => {
-      expect(wrapper.findByText(DeployKeysTable.i18n.pageTitle).exists()).toBe(true);
+      expect(wrapper.findByText('Public deploy keys').exists()).toBe(true);
     });
 
     it('renders `New deploy key` button', () => {
@@ -248,7 +248,7 @@ describe('DeployKeysTable', () => {
 
     it('displays alert', () => {
       expect(createAlert).toHaveBeenCalledWith({
-        message: DeployKeysTable.i18n.apiErrorMessage,
+        message: 'An error occurred fetching the public deploy keys. Please try again.',
         captureError: true,
         error,
       });

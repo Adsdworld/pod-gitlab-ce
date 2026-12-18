@@ -413,6 +413,19 @@ describe('NoteActions', () => {
 
       expect(findAbuseDrawer().exists()).toBe(false);
     });
+
+    describe('when a posting user is given', () => {
+      beforeEach(() => {
+        createComponent({ canReportAsAbuse: true, reportedUserId: 99 });
+      });
+
+      it('reports the posting user', async () => {
+        findReportAbuseItem().vm.$emit('action');
+        await nextTick();
+
+        expect(findAbuseDrawer().props('reportedUserId')).toBe(99);
+      });
+    });
   });
 
   describe('Amazon Q code review feedback', () => {

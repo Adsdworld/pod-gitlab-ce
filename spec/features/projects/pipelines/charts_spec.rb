@@ -19,7 +19,7 @@ RSpec.describe 'Project CI/CD analytics', :js, feature_category: :continuous_int
   end
 
   it 'renders the charts page' do
-    expect(page).to have_content('CI/CD Analytics')
+    expect(page).to have_content('CI/CD analytics')
     expect(page).to have_content('Pipelines charts')
     expect(page).to have_content('Pipeline durations for the last 30 commits')
   end

@@ -22,9 +22,7 @@ module API
         end
 
         def handle_project_member_errors(errors)
-          if errors[:project_access].any?
-            error!(errors[:project_access], 422)
-          end
+          error!(errors[:project_access], 422) if errors[:project_access].any?
 
           not_found!
         end
@@ -193,9 +191,7 @@ module API
           response = service.execute
           http_status = Helpers::Snippets::HttpResponseMap.status_for(response.reason)
 
-          if response.error?
-            render_api_error!({ error: response.message }, http_status)
-          end
+          render_api_error!({ error: response.message }, http_status) if response.error?
         end
       end
       # rubocop: enable CodeReuse/ActiveRecord

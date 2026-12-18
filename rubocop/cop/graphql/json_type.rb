@@ -3,7 +3,7 @@
 module RuboCop
   module Cop
     module Graphql
-      # This cop checks for use of GraphQL::Types::JSON types in GraphQL fields
+      # Checks for use of GraphQL::Types::JSON types in GraphQL fields
       # and arguments.
       #
       # @example

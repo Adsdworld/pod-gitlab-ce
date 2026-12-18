@@ -1,7 +1,7 @@
 <script>
 import { GlButton, GlForm, GlFormGroup, GlFormInput, GlModal } from '@gitlab/ui';
 import { mapState, mapActions } from 'pinia';
-import { __, s__, sprintf } from '~/locale';
+import { s__, sprintf } from '~/locale';
 import { isValidURL } from '~/lib/utils/url_utility';
 import { useMetricImages } from '~/vue_shared/components/metric_images/store';
 
@@ -61,8 +61,8 @@ export default {
     ...mapState(useMetricImages, ['isUploadingImage']),
     title() {
       return this.edit
-        ? sprintf(this.$options.i18n.editTitle, { filename: this.filename })
-        : this.$options.i18n.uploadTitle;
+        ? sprintf(s__('Incident|Editing %{filename}'), { filename: this.filename })
+        : s__('Incidents|Add image details');
     },
     isUrlValid() {
       return this.modalUrl === '' || isValidURL(this.modalUrl);
@@ -100,20 +100,6 @@ export default {
       this.clear();
     },
   },
-  i18n: {
-    cancel: __('Cancel'),
-    description: s__(
-      "Incidents|Add text or a link to display with your image. If you don't add either, the file name displays instead.",
-    ),
-    invalidUrlMessage: __('Invalid URL'),
-    textInputLabel: __('Text (optional)'),
-    urlInputLabel: __('Link (optional)'),
-    urlInputDescription: s__('Incidents|Must start with http:// or https://'),
-    editTitle: s__('Incident|Editing %{filename}'),
-    uploadTitle: s__('Incidents|Add image details'),
-    update: __('Update'),
-    upload: __('Upload'),
-  },
 };
 </script>
 
@@ -126,7 +112,11 @@ export default {
     @hidden="clear"
   >
     <p v-if="!edit" data-testid="metric-image-details-modal-description">
-      {{ $options.i18n.description }}
+      {{
+        s__(
+          "Incidents|Add text or a link to display with your image. If you don't add either, the file name displays instead.",
+        )
+      }}
     </p>
 
     <gl-form
@@ -135,7 +125,7 @@ export default {
       @submit.prevent="submit"
     >
       <gl-form-group
-        :label="$options.i18n.textInputLabel"
+        :label="__('Text (optional)')"
         label-for="metric-image-details-modal-text-input"
       >
         <gl-form-input
@@ -147,10 +137,10 @@ export default {
 
       <gl-form-group
         data-testid="metric-image-details-url-form-group"
-        :label="$options.i18n.urlInputLabel"
+        :label="__('Link (optional)')"
         label-for="metric-image-details-modal-url-input"
-        :description="$options.i18n.urlInputDescription"
-        :invalid-feedback="$options.i18n.invalidUrlMessage"
+        :description="s__('Incidents|Must start with http:// or https://')"
+        :invalid-feedback="__('Invalid URL')"
         :state="isUrlValid"
       >
         <gl-form-input
@@ -166,7 +156,7 @@ export default {
 
     <template #modal-footer>
       <gl-button category="primary" variant="default" @click="clear">
-        {{ $options.i18n.cancel }}
+        {{ __('Cancel') }}
       </gl-button>
 
       <gl-button
@@ -176,7 +166,7 @@ export default {
         variant="confirm"
         type="submit"
       >
-        {{ edit ? $options.i18n.update : $options.i18n.upload }}
+        {{ edit ? __('Update') : __('Upload') }}
       </gl-button>
     </template>
   </gl-modal>

@@ -24,10 +24,14 @@ Types live in `ee/app/graphql/types/secrets_management/`.
 | `GroupSecretsPermissionType` | `GroupSecretsPermission` | Same, for group permissions. |
 | `EntitlementType` | `SecretsManagerEntitlement` | The `SecretsManagement::Entitlement` value object of the top-level group, also returned when queried through a subgroup. Users with at least the Maintainer role in the queried group can read it in every state. Reporters and Developers can read it only in the states where they can read secrets, through the private `_read_secrets_manager_entitlement` permission. See [Entitlement states](fulfillment.md#entitlement-states). |
 | `EnrollmentType` | `SecretsManagerEnrollment` | A `SecretsManagement::NamespaceEnrollment` or the instance-wide enrollment. |
+| `CiVariablesSecretsMigrationType` | `CiVariablesSecretsMigration` | A `SecretsManagement::CiVariablesMigration::Analysis` of the project's CI/CD variables. Its `potentialSecrets` connection holds `CiVariableSecretsMigrationCandidateType` objects, each a `Ci::Variable` with its `CiVariablePotentialSecretReasonType` reasons, the `defaultBranch` of the secret it becomes, which has the variable's environment scope, and the `jobNames` of the default branch that use it, from [`JobsUsingVariables`](services.md#cicd-variable-migration-job-updates). `duoAvailable` is `UpdateJobsWithDuoService#available?`. Its `branchOptions` lists the branches any of those secrets can be limited to, and `remainingSecrets` is `Analysis#remaining_secrets`, the number of secrets the start mutation still accepts. The list and its count leave out variables that can't migrate, by the rules of [`Analysis#candidates`](services.md#cicd-variable-migration-candidates), and variables that a secret was already created from. They're a database relation, so pagination and the count run in SQL. Behind the `secrets_manager_ci_variables_migration_phase1` feature flag. These types skip the authorization check: the parent type lets Reporters through, so `CiVariablesSecretsMigrationResolver` returns the analysis only when `Analysis#allowed?`. |
+| `CiVariablesSecretsMigrationRunType` | `CiVariablesSecretsMigrationRun` | The project's `SecretsManagement::CiVariablesMigration::Run` (a project has at most one), with item counts and an `items` connection of `CiVariablesSecretsMigrationItemType`. A running run whose jobs haven't touched it for 15 minutes reads as `INTERRUPTED`. It never calls OpenBao. Skips the type authorization check for the same reason as `CiVariablesSecretsMigrationType`. |
+| `CiVariablesSecretsMigrationDuoSessionType` | `CiVariablesSecretsMigrationDuoSession` | A GitLab Duo session of the run, from [`DuoSessions`](services.md#gitlab-duo-sessions-of-a-migration-run): its ID, the workflow and its status, the names of its secrets, the merge request it opened, and the `error` and `errorReason` of a session that didn't start. The run's `duoSessions` field lists them. |
+| `CiVariablesSecretsMigrationVariableInputType` | `CiVariablesSecretsMigrationVariableInput` | A row of the start mutation: a variable, the name of its secret, and, optionally, the branch of its secret. |
 
 `SecretsPermissionInterface`, at `ee/app/graphql/types/secrets_management/secrets_permission_interface.rb`, is a shared `ActiveSupport::Concern` that adds the `principal`, `actions`, `grantedBy`, and `expiredAt` fields to both permission types.
 
-Permission-specific support types live in `ee/app/graphql/types/secrets_management/permissions/`: `PrincipalType`, `PrincipalInputType`, `PrincipalTypeEnum`, `ActionEnum`, and `SecretPermissionType`.
+Permission-specific support types live in `ee/app/graphql/types/secrets_management/permissions/`: `PrincipalType`, `PrincipalInputType`, `PrincipalTypeEnum`, and `ActionEnum`.
 
 ### Enums
 
@@ -39,6 +43,10 @@ Permission-specific support types live in `ee/app/graphql/types/secrets_manageme
 | `EntitlementStateEnum` | Mirrors the `SecretsManagement::Entitlement` states. |
 | `EntitlementBlockedReasonEnum` | Mirrors the entitlement `blocked_reason` values. |
 | `WriteActionDenialReasonEnum` | Returned on the `reason` field when a mutation is denied for entitlement reasons, and on the `writeDenialReason` field of `ProjectSecretsManagerType` and `GroupSecretsManagerType`. |
+| `CiVariablesSecretsMigrationScanStatusEnum` | `SCANNING`, `FINISHED`, `FAILED`. |
+| `CiVariablePotentialSecretReasonKindEnum` | `SECRET_DETECTION_RULE`, `MASKED`, `HIDDEN`. |
+| `CiVariablesSecretsMigrationStartErrorReasonEnum` | Reasons a migration did not start, from `CiVariablesMigration::StartService`, or failed items were not retried, from `CiVariablesMigration::RetryService`. The frontend maps each to its own translated copy. |
+| `CiVariablesSecretsMigrationRunStateEnum`, `CiVariablesSecretsMigrationItemStateEnum`, `CiVariablesSecretsMigrationFailureReasonEnum` | The run and item states, and the item failure reasons, of `CiVariablesMigration::Run` and `Item`. The `INTERRUPTED` run state is computed, not stored. |
 
 ### Authorization on types
 
@@ -84,6 +92,29 @@ The GraphQL argument for the secret value is named `secret`, but the service cal
 The rename happens in `resolve`, for example `.execute(value: secret, ...)` in `project_secrets/create.rb`.
 Follow this convention for any new mutation that accepts a secret value.
 
+### CI/CD variable migration
+
+| Mutation file | GraphQL name | Rails ability | Service |
+|---------------|-------------|----------------|---------|
+| `ci_variables_migration/start.rb` | `CiVariablesSecretsMigrationStart` | `:read_variable` and `:create_project_secrets` | `CiVariablesMigration::StartService`, or `CiVariablesMigration::RetryService` with `retryItemIds` |
+| `ci_variables_migration/start_with_duo.rb` | `CiVariablesSecretsMigrationStartWithDuo` | `:read_variable` and `:create_project_secrets` | The same as `CiVariablesSecretsMigrationStart`, with `update_job_references: true` |
+| `ci_variables_migration/retry_duo_session.rb` | `CiVariablesSecretsMigrationRetryDuoSession` | `:read_variable`, `:create_secret`, and `:create_duo_workflow` | `CiVariablesMigration::RetryDuoSessionService` |
+
+It's an experiment behind the `secrets_manager_ci_variables_migration_phase1` feature flag, and takes the guards of `ProjectSecretCreate` (`RequiresActiveNamespace`, `EnforcesWriteEntitlement`).
+Both start mutations share `BaseStart`, and each declares its own granular token permissions: `read_variable` and `create_secret`, and also `create_duo_workflow` for `CiVariablesSecretsMigrationStartWithDuo`, because the run's job starts the GitLab Duo session as the user.
+A selection with a variable that changed since the page loaded returns one error that asks the user to refresh.
+A secret name that isn't valid, is given twice, or is already a secret's name returns one error too.
+Each start error also sets `errorReason`, so the frontend shows its own translated copy instead of the English message.
+A denial by the subscription sets `reason` instead, through `EnforcesWriteEntitlement`.
+With `CiVariablesSecretsMigrationStartWithDuo`, the run starts a GitLab Duo session that updates the jobs once it finishes.
+`retryItemIds`, with an empty `variables`, creates the secrets of failed items again in the same run.
+`CiVariablesSecretsMigrationRetryDuoSession` calls `RetryDuoSessionService`, which starts a session again, for the same secrets, only when `DuoSessions#retryable?` allows it.
+It takes the guards of the start mutation, and the service holds an exclusive lease on the session while it starts, so a second request gets an error instead of a second session.
+It checks the same permissions for a user and for a granular token: `read_variable`, `create_secret`, and `create_duo_workflow`.
+A user without access to GitLab Duo in the project is refused before the service runs.
+A session that didn't start has an `errorReason`, so the frontend shows its own translated copy instead of the stored `error` text.
+A reason without a value in `CiVariablesSecretsMigrationDuoSessionErrorReasonEnum`, such as an error of the flow, is `START_FAILED`.
+
 ### Permissions
 
 | Mutation file | GraphQL name |
@@ -122,10 +153,11 @@ Resolvers live in `ee/app/graphql/resolvers/secrets_management/`.
 | `ProjectSecretsCountResolver`, `GroupSecretsCountResolver` | Count secrets. |
 | `ProjectSecretsPermissionsResolver`, `GroupSecretsPermissionsResolver` | List permissions. |
 | `ProjectSecrets::ListNeedingRotationResolver`, `GroupSecrets::ListNeedingRotationResolver` | List secrets due or approaching rotation. |
-| `Permissions::SecretPermissionsResolver` | List secret permissions through the newer permission type. |
 | `OpenbaoHealthResolver` | Check OpenBao server health. |
 | `NamespaceEnrollmentResolver`, `InstanceEnrollmentResolver` | Fetch enrollment state. |
 | `InstanceEntitlementResolver` | Fetch the instance-level entitlement. |
+| `CiVariablesSecretsMigrationResolver` | Fetch the CI/CD variables that look like secrets and can be migrated. Returns `null` unless the feature flag is enabled, the secrets manager is active, and the user can manage CI/CD variables and create secrets. When the query selects `potentialSecrets` or `remainingSecrets`, lists the project's secrets once, to leave out the variables that can't migrate and to count the secrets. |
+| `CiVariablesSecretsMigrationRunResolver` | Fetch the project's CI/CD variable migration run. Returns `null` unless the feature flag is enabled and the user has `read_variable` and `create_project_secrets`, as the design asks. So the run is hidden while the entitlement blocks writes or the project is archived, the states that the `entitlement_blocked` and `project_inactive` failure reasons describe. Checks only Rails policies, never OpenBao. |
 
 ### Lookahead optimization
 
@@ -158,7 +190,7 @@ Write mutations also include two more concerns:
 | Concern | Module | What it does |
 |---------|--------|---------------|
 | Active namespace check | `SecretsManagement::RequiresActiveNamespace` (`ee/app/graphql/mutations/concerns/secrets_management/requires_active_namespace.rb`) | Adds `raise_if_namespace_inactive!`, which blocks writes on an archived group or project, or one pending deletion. |
-| Write entitlement enforcement | `SecretsManagement::EnforcesWriteEntitlement` (`ee/app/graphql/mutations/concerns/secrets_management/enforces_write_entitlement.rb`) | Adds a `ready?` hook that short-circuits a write with a structured `reason` when entitlement denies it. Opt in with `enforces_write_entitlement_for :payload_key, find_by: :project_path` (or `:group_path`). |
+| Write entitlement enforcement | `SecretsManagement::EnforcesWriteEntitlement` (`ee/app/graphql/mutations/concerns/secrets_management/enforces_write_entitlement.rb`) | Adds a `ready?` hook that returns a structured `reason` when the policy denies a write because of the entitlement. A caller whose role lacks the write gets not found instead. Opt in with `enforces_write_entitlement_for :payload_key, find_by: :project_path` (or `:group_path`). The hook checks the mutation's `authorize` abilities, or the abilities you pass in `abilities:` when `find_by` resolves a different object than the one `authorize` checks. |
 
 Secret delete mutations do not include `EnforcesWriteEntitlement`. Permission delete and deprovision mutations do.
 
@@ -187,6 +219,12 @@ Fields can carry their own `authorize` too, independent of the type's own author
 - A permission error, or an exact `"not found"` message, becomes `raise_resource_not_available_error!`.
 - A check-and-set mismatch becomes "This resource was recently modified. Refresh the page and try again to avoid overwriting newer changes."
 - Any other error becomes "Internal server error.", and is reported through `Gitlab::ErrorTracking.track_exception` with secret paths redacted from the message first.
+
+When OpenBao can't be reached, the capability lookup in `CiVariablesSecretsMigrationResolver` answers that the user has no access, so the field returns `null`.
+When the query selects `potentialSecrets` or `remainingSecrets`, the resolver also lists the project's secrets, through `Analysis#candidates`.
+A timeout or connection error on that list also makes the field `null`, instead of failing the whole request.
+The list runs in `resolve`, not in `CiVariablesSecretsMigrationType`, so any other OpenBao error, such as a user who can create secrets but not list them, goes through the mapping above.
+A client can tell an outage apart with the `openbaoHealth` query.
 
 A mutation's own `resolve` method also returns structured, user-facing errors directly in its GraphQL response, independent of this rescue path:
 
@@ -217,6 +255,7 @@ For the Vue components that use these documents, see [Secrets Manager frontend d
 1. Set `authorize :ability_name` with an existing ability from `EE::ProjectPolicy` or `EE::GroupPolicy`, or add a new one.
 1. Set `authorize_granular_token` with the permission a personal access token needs, and its `boundary_type`.
 1. For a write mutation, call `enforces_write_entitlement_for :payload_key, find_by: :project_path` (or `:group_path`).
+   Pass `abilities:` if the namespace that `find_by` resolves is not the object `authorize` checks.
 1. Mount the mutation with `mount_mutation` in `ee/app/graphql/ee/types/mutation_type.rb`, next to the other `SecretsManagement` mutations.
 1. Add the internal event definition under `config/events/` if the mutation tracks a new event.
 1. Create the frontend `.mutation.graphql` file under `ee/app/assets/javascripts/ci/secrets/graphql/mutations/`.

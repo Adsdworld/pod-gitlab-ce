@@ -89,7 +89,7 @@ export default {
       },
       error() {
         createAlert({
-          message: this.$options.i18n.fetchError,
+          message: s__('AccessTokens|An error occurred while fetching the tokens.'),
           variant: VARIANT_DANGER,
         });
       },
@@ -206,11 +206,6 @@ export default {
   },
   i18n: {
     pageTitle: s__('AccessTokens|Personal access tokens'),
-    pageDescription: s__(
-      'AccessTokens|You can generate a personal access token for each application you use that needs access to the GitLab API. You can also use personal access tokens to authenticate against Git over HTTP. They are the only accepted password when you have Two-Factor Authentication (2FA) enabled.',
-    ),
-    searchPlaceholder: s__('AccessTokens|Search or filter access tokens…'),
-    fetchError: s__('AccessTokens|An error occurred while fetching the tokens.'),
   },
   FILTER_OPTIONS,
   SORT_OPTIONS,
@@ -221,7 +216,11 @@ export default {
 <template>
   <index-layout
     :heading="$options.i18n.pageTitle"
-    :description="$options.i18n.pageDescription"
+    :description="
+      s__(
+        'AccessTokens|You can generate a personal access token for each application you use that needs access to the GitLab API. You can also use personal access tokens to authenticate against Git over HTTP. They are the only accepted password when you have Two-Factor Authentication (2FA) enabled.',
+      )
+    "
     class="gl-mb-5"
   >
     <personal-access-token-statistics @filter="handleStatisticsFilter" />
@@ -232,7 +231,7 @@ export default {
       <gl-filtered-search
         v-model="filter"
         class="gl-min-w-0 gl-grow"
-        :placeholder="$options.i18n.searchPlaceholder"
+        :placeholder="s__('AccessTokens|Search or filter access tokens…')"
         :available-tokens="$options.FILTER_OPTIONS"
         terms-as-tokens
         @submit="handleFilter"

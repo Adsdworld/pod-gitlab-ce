@@ -31,8 +31,8 @@ module Mcp
 
         override :set_cred
         def set_cred(current_user: nil, access_token: nil)
-          _ = access_token
           @current_user = current_user
+          @access_token = access_token
         end
 
         override :execute
@@ -51,7 +51,7 @@ module Mcp
 
           raise ToolNotConfiguredError, self.class.tool_name unless tool
 
-          record_dispatch(tool.execute(request:, params:), tool)
+          record_dispatch(tool.execute(request: request, params: params, reject_unknown_arguments: false), tool)
         end
 
         def record_dispatch(response, tool)

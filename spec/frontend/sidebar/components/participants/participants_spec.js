@@ -1,6 +1,7 @@
 import { GlButton } from '@gitlab/ui';
 import { shallowMount } from '@vue/test-utils';
 import Participants from '~/sidebar/components/participants/participants.vue';
+import UserAvatarImage from '~/vue_shared/components/user_avatar/user_avatar_image.vue';
 
 describe('Participants component', () => {
   /** @type {import('helpers/vue_test_utils_helper').ExtendedWrapper} */
@@ -11,8 +12,9 @@ describe('Participants component', () => {
     state: 'active',
     username: 'marcene',
     name: 'Allie Will',
-    web_url: 'foo.com',
-    avatar_url: 'gravatar.com/avatar/xxx',
+    webUrl: 'http://test.host/marcene',
+    webPath: '/marcene',
+    avatarUrl: 'gravatar.com/avatar/xxx',
   };
 
   const participants = [participant, { ...participant, id: 2 }, { ...participant, id: 3 }];
@@ -37,10 +39,16 @@ describe('Participants component', () => {
       const participantsLink = wrapper.find('.js-user-link');
 
       expect(participantsLink.attributes()).toMatchObject({
-        href: `${participant.web_url}`,
+        href: participant.webPath,
         'data-user-id': `${participant.id}`,
         'data-username': `${participant.username}`,
       });
+    });
+
+    it('shows each avatar from the participant `avatarUrl`', () => {
+      wrapper = mountComponent({ participants, numberOfLessParticipants: 2 });
+
+      expect(wrapper.findComponent(UserAvatarImage).props('imgSrc')).toBe(participant.avatarUrl);
     });
 
     it('when only showing all participants, each has an avatar', async () => {

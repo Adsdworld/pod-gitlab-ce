@@ -35,7 +35,7 @@ module Ci
     end
 
     def check_access!(bridge)
-      raise Gitlab::Access::AccessDeniedError unless can?(current_user, :play_job, bridge)
+      raise Gitlab::Access::AccessDeniedError unless Ability.allowed?(current_user, :play_job, bridge)
     end
   end
 end

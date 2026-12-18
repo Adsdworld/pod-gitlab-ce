@@ -33,7 +33,19 @@ class TmpUser < ActiveRecord::Base # rubocop:disable Rails/ApplicationRecord
 
   add_authentication_token_field :incoming_email_token, # rubocop:disable Gitlab/TokenWithoutPrefix -- prefix is assigned in token generator
     insecure: true, token_generator: -> { User.generate_incoming_mail_token }
-  add_authentication_token_field :feed_token, insecure: true, format_with_prefix: :prefix_for_feed_token
+  add_authentication_token_field :feed_token,
+    insecure: true,
+    format_with_prefix: :prefix_for_feed_token,
+    routable_token: {
+      # Check the flag against the User actor so it matches the gates set for User#feed_token.
+      if: ->(token_owner_record) {
+        Feature.enabled?(:routable_feed_token, User.actor_from_id(token_owner_record.id), type: :gitlab_com_derisk)
+      },
+      payload: {
+        o: ->(token_owner_record) { token_owner_record.organization_id },
+        u: ->(token_owner_record) { token_owner_record.id }
+      }
+    }
 
   def prefix_for_feed_token
     User.prefix_for_feed_token

@@ -23,9 +23,12 @@ module Integrations
       log_extra_metadata_on_done(Labkit::Fields::GL_ORGANIZATION_ID, integration.organization_id_for_logging)
 
       begin
-        scope = data['object_kind']
+        scope = integration.filter_scope_for(data['object_kind'])
         filter = integration.filter[scope] || integration.filter['global']
-        return if filter.present? && !::Gitlab::FilterEvaluator.evaluate(filter, data)
+        if filter.present? && !::Gitlab::FilterEvaluator.evaluate(filter, data)
+          log_extra_metadata_on_done(:filtered_out, true)
+          return
+        end
 
         integration.execute(data)
       rescue StandardError => e

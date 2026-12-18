@@ -2,10 +2,6 @@
 
 module Releases
   class DestroyService < Releases::BaseService
-    include Gitlab::HandlesRemovalOf
-
-    handles_removal_of :import_sync_external_objects
-
     def execute
       return error(_('Release does not exist'), 404) unless release
       return error(_('Access Denied'), 403) unless allowed?
@@ -17,7 +13,7 @@ module Releases
 
         audit(release, action: :deleted)
 
-        success(tag: existing_tag, release: release)
+        success(release: release)
       else
         error(release.errors.messages || '400 Bad request', 400)
       end
@@ -34,7 +30,7 @@ module Releases
     end
 
     def allowed?
-      Ability.allowed?(current_user, :destroy_release, release)
+      Ability.allowed?(current_user, :delete_release, release)
     end
   end
 end

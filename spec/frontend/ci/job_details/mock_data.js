@@ -14,6 +14,7 @@ export const mockJobResponse = {
         inputsSpec: [],
         __typename: 'CiJob',
         manualJob: false,
+        jobDescription: null,
         name: 'artifact_job',
         source: null,
         detailedStatus: {
@@ -43,6 +44,18 @@ export const mockJobWithInputsResponse = {
   },
 };
 
+export const mockJobWithDescriptionResponse = {
+  data: {
+    project: {
+      ...mockJobResponse.data.project,
+      job: {
+        ...mockJobResponse.data.project.job,
+        jobDescription: 'Unit tests for the application',
+      },
+    },
+  },
+};
+
 export const mockManualJobResponse = {
   data: {
     project: {
@@ -56,6 +69,7 @@ export const mockManualJobResponse = {
         inputsSpec: [],
         __typename: 'CiJob',
         manualJob: true,
+        jobDescription: null,
         name: 'artifact_job',
         source: null,
         detailedStatus: {
@@ -92,6 +106,7 @@ export const mockJobWithVariablesResponse = {
           __typename: 'CiManualVariableConnection',
         },
         inputsSpec: [],
+        jobDescription: null,
         name: 'manual_job',
         source: null,
         detailedStatus: {

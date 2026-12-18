@@ -2,8 +2,6 @@
 
 module Todos
   class AllowedTargetFilterService
-    include Gitlab::Allowable
-
     def initialize(todos, current_user)
       @todos = todos
       @current_user = current_user
@@ -14,7 +12,7 @@ module Todos
       Preloaders::ProjectPolicyPreloader.new(projects, @current_user).execute
 
       @todos.select do |todo|
-        can_read_target_project?(todo) && can?(@current_user, :read_todo, todo)
+        can_read_target_project?(todo) && Ability.allowed?(@current_user, :read_todo, todo)
       end
     end
 
@@ -39,7 +37,7 @@ module Todos
     def can_read_project?(project_id)
       unless @project_can_read_by_id.has_key?(project_id)
         project = projects_by_id[project_id]
-        @project_can_read_by_id[project_id] = can?(@current_user, :read_project, project)
+        @project_can_read_by_id[project_id] = Ability.allowed?(@current_user, :read_project, project)
       end
 
       @project_can_read_by_id[project_id]

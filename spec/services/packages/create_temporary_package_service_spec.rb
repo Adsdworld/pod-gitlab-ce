@@ -11,12 +11,12 @@ RSpec.describe Packages::CreateTemporaryPackageService, feature_category: :packa
   let_it_be(:packages_class) { ::Packages::Rubygems::Package }
 
   describe '#execute' do
-    subject { described_class.new(project, user, params).execute(packages_class, name: package_name) }
+    subject(:execute) { described_class.new(project, user, params).execute(packages_class, name: package_name) }
 
     let(:package) { Packages::Package.last }
 
     it 'creates the package', :aggregate_failures do
-      expect { subject }.to change { Packages::Package.count }.by(1)
+      expect { execute }.to change { Packages::Package.count }.by(1)
 
       expect(package).to be_valid
       expect(package).to be_processing
@@ -26,7 +26,7 @@ RSpec.describe Packages::CreateTemporaryPackageService, feature_category: :packa
     end
 
     it 'can create two packages in a row', :aggregate_failures do
-      expect { subject }.to change { Packages::Package.count }.by(1)
+      expect { execute }.to change { Packages::Package.count }.by(1)
 
       expect do
         described_class.new(project, user, params).execute(packages_class, name: package_name)

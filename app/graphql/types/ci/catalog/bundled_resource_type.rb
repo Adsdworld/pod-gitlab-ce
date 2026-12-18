@@ -44,6 +44,11 @@ module Types
           description: 'Name of the latest version of the bundled catalog resource (for example, `v1.2.3`).'
         # rubocop:enable GraphQL/ExtractType
 
+        field :versions, Types::Ci::Catalog::BundledResources::VersionType.connection_type, null: true,
+          experiment: { milestone: '19.7' },
+          description: 'Versions of the bundled catalog resource, newest semantic version first.',
+          resolver: Resolvers::Ci::Catalog::BundledResources::VersionsResolver
+
         def latest_version_name
           BatchLoader::GraphQL.for(object).batch do |resources, loader|
             versions_by_resource_id = ::Ci::Catalog::BundledResources::Version

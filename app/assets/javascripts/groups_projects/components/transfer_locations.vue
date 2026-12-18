@@ -1,15 +1,5 @@
 <script>
-import {
-  GlAlert,
-  GlFormGroup,
-  GlDropdown,
-  GlDropdownItem,
-  GlDropdownSectionHeader,
-  GlDropdownDivider,
-  GlSearchBoxByType,
-  GlIntersectionObserver,
-  GlLoadingIcon,
-} from '@gitlab/ui';
+import { GlAlert, GlFormGroup, GlCollapsibleListbox } from '@gitlab/ui';
 import { debounce } from 'lodash-es';
 import { normalizeHeaders } from '@gitlab/frontend-utils';
 import { s__, __ } from '~/locale';
@@ -33,13 +23,7 @@ export default {
   components: {
     GlAlert,
     GlFormGroup,
-    GlDropdown,
-    GlDropdownItem,
-    GlDropdownSectionHeader,
-    GlDropdownDivider,
-    GlSearchBoxByType,
-    GlIntersectionObserver,
-    GlLoadingIcon,
+    GlCollapsibleListbox,
   },
   inject: {
     resourceId: {},
@@ -84,15 +68,6 @@ export default {
     };
   },
   computed: {
-    hasUserTransferLocations() {
-      return this.userTransferLocations.length;
-    },
-    hasGroupTransferLocations() {
-      return this.groupTransferLocations.length;
-    },
-    hasAdditionalDropdownItems() {
-      return this.filteredAdditionalDropdownItems.length;
-    },
     selectedText() {
       return this.value?.humanName || s__('NamespaceTransfer|Select namespace');
     },
@@ -102,16 +77,46 @@ export default {
     showAdditionalDropdownItems() {
       return !this.isLoading && this.filteredAdditionalDropdownItems.length;
     },
-    hasNoResults() {
-      if (this.isLoading || this.isSearchLoading) {
-        return false;
+    isLoadingMoreGroups() {
+      return this.isLoading && this.initialTransferLocationsLoaded;
+    },
+    optionGroups() {
+      return [
+        {
+          prefix: 'additional',
+          text: __('Other'),
+          textSrOnly: true,
+          items: this.showAdditionalDropdownItems ? this.filteredAdditionalDropdownItems : [],
+        },
+        { prefix: 'user', text: this.$options.i18n.USERS, items: this.userTransferLocations },
+        {
+          prefix: 'group',
+          text: this.$options.i18n.GROUPS,
+          textSrOnly: !this.showUserTransferLocations,
+          items: this.groupTransferLocations,
+        },
+      ].filter(({ items }) => items.length);
+    },
+    listboxItems() {
+      return this.optionGroups.map(({ prefix, text, textSrOnly, items }) => ({
+        text,
+        textSrOnly,
+        options: items.map((item) => ({ value: `${prefix}-${item.id}`, text: item.humanName })),
+      }));
+    },
+    itemsByValue() {
+      return new Map(
+        this.optionGroups.flatMap(({ prefix, items }) =>
+          items.map((item) => [`${prefix}-${item.id}`, item]),
+        ),
+      );
+    },
+    selectedValue() {
+      if (!this.value) {
+        return null;
       }
 
-      return (
-        !this.hasAdditionalDropdownItems &&
-        !this.hasUserTransferLocations &&
-        !this.hasGroupTransferLocations
-      );
+      return [...this.itemsByValue].find(([, item]) => item.id === this.value.id)?.[0] ?? null;
     },
   },
   watch: {
@@ -122,9 +127,11 @@ export default {
     },
   },
   methods: {
-    handleSelect(item) {
-      this.searchTerm = '';
-      this.$emit('input', item);
+    handleSelect(value) {
+      this.$emit('input', this.itemsByValue.get(value));
+    },
+    handleSearch(searchTerm) {
+      this.searchTerm = searchTerm.trim();
     },
     async handleShow() {
       if (this.initialTransferLocationsLoaded) {
@@ -140,9 +147,6 @@ export default {
 
       this.isLoading = false;
       this.initialTransferLocationsLoaded = true;
-
-      await this.$nextTick();
-      this.$refs.transferLocationsDropdown?.$refs.dropdown?.updatePopper?.();
     },
     async getGroupTransferLocations() {
       try {
@@ -237,60 +241,23 @@ export default {
       >{{ $options.i18n.ERROR_MESSAGE }}</gl-alert
     >
     <gl-form-group :label="s__('NamespaceTransfer|Select destination namespace')">
-      <gl-dropdown
-        ref="transferLocationsDropdown"
-        :text="selectedText"
+      <gl-collapsible-listbox
+        :items="listboxItems"
+        :selected="selectedValue"
+        :toggle-text="selectedText"
+        :searching="isSearchLoading || (isLoading && !initialTransferLocationsLoaded)"
+        :infinite-scroll="hasNextPageOfGroups"
+        :infinite-scroll-loading="isLoadingMoreGroups"
+        :no-results-text="$options.i18n.NO_RESULTS_TEXT"
         data-testid="transfer-locations-dropdown"
+        searchable
         block
-        dropup
-        toggle-class="gl-mb-0"
         class="gl-form-input-xl"
-        @show="handleShow"
-      >
-        <template #header>
-          <gl-search-box-by-type
-            v-model.trim="searchTerm"
-            :is-loading="isSearchLoading"
-            data-testid="transfer-locations-search"
-            @keydown.enter.prevent
-          />
-        </template>
-        <template v-if="showAdditionalDropdownItems">
-          <gl-dropdown-item
-            v-for="item in filteredAdditionalDropdownItems"
-            :key="item.id"
-            @click="handleSelect(item)"
-            >{{ item.humanName }}</gl-dropdown-item
-          >
-          <gl-dropdown-divider />
-        </template>
-        <div v-if="hasUserTransferLocations" data-testid="user-transfer-locations">
-          <gl-dropdown-section-header>{{ $options.i18n.USERS }}</gl-dropdown-section-header>
-          <gl-dropdown-item
-            v-for="item in userTransferLocations"
-            :key="item.id"
-            @click="handleSelect(item)"
-            >{{ item.humanName }}</gl-dropdown-item
-          >
-        </div>
-        <div v-if="hasGroupTransferLocations" data-testid="group-transfer-locations">
-          <gl-dropdown-section-header v-if="showUserTransferLocations">{{
-            $options.i18n.GROUPS
-          }}</gl-dropdown-section-header>
-          <gl-dropdown-item
-            v-for="item in groupTransferLocations"
-            :key="item.id"
-            data-testid="group-transfer-item"
-            @click="handleSelect(item)"
-            >{{ item.humanName }}</gl-dropdown-item
-          >
-        </div>
-        <gl-dropdown-item v-if="hasNoResults" button-class="!gl-text-default" disabled>{{
-          $options.i18n.NO_RESULTS_TEXT
-        }}</gl-dropdown-item>
-        <gl-loading-icon v-if="isLoading" class="gl-mb-3" size="sm" />
-        <gl-intersection-observer v-if="hasNextPageOfGroups" @appear="handleLoadMoreGroups" />
-      </gl-dropdown>
+        @shown="handleShow"
+        @search="handleSearch"
+        @select="handleSelect"
+        @bottom-reached="handleLoadMoreGroups"
+      />
     </gl-form-group>
   </div>
 </template>

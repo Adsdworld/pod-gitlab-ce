@@ -112,6 +112,65 @@ RSpec.describe Gitlab::Redis::Compat, :clean_gitlab_redis_shared_state, feature_
     end
   end
 
+  describe '.set_get' do
+    it 'sets the value and TTL, and returns the previous value', :aggregate_failures do
+      with_redis { |redis| redis.set(key, 'old') }
+
+      expect(with_redis { |redis| described_class.set_get(redis, key, 'new', 100) }).to eq('old')
+      expect(with_redis { |redis| redis.get(key) }).to eq('new')
+      expect(ttl).to be_within(1).of(100)
+    end
+
+    it 'returns nil for a missing key' do
+      expect(with_redis { |redis| described_class.set_get(redis, key, 'new', 100) }).to be_nil
+      expect(ttl).to be_within(1).of(100)
+    end
+
+    it 'replaces a shorter TTL' do
+      with_redis { |redis| redis.set(key, 'old', ex: 10) }
+
+      with_redis { |redis| described_class.set_get(redis, key, 'new', 100) }
+
+      expect(ttl).to be_within(1).of(100)
+    end
+
+    it 'works inside a transaction', :aggregate_failures do
+      with_redis { |redis| redis.set(key, 'old') }
+
+      result = with_redis do |redis|
+        redis.multi { |transaction| described_class.set_get(transaction, key, 'new', 100) }
+      end
+
+      expect(result).to eq(['old'])
+      expect(with_redis { |redis| redis.get(key) }).to eq('new')
+      expect(ttl).to be_within(1).of(100)
+    end
+  end
+
+  describe '.getdel' do
+    it 'deletes the key and returns its value', :aggregate_failures do
+      with_redis { |redis| redis.set(key, 'value') }
+
+      expect(with_redis { |redis| described_class.getdel(redis, key) }).to eq('value')
+      expect(with_redis { |redis| redis.exists?(key) }).to be(false)
+    end
+
+    it 'returns nil for a missing key' do
+      expect(with_redis { |redis| described_class.getdel(redis, key) }).to be_nil
+    end
+
+    it 'works inside a transaction', :aggregate_failures do
+      with_redis { |redis| redis.set(key, 'value') }
+
+      result = with_redis do |redis|
+        redis.multi { |transaction| described_class.getdel(transaction, key) }
+      end
+
+      expect(result).to eq(['value'])
+      expect(with_redis { |redis| redis.exists?(key) }).to be(false)
+    end
+  end
+
   describe '.zmscore' do
     it 'returns the score of each member, and nil for a missing one' do
       with_redis { |redis| redis.zadd(key, [[1, 'a'], [2.5, 'b'], ['+inf', 'c']]) }

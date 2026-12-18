@@ -2,8 +2,8 @@
 
 FactoryBot.define do
   factory :supply_chain_attestation, class: 'SupplyChain::Attestation' do
-    project factory: :project
-    build factory: [:ci_build, :success, :with_commit]
+    project { build.project }
+    build { association(:ci_build, :success, :with_commit, **@overrides.slice(:project).compact) }
     predicate_kind { :provenance }
     predicate_type { "https://slsa.dev/provenance/v1" }
     sequence(:subject_digest) { |n| Digest::SHA256.hexdigest("attestation-#{n}") }

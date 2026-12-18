@@ -8,7 +8,12 @@ RSpec.describe Ci::JobVariable, feature_category: :continuous_integration do
   describe 'associations' do
     let!(:job_variable) { create(:ci_job_variable) }
 
-    it { is_expected.to belong_to(:job).class_name('Ci::Build').with_foreign_key(:job_id).inverse_of(:job_variables) }
+    it 'belongs to a job through composite keys, as the inverse of its job_variables' do
+      is_expected.to belong_to(:job).class_name('Ci::Build')
+        .with_query_constraints([:job_id, :partition_id]).with_primary_key([:id, :partition_id])
+        .inverse_of(:job_variables)
+    end
+
     it { is_expected.to validate_uniqueness_of(:key).scoped_to(:job_id) }
     it { is_expected.to validate_presence_of(:project_id) }
   end
@@ -19,22 +24,6 @@ RSpec.describe Ci::JobVariable, feature_category: :continuous_integration do
 
   describe 'partitioning' do
     let(:job_variable) { build(:ci_job_variable, job: ci_build) }
-
-    context 'with build' do
-      let(:ci_build) { build(:ci_build, partition_id: ci_testing_partition_id) }
-
-      it 'copies the partition_id from build' do
-        expect { job_variable.valid? }.to change { job_variable.partition_id }.to(ci_testing_partition_id)
-      end
-
-      context 'when it is already set' do
-        let(:job_variable) { build(:ci_job_variable, partition_id: 125) }
-
-        it 'does not change the partition_id value' do
-          expect { job_variable.valid? }.not_to change { job_variable.partition_id }
-        end
-      end
-    end
 
     context 'when using bulk_insert' do
       include Ci::PartitioningHelpers
@@ -66,7 +55,7 @@ RSpec.describe Ci::JobVariable, feature_category: :continuous_integration do
       var_1 = create(:ci_job_variable, job: job_1)
       var_2 = create(:ci_job_variable, job: job_2)
 
-      variables = described_class.for_jobs([job_1, job_2])
+      variables = described_class.for_jobs([job_1.id, job_2.id])
 
       expect(variables).to contain_exactly(var_1, var_2)
     end

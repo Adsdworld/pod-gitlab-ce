@@ -60,7 +60,7 @@ export default {
 </script>
 
 <template>
-  <div class="test-reports-table gl-mb-3">
+  <div class="gl-mb-3">
     <gl-loading-icon v-if="isLoadingAllSuites" size="lg" class="gl-mt-5" />
 
     <template v-else-if="!isLoadingAllSuites">

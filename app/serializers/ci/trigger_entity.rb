@@ -3,7 +3,6 @@
 module Ci
   class TriggerEntity < Grape::Entity
     include Gitlab::Routing
-    include Gitlab::Allowable
 
     expose :id
     expose :description
@@ -12,27 +11,27 @@ module Ci
     expose :expires_at
 
     expose :token do |trigger|
-      can_admin_trigger?(trigger) ? trigger.token : trigger.short_token
+      can_update_trigger?(trigger) ? trigger.token : trigger.short_token
     end
 
     expose :has_token_exposed do |trigger|
-      can_admin_trigger?(trigger)
+      can_update_trigger?(trigger)
     end
 
     expose :can_access_project, &:can_access_project?
 
-    expose :project_trigger_path, if: ->(trigger) { can_manage_trigger?(trigger) } do |trigger|
+    expose :project_trigger_path, if: ->(trigger) { can_delete_trigger?(trigger) } do |trigger|
       project_trigger_path(options[:project], trigger)
     end
 
     private
 
-    def can_manage_trigger?(trigger)
-      can?(options[:current_user], :manage_trigger, trigger)
+    def can_delete_trigger?(trigger)
+      Ability.allowed?(options[:current_user], :delete_trigger, trigger)
     end
 
-    def can_admin_trigger?(trigger)
-      can?(options[:current_user], :admin_trigger, trigger)
+    def can_update_trigger?(trigger)
+      Ability.allowed?(options[:current_user], :update_trigger, trigger)
     end
   end
 end

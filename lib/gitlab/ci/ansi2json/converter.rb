@@ -14,6 +14,11 @@ module Gitlab
         TIMESTAMP_HEADER_DATETIME_LENGTH = Gitlab::Ci::Trace::Stream::TIMESTAMP_HEADER_DATETIME_LENGTH
         TIMESTAMP_HEADER_LENGTH = Gitlab::Ci::Trace::Stream::TIMESTAMP_HEADER_LENGTH
 
+        # OSC (Operating System Command) sequence: ESC ] payload ST|BEL.
+        # The payload stops at the next ESC or line break, so an unterminated
+        # OSC at end of line does not swallow the newline.
+        OSC_REGEX = /\e\]([^\e\a\r\n]*)(\e\\|\a)?/
+
         def convert(stream, new_state)
           @lines = []
           @state = State.new(new_state, stream.size)
@@ -92,7 +97,7 @@ module Gitlab
             current_line_buffer = line
           else
             # Store timestamp from continued line
-            @state.current_line.add_timestamp(line[0..TIMESTAMP_HEADER_DATETIME_LENGTH - 1])
+            @state.current_line.add_timestamp(line[0..(TIMESTAMP_HEADER_DATETIME_LENGTH - 1)])
 
             current_line_buffer << line[TIMESTAMP_HEADER_LENGTH..]
           end
@@ -118,6 +123,14 @@ module Gitlab
 
           if scan_token(scanner, Gitlab::Regex.build_trace_section_regex, consume: false)
             handle_section(scanner)
+          elsif scan_token(scanner, OSC_REGEX)
+            if scanner[2]
+              Osc.apply(scanner[1], @state.current_line)
+            else
+              # Unterminated OSC sequences are rendered as literal text, so the
+              # generic escape regex does not swallow the first payload character.
+              @state.current_line << scanner[0]
+            end
           elsif scan_token(scanner, /\e([@-_])(.*?)([@-~])/)
             handle_sequence(scanner)
           elsif scan_token(scanner, /\e(?:[@-_].*?)?$/)
@@ -150,11 +163,15 @@ module Gitlab
         def get_timestamp(scanner)
           return unless @has_timestamps
 
+          # Runner headers start a raw line or follow a carriage return, not another header.
+          return unless scanner.pos == 0 || scanner.string.getbyte(scanner.pos - 1) == 0x0d
+
           line = scanner.peek(TIMESTAMP_HEADER_LENGTH + 1)
           return unless has_timestamp_prefix?(line)
+          return if scanner.pos > 0 && !scanner.match?(TIMESTAMP_HEADER_REGEX)
 
           scanner.pos += TIMESTAMP_HEADER_LENGTH
-          line[0..TIMESTAMP_HEADER_DATETIME_LENGTH - 1]
+          line[0..(TIMESTAMP_HEADER_DATETIME_LENGTH - 1)]
         end
 
         def scan_token(scanner, match, consume: true)
@@ -237,9 +254,7 @@ module Gitlab
         def flush_current_line(hard_flush = true)
           current_line = @state.current_line
 
-          unless current_line.empty?
-            @lines << current_line.to_h
-          end
+          @lines << current_line.to_h unless current_line.empty?
 
           if hard_flush
             # Account for timestamps in line continuations plus the chopped \n at each preceding continued line

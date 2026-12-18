@@ -10,9 +10,8 @@ module Ml
     idempotent!
 
     def perform
-      return unless Ml::Experiment.ready_for_deletion.exists?
-
-      Ml::DestroyExperimentWorker.perform_with_capacity
+      Ml::DestroyExperimentWorker.perform_with_capacity if Ml::Experiment.ready_for_deletion.exists?
+      Ml::DestroyModelWorker.perform_with_capacity if Ml::Model.ready_for_deletion.exists?
     end
   end
 end

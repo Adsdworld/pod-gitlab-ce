@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative '../popen'
+require 'gitlab/popen'
 
 # The purpose of this code is to set the migrations path
 # for the Geo tracking database and the embedding database.
@@ -23,10 +23,15 @@ module Gitlab
 
               migrations_paths = Array(parsed_config[ee_db_name]['migrations_paths'])
               migrations_paths << File.join('ee', 'db', ee_db_name, 'migrate') if migrations_paths.empty?
-              migrations_paths << File.join('ee', 'db', ee_db_name, 'post_migrate') unless ENV['SKIP_POST_DEPLOYMENT_MIGRATIONS']
+
+              unless ENV['SKIP_POST_DEPLOYMENT_MIGRATIONS']
+                migrations_paths << File.join('ee', 'db', ee_db_name, 'post_migrate')
+              end
 
               parsed_config[ee_db_name]['migrations_paths'] = migrations_paths.uniq
-              parsed_config[ee_db_name]['schema_migrations_path'] = File.join('ee', 'db', ee_db_name, 'schema_migrations') if parsed_config[ee_db_name]['schema_migrations_path'].blank?
+              if parsed_config[ee_db_name]['schema_migrations_path'].blank?
+                parsed_config[ee_db_name]['schema_migrations_path'] = File.join('ee', 'db', ee_db_name, 'schema_migrations')
+              end
             end
           end
 

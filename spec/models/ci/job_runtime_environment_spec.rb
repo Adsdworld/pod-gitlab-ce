@@ -4,7 +4,12 @@ require 'spec_helper'
 
 RSpec.describe Ci::JobRuntimeEnvironment, feature_category: :runner_core do
   describe 'associations' do
-    it { is_expected.to belong_to(:build).class_name('Ci::Build') }
+    it 'belongs to a build through composite keys, as the inverse of its job_runtime_environment' do
+      is_expected.to belong_to(:build).class_name('Ci::Build')
+        .with_query_constraints([:build_id, :partition_id]).with_primary_key([:id, :partition_id])
+        .inverse_of(:job_runtime_environment)
+    end
+
     it { is_expected.to belong_to(:runtime_environment).class_name('Ci::RuntimeEnvironment').optional }
     it { is_expected.to belong_to(:runner_manager).class_name('Ci::RunnerManager').optional }
   end
@@ -18,26 +23,6 @@ RSpec.describe Ci::JobRuntimeEnvironment, feature_category: :runner_core do
     it 'default to false' do
       expect(build(:ci_job_runtime_environment))
         .to have_attributes(suspend_on_success: false, suspend_on_failure: false)
-    end
-  end
-
-  describe 'composite foreign key on :build' do
-    let_it_be(:record) { create(:ci_job_runtime_environment) }
-
-    it 'joins the build on both build_id and partition_id' do
-      expect(described_class.reflect_on_association(:build).foreign_key)
-        .to contain_exactly('build_id', 'partition_id')
-    end
-
-    it 'loads the associated build within the record partition' do
-      reloaded = described_class.find_by(build_id: record.build_id, partition_id: record.partition_id)
-
-      expect(reloaded.build).to eq(record.build)
-      expect(reloaded.build.partition_id).to eq(record.partition_id)
-    end
-
-    it 'is reachable from the build via the has_one inverse' do
-      expect(record.build.job_runtime_environment).to eq(record)
     end
   end
 
@@ -76,7 +61,7 @@ RSpec.describe Ci::JobRuntimeEnvironment, feature_category: :runner_core do
 
   describe '.runner_machine_id_for' do
     let_it_be(:runtime_environment) { create(:ci_runtime_environment) }
-    let_it_be(:runner_manager) { create(:ci_runner_machine) }
+    let_it_be(:runner_manager) { create(:ci_runner_manager) }
 
     context 'when the feature flag is disabled for the project' do
       let_it_be(:record) do

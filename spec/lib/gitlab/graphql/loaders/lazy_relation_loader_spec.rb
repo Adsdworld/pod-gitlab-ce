@@ -86,7 +86,7 @@ RSpec.describe Gitlab::Graphql::Loaders::LazyRelationLoader, feature_category: :
       describe 'using Active Record finder methods' do
         subject { load_relation.last(2) }
 
-        it { is_expected.to contain_exactly(public_issue, confidential_issue) }
+        it { is_expected.to eq([public_issue, confidential_issue]) }
       end
 
       describe 'calling a method that returns a non relation object' do

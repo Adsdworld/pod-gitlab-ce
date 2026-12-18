@@ -48,7 +48,7 @@ module Resolvers
 
             order = build_order(arguments.delete(:order_by))
 
-            metric_filters = ::Gitlab::Database::Aggregation::Graphql::Adapter
+            metric_filters = ::Gitlab::Analytics::Aggregation::Graphql::Adapter
               .arguments_to_filters(engine.class.filters.select(&:metric?), arguments)
 
             dimensions_selection = selections.detect { |s| s.name == :dimensions }
@@ -57,14 +57,14 @@ module Resolvers
             metric_selections = selections.reject { |s| s.name == :dimensions }
             metrics = build_metric_parts(metric_selections, engine)
 
-            request = ::Gitlab::Database::Aggregation::Request.new(
+            request = ::Gitlab::Analytics::Aggregation::Request.new(
               filters: outer_request.filters + metric_filters,
               dimensions: dimensions,
               metrics: metrics,
               order: order
             )
 
-            ::Gitlab::Database::Aggregation::Graphql::Adapter.coerce_order_parameters!(request, engine)
+            ::Gitlab::Analytics::Aggregation::Graphql::Adapter.coerce_order_parameters!(request, engine)
 
             request
           end

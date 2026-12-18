@@ -11,7 +11,7 @@ module QA
         end
 
         def initialize(rbac:)
-          super(rbac: rbac)
+          super
           @attempts = 0
           @available_regions = %w[
             asia-east1 asia-east2

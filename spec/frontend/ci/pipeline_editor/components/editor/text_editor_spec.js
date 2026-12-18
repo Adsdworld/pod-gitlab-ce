@@ -10,7 +10,6 @@ import TextEditor from '~/ci/pipeline_editor/components/editor/text_editor.vue';
 import {
   mockCiConfigPath,
   mockCiYml,
-  mockCommitSha,
   mockProjectPath,
   mockProjectNamespace,
   mockDefaultBranch,
@@ -44,9 +43,6 @@ describe('Pipeline Editor | Text editor component', () => {
         projectNamespace: mockProjectNamespace,
         ciConfigPath: mockCiConfigPath,
         defaultBranch: mockDefaultBranch,
-      },
-      propsData: {
-        commitSha: mockCommitSha,
       },
       attrs: {
         value: mockCiYml,
@@ -105,13 +101,19 @@ describe('Pipeline Editor | Text editor component', () => {
       expect(setScrollTop).toHaveBeenCalledWith(getMonacoEditor().getScrollHeight());
     });
 
-    it('when destroyed, destroys scroll listener', () => {
-      const setScrollTop = jest.spyOn(getMonacoEditor(), 'setScrollTop');
+    describe('when destroyed', () => {
+      let setScrollTop;
 
-      wrapper.destroy();
-      eventHub.$emit(SCROLL_EDITOR_TO_BOTTOM);
+      beforeEach(() => {
+        setScrollTop = jest.spyOn(getMonacoEditor(), 'setScrollTop');
 
-      expect(setScrollTop).not.toHaveBeenCalled();
+        wrapper.destroy();
+        eventHub.$emit(SCROLL_EDITOR_TO_BOTTOM);
+      });
+
+      it('destroys scroll listener', () => {
+        expect(setScrollTop).not.toHaveBeenCalled();
+      });
     });
   });
 

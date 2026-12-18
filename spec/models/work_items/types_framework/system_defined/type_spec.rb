@@ -1121,18 +1121,6 @@ RSpec.describe WorkItems::TypesFramework::SystemDefined::Type, feature_category:
       ticket: false
     }, nil
 
-    context 'when work_item_ticket_migration feature flag is disabled' do
-      before do
-        stub_feature_flags(work_item_ticket_migration: false)
-      end
-
-      it_behaves_like 'work item type configuration', :use_legacy_view?, {
-        issue: false,
-        incident: true,
-        ticket: true
-      }, nil
-    end
-
     context 'when resource_parent is an organization' do
       it 'returns false for ticket' do
         expect(described_class.find_by_type(:ticket).use_legacy_view?(build(:organization))).to be(false)

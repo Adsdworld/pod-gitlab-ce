@@ -6,7 +6,7 @@ module Mcp
       class GetMergeRequestNotesService < Base::GraphqlService
         override :tool_aliases
         def self.tool_aliases
-          ['list_all_merge_request_notes']
+          %w[list_all_merge_request_notes list_merge_request_discussions]
         end
 
         # Unlisted pending removal: superseded by the get_merge_request notes facet
@@ -16,7 +16,7 @@ module Mcp
           true
         end
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :merge_requests,
           description: 'Get the notes (comments and system notes) for a specific merge request.',
           input_schema: {
@@ -58,11 +58,6 @@ module Mcp
 
         def perform_v0_1_0(arguments)
           execute_graphql_tool(arguments)
-        end
-
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
       end
     end

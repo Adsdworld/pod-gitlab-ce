@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe ActiveContext::Databases::Concerns::Adapter, feature_category: :global_search do
+RSpec.describe ActiveContext::Databases::Concerns::Adapter, feature_category: :semantic_code_search do
   # Create a test class that includes the adapter module
   let(:test_class) do
     Class.new do

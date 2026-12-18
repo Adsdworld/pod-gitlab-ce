@@ -19,7 +19,7 @@ export default {
     IncidentTimelineEventsList,
   },
   i18n: timelineTabI18n,
-  inject: ['canUpdateTimelineEvent', 'fullPath', 'issuableId'],
+  inject: ['canCreateTimelineEvent', 'fullPath', 'issuableId'],
   data() {
     return {
       isEventFormVisible: false,
@@ -58,7 +58,7 @@ export default {
   mounted() {
     notesEventHub.$on('comment-promoted-to-timeline-event', this.refreshTimelineEvents);
   },
-  destroyed() {
+  unmounted() {
     notesEventHub.$off('comment-promoted-to-timeline-event', this.refreshTimelineEvents);
   },
   methods: {
@@ -95,7 +95,7 @@ export default {
       @hide-new-timeline-events-form="hideEventForm"
     />
     <gl-button
-      v-if="canUpdateTimelineEvent"
+      v-if="canCreateTimelineEvent"
       variant="default"
       class="gl-mb-3 gl-mt-6"
       @click="showEventForm"

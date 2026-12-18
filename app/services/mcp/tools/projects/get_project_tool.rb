@@ -11,9 +11,12 @@ module Mcp
         FACETS = { includeWorkItemTypes: 'work_item_types' }.freeze
 
         register_version VERSIONS[:v0_1_0], {
-          graphql_operation: load_graphql('projects/get_project.query.graphql'),
-          operation_name: 'project'
+          graphql_operation: load_graphql('projects/get_project.query.graphql')
         }
+
+        def governed_containers
+          [resolve_project]
+        end
 
         def build_variables
           facets = Array(params[:include]).map(&:to_s)

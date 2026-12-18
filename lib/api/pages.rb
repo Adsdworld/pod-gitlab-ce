@@ -14,7 +14,7 @@ module API
     end
     resource :projects, requirements: ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS do
       desc 'Unpublish Pages' do
-        detail 'Unpublishes Pages from a specified project. You must have the Maintainer or Owner ' \
+        detail 'Unpublishes and removes Pages from a specified project. You must have the Maintainer or Owner ' \
           'role for the project.'
         success code: 204
         failure [
@@ -35,7 +35,7 @@ module API
       desc 'Update Pages settings for a project' do
         detail 'Updates Pages settings for a specified project. You must have the Maintainer or ' \
           'Owner role for the project.'
-        success code: 200
+        success code: 200, model: Entities::Pages::ProjectSettings
         failure [
           { code: 401, message: 'Unauthorized' },
           { code: 404, message: 'Not Found' }
@@ -77,7 +77,7 @@ module API
       desc 'Retrieve Pages settings for a project' do
         detail 'Retrieves Pages settings for a specified project. You must have the Maintainer or ' \
           'Owner role for the project.'
-        success code: 200
+        success code: 200, model: Entities::Pages::ProjectSettings
         failure [
           { code: 401, message: 'Unauthorized' },
           { code: 404, message: 'Not Found' }

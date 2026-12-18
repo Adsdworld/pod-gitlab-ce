@@ -38,9 +38,6 @@ export default {
       tdClass: ['gl-text-right', '!gl-align-middle', '!gl-pl-0'],
     },
   ],
-  i18n: {
-    unlinkError: s__('JiraConnect|Failed to unlink group. Please try again.'),
-  },
   computed: {
     ...mapState(useJiraConnectSubscriptions, ['subscriptions']),
   },
@@ -64,7 +61,9 @@ export default {
         })
         .catch((error) => {
           this.setAlert({
-            message: error?.response?.data?.error || this.$options.i18n.unlinkError,
+            message:
+              error?.response?.data?.error ||
+              s__('JiraConnect|Failed to unlink group. Please try again.'),
             variant: 'danger',
           });
           this.loadingItem = null;

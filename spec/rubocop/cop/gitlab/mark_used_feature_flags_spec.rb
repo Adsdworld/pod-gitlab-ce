@@ -185,14 +185,6 @@ RSpec.describe RuboCop::Cop::Gitlab::MarkUsedFeatureFlags, feature_category: :sc
     end
   end
 
-  describe 'self.limit_feature_flag = :foo' do
-    include_examples 'sets flag as used', 'self.limit_feature_flag = :foo', 'foo'
-  end
-
-  describe 'self.limit_feature_flag_for_override = :foo' do
-    include_examples 'sets flag as used', 'self.limit_feature_flag_for_override = :foo', 'foo'
-  end
-
   describe 'FEATURE_FLAG = :foo' do
     include_examples 'sets flag as used', 'FEATURE_FLAG = :foo', 'foo'
   end
@@ -217,8 +209,8 @@ RSpec.describe RuboCop::Cop::Gitlab::MarkUsedFeatureFlags, feature_category: :sc
   end
 
   describe '#external_dependency_checksum' do
-    it 'returns a SHA256 digest used by RuboCop to invalidate cache' do
-      expect(cop.external_dependency_checksum).to match(/^\h{64}$/)
+    it 'does not depend on feature flag files, since the cop reports no offenses' do
+      expect(cop.external_dependency_checksum).to be_nil
     end
   end
 end

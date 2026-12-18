@@ -2,12 +2,16 @@
 import { uniqueId } from 'lodash-es';
 import { GlIcon, GlPopover } from '@gitlab/ui';
 import { s__, sprintf } from '~/locale';
+import { CHART_STYLER_INJECT } from './visualizations/chart_styles';
 
 export default {
   name: 'SectionHeader',
   components: {
     GlIcon,
     GlPopover,
+  },
+  inject: {
+    styler: CHART_STYLER_INJECT,
   },
   props: {
     title: {
@@ -30,6 +34,9 @@ export default {
     return { tooltipId: uniqueId('section-header-tooltip-') };
   },
   computed: {
+    softChrome() {
+      return this.styler.softChrome;
+    },
     hasTooltip() {
       return Boolean(this.tooltip.description);
     },
@@ -66,6 +73,12 @@ export default {
             {{ tooltip.description }}
           </gl-popover>
         </template>
+        <span
+          v-if="softChrome"
+          class="gl-border-t gl-ml-3 gl-grow"
+          aria-hidden="true"
+          data-testid="section-header-rule"
+        ></span>
       </div>
       <p
         v-if="description"

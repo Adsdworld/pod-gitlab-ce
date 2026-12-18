@@ -5,6 +5,8 @@ module Gitlab
     class Config
       class Normalizer
         class MatrixStrategy
+          include Gitlab::Utils::StrongMemoize
+
           class << self
             def applies_to?(config)
               config.is_a?(Hash) && config.key?(:matrix)
@@ -43,19 +45,25 @@ module Gitlab
             {
               name: name,
               instance: instance,
-              job_variables: variables,
+              job_variables: resolved_variables,
               parallel: { total: total }
             }.compact
           end
 
           def name
-            vars = variables
-              .values
-              .compact
-              .join(', ')
-
-            "#{job_name}: [#{vars}]"
+            "#{job_name}: [#{labels.values.compact.join(', ')}]"
           end
+          strong_memoize_attr :name
+
+          def resolved_variables
+            variables.transform_values { |value| MatrixValue.value(value) }
+          end
+          strong_memoize_attr :resolved_variables
+
+          def labels
+            variables.transform_values { |value| MatrixValue.label(value) }
+          end
+          strong_memoize_attr :labels
 
           private
 

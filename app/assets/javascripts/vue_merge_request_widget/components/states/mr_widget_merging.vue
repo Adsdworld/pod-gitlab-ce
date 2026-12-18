@@ -38,7 +38,7 @@ export default {
   mounted() {
     this.initiateMergePolling();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.isDestroyed = true;
   },
   methods: {

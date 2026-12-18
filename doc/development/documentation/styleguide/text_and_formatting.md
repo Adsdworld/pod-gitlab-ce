@@ -24,29 +24,20 @@ title: Text and formatting
 
 ### Line length
 
-To make the source content easy to read, and to compare diffs,
-follow these best practices.
+Wrapping lines is a preference, not a requirement. Short lines make source content
+easier to read and help when you compare diffs.
 
-- Split long lines at approximately 100 characters, but do not split links.
-- Try to avoid splitting lines between logical word groupings, keep them together on the same line.
-- Start each new sentence on a new line.
+If you wrap lines, you can use any method. For example:
 
-For example:
+- Wrap at semantic boundaries, like the end of a sentence or a clause.
+  For more information, see [Semantic Line Breaks](https://sembr.org/).
+- Wrap at approximately 100 characters.
 
-- Use:
+When you wrap lines:
 
-  ```markdown
-  This long line talks about how to manage a GitLab Self-Managed instance
-  deployed to Google Cloud for Education.
-  ```
-
-- Instead of:
-
-  ```markdown
-  This long line talks about how to manage a GitLab
-  Self-Managed instance deployed to Google Cloud for
-  Education.
-  ```
+- Do not split links across lines.
+- Do not split feature or product names that contain spaces across lines.
+- Do not rewrap existing text only to change the wrapping method.
 
 ### Comments
 
@@ -85,7 +76,8 @@ Do not use these punctuation characters:
 
 - `;` (semicolon): Use two sentences instead.
 - `–` (en dash) or `—` (em dash): Use separate sentences, or commas, instead.
-- `“` `”` `‘` `’`: Double or single typographer's ("curly") quotation marks. Use straight quotes instead. (Tested in [`NonStandardQuotes.yml`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/doc/.vale/gitlab_base/NonStandardQuotes.yml).)
+- <code>&#8220;</code> <code>&#8221;</code> <code>&#8216;</code> <code>&#8217;</code>: Double or single typographer's ("curly") quotation marks. Use straight quotes instead. (Tested in [`NonStandardQuotes.yml`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/doc/.vale/gitlab_base/NonStandardQuotes.yml).)
+  <!-- The line above uses HTML escape code to avoid triggering the NonStandardQuotes Vale rule. -->
 
 ### Ellipses
 
@@ -155,10 +147,8 @@ Before GitLab 19.5, we tried to only use bold for:
 Now, we use [shortcodes for UI elements and navigation paths](ui_text.md).
 
 You might still see bold in documentation that has not been updated to use shortcodes yet,
-or for hardcoded strings. For example:
-
-- On the **Issues** page... (not updated yet)
-- Select **Jenkins**. (hardcoded)
+like "On the **Issues** page...".
+Use bold for GitLab UI text that has no exact match in `gitlab.pot`.
 
 ### Inline code
 
@@ -217,6 +207,22 @@ To represent missing information in a code block, use a comment or an [ellipsis]
 
 - `# Removed for readability`
 - `// ...`
+
+### Blockquotes
+
+Avoid using [blockquotes](../../../user/markdown.md#blockquotes) in most cases in the product documentation.
+They can make text difficult to scan. Instead of a blockquote, consider using:
+
+- A [code block](#code-blocks).
+- An [alert box](shortcodes.md#alert-boxes).
+- No special styling at all.
+
+You should use blockquotes in these cases:
+
+- On the [GitLab Flavored Markdown (GLFM) page](../../../user/markdown.md)
+  to differentiate between plain text and rendered examples.
+- With [AI prompt examples](../topic_types/prompt_example.md) to ensure they are translated.
+  Inline code and code blocks are not translated.
 
 ### Keyboard commands
 

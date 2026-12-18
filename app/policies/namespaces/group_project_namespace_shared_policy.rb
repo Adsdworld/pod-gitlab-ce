@@ -11,6 +11,7 @@ module Namespaces
     end
 
     rule { ~timelog_categories_enabled }.policy do
+      prevent :create_timelog_category
       prevent :read_timelog_category
     end
   end

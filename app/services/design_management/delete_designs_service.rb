@@ -52,7 +52,7 @@ module DesignManagement
     end
 
     def can_delete_designs?
-      Ability.allowed?(current_user, :destroy_design, issue)
+      Ability.allowed?(current_user, :delete_design, issue)
     end
 
     def build_actions

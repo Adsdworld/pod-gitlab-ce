@@ -3,12 +3,16 @@
 require 'spec_helper'
 
 RSpec.describe 'Thread Comments Merge Request', :js, feature_category: :source_code_management do
-  let(:user) { create(:user) }
-  let(:project) { create(:project, :repository) }
+  let_it_be(:user) { create(:user) }
+  let_it_be(:project) { create(:project, :repository) }
+
   let(:merge_request) { create(:merge_request, source_project: project) }
 
-  before do
+  before_all do
     project.add_maintainer(user)
+  end
+
+  before do
     sign_in(user)
 
     visit project_merge_request_path(project, merge_request)

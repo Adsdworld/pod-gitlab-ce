@@ -7,23 +7,23 @@ RSpec.shared_examples 'custom attribute policy' do
     let(:current_user) { admin }
 
     context 'when admin mode is enabled', :enable_admin_mode do
-      it { is_expected.to be_allowed(*permissions) }
+      it { expect_allowed(*permissions) }
     end
 
     context 'when admin mode is disabled' do
-      it { is_expected.to be_disallowed(*permissions) }
+      it { expect_disallowed(*permissions) }
     end
   end
 
   context 'when user is not an admin' do
     let(:current_user) { user }
 
-    it { is_expected.to be_disallowed(*permissions) }
+    it { expect_disallowed(*permissions) }
   end
 
   context 'when user is anonymous' do
     let(:current_user) { nil }
 
-    it { is_expected.to be_disallowed(*permissions) }
+    it { expect_disallowed(*permissions) }
   end
 end

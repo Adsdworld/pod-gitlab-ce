@@ -80,20 +80,12 @@ module BulkImports
     end
 
     def tracker_cache_key(tracker)
-      TRACKER_COUNTER_KEY % {
-        stage: tracker.stage,
-        tracker_id: tracker.id,
-        entity_id: tracker.entity.id,
-        error: cause.class.name
-      }
+      format(TRACKER_COUNTER_KEY, stage: tracker.stage, tracker_id: tracker.id, entity_id: tracker.entity.id,
+        error: cause.class.name)
     end
 
     def entity_cache_key(entity)
-      ENTITY_COUNTER_KEY % {
-        import_id: entity.bulk_import_id,
-        entity_id: entity.id,
-        error: cause.class.name
-      }
+      format(ENTITY_COUNTER_KEY, import_id: entity.bulk_import_id, entity_id: entity.id, error: cause.class.name)
     end
   end
 end

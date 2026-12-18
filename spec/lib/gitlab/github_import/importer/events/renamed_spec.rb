@@ -112,7 +112,9 @@ RSpec.describe Gitlab::GithubImport::Importer::Events::Renamed, :clean_gitlab_re
       end
 
       context 'with MergeRequest' do
-        let(:issuable) { create(:merge_request, source_project: project, target_project: project) }
+        let(:issuable) do
+          create(:merge_request, :skip_diff_creation, source_project: project, target_project: project)
+        end
 
         it_behaves_like 'import renamed event'
         it_behaves_like 'push a placeholder reference'
@@ -132,7 +134,9 @@ RSpec.describe Gitlab::GithubImport::Importer::Events::Renamed, :clean_gitlab_re
         end
 
         context 'with MergeRequest' do
-          let(:issuable) { create(:merge_request, source_project: project, target_project: project) }
+          let(:issuable) do
+            create(:merge_request, :skip_diff_creation, source_project: project, target_project: project)
+          end
 
           it_behaves_like 'import renamed event'
           it_behaves_like 'do not push placeholder reference'

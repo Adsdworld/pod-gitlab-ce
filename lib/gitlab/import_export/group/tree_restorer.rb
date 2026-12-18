@@ -41,9 +41,7 @@ module Gitlab
             @attributes = relation_reader.consume_attributes(@path)
             @id = @attributes.delete('id')
 
-            unless @id == @group_id
-              raise ArgumentError, "Invalid group_id for #{group_id}"
-            end
+            raise ArgumentError, "Invalid group_id for #{group_id}" unless @id == @group_id
           end
 
           def delete_attribute(name)

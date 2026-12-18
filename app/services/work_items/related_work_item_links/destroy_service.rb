@@ -29,7 +29,7 @@ module WorkItems
       attr_reader :work_item, :current_user, :failed_ids, :removed_ids
 
       def can_admin_work_item_link?(resource)
-        can?(current_user, :admin_work_item_link, resource)
+        Ability.allowed?(current_user, :admin_work_item_link, resource)
       end
 
       def destroy_links_for(item_ids)

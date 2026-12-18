@@ -21,20 +21,24 @@ describe('AlertManagementList', () => {
   });
 
   describe('Alert List Wrapper', () => {
-    it('should show the empty state when alerts are not enabled', () => {
-      expect(wrapper.findComponent(AlertManagementEmptyState).exists()).toBe(true);
-      expect(wrapper.findComponent(AlertManagementTable).exists()).toBe(false);
+    describe('when alerts are not enabled', () => {
+      it('should show the empty state', () => {
+        expect(wrapper.findComponent(AlertManagementEmptyState).exists()).toBe(true);
+        expect(wrapper.findComponent(AlertManagementTable).exists()).toBe(false);
+      });
     });
 
-    it('should show the alerts table when alerts are enabled', () => {
-      mountComponent({
-        provide: {
-          alertManagementEnabled: true,
-        },
-      });
+    describe('when alerts are enabled', () => {
+      it('should show the alerts table', () => {
+        mountComponent({
+          provide: {
+            alertManagementEnabled: true,
+          },
+        });
 
-      expect(wrapper.findComponent(AlertManagementEmptyState).exists()).toBe(false);
-      expect(wrapper.findComponent(AlertManagementTable).exists()).toBe(true);
+        expect(wrapper.findComponent(AlertManagementEmptyState).exists()).toBe(false);
+        expect(wrapper.findComponent(AlertManagementTable).exists()).toBe(true);
+      });
     });
   });
 });

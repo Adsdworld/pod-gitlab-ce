@@ -231,6 +231,100 @@ Follow these rules when adding buttons to a panel actions area:
 </template>
 ```
 
+### Panel sidebar
+
+Use the panel sidebar for pages with their own navigation, like the wiki. The
+static panel renders it at its full height, with the breadcrumbs, panel actions,
+and content next to it:
+
+```plaintext
+|---------|-----------------------|
+| Sidebar | Breadcrumbs   Actions |
+|         | Content               |
+|         |                       |
+```
+
+The sidebar only adds navigation to the panel. Use the index or detail layout in
+the page content for the page heading.
+
+Declare the sidebar in the HAML view with `panel_sidebar`:
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `label` | `String` | Required | Names the sidebar navigation landmark (`nav`) for screen readers, like `Wiki`. |
+| `storage_key` | `String` | Required | Remembers the width and whether the sidebar is open, in cookies with this prefix. |
+
+```haml
+- panel_sidebar(label: _('Wiki'), storage_key: 'wiki_sidebar') do
+  = render 'wiki_pages'
+- content_for :static_panel_sidebar_actions do
+  = render Pajamas::ButtonComponent.new(category: :tertiary, size: :small, icon: 'plus', button_options: { 'aria-label': _('New page') })
+
+= render ::Layouts::DetailLayout.new(heading: @page.title) do
+  = render 'wiki_page'
+```
+
+The sidebar is already a `nav` landmark, so don't wrap its content in another `nav`.
+Sidebar actions sit at the end of the row with the close button, like small tertiary buttons.
+
+The sidebar content scrolls when it doesn't fit, so content that scrolls on its own,
+like a long page list, needs `gl-min-h-0` to fill the sidebar.
+
+#### Vue pages
+
+Declare the sidebar in the HAML view without a block, so the panel renders it on
+the server, and fill it from Vue with `PanelSidebarPortal`:
+
+```haml
+- panel_sidebar(label: _('Wiki'), storage_key: 'wiki_sidebar')
+```
+
+```vue
+<script>
+import PanelSidebarPortal from '~/vue_shared/components/panel_sidebar_portal.vue';
+
+export default {
+  components: { PanelSidebarPortal },
+};
+</script>
+
+<template>
+  <div>
+    <panel-sidebar-portal>
+      <wiki-pages :pages="pages" />
+      <template #actions>
+        <gl-button category="tertiary" size="small" icon="plus" :aria-label="__('New page')" />
+      </template>
+    </panel-sidebar-portal>
+    <detail-layout :heading="title">
+      <wiki-page :page="page" />
+    </detail-layout>
+  </div>
+</template>
+```
+
+`PanelSidebarPortal` renders nothing on a page without `panel_sidebar`.
+
+#### Behavior
+
+- The sidebar is 290 pixels wide by default, the same as the right sidebar.
+- Users can resize the sidebar by dragging its right edge, or by focusing the edge and
+  using the arrow keys (<kbd>Shift</kbd> for larger steps). Double-click the edge or press
+  <kbd>Home</kbd> to reset the default width, and forget the remembered one.
+- Users can close the sidebar with the button at the top of the sidebar, and open it again
+  with the button that takes its place in the panel header, before the breadcrumbs.
+- The server reads the cookies, so the sidebar renders at its remembered width and state
+  without a layout shift. Without a remembered state, the sidebar is open on panels of the
+  `xl` breakpoint and wider.
+- Below the `lg` breakpoint, the sidebar overlays the content and has no resize handle.
+  It starts closed there. An open overlay closes when users press <kbd>Escape</kbd>,
+  select outside of it, or the panel gets narrower or wide enough to fit the sidebar.
+  While it is open, the content it covers is inert. Opening or closing the overlay
+  doesn't change the remembered state.
+- The panel header stays above the scrolling content, so sticky content sticks to the
+  top of the content with `gl-sticky gl-top-0`.
+- In print, the sidebar and its open button are hidden.
+
 ## Layouts
 
 Layout components provide consistent spacing and structure within the content area of a panel.
@@ -253,7 +347,7 @@ See [Index layout](view_component.md#index-layout).
 
 **Example:**
 
-```ruby
+```haml
 = render ::Layouts::IndexLayout.new(heading: _('Tokens'), description: _('Manage your tokens.')) do |c|
   - c.with_alerts do
     = render Pajamas::AlertComponent.new(variant: :danger, title: _('Failed to create token.'))
@@ -331,7 +425,7 @@ Same as [Detail layout](view_component.md#detail-layout), plus:
 
 **Example:**
 
-```ruby
+```haml
 = render ::Layouts::DetailLayout.new(heading: _('Page title'), description: _('Page description')) do |c|
   - c.with_alerts do
     = render Pajamas::AlertComponent.new(title: 'Alert message')
@@ -347,7 +441,11 @@ For more information, see [Detail layout](view_component.md#detail-layout).
 
 **Props:**
 
-Same as `IndexLayout` (see [Index layout](#vue-indexlayout)).
+Same as `IndexLayout` (see [Index layout](#vue-indexlayout)), plus:
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `sidebarFirst` | `Boolean` | `false` | When `true`, renders the sidebar before the content, so it shows above the content when the layout stacks on narrow panels. |
 
 **Slots:**
 

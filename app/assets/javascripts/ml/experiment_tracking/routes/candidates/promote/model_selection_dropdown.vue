@@ -62,7 +62,7 @@ export default {
       return this.$apollo.queries.project?.loading;
     },
     modelSelectorToggleText() {
-      return this.value?.name || this.$options.i18n.emptyFieldPlaceholder;
+      return this.value?.name || s__('MlExperimentTracking|Select a model');
     },
   },
   methods: {
@@ -78,10 +78,6 @@ export default {
       this.term = term;
     }, DEFAULT_DEBOUNCE_AND_THROTTLE_MS),
   },
-  i18n: {
-    noResultsMessage: s__('MlExperimentTracking|No results'),
-    emptyFieldPlaceholder: s__('MlExperimentTracking|Select a model'),
-  },
 };
 </script>
 
@@ -91,7 +87,7 @@ export default {
     searchable
     :items="searchModelsResult"
     :searching="isSearchingModels"
-    :no-results-text="$options.i18n.noResultsMessage"
+    :no-results-text="s__('MlExperimentTracking|No results')"
     :toggle-text="modelSelectorToggleText"
     @search="searchModel"
     @select="selectModel"

@@ -88,13 +88,13 @@ module Gitlab
           @offset = state['offset'].to_i if state['offset']
           @open_sections = state['open_sections'] if state['open_sections']
 
-          if state['style']
-            @inherited_style = {
-              fg: state.dig('style', 'fg'),
-              bg: state.dig('style', 'bg'),
-              mask: state.dig('style', 'mask')
-            }
-          end
+          return unless state['style']
+
+          @inherited_style = {
+            fg: state.dig('style', 'fg'),
+            bg: state.dig('style', 'bg'),
+            mask: state.dig('style', 'mask')
+          }
         end
 
         def decode_state(data)

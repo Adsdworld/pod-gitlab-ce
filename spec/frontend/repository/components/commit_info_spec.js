@@ -62,8 +62,8 @@ describe('Repository last commit component', () => {
     expect(findCommitterWrapper().classes()).toEqual([
       'committer',
       'gl-basis-full',
-      'gl-truncate',
       'gl-text-sm',
+      'gl-truncate',
       'gl-inline-flex',
     ]);
     expect(findUserLink().classes()).toEqual([

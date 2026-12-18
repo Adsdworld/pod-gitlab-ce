@@ -81,6 +81,20 @@ production: &base
 
     allowed_hosts: []
 
+    # Embed providers to add, or to replace the ones GitLab defines in config/iframe_providers.yml.
+    # Each provider is keyed by its ID, and takes the same keys as in config/iframe_providers.yml.
+    # See https://docs.gitlab.com/administration/settings/embedded-content/#add-or-replace-embed-providers
+    #
+    # iframe_providers:
+    #   dashboards:
+    #     name: Dashboards
+    #     matches:
+    #       - host: dashboards.example.com
+    #         path: /d/{uid}
+    #     src: https://dashboards.example.com/d/{uid}
+    #     view: https://dashboards.example.com/d/{uid}
+    #     sandbox: [allow-scripts, allow-same-origin]
+
     # ActionCable allowed request origins
     # Customize if you browse your GitLab application through multiple URLs
     # If you have GitLab Geo enabled, then add the external URLs of every site:
@@ -892,13 +906,13 @@ production: &base
     #   headers:
     #     Authorization: secret_phrase
 
-  ## Artifact Registry
-  # The organization-level Artifact Registry service the Rails-side client talks
+  ## Artifact Central
+  # The organization-level Artifact Central service the Rails-side client talks
   # to.
-  artifact_registry:
-    # api_url: https://artifact-registry.example.com # internal address of the Artifact Registry API
+  artifact_central:
+    # api_url: https://artifact-registry.example.com # internal address of the Artifact Central API
 
-    # File that contains the secret token for authenticating with the Artifact Registry internal API.
+    # File that contains the secret token for authenticating with the Artifact Central internal API.
     # service_token:
     #   secret_file: /etc/gitlab/artifact-registry/.gitlab_artifact_registry_secret
 
@@ -968,6 +982,13 @@ production: &base
 
     # JWT issuer (must match the 'iss' claim in tokens issued by the IAM auth service)
     # jwt_issuer: https://iam.example.com
+
+  policy_platform:
+    # Policy Store policies and their evaluations live in the policy-platform gRPC service.
+    # enabled: false
+    # address: localhost:8080
+    # TLS is on by default outside development and test; set false only on a trusted network.
+    # secure: true
 
   iam_data_access_service:
     # File that contains the secret token for authenticating with the IAM data access service.
@@ -1481,8 +1502,8 @@ production: &base
         # The host:port portion will be used as the TLS server name for SNI.
         # Example: dns+tls://1.1.1.1/gitaly.example.com:8075
         # gitaly_token: 'special token' # Optional: override global gitaly.token for this storage.
-        # Optional and temporary, for the gitway pilot: routes this storage through gitway, but only while the route_gitaly_through_gitway
-        # feature flag is enabled. gitaly_address is still required as the fallback whenever the flag is disabled.
+        # Optional and temporary, for the gitway pilot: routes this storage through gitway, but only while one of the route_gitaly_through_gitway*
+        # feature flags is enabled for it, the current user or the project. gitaly_address is still required as the fallback otherwise.
         # gitway_address: tcp://gitway.example.com:8075
 
   ## Backup settings
@@ -1540,6 +1561,12 @@ production: &base
     # If you use non-standard ssh port you need to specify it
     # ssh_port: 22
 
+    # Directory containing the ssh_host_*_key.pub files whose fingerprints are
+    # shown on the instance configuration page (/help/instance_configuration).
+    # Set this to the host key directory your SSH server uses, for example the
+    # gitlab-sshd host key directory or a custom OpenSSH HostKey location.
+    # ssh_host_keys_dir: /etc/ssh/
+
   workhorse:
     # File that contains the secret key for verifying access for gitlab-workhorse.
     # Default is '.gitlab_workhorse_secret' relative to Rails.root (i.e. root of the GitLab app).
@@ -1576,10 +1603,8 @@ production: &base
     #   enabled: false
     #   certificate_file: /home/git/gitlab/config/observability-bff-client-cert.pem
     #   private_key_file: /home/git/gitlab/config/observability-bff-client-key.pem
-    #   # Host/port of the ALB's dedicated mTLS-verified BFF listener --
-    #   # distinct from the instance's normal o11y_service_url/port (used
-    #   # for session-context/UI calls), which is not behind this listener.
-    #   listener_host: bff.o11y.example.com
+    #   # Port of the ALB's dedicated mTLS-verified BFF listener. Requests keep
+    #   # each tenant's o11y_service_url host, since the listener routes by Host.
     #   listener_port: 8443
 
   gitlab_kas:
@@ -1660,7 +1685,7 @@ production: &base
   # on a given port instead of serving directly from /assets/webpack. This is only indended for use
   # in development.
   webpack:
-    # Which bundler compiled the assets: 'webpack' (default) or 'rspack'.
+    # Which bundler compiled the assets: 'rspack' (default) or 'webpack'.
     # Rspack writes its manifest under a different filename.
     # bundler: rspack
     # dev_server:

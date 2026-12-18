@@ -19,24 +19,6 @@ module Pages
         return unless updated
 
         PagesDomainSslRenewalWorker.perform_async(pages_domain.id)
-
-        publish_event(pages_domain)
-      end
-
-      private
-
-      def publish_event(domain)
-        event = PagesDomainUpdatedEvent.new(
-          data: {
-            project_id: domain.project.id,
-            namespace_id: domain.project.namespace_id,
-            root_namespace_id: domain.project.root_namespace.id,
-            domain_id: domain.id,
-            domain: domain.domain
-          }
-        )
-
-        Gitlab::EventStore.publish(event)
       end
     end
   end

@@ -19,9 +19,13 @@ describe('VerificationRecoverAccount', () => {
     expect(findRecoveryButton().text()).toBe('Recover your account');
   });
 
-  it('emits recover when the link is clicked', () => {
-    findRecoveryButton().vm.$emit('click');
+  describe('when the link is clicked', () => {
+    beforeEach(() => {
+      findRecoveryButton().vm.$emit('click');
+    });
 
-    expect(wrapper.emitted('recover')).toHaveLength(1);
+    it('emits recover', () => {
+      expect(wrapper.emitted('recover')).toHaveLength(1);
+    });
   });
 });

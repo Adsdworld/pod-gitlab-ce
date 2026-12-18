@@ -9,8 +9,6 @@ import { Mousetrap } from '~/lib/mousetrap';
 import { ESC_KEY_CODE } from '~/lib/utils/keycodes';
 import { scrollToElement } from '~/lib/utils/scroll_utils';
 
-Dropzone.autoDiscover = false;
-
 const dispatchZenModeEvent = (target, name) =>
   target.dispatchEvent(new CustomEvent(name, { bubbles: true }));
 

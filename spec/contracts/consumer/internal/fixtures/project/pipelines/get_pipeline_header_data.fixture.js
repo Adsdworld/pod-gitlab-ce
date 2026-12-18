@@ -53,10 +53,6 @@ const body = {
             matcher: URL_PATH,
             generate: '/gitlab-bot',
           }),
-          webUrl: Matchers.term({
-            matcher: URL,
-            generate: 'https://gitlab.com/gitlab-bot',
-          }),
           email: null,
           avatarUrl: Matchers.term({
             matcher: URL,

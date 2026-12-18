@@ -21,7 +21,7 @@ module Ci
 
     def self.pluck_identifiers(pipeline_schedule_id, inputs_names)
       where(pipeline_schedule_id: pipeline_schedule_id, name: inputs_names)
-        .limit(Ci::Pipeline::INPUTS_LIMIT)
+        .limit([inputs_names.length, ::PlanLimits::MAX_CI_PIPELINE_INPUTS].min)
         .pluck(:id, :name)
     end
 

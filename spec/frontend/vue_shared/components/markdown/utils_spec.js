@@ -18,11 +18,15 @@ describe('~/vue_shared/components/markdown/utils', () => {
       expect(getInitialEditingMode()).toBe(expected);
     });
 
-    it('ignores the stored mode when a preference is set', () => {
-      window.gon = { text_editor: 'plain_text_editor' };
-      localStorage.setItem(EDITING_MODE_KEY, 'contentEditor');
+    describe('when a preference is set', () => {
+      beforeEach(() => {
+        window.gon = { text_editor: 'plain_text_editor' };
+        localStorage.setItem(EDITING_MODE_KEY, 'contentEditor');
+      });
 
-      expect(getInitialEditingMode()).toBe('markdownField');
+      it('ignores the stored mode', () => {
+        expect(getInitialEditingMode()).toBe('markdownField');
+      });
     });
 
     describe('without a preference', () => {
@@ -36,7 +40,7 @@ describe('~/vue_shared/components/markdown/utils', () => {
         expect(getInitialEditingMode()).toBe('contentEditor');
       });
 
-      it('falls back to the markdown field when nothing is stored', () => {
+      it('falls back to the markdown field without a stored mode', () => {
         expect(getInitialEditingMode()).toBe('markdownField');
       });
     });

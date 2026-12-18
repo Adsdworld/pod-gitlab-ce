@@ -37,15 +37,23 @@ describe('RunPipelineButton', () => {
       expect(findButton().text()).toBe('Run pipeline');
     });
 
-    it('emits run-pipeline when clicked', () => {
-      findButton().vm.$emit('click');
+    describe('when clicked', () => {
+      beforeEach(() => {
+        findButton().vm.$emit('click');
+      });
 
-      expect(wrapper.emitted('run-pipeline')).toHaveLength(1);
+      it('emits run-pipeline', () => {
+        expect(wrapper.emitted('run-pipeline')).toHaveLength(1);
+      });
+    });
+  });
+
+  describe('when isLoading is true', () => {
+    beforeEach(() => {
+      createComponent({ props: { isLoading: true } });
     });
 
-    it('shows loading state when isLoading is true', () => {
-      createComponent({ props: { isLoading: true } });
-
+    it('shows loading state', () => {
       expect(findButton().props('loading')).toBe(true);
     });
   });
@@ -58,12 +66,16 @@ describe('RunPipelineButton', () => {
       expect(items[0].href).toBe('/project/-/pipelines/new?merge_request_iid=123');
     });
 
-    it('does not render the dropdown when mergeRequestId is not provided', () => {
-      createComponent({
-        props: { mergeRequestId: null },
+    describe('when mergeRequestId is not provided', () => {
+      beforeEach(() => {
+        createComponent({
+          props: { mergeRequestId: null },
+        });
       });
 
-      expect(findDropdown().exists()).toBe(false);
+      it('does not render the dropdown', () => {
+        expect(findDropdown().exists()).toBe(false);
+      });
     });
   });
 });

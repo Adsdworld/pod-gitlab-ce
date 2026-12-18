@@ -310,6 +310,132 @@ RSpec.describe Projects::NotesController, feature_category: :team_planning do
     end
   end
 
+  describe 'GET index rate limit', :clean_gitlab_redis_rate_limiting do
+    let_it_be(:public_project) { create(:project, :public) }
+    let_it_be(:merge_request) { create(:merge_request, source_project: public_project) }
+    let_it_be(:public_issue) { create(:issue, project: public_project) }
+
+    let(:caller_ip) { '203.0.113.7' }
+    let(:params) do
+      {
+        namespace_id: public_project.namespace,
+        project_id: public_project,
+        target_type: 'merge_request',
+        target_id: merge_request.id,
+        format: 'json'
+      }
+    end
+
+    subject(:poll_notes) { get :index, params: params }
+
+    before do
+      request.env['REMOTE_ADDR'] = caller_ip
+      request.headers['X-Last-Fetched-At'] = microseconds(1.hour.ago)
+    end
+
+    def reach_rate_limit(key, scope)
+      Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimits.limit_for(key).times do
+        Gitlab::ApplicationRateLimiter.throttled?(key, scope: scope)
+      end
+    end
+
+    context 'when the caller is anonymous' do
+      before do
+        reach_rate_limit(:merge_request_notes_index_unauthenticated, { ip: caller_ip })
+      end
+
+      it 'returns 429 once the IP reaches the limit', :aggregate_failures do
+        poll_notes
+
+        expect(response).to have_gitlab_http_status(:too_many_requests)
+        expect(response.body).to eq(Gitlab::ApplicationRateLimiter.throttled_error_message)
+      end
+
+      it 'does not limit another IP' do
+        request.env['REMOTE_ADDR'] = '198.51.100.24'
+
+        poll_notes
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+
+      it 'does not limit notes on other noteable types' do
+        get :index, params: params.merge(target_type: 'issue', target_id: public_issue.id)
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+    end
+
+    context 'when merge_request_notes_index_unauthenticated_rate_limit is disabled' do
+      let(:log_state) do
+        'applimiter_merge_request_notes_index_unauthenticated:limit_unauthenticated_mr_notes_polls_by_ip_log'
+      end
+
+      before do
+        stub_feature_flags(merge_request_notes_index_unauthenticated_rate_limit: false)
+        stub_application_setting(merge_request_notes_index_unauthenticated_limit: 1)
+      end
+
+      def track_rate_limit_states
+        states = []
+        allow(Gitlab::Instrumentation::RateLimitState).to receive(:track).and_wrap_original do |original, results|
+          original.call(results)
+          next unless results.key?('applimiter_merge_request_notes_index_unauthenticated')
+
+          states << Gitlab::Instrumentation::RateLimitState.payload[:rate_limit_state].last
+        end
+
+        states
+      end
+
+      it 'logs the requests over the limit without blocking them', :aggregate_failures, :request_store do
+        states = track_rate_limit_states
+
+        2.times do
+          get :index, params: params
+
+          expect(response).to have_gitlab_http_status(:ok)
+        end
+
+        expect(states).to eq(["#{log_state}:allow", "#{log_state}:log"])
+      end
+    end
+
+    context 'when the limit is set in application settings' do
+      def poll_three_times
+        Array.new(3) do
+          get :index, params: params
+          response.status
+        end
+      end
+
+      it 'applies the configured limit' do
+        stub_application_setting(merge_request_notes_index_unauthenticated_limit: 2)
+
+        expect(poll_three_times).to eq([200, 200, 429])
+      end
+
+      it 'does not limit when set to 0' do
+        stub_application_setting(merge_request_notes_index_unauthenticated_limit: 0)
+
+        expect(poll_three_times).to eq([200, 200, 200])
+      end
+    end
+
+    context 'when the caller is signed in' do
+      before do
+        sign_in(user)
+        reach_rate_limit(:merge_request_notes_index_unauthenticated, { ip: caller_ip })
+      end
+
+      it 'is not limited, even when its IP has reached the anonymous limit' do
+        poll_notes
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+    end
+  end
+
   describe 'POST create' do
     let(:merge_request) { create(:merge_request) }
     let(:project) { merge_request.source_project }
@@ -1318,114 +1444,6 @@ RSpec.describe Projects::NotesController, feature_category: :team_planning do
     end
 
     specify { expect(get(:outdated_line_change, params: request_params)).to have_request_urgency(:low) }
-  end
-
-  describe 'POST resolve' do
-    let(:note) { create(:note, noteable: issue, project: project) }
-
-    before do
-      sign_in(user)
-      project.add_developer(user)
-    end
-
-    subject(:request) { post(:resolve, params: request_params) }
-
-    it 'returns not found when note is not resolvable' do
-      request
-
-      expect(response).to have_gitlab_http_status(:not_found)
-    end
-
-    context 'when note is resolvable' do
-      let(:note) { create(:discussion_note, :on_issue, noteable: issue, project: project) }
-
-      it 'resolves the given note' do
-        expect_next_instance_of(ProjectNoteSerializer) do |serializer|
-          expect(serializer)
-            .to receive(:represent)
-              .with(note, render_truncated_diff_lines: true)
-        end
-
-        expect { request }
-          .to change { note.reload.resolved? }
-            .from(false).to(true)
-
-        expect(response).to have_gitlab_http_status(:ok)
-      end
-
-      context "when the user is throttled" do
-        before do
-          allow(Gitlab::ApplicationRateLimiter).to receive(:throttled?).and_call_original
-          allow(Gitlab::ApplicationRateLimiter).to receive(:throttled?)
-            .with(:discussions_resolve, hash_including(scope: { user: user })).and_return(true)
-        end
-
-        it "returns status 429", :aggregate_failures do
-          request
-
-          expect(response).to have_gitlab_http_status(:too_many_requests)
-          expect(note.reload.resolved?).to be(false)
-        end
-      end
-    end
-  end
-
-  describe 'DELETE unresolve' do
-    let(:note) { create(:note, noteable: issue, project: project) }
-
-    before do
-      sign_in(user)
-      project.add_developer(user)
-    end
-
-    subject(:request) { delete(:unresolve, params: request_params) }
-
-    it 'returns not found when note is not resolvable' do
-      request
-
-      expect(response).to have_gitlab_http_status(:not_found)
-    end
-
-    context 'when note is resolvable' do
-      let(:note) do
-        create(
-          :discussion_note,
-          :resolved,
-          :on_issue,
-          noteable: issue,
-          project: project
-        )
-      end
-
-      it 'unresolves the given note' do
-        expect_next_instance_of(ProjectNoteSerializer) do |serializer|
-          expect(serializer)
-            .to receive(:represent)
-              .with(note, render_truncated_diff_lines: true)
-        end
-
-        expect { request }
-          .to change { note.reload.resolved? }
-            .from(true).to(false)
-
-        expect(response).to have_gitlab_http_status(:ok)
-      end
-
-      context "when the user is throttled" do
-        before do
-          allow(Gitlab::ApplicationRateLimiter).to receive(:throttled?).and_call_original
-          allow(Gitlab::ApplicationRateLimiter).to receive(:throttled?)
-            .with(:discussions_resolve, hash_including(scope: { user: user })).and_return(true)
-        end
-
-        it "returns status 429", :aggregate_failures do
-          request
-
-          expect(response).to have_gitlab_http_status(:too_many_requests)
-          expect(note.reload.resolved?).to be(true)
-        end
-      end
-    end
   end
 
   # Convert a time to an integer number of microseconds

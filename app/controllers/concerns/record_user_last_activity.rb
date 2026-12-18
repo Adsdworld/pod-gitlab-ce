@@ -29,12 +29,7 @@ module RecordUserLastActivity
     context = @group || @project # rubocop:disable Gitlab/ModuleWithInstanceVariables -- This is a controller concern
     return unless current_user && context && context.persisted?
 
-    Gitlab::EventStore.publish(
-      Users::ActivityEvent.new(data: {
-        user_id: current_user.id,
-        namespace_id: context.root_ancestor.id
-      })
-    )
+    Gitlab::EventStore.publish(Users::ActivityEvent.build(user: current_user, resource_parent: context))
   end
 end
 

@@ -7,6 +7,7 @@ import waitForPromises from 'helpers/wait_for_promises';
 import WorkItemWeightCell from '~/work_items/table/components/work_item_weight_cell.vue';
 import updateWorkItemMutation from '~/work_items/graphql/update_work_item.mutation.graphql';
 import { buildWorkItemNode, buildWeightWidget } from '../../board/mock_data';
+import { mockWorkItemFeaturesData } from '../../mock_data';
 
 Vue.use(VueApollo);
 
@@ -16,12 +17,12 @@ describe('WorkItemWeightCell', () => {
 
   const item = buildWorkItemNode(1, {
     userPermissions: { updateWorkItem: true },
-    widgets: [buildWeightWidget(5)],
+    features: { __typename: 'WorkItemFeatures', weight: buildWeightWidget(5) },
   });
 
   const itemWithoutWeight = buildWorkItemNode(2, {
     userPermissions: { updateWorkItem: true },
-    widgets: [buildWeightWidget(null)],
+    features: { __typename: 'WorkItemFeatures', weight: buildWeightWidget(null) },
   });
 
   const weightCellMutationResponse = {
@@ -47,11 +48,15 @@ describe('WorkItemWeightCell', () => {
             fullName: 'Full Group Name',
             webUrl: 'http://gdk.test/group',
           },
-          widgets: item.widgets.map((w) =>
-            w.type === 'WEIGHT'
-              ? { ...w, weight: 10, rolledUpWeight: null, rolledUpCompletedWeight: null }
-              : w,
-          ),
+          features: {
+            ...mockWorkItemFeaturesData(),
+            weight: {
+              ...item.features.weight,
+              weight: 10,
+              rolledUpWeight: null,
+              rolledUpCompletedWeight: null,
+            },
+          },
         },
       },
     },
@@ -173,7 +178,6 @@ describe('WorkItemWeightCell', () => {
             weight: 10,
           },
         },
-        useWorkItemFeatures: true,
       });
     });
 
@@ -190,7 +194,6 @@ describe('WorkItemWeightCell', () => {
             weight: null,
           },
         },
-        useWorkItemFeatures: true,
       });
     });
 
@@ -308,7 +311,6 @@ describe('WorkItemWeightCell', () => {
             weight: 10,
           },
         },
-        useWorkItemFeatures: true,
       });
       expect(findWeightInput().exists()).toBe(false);
     });

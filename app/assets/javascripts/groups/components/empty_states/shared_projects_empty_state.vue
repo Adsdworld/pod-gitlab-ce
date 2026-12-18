@@ -2,19 +2,12 @@
 import { GlSprintf } from '@gitlab/ui';
 import ResourceListsEmptyState from '~/vue_shared/components/resource_lists/empty_state.vue';
 import HelpPageLink from '~/vue_shared/components/help_page_link/help_page_link.vue';
-import { s__ } from '~/locale';
 import { SEARCH_MINIMUM_LENGTH } from '../../constants';
 
 export default {
   name: 'SharedProjectsEmptyState',
   components: { ResourceListsEmptyState, HelpPageLink, GlSprintf },
   SEARCH_MINIMUM_LENGTH,
-  i18n: {
-    title: s__('GroupsEmptyState|This group has not been invited to any other projects.'),
-    description: s__(
-      'GroupsEmptyState|Projects this group has been %{linkStart}invited to%{linkEnd} will appear here.',
-    ),
-  },
   inject: ['emptyProjectsIllustration'],
   props: {
     search: {
@@ -28,13 +21,19 @@ export default {
 
 <template>
   <resource-lists-empty-state
-    :title="$options.i18n.title"
+    :title="s__('GroupsEmptyState|This group has not been invited to any other projects.')"
     :svg-path="emptyProjectsIllustration"
     :search="search"
     :search-minimum-length="$options.SEARCH_MINIMUM_LENGTH"
   >
     <template #description>
-      <gl-sprintf :message="$options.i18n.description">
+      <gl-sprintf
+        :message="
+          s__(
+            'GroupsEmptyState|Projects this group has been %{linkStart}invited to%{linkEnd} will appear here.',
+          )
+        "
+      >
         <template #link="{ content }">
           <help-page-link
             href="user/project/members/sharing_projects_groups"

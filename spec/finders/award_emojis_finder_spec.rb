@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe AwardEmojisFinder do
+RSpec.describe AwardEmojisFinder, feature_category: :team_planning do
   let_it_be(:issue_1) { create(:issue) }
   let_it_be(:issue_1_thumbsup) { create(:award_emoji, name: AwardEmoji::THUMBS_UP, awardable: issue_1) }
   let_it_be(:issue_1_thumbsdown) { create(:award_emoji, name: AwardEmoji::THUMBS_DOWN, awardable: issue_1) }

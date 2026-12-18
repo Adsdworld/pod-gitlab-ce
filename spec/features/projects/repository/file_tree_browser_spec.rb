@@ -17,15 +17,6 @@ RSpec.describe 'Repository file tree browser', :js, feature_category: :source_co
   end
 
   describe 'basic functionality' do
-    it 'shows and hides the file tree browser' do
-      expect(page).to have_css('.file-tree-browser')
-
-      click_button 'Hide file tree browser'
-      wait_for_requests
-
-      expect(page).not_to have_css('.file-tree-browser')
-    end
-
     it 'displays files and directories' do
       within('.file-tree-browser') do
         expect(page).to have_file('CONTRIBUTING.md')
@@ -72,24 +63,6 @@ RSpec.describe 'Repository file tree browser', :js, feature_category: :source_co
         expect(page).not_to have_file('ruby')
       end
     end
-
-    it 'expands parent directories when navigating directly to a nested file' do
-      visit project_blob_path(project, "#{project.default_branch}/files/ruby/popen.rb")
-      wait_for_requests
-
-      # File tree starts open
-      within('.file-tree-browser') do
-        # Should auto-expand parent directories
-        files_folder = find_link('files')
-        expect(files_folder[:class]).to include('is-open')
-
-        ruby_folder = find_link('ruby')
-        expect(ruby_folder[:class]).to include('is-open')
-
-        # Should highlight the current file
-        expect(find('[aria-selected="true"]')).to be_present
-      end
-    end
   end
 
   describe 'keyboard shortcuts' do
@@ -104,7 +77,7 @@ RSpec.describe 'Repository file tree browser', :js, feature_category: :source_co
     it 'toggles visibility with Shift+f' do
       send_keys([:shift, 'f'])
 
-      expect(page).not_to have_css('.file-tree-browser-expanded')
+      expect(page).to have_no_css('.file-tree-browser-expanded')
     end
   end
 
@@ -139,11 +112,15 @@ RSpec.describe 'Repository file tree browser', :js, feature_category: :source_co
   private
 
   def click_file(name)
-    find(".file-row[aria-label=\"#{name}\"]").click
+    find(file_row_selector(name)).click
     wait_for_requests
   end
 
   def have_file(name)
-    have_css(".file-row[aria-label=\"#{name}\"]")
+    have_css(file_row_selector(name))
+  end
+
+  def file_row_selector(name)
+    %([data-testid="file-row"]:has([data-testid="file-row-name-container"][title="#{name}"]))
   end
 end

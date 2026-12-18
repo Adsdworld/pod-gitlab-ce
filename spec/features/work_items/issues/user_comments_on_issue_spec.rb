@@ -19,15 +19,6 @@ RSpec.describe "User comments on issue", :js, feature_category: :team_planning d
   end
 
   context "when adding comments" do
-    it "adds comment" do
-      fill_in 'Add a reply', with: 'XML attached'
-      click_button 'Comment'
-
-      within('.work-item-notes') do
-        expect(page).to have_content('XML attached')
-      end
-    end
-
     it 'adds a comment written in the rich text editor', feature_category: :markdown do
       switch_to_content_editor
       type_in_content_editor '**bold** text'

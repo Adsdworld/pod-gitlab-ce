@@ -118,14 +118,17 @@ Example response:
   "projects_count": 3,
   "organization": {
     "id": 2,
-    "name": "My Organization"
+    "name": "My Organization",
+    "path": "my-organization",
+    "web_url": "https://gitlab.example.com/o/my-organization/-/overview"
   },
   "is_nominated_for_billing": true
 }
 ```
 
 `organization` is `null` for namespaces in the default organization.
-`is_nominated_for_billing` is `true` when the namespace is the one its organization nominated for billing.
+`is_nominated_for_billing` is `true` when the namespace is the one its organization nominated for billing
+and organization billing is enabled for the organization.
 
 #### Update a namespace
 
@@ -176,7 +179,9 @@ Example response:
   "projects_count": 3,
   "organization": {
     "id": 2,
-    "name": "My Organization"
+    "name": "My Organization",
+    "path": "my-organization",
+    "web_url": "https://gitlab.example.com/o/my-organization/-/overview"
   },
   "is_nominated_for_billing": true
 }
@@ -291,6 +296,54 @@ Response Status Codes:
 - 401 Unauthorized - Invalid token
 - 404 Not Found - Namespace doesn't exist
 - 422 Unprocessable Entity - Validation errors during provisioning
+
+### Organizations
+
+#### Fetch organization owners
+
+Use a GET command to get the active owners of an organization that is billed through its nominated group.
+CustomersDot uses this endpoint to find users to notify about billing events for the nominated group.
+Returns `404 Not Found` if the organization is not billed through a nominated group.
+
+This endpoint uses [keyset pagination](../../api/rest/_index.md#keyset-based-pagination) only.
+To get the next page, pass the `X-NEXT-CURSOR` response header as the `cursor` parameter.
+
+```plaintext
+GET /internal/gitlab_subscriptions/organizations/:id/owners
+```
+
+Parameters:
+
+| Attribute    | Type    | Required | Description |
+| ------------ | ------- | -------- | ----------- |
+| `id`         | integer | yes      | ID of the organization |
+| `pagination` | string  | no       | Pagination method. Only `keyset` is supported, and it is the default. |
+| `cursor`     | string  | no       | Cursor for the next page, from the `X-NEXT-CURSOR` response header. |
+| `order_by`   | string  | no       | Field to sort owners by. Only `user_id` is supported, and it is the default. |
+| `sort`       | string  | no       | Sort direction, `asc` or `desc`. Default is `asc`. |
+| `per_page`   | integer | no       | Number of owners per page. Default is `20`, maximum is `100`. |
+
+Example request:
+
+```shell
+curl --header "X-CUSTOMERS-DOT-INTERNAL-TOKEN: <json-web-token>" "https://gitlab.com/api/v4/internal/gitlab_subscriptions/organizations/1234/owners"
+```
+
+Example response:
+
+```json
+[
+  {
+    "user": {
+      "id": 1,
+      "username": "john_smith",
+      "public_email": null,
+      "name": "John Smith"
+    },
+    "notification_email": "name@example.com"
+  }
+]
+```
 
 ### Subscriptions
 
@@ -533,6 +586,28 @@ Example request:
 
 ```shell
 curl --header "X-CUSTOMERS-DOT-INTERNAL-TOKEN: <json-web-token>" "https://gitlab.com/api/v4/internal/gitlab_subscriptions/namespaces/:namespace_id/user_permissions/:user_id"
+```
+
+Example response:
+
+```json
+{
+  "edit_billing": true
+}
+```
+
+#### Fetch user permissions in an organization
+
+Use a GET command to fetch the permissions a user has in an organization.
+
+```plaintext
+GET /internal/gitlab_subscriptions/organizations/:organization_id/user_permissions/:user_id
+```
+
+Example request:
+
+```shell
+curl --header "X-CUSTOMERS-DOT-INTERNAL-TOKEN: <json-web-token>" "https://gitlab.com/api/v4/internal/gitlab_subscriptions/organizations/:organization_id/user_permissions/:user_id"
 ```
 
 Example response:

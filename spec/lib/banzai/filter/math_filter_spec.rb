@@ -22,7 +22,7 @@ RSpec.describe Banzai::Filter::MathFilter, feature_category: :markdown do
 
     doc = pipeline_filter(markdown)
 
-    expect(doc.search('.js-render-math').count).to eq(6)
+    expect(doc.search('.js-render-math').count).to eq(5)
   end
 
   context 'when limiting how many elements can be marked as math' do
@@ -109,6 +109,25 @@ RSpec.describe Banzai::Filter::MathFilter, feature_category: :markdown do
       it 'sets the math style attribute' do
         expect(pre['data-math-style']).to eq('display')
         expect(pre[:class]).to eq('js-render-math')
+      end
+    end
+
+    context 'when the <code> inside a math <pre> also has data-math-style' do
+      let(:html) { '<pre data-canonical-lang="math"><code data-math-style="display">\sqrt{2}</code></pre>' }
+      let(:code) { doc.at_css('pre > code') }
+
+      it 'marks only the <pre> for rendering', :aggregate_failures do
+        expect(pre[:class]).to eq('js-render-math')
+        expect(code[:class]).to be_nil
+        expect(code['data-math-style']).to be_nil
+      end
+
+      it 'counts the block once towards the render limit' do
+        stub_const('Banzai::Filter::MathFilter::RENDER_NODES_LIMIT', 2)
+
+        result = filter("#{html}<p><code data-math-style=\"inline\">2+2</code></p>", {})
+
+        expect(result.at_css('p > code')[:class]).to eq('js-render-math')
       end
     end
 

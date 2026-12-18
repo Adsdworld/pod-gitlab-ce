@@ -106,11 +106,15 @@ describe('ExpirationDatepicker', () => {
       });
     });
 
-    it('displays toast when successful', async () => {
-      resolveUpdateMemberExpiration();
-      await waitForPromises();
+    describe('when successful', () => {
+      beforeEach(async () => {
+        resolveUpdateMemberExpiration();
+        await waitForPromises();
+      });
 
-      expect($toast.show).toHaveBeenCalledWith('Expiration date updated successfully.');
+      it('displays toast', () => {
+        expect($toast.show).toHaveBeenCalledWith('Expiration date updated successfully.');
+      });
     });
 
     it('disables dropdown while waiting for `updateMemberExpiration` to resolve', async () => {
@@ -138,11 +142,15 @@ describe('ExpirationDatepicker', () => {
       });
     });
 
-    it('displays toast when successful', async () => {
-      resolveUpdateMemberExpiration();
-      await waitForPromises();
+    describe('when successful', () => {
+      beforeEach(async () => {
+        resolveUpdateMemberExpiration();
+        await waitForPromises();
+      });
 
-      expect($toast.show).toHaveBeenCalledWith('Expiration date removed successfully.');
+      it('displays toast', () => {
+        expect($toast.show).toHaveBeenCalledWith('Expiration date removed successfully.');
+      });
     });
 
     it('disables datepicker while waiting for `updateMemberExpiration` to resolve', async () => {

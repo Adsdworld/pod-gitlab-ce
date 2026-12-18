@@ -25,7 +25,11 @@ module API
               type: 'Integer', example: 1,
               desc: 'Internal ID of the work item, unique within its project or group. Used in work item URLs.'
             }
-          expose :title, documentation: { type: 'String', example: 'Fix the bug' }
+          expose :title,
+            documentation: {
+              type: 'String', example: 'Fix the bug',
+              desc: 'Title of the work item, up to 255 characters. For the title rendered as HTML, see `title_html`.'
+            }
           expose_field :state,
             documentation: { type: 'String', example: 'opened', desc: 'State of the work item: `opened` or `closed`.' }
           expose_field :confidential,
@@ -47,9 +51,17 @@ module API
               desc: 'Lock version of the work item. Incremented each time the work item is updated.'
             }
           expose_field :created_at,
-            documentation: { type: 'DateTime', example: '2022-08-17T12:46:35.053Z' }
+            documentation: {
+              type: 'DateTime', example: '2022-08-17T12:46:35.053Z',
+              desc: 'Time the work item was created. Administrators and users with the Owner role can set it ' \
+                'when they create the work item.'
+            }
           expose_field :updated_at,
-            documentation: { type: 'DateTime', example: '2022-11-14T17:22:01.470Z' }
+            documentation: {
+              type: 'DateTime', example: '2022-11-14T17:22:01.470Z',
+              desc: 'Time the work item was last updated. Adding or editing a comment also changes it, ' \
+                'at most once a minute. Changing only the position of the work item in a list does not.'
+            }
           expose_field :closed_at,
             documentation: {
               type: 'DateTime', example: '2022-11-15T08:30:55.232Z',
@@ -148,7 +160,11 @@ module API
           end
 
           expose_field :moved_to_id,
-            documentation: { type: 'Integer', format: 'int64', example: 3 },
+            documentation: {
+              type: 'Integer', format: 'int64', example: 3,
+              desc: 'ID of the work item this work item was moved to. ' \
+                'Null if it was not moved, or if the current user cannot view that work item.'
+            },
             expose_nil: true do |_work_item|
             work_item_presenter.moved_to_work_item_id
           end

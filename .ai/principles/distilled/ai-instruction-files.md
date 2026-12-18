@@ -1,6 +1,6 @@
 ---
-source_checksum: 8d58a4c48d970dbc
-distilled_at_sha: acca25a872a45ba893a40778c4e3036f416e748d
+source_checksum: 9c60e117c715968f
+distilled_at_sha: afe7e52b56c35810bcdf48113e8db76b04c90341
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -17,7 +17,7 @@ distilled_at_sha: acca25a872a45ba893a40778c4e3036f416e748d
 - Reference any new module from the root `AGENTS.md`.
 - Put agent instructions in `AGENTS.md`, not in `CLAUDE.md`; next to each `AGENTS.md`, including a new one, keep a `CLAUDE.md` that contains only the `@AGENTS.md` import, because Claude Code skips `AGENTS.md` when a `CLAUDE.md` or `CLAUDE.local.md` exists. A `CLAUDE.md` under `doc/` also keeps the `markdownlint-disable` and `vale off` comments that the documentation linters need.
 - DO NOT hand-author a rule that can instead be distilled from SSOT documentation; every hand-authored rule risks drifting from the docs it duplicates.
-- Ensure changes to `.ai/` files are approved by the AI harness DRI named in the `Monolith AI harness files` block of `.gitlab/CODEOWNERS`.
+- Ensure changes to `.ai/` files are approved by an AI harness DRI; the `Monolith AI harness files` block in `.gitlab/CODEOWNERS` routes `.ai/` changes to the AI harness group by default, but the generated per-file rules for distilled files take precedence and route to the SSOT-owning team. Exception: if the generated rule does not require AI harness approval, request that approval separately.
 
 ### Hand-Authored Modules
 
@@ -29,8 +29,11 @@ distilled_at_sha: acca25a872a45ba893a40778c4e3036f416e748d
 
 ### Distilled Principles
 
-- DO NOT edit `.ai/principles/distilled/*.md` files by hand; they are regenerated from SSOT documentation and carry a generated marker. A deliberate hand-fix is acceptable only on a distiller service-account branch as a stopgap and must be called out explicitly in the merge request.
-- To change a distilled principle's content, change its SSOT documentation (or the matching `baselines/<name>.md`) and re-run the sync instead of editing the distilled file directly.
+- DO NOT edit `.ai/principles/distilled/*.md` files by hand; to change what a principle teaches, change its SSOT documentation (or the matching `baselines/<name>.md`) and re-run the sync. Exception: edit a distilled file directly only to correct a localized mismatch with a source that is already correct, only through the sync-branch or merged-principle workflow below, and disclose the hand-edit in the merge request description.
+- When the source is already correct, make a targeted correction on the distiller service-account branch of the owning team's open sync merge request; if that team has no open sync merge request, use a maintainer branch (see the next item).
+- To correct an already merged principle, use a maintainer-created branch only when the source already supports the correction and the owning team has no open sync merge request; obtain AI harness DRI approval before editing, branch from the default branch, change only the affected rule, and leave the front matter unchanged.
+- In a one-off correction merge request, link the source passage and the DRI's approval of the exception, explain why a maintainer branch was used, and add the AI harness DRI as a reviewer (the generated CODEOWNERS rule might require only the source-owning team's approval).
+- Before merging a one-off correction, check again for an open sync merge request for the owning team; if one has opened, move the correction to the sync branch and close the one-off merge request.
 - Verify the distilled changes faithfully reflect the source-doc updates and do not introduce, drop, or contradict rules that the source does not support.
 - Confirm the distilled output contains no references to repository internals that make no sense to an agent (such as paths under `.ai/principles/baselines/` or links to other principle files); fix such leaks in the source baseline, not the distilled file.
 - DO NOT hand-edit the front matter (`source_checksum`, `distilled_at_sha`); these drive drift detection and hand-editing them masks or forces re-distillation incorrectly.

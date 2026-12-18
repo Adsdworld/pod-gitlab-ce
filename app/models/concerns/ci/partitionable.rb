@@ -13,6 +13,9 @@ module Ci
   #       partitionable scope: :pipeline
   #       # Or
   #       partitionable scope: ->(record) { record.partition_value }
+  #       # Or, without `scope:`, when ActiveRecord sets `partition_id` through
+  #       # a composite foreign key on the parent `belongs_to`
+  #       partitionable partitioned: true
   #
   #       partitioned: true
   #       # Or, with hash config
@@ -25,7 +28,6 @@ module Ci
     included do
       Partitionable::Testing.check_inclusion(self)
 
-      before_validation :set_partition_id, on: :create
       validates :partition_id, presence: true
 
       scope :in_partition, ->(id, partition_foreign_key: :partition_id) do
@@ -57,9 +59,9 @@ module Ci
     end
 
     class_methods do
-      def partitionable(scope:, through: nil, partitioned: false)
+      def partitionable(scope: nil, through: nil, partitioned: false)
         handle_partitionable_through(through)
-        handle_partitionable_scope(scope)
+        handle_partitionable_scope(scope) if scope
         handle_partitionable_ddl(partitioned)
       end
 
@@ -76,6 +78,8 @@ module Ci
       end
 
       def handle_partitionable_scope(scope)
+        before_validation :set_partition_id, on: :create
+
         define_method(:partition_scope_value) do
           strong_memoize(:partition_scope_value) do
             next Ci::Pipeline.current_partition_value if respond_to?(:importing?) && importing?
@@ -112,8 +116,6 @@ module Ci
       end
 
       def detach_database_partition?(database_partition)
-        return false if Feature.disabled?(:ci_detach_archived_partitions, :instance)
-
         Ci::Partition.all_archived?(database_partition.values)
       end
     end

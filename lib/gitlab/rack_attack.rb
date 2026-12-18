@@ -138,6 +138,17 @@ module Gitlab
           req.get_header(Gitlab::Throttle.bypass_header) == '1'
       end
 
+      # labkit_fully_enforced below matches every request, so Rack::Attack never
+      # reaches throttled_identifer, which is what records an allowlisted user.
+      # Matching the requests Labkit's user_allowlist rule skipped first keeps the
+      # documented "throttle_safelist":"throttle_user_allowlist" in the request logs.
+      # Keep the fully_enforced? check: the middleware also sets the flag in shadow
+      # mode, and safelisting there would skip Rack::Attack throttles that still enforce.
+      rack_attack.safelist('throttle_user_allowlist') do |req|
+        req.env[::Gitlab::Middleware::LabkitRackRateLimit::USER_ALLOWLISTED_ENV_KEY] == true &&
+          ::Gitlab::RackAttack::LabkitRateLimit::ThrottleRegistry.fully_enforced?
+      end
+
       # Once every Labkit cohort enforces, Labkit fully owns rate limiting and
       # Rack::Attack has nothing left to independently throttle: safelisting
       # every request here stops it from re-running (and possibly re-blocking)

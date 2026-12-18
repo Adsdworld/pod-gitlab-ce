@@ -227,26 +227,60 @@ RSpec.describe Gitlab::Database::PostgresPartition, type: :model, feature_catego
       SQL
     end
 
-    it 'returns partitions for the parent table in the current schema' do
-      partitions = described_class.for_parent_table('_test_partitioned_table')
+    shared_examples 'returns the partitions of the parent table' do
+      it 'returns partitions for the parent table in the current schema' do
+        partitions = described_class.for_parent_table('_test_partitioned_table')
 
-      expect(partitions.count).to eq(2)
-      expect(partitions.pluck(:name)).to eq([name, second_name])
+        expect(partitions.count).to eq(2)
+        expect(partitions.pluck(:name)).to eq([name, second_name])
+      end
+
+      it 'returns the partitions if the parent table schema is included in the table name' do
+        partitions = described_class.for_parent_table("#{current_schema}._test_partitioned_table")
+
+        expect(partitions.count).to eq(2)
+        expect(partitions.pluck(:name)).to eq([name, second_name])
+      end
+
+      it 'does not return partitions for tables not in the current schema' do
+        expect(described_class.for_parent_table('_test_other_table').count).to eq(0)
+      end
+
+      it 'does not return partitions for tables if the schema is not the current' do
+        expect(described_class.for_parent_table('foo_bar._test_partitioned_table').count).to eq(0)
+      end
+
+      it 'returns partitions of a parent table in another schema when the schema is included in the table name' do
+        expect(described_class.for_parent_table("#{schema}._test_other_table").pluck(:name))
+          .to eq(['_test_other_partition_01'])
+      end
     end
 
-    it 'returns the partitions if the parent table schema is included in the table name' do
-      partitions = described_class.for_parent_table("#{current_schema}._test_partitioned_table")
+    it_behaves_like 'returns the partitions of the parent table'
 
-      expect(partitions.count).to eq(2)
-      expect(partitions.pluck(:name)).to eq([name, second_name])
+    context 'when the view does not have the parent columns' do
+      before do
+        allow(described_class).to receive(:parent_columns?).and_return(false)
+      end
+
+      it_behaves_like 'returns the partitions of the parent table'
+    end
+  end
+
+  describe '.parent_columns?' do
+    it 'is true when the view has the parent columns' do
+      expect(described_class.parent_columns?).to be(true)
     end
 
-    it 'does not return partitions for tables not in the current schema' do
-      expect(described_class.for_parent_table('_test_other_table').count).to eq(0)
-    end
+    it 'reads the schema cache inside the load balancer read block' do
+      real_connection = described_class.connection
+      load_balancer = instance_double(Gitlab::Database::LoadBalancing::LoadBalancer)
+      proxy = instance_double(Gitlab::Database::LoadBalancing::ConnectionProxy, load_balancer: load_balancer)
 
-    it 'does not return partitions for tables if the schema is not the current' do
-      expect(described_class.for_parent_table('foo_bar._test_partitioned_table').count).to eq(0)
+      allow(described_class).to receive(:connection).and_return(proxy)
+      expect(load_balancer).to receive(:read).and_yield(real_connection)
+
+      expect(described_class.parent_columns?).to be(true)
     end
   end
 

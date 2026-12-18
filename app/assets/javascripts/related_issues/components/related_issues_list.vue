@@ -102,7 +102,7 @@ export default {
     <h4 v-if="heading" class="gl-mx-5 -gl-mb-2 gl-mt-4 gl-text-sm gl-font-semibold gl-text-subtle">
       {{ heading }}
     </h4>
-    <div class="related-issues-token-body" :class="{ 'sortable-container': canReorder }">
+    <div :class="{ 'sortable-container': canReorder }">
       <div v-if="isFetching" class="gl-mb-2" data-testid="related-issues-loading-placeholder">
         <gl-loading-icon
           ref="loadingIcon"

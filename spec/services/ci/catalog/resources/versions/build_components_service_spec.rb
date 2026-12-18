@@ -115,6 +115,28 @@ RSpec.describe Ci::Catalog::Resources::Versions::BuildComponentsService, feature
       end
     end
 
+    context 'when a spec is over the size limit only with inputs_order' do
+      let(:limit) { 100 }
+      let(:components_data) do
+        input_name = 'a' * (limit - Gitlab::Json.dump('inputs' => { '' => nil }).bytesize)
+
+        [{ name: 'deploy', spec: { 'inputs' => { input_name => nil } }, component_type: 'template' }]
+      end
+
+      before do
+        stub_const('Ci::Catalog::Resources::Component::MAX_SPEC_SIZE', limit)
+      end
+
+      it 'returns an error' do
+        response = execute
+
+        expect(response).to be_error
+        expect(response.message).to eq(
+          'Build component error: Spec is too large. Maximum size allowed is 100 B'
+        )
+      end
+    end
+
     context 'with invalid data' do
       let(:components_data) do
         [

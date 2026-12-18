@@ -6,6 +6,8 @@ module Mutations
     class Transfer < BaseMutation
       graphql_name 'GroupTransfer'
 
+      include Mutations::RateLimitable
+
       authorize :change_group
 
       authorize_granular_token permissions: :transfer_group,
@@ -34,6 +36,9 @@ module Mutations
         Gitlab::QueryLimiting.disable!('https://gitlab.com/gitlab-org/gitlab/-/issues/586401', new_threshold: 110)
 
         group = authorized_find!(id)
+
+        verify_rate_limit!
+
         target_group = find_object(target_id)&.sync if target_id
         raise_resource_not_available_error!('Target group not found.') if target_id && target_group.nil?
 
@@ -48,6 +53,10 @@ module Mutations
       end
 
       private
+
+      def verify_rate_limit!
+        raise_if_rate_limited!(:group_transfer, scope: { user: current_user })
+      end
 
       def find_object(id)
         GitlabSchema.find_by_gid(id)

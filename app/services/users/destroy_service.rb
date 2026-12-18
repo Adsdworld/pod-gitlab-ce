@@ -6,13 +6,14 @@ module Users
 
     DestroyError = Class.new(StandardError)
 
-    handles_removal_of :project_authorization_reverifications, :oauth_consent_grants, :import_user_credentials
-    handles_removal_of :bulk_import_exports
-    handles_removal_of :abuse_metadata
-    # Nullified by the ghost user migration through EE::User#workforce_people.
-    handles_removal_of :workforce_people
-    # Deleted by EE::User's dependent: :delete_all on the associations.
-    handles_removal_of :namespace_ai_user_memories, :organization_ai_user_memories
+    MEMBERSHIPS_BATCH_SIZE = 1000
+
+    # The ghost user migration destroys the user, which runs these dependent: options.
+    handles_removal_of :project_authorization_reverifications, :oauth_consent_grants, :import_user_credentials,
+      :bulk_import_exports, :abuse_metadata, by: :dependent
+    # EE::User's dependent: options. Without EE the tables stay empty.
+    handles_removal_of :workforce_people, :namespace_ai_user_memories, :organization_ai_user_memories,
+      :namespace_ai_settings, by: :dependent
 
     attr_accessor :current_user
 
@@ -50,7 +51,7 @@ module Users
     def execute(user, options = {})
       delete_solo_owned_groups = options.fetch(:delete_solo_owned_groups, options[:hard_delete])
 
-      unless Ability.allowed?(current_user, :destroy_user, user) || options[:skip_authorization]
+      unless Ability.allowed?(current_user, :delete_user, user) || options[:skip_authorization]
         raise Gitlab::Access::AccessDeniedError, "#{current_user} tried to destroy user #{user}!"
       end
 
@@ -101,11 +102,19 @@ module Users
     def destroy_memberships(user)
       refresh_priority = authorized_projects_refresh_priority_for(user)
 
-      user.members.each_batch do |batch|
+      loop do
+        # No ORDER BY: ordering by id makes the planner walk members_pkey instead of
+        # a user_id index for users with many memberships, and the query times out.
+        batch = user.members.limit(MEMBERSHIPS_BATCH_SIZE).to_a
+
         batch.each do |member|
           member.authorized_projects_refresh_priority = refresh_priority
-          member.destroy
+          # Not destroy: it returns false and leaves the row to be fetched again, so a full
+          # batch of such rows would never end the loop. destroy! raises instead.
+          member.destroy!
         end
+
+        break if batch.size < MEMBERSHIPS_BATCH_SIZE
       end
     end
 

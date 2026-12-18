@@ -2,7 +2,7 @@
 
 module Gitlab
   class UserAccess
-    extend Gitlab::Cache::RequestCache
+    extend Gitlab::SafeRequestStore::RequestCache
 
     request_cache_key do
       [user&.id, container&.to_global_id]

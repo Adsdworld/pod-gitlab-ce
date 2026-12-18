@@ -45,12 +45,17 @@ describe('~/environments/components/stop_stale_environments_modal.vue', () => {
     expect(before.props().maxDate.toISOString()).toBe(ONE_WEEK_AGO.toISOString());
   });
 
-  it('requests cleanup when submit is clicked', () => {
-    mock.onPost().replyOnce(HTTP_STATUS_OK);
-    wrapper.findComponent(GlModal).vm.$emit('primary');
-    const url = STOP_STALE_ENVIRONMENTS_PATH.replace(':id', 1).replace(':version', 'v4');
-    expect(axios.post).toHaveBeenCalledWith(url, null, {
-      params: { before: ONE_WEEK_AGO.toISOString() },
+  describe('when submit is clicked', () => {
+    beforeEach(() => {
+      mock.onPost().replyOnce(HTTP_STATUS_OK);
+      wrapper.findComponent(GlModal).vm.$emit('primary');
+    });
+
+    it('requests cleanup', () => {
+      const url = STOP_STALE_ENVIRONMENTS_PATH.replace(':id', 1).replace(':version', 'v4');
+      expect(axios.post).toHaveBeenCalledWith(url, null, {
+        params: { before: ONE_WEEK_AGO.toISOString() },
+      });
     });
   });
 });

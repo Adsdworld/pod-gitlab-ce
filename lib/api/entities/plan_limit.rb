@@ -5,6 +5,7 @@ module API
     class PlanLimit < Grape::Entity
       expose :cargo_max_file_size, documentation: { type: 'Integer', example: 5368709120 }
       expose :ci_instance_level_variables, documentation: { type: 'Integer', example: 25 }
+      expose :ci_pipeline_inputs_count, documentation: { type: 'Integer', example: 20 }
       expose :ci_pipeline_size, documentation: { type: 'Integer', example: 0 }
       expose :ci_pipeline_variables_count, documentation: { type: 'Integer', example: 1200 }
       expose :ci_variable_value_size, documentation: { type: 'Integer', example: 131072 }
@@ -14,6 +15,9 @@ module API
       expose :ci_pipeline_schedules, documentation: { type: 'Integer', example: 10 }
       expose :ci_needs_size_limit, documentation: { type: 'Integer', example: 50 }
       expose :ci_job_variables_count, documentation: { type: 'Integer', example: 1000 }
+      expose :ci_project_variables_count, documentation: { type: 'Integer', example: 1000 }
+      expose :ci_group_variables_count, documentation: { type: 'Integer', example: 1000 }
+      expose :ci_pipeline_schedule_variables_count, documentation: { type: 'Integer', example: 1200 }
       expose :ci_registered_group_runners, documentation: { type: 'Integer', example: 1000 }
       expose :ci_registered_project_runners, documentation: { type: 'Integer', example: 1000 }
       expose :conan_max_file_size, documentation: { type: 'Integer', example: 3221225472 }
@@ -22,6 +26,10 @@ module API
       expose :draft_notes_per_merge_request, documentation: { type: 'Integer', example: 200 }
       expose :enforcement_limit, documentation: { type: 'Integer', example: 15000 }
       expose :generic_packages_max_file_size, documentation: { type: 'Integer', example: 5368709120 }
+      expose :git_egress_bytes_per_month, documentation: { type: 'Integer', example: 107374182400 }
+      expose :git_egress_limit_mode, documentation: {
+        type: 'String', example: 'hard', values: ::PlanLimits.git_egress_limit_modes.keys
+      }
       expose :helm_max_file_size, documentation: { type: 'Integer', example: 5242880 }
       expose :limits_history, documentation: {
         type: 'object',

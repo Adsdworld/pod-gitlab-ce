@@ -94,6 +94,19 @@ Or use the following command to rollback all migrations:
 bundle exec rake gitlab:clickhouse:rollback:main VERSION=0
 ```
 
+To mark a migration as complete without running it, execute:
+
+```shell
+bundle exec rake "gitlab:clickhouse:mark_migration_complete:main[<version>]"
+```
+
+Use this command when you must skip a migration that fails, for example a post-deployment migration
+that is disabled in a later change.
+The task records `<version>` in the `schema_migrations` table, so `gitlab:clickhouse:migrate` skips it.
+The version must match an existing migration file.
+Rolling back past this version runs the migration's `down` method, even though `up` never ran.
+Do not run this task while `gitlab:clickhouse:migrate` is running, because `migrate` might still run the migration.
+
 You can create a migration by creating a Ruby migration file in `db/click_house/migrate` folder. It should be prefixed with a timestamp in the format `YYYYMMDDHHMMSS_description_of_migration.rb`
 
 ```ruby
@@ -154,15 +167,20 @@ For more information, see [Database users in CI/CD](#database-users-in-cicd).
 
 Instead, follow these rules:
 
-- When you can, make the statement that starts a background mutation the last one on that table in
-  the migration.
+- When you can, make the statement that starts a background mutation the last statement in `up`
+  or `down`.
   Add every column and projection first, then run `MATERIALIZE PROJECTION` at the end.
-- When an `ALTER` must follow a background mutation on the same table, run that `ALTER` with
-  `execute_when_idle` instead of `execute`.
+  Prefer this order for a large table, because the mutation can run longer than
+  `execute_when_idle` waits.
+- When any statement must run after a background mutation, run every `ALTER` in that method, and
+  in the helper methods it calls, with `execute_when_idle` instead of `execute`.
+  This includes the mutation itself and the `ALTER` statements before it.
   A common case is a migration that must drop a projection before it adds a column.
-  If the migration starts a background mutation, use `execute_when_idle` for its first `ALTER` on
-  that table too.
-  A retry can start while the mutation from the failed attempt is still running.
+  Any later statement can fail, even one on another table.
+  The retry then reruns the migration while the mutation from the failed attempt might still be
+  running.
+  Only `ALTER` statements on the mutated table can collide with it, but `execute_when_idle` runs
+  an `ALTER` on an idle table once, so using it for every `ALTER` costs nothing.
   The method waits five seconds and tries again, for up to two minutes by default.
   If the mutation is still running after that, the method raises
   `ClickHouse::MigrationSupport::Errors::TableBusyError`.
@@ -179,6 +197,13 @@ Instead, follow these rules:
   Use `execute_when_idle` in the later migration.
 - Use `IF EXISTS` and `IF NOT EXISTS` on every `ADD` and `DROP` statement, because each retry
   reruns the earlier statements.
+
+The `Migration/ClickHouseAlterDuringMutation` RuboCop cop checks the order of these statements in
+each migration.
+When you run RuboCop with `--autocorrect-all`, the cop replaces `execute` with `execute_when_idle`.
+Check the order first, because moving the mutation to the end of the migration is often the
+better fix.
+The cop reads one migration at a time, so it cannot detect a mutation from an earlier migration.
 
 This migration drops a projection, adds a column and a new projection, and materializes the new
 projection last:
@@ -1023,6 +1048,62 @@ ignored_columns:
 
 Columns that look sensitive, such as tokens and encrypted attributes, must always be listed in
 `ignored_columns`. The tests fail when such a column is missing from the configuration file.
+
+### Remove a column from a replicated table
+
+Remove a column from a replicated PostgreSQL table with the usual three-release process.
+ClickHouse adds work to the first two releases.
+
+After you [ignore the column in the model](../avoiding_downtime_in_migrations.md#ignoring-the-column-release-m)
+with `ignore_column`, the application no longer writes it.
+Siphon still replicates it, so new rows get the column default and existing rows keep their last value.
+Any ClickHouse query that reads the column returns data that is no longer maintained.
+
+Before you ignore the column, remove all ClickHouse references to it, the same way you remove
+its ActiveRecord references.
+Search the GitLab repository for the column name, and change each ClickHouse reader to stop
+using the column in the same release or earlier.
+
+When you [drop the column](../avoiding_downtime_in_migrations.md#dropping-the-column-release-m1),
+the Siphon tests in `spec/db/clickhouse_siphon_tables_spec.rb` do not fail if the ClickHouse
+column remains.
+The tests only require every PostgreSQL column to exist in ClickHouse, not the reverse.
+To keep the schemas in sync, remove the column from the `siphon_<table>` table in the same merge request:
+
+1. Generate a ClickHouse [post deployment migration](#post-deployment-migrations):
+
+   ```shell
+   bundle exec rails generate gitlab:click_house:post_deployment_migration remove_execution_config_id_from_siphon_p_ci_builds
+   ```
+
+1. In the generated file, drop the column in `up` and add it back in `down`:
+
+   ```ruby
+   class RemoveExecutionConfigIdFromSiphonPCiBuilds < ClickHouse::Migration
+     def up
+       execute <<~SQL
+         ALTER TABLE siphon_p_ci_builds DROP COLUMN IF EXISTS execution_config_id;
+       SQL
+     end
+
+     def down
+       execute <<~SQL
+         ALTER TABLE siphon_p_ci_builds ADD COLUMN IF NOT EXISTS execution_config_id Nullable(Int64);
+       SQL
+     end
+   end
+   ```
+
+1. Run `bundle exec rake gitlab:clickhouse:migrate`, then commit the migration with the regenerated
+   `db/click_house/main.sql`, `db/click_house/schema_cache/main/siphon_<table>.yml`, and
+   `db/click_house/schema_migrations/main/<version>` files.
+
+If `db/siphon/tables/<table>.yml` lists the column, update that file in the same merge request.
+Otherwise, the Siphon tests fail after the PostgreSQL column is dropped:
+
+- If the column is in `ignored_columns`, remove it from the list.
+  If the `siphon_<table>` table has no such column, skip the ClickHouse migration.
+- If the column is in a `consistency_checks` or `refresh_on_change` entry, remove it from the entry.
 
 ### Handling Siphon errors in tests
 

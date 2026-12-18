@@ -4,8 +4,6 @@ module Ci
   module Catalog
     module Resources
       class CreateService
-        include Gitlab::Allowable
-
         attr_reader :project, :current_user
 
         def initialize(project, user)
@@ -14,7 +12,7 @@ module Ci
         end
 
         def execute
-          raise Gitlab::Access::AccessDeniedError unless can?(current_user, :add_catalog_resource, project)
+          raise Gitlab::Access::AccessDeniedError unless Ability.allowed?(current_user, :add_catalog_resource, project)
 
           verified_namespace = ::Namespaces::VerifiedNamespace.for_project(project)
           catalog_resource = Ci::Catalog::Resource.new(

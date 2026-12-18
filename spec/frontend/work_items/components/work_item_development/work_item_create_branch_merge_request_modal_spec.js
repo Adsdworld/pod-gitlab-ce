@@ -6,6 +6,7 @@ import MockAdapter from 'axios-mock-adapter';
 import { findTargetBranch as findTargetBranchMock } from 'ee_else_ce/merge_requests/utils/branch_finder';
 import axios from '~/lib/utils/axios_utils';
 import createMockApollo from 'helpers/mock_apollo_helper';
+import { useConfigurePathHelpers } from 'helpers/configure_path_helpers';
 import waitForPromises from 'helpers/wait_for_promises';
 import SimpleCopyButton from '~/vue_shared/components/simple_copy_button.vue';
 import { HTTP_STATUS_OK, HTTP_STATUS_UNPROCESSABLE_ENTITY } from '~/lib/utils/http_status';
@@ -15,6 +16,7 @@ import getProjectRootRef from '~/work_items/graphql/get_project_root_ref.query.g
 import { createAlert } from '~/alert';
 import { visitUrl } from '~/lib/utils/url_utility';
 import ProjectFormGroup from '~/confidential_merge_request/components/project_form_group.vue';
+import confidentialMergeRequestState from '~/confidential_merge_request/state';
 import RefSelector from '~/vue_shared/components/ref/components/ref_selector.vue';
 
 jest.mock('~/alert');
@@ -268,6 +270,30 @@ describe('CreateBranchMergeRequestModal', () => {
         ).toEqual([refsPath('new')]);
         expect(isSubmitLoading()).toBe(false);
         expect(isSubmitDisabled()).toBe(true);
+      });
+
+      describe('when a confidential work item has no fork selected', () => {
+        const { selectedProject } = confidentialMergeRequestState;
+
+        beforeEach(async () => {
+          confidentialMergeRequestState.selectedProject = {};
+          createWrapper({ showBranchFlow: false, isConfidentialWorkItem: true });
+          await waitForPromises();
+        });
+
+        afterEach(() => {
+          confidentialMergeRequestState.selectedProject = selectedProject;
+        });
+
+        it('releases the submit button without checking the branch name', async () => {
+          findTargetBranch().vm.$emit('input', 'new-branch');
+          runDebounce();
+          await waitForPromises();
+
+          expect(mock.history.get.filter(({ url }) => url.includes('/refs'))).toEqual([]);
+          expect(isSubmitLoading()).toBe(false);
+          expect(createAlert).not.toHaveBeenCalled();
+        });
       });
     });
 
@@ -554,8 +580,9 @@ describe('CreateBranchMergeRequestModal', () => {
   });
 
   describe('when hosted at a relative root', () => {
+    useConfigurePathHelpers('/gitlab');
+
     beforeEach(() => {
-      gon.relative_url_root = '/gitlab';
       mock = new MockAdapter(axios);
       mock.onGet('gitlab/fullPath/-/issues/1/can_create_branch').reply(HTTP_STATUS_OK, {
         can_create_branch: true,

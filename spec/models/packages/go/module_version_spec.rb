@@ -20,7 +20,10 @@ RSpec.describe Packages::Go::ModuleVersion, feature_category: :package_registry 
 
       actual = Set[]
       Zip::InputStream.open(StringIO.new(version.archive.string)) do |zip|
-        while (entry = zip.get_next_entry)
+        loop do
+          entry = zip.get_next_entry
+          break unless entry
+
           actual.add(entry.name)
         end
       end
@@ -31,13 +34,19 @@ RSpec.describe Packages::Go::ModuleVersion, feature_category: :package_registry 
 
   describe '#name' do
     context 'with ref and name specified' do
-      let_it_be_with_reload(:version) { create :go_module_version, mod: mod, name: 'foobar', commit: project.repository.head_commit, ref: project.repository.find_tag('v1.0.0') }
+      let_it_be_with_reload(:version) do
+        create :go_module_version, mod: mod, name: 'foobar', commit: project.repository.head_commit,
+          ref: project.repository.find_tag('v1.0.0')
+      end
 
       it('returns that name') { expect(version.name).to eq('foobar') }
     end
 
     context 'with ref specified and name unspecified' do
-      let_it_be_with_reload(:version) { create :go_module_version, mod: mod, commit: project.repository.head_commit, ref: project.repository.find_tag('v1.0.0') }
+      let_it_be_with_reload(:version) do
+        create :go_module_version, mod: mod, commit: project.repository.head_commit,
+          ref: project.repository.find_tag('v1.0.0')
+      end
 
       it('returns the name of the ref') { expect(version.name).to eq('v1.0.0') }
     end

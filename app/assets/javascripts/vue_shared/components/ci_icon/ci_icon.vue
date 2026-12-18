@@ -119,7 +119,7 @@ export default {
 <template>
   <component
     :is="attributes.is"
-    v-gl-tooltip.viewport.left
+    v-gl-tooltip.left
     class="ci-icon gl-inline-flex gl-items-center gl-text-sm"
     :class="`ci-icon-variant-${variant}`"
     :variant="variant"

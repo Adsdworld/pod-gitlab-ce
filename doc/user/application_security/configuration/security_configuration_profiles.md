@@ -18,7 +18,8 @@ title: Manage security configuration profiles
 - Secret detection profile [added](https://gitlab.com/groups/gitlab-org/-/epics/19903) in GitLab 18.10.
 - SAST profile [added](https://gitlab.com/groups/gitlab-org/-/epics/19951) in GitLab 18.11.
 - Dependency scanning profile [introduced](https://gitlab.com/groups/gitlab-org/-/epics/19952) in GitLab 19.0 [with a feature flag](../../../administration/feature_flags/_index.md) named `security_scan_profiles_dependency_scanning`. Enabled by default.
-- Feature flag `security_scan_profiles_feature` removed in GitLab 19.4.
+- Feature flag `security_scan_profiles_dependency_scanning` [removed](https://gitlab.com/gitlab-org/gitlab/-/work_items/593778) in GitLab 19.1.
+- [Generally available](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/250556) in GitLab 19.4. Feature flag `security_scan_profiles_feature` removed.
 
 {{< /history >}}
 
@@ -30,7 +31,10 @@ With profiles, you can apply the same scanner settings to multiple projects at o
 <i class="fa-youtube-play" aria-hidden="true"></i>
 For an overview, see [Introducing security configuration profiles](https://www.youtube.com/watch?v=QbnLGzTEqGI).
 
-When you apply a profile to a group, it is applied to each individual project within that group. Profiles are not attached to the group itself, and there is no inheritance between profiles or subgroups.
+When you apply a profile to a group, GitLab applies it to each project in the group and its subgroups.
+Profiles are not attached to the group itself, so projects that you add to the group later do not get the profile.
+To cover them, [apply the profile](#apply-profiles) again.
+For dependency scanning, SAST, and secret detection profiles, you can also use the [Scanner Enablement Wizard](scanner_enablement_wizard.md#quick-setup).
 
 You can use two kinds of profiles:
 
@@ -55,7 +59,7 @@ To view the details of an automated triage and remediation profile:
 1. In the left sidebar, select **Secure** > **Security configuration**.
 1. Select the **Automated Triage and Remediation** tab.
    The tab lists profiles only after at least one project has a profile.
-1. Next to the profile, select **View details**.
+1. Next to the profile, select **Manage profile**.
 
 To see which projects each scanner covers, view the
 [scanner coverage](../security_inventory/_index.md#scanner-coverage) in the security inventory.
@@ -63,7 +67,6 @@ To see which projects each scanner covers, view the
 ## Apply profiles
 
 You can apply any default or custom profile to subgroups and projects.
-When you apply a profile to a subgroup, it applies to every project or subgroup.
 
 Prerequisites:
 
@@ -121,7 +124,8 @@ To save time, you can apply security profiles to multiple projects and subgroups
 
 To disable a scanner for the selected projects, select **Disable for all**.
 
-For the profile to run, first meet the [automated triage and remediation profile prerequisites](#automated-triage-and-remediation-profile).
+An automated triage and remediation profile runs only after you meet the
+[automated triage and remediation profile prerequisites](#automated-triage-and-remediation-profile).
 
 To apply an automated triage and remediation profile to multiple projects and subgroups:
 
@@ -149,6 +153,12 @@ Merge requests that the flows already opened stay open.
 
 ### Apply an automated triage and remediation profile with the triage and remediation wizard
 
+{{< history >}}
+
+- Credit estimate [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/639406) in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named `triage_and_remediation_credit_estimate`. Enabled by default.
+
+{{< /history >}}
+
 Prerequisites:
 
 - Have the Security Manager, Maintainer, or Owner role for the group, or a custom role with the `apply_security_scan_profiles` permission.
@@ -175,10 +185,16 @@ To apply an automated triage and remediation profile:
    - To pick the projects, select **Choose projects and a profile** > **Start advanced setup**.
      Select the projects, then choose a profile.
 1. On the **Review capabilities** step, check which capabilities can run.
-   Capabilities under **Won't run yet** are turned off for the top-level group.
+   Capabilities under **Off for** `<top-level group name>` are turned off for that group.
    You can still apply the profile, but those capabilities don't run until they are
    [turned on for the top-level group](../../duo_agent_platform/flows/foundational_flows/_index.md#turn-foundational-flows-on-or-off).
-1. Review the configuration, then select **Apply configuration**.
+1. Review the configuration.
+   Under **Estimated credit usage**, check the estimated monthly
+   [GitLab Credits](../../../subscriptions/gitlab_credits.md) for this profile.
+   The estimate covers every project in the selected scope, including projects that already have
+   the profile, not only the projects this change adds.
+   The estimate is based on vulnerability activity in the last 30 days, so actual usage might differ.
+1. Select **Apply configuration**.
 
 GitLab applies the profile to selected projects right away.
 For a group or subgroup, GitLab applies the profile to its projects in the background.
@@ -243,6 +259,7 @@ By default, the profile replaces any other profile of the same scan type on ever
 To change this behavior, set the `mode` argument of the `securityScanProfileAttach` mutation to a
 [`SecurityScanProfileAttachMode`](../../../api/graphql/reference/enums.md#securityscanprofileattachmode) value.
 For example, to apply a profile only to projects that don't have one yet, use `FILL_PROFILE_GAPS`.
+To also skip projects that already have scan coverage for the profile's scan type, use `FILL_SCAN_GAPS`.
 
 In `FILL_SCAN_GAPS` mode, a project has scan coverage for a scan type when it has an
 [`analyzerStatuses`](../../../api/graphql/reference/objects.md#analyzerprojectstatustype) entry for
@@ -269,9 +286,9 @@ triage, and remediation with minimal configuration.
 | [Dependency scanning](#dependency-scanning-profile) | Scans dependencies with the recommended configuration. | [UI](#apply-profiles-in-the-ui), [wizard](#apply-profiles-with-the-scanner-enablement-wizard), [CLI](#apply-profiles-with-the-gitlab-cli), [API](#apply-profiles-with-the-graphql-api) |
 | [Dependency scanning auto-remediation](#dependency-scanning-auto-remediation-profile) | Opens merge requests that upgrade vulnerable dependencies. | [CLI](#apply-profiles-with-the-gitlab-cli), [API](#apply-profiles-with-the-graphql-api) |
 | [Automated triage and remediation](#automated-triage-and-remediation-profile) | Turns on GitLab Duo triage flows and dependency scanning auto-remediation. | [UI](#apply-profiles-in-the-ui), [wizard](#apply-an-automated-triage-and-remediation-profile-with-the-triage-and-remediation-wizard), [CLI](#apply-profiles-with-the-gitlab-cli), [API](#apply-profiles-with-the-graphql-api) |
-| [Business logic](#business-logic-profile) | Uses an AI agent to find business logic vulnerabilities. | [CLI](#apply-profiles-with-the-gitlab-cli), [API](#apply-profiles-with-the-graphql-api) |
-| [Security Review](#security-review-profile) | Posts review threads on merge requests instead of running the business logic scan. | [API](#apply-profiles-with-the-graphql-api) |
-| [SkillGuard](#skillguard-profile) | Uses an AI agent to find security risks in AI agent skill files. | [API](#apply-profiles-with-the-graphql-api) |
+| [Business logic](#business-logic-profile) | Uses an AI agent to find business logic vulnerabilities. | [UI](#apply-profiles-in-the-ui), [CLI](#apply-profiles-with-the-gitlab-cli), [API](#apply-profiles-with-the-graphql-api) |
+| [Security Review](#security-review-profile) | Posts review threads on merge requests instead of running the business logic scan. | [UI](#apply-profiles-in-the-ui), [API](#apply-profiles-with-the-graphql-api) |
+| [SkillGuard](#skillguard-profile) | Uses an AI agent to find security risks in AI agent skill files. | [UI](#apply-profiles-in-the-ui), [API](#apply-profiles-with-the-graphql-api) |
 
 ### Secret detection profile
 
@@ -318,6 +335,7 @@ dependencies to non-vulnerable versions. For more information, see
 
 - Triage and remediation profile [introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/622469) in GitLab 19.4 [with a feature flag](../../../administration/feature_flags/_index.md) named `triage_and_remediation_profile`. Enabled by default.
 - Triage and remediation profiles UI [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/631416) in GitLab 19.6 [with a feature flag](../../../administration/feature_flags/_index.md) named `triage_and_remediation_profiles_ui`. Enabled by default.
+- Custom profiles in the UI, **Delete** for custom profiles, and **Turn off** for a project [introduced](https://gitlab.com/groups/gitlab-org/-/work_items/24451) in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named `triage_and_remediation_profile_authoring`. Enabled by default.
 
 {{< /history >}}
 
@@ -336,16 +354,16 @@ and run. You can also create a profile and configure it yourself.
 
 > [!note]
 > A project can have both the dependency scanning auto-remediation profile and a triage and
-> remediation profile attached at the same time. In that situation, GitLab only uses the profile that
+> remediation profile attached at the same time. In that situation, GitLab uses only the profile that
 > was applied first. The configuration for the other profile is ignored.
 >
-> Most of these flows are AI-powered and consume [GitLab Credits](../../../subscriptions/gitlab_credits.md).
+> Most of these flows are AI-native and consume [GitLab Credits](../../../subscriptions/gitlab_credits.md).
 > Consumption scales with the number of findings.
 
 Prerequisites:
 
 - Meet the [prerequisites for the GitLab Duo Agent Platform](../../duo_agent_platform/_index.md#prerequisites).
-- Turn on **Allow foundational flows** and each flow you want to use
+- Turn on {{< ui text="DuoAgentPlatform|Flow execution" >}} and select each flow you want to use under {{< ui text="DuoAgentPlatform|Foundational flows" >}}
   [for the top-level group](../../duo_agent_platform/flows/foundational_flows/_index.md#turn-foundational-flows-on-or-off).
   You turn flows on once for the top-level group, not for each project.
 
@@ -372,6 +390,181 @@ The tab also lists each preset with the severities and capabilities it covers.
 To apply a profile, see [apply profiles in the UI](#apply-profiles-in-the-ui) or
 [apply an automated triage and remediation profile with the triage and remediation wizard](#apply-an-automated-triage-and-remediation-profile-with-the-triage-and-remediation-wizard).
 
+#### Create a custom automated triage and remediation profile
+
+Create a custom profile when the presets do not fit your projects.
+For example, to act on fewer severities, to open fewer merge requests,
+or to run a flow only on demand.
+
+A new custom profile starts with the settings of the Standard preset.
+A duplicate starts with the settings of the profile you duplicate.
+Before you create the profile, you can change which flows it turns on and their settings.
+
+Prerequisites:
+
+- The Security Manager, Maintainer, or Owner role for the top-level group,
+  or a custom role with the `apply_security_scan_profiles` and `create_security_scan_profiles` permissions.
+
+To create a custom profile:
+
+1. In the top bar, select **Search or go to** and find your group.
+1. In the left sidebar, select **Secure** > **Security configuration**.
+1. Select the **Automated Triage and Remediation** tab.
+   If the tab shows **Get started** instead of a list of profiles, apply a preset first with the [triage and remediation wizard](#apply-an-automated-triage-and-remediation-profile-with-the-triage-and-remediation-wizard).
+1. Next to any preset, select **Manage profile**.
+1. Start the profile:
+   - To start from the Standard preset, select **Create new profile**.
+   - To start from another profile, select the profile, then select the vertical ellipsis ({{< icon name="ellipsis_v" >}}) > **Duplicate**.
+1. Enter a **Name**.
+   The name must be unique among your automated triage and remediation profiles.
+   The name of a duplicate starts as the original name followed by `(copy)`.
+1. Optional. Enter a **Description**.
+1. For each flow, use the toggle to turn the flow on or off.
+   For a flow that is on, expand the flow ({{< icon name="chevron-down" >}}) and change its settings.
+1. Select **Create profile**.
+
+**Create profile** is unavailable until the profile has a name,
+at least one flow is on, and every field is valid.
+If you do not meet the prerequisites, **Create new profile** and **Duplicate** are unavailable,
+and a message names the roles that can use them.
+
+#### Edit a custom automated triage and remediation profile
+
+Edit a custom profile to change its name, its description, the flows the profile turns on,
+and the settings of each flow.
+
+You cannot edit the GitLab-managed presets.
+To customize a preset, duplicate the preset and edit the duplicate.
+
+Prerequisites:
+
+- The Security Manager, Maintainer, or Owner role for the top-level group,
+  or a custom role with the `apply_security_scan_profiles` and `update_security_scan_profiles` permissions.
+
+To edit a custom profile:
+
+1. In the top bar, select **Search or go to** and find your group.
+1. In the left sidebar, select **Secure** > **Security configuration**.
+1. Select the **Automated Triage and Remediation** tab.
+1. Next to any preset, select **Manage profile**.
+1. Select the custom profile, then select the vertical ellipsis ({{< icon name="ellipsis_v" >}}) > **Edit**.
+1. Optional. Change the **Name** or **Description**.
+1. For each flow, use the toggle to turn the flow on or off.
+   For a flow that is on, expand the flow ({{< icon name="chevron-down" >}}) and change its settings.
+1. Select **Save changes**.
+
+**Save changes** is unavailable until at least one flow is on and every field is valid.
+GitLab outlines each field with an error and shows the accepted values.
+If the save fails, GitLab shows the error in an alert and keeps your changes.
+
+Changes apply to every project that uses the profile.
+After the save, GitLab shows how many projects the changes apply to.
+If you do not meet the prerequisites, **Edit** is unavailable, and its tooltip names the roles that can use it.
+
+#### Automated triage and remediation profile settings
+
+Each flow has some of the following settings:
+
+| Setting | Flows | Description |
+| ------- | ----- | ----------- |
+| **Severity** | All flows | The lowest severity the flow acts on. The flow also acts on every higher severity. To set it, select a severity chip. The chips are listed after this table. |
+| **Run mode** | SAST false positive detection, SAST vulnerability resolution, and secret detection false positive detection | **Automatic** runs on every vulnerability that matches. **On demand** runs when someone starts the flow from the vulnerability report. Dependency scanning auto-remediation has no run mode and always runs automatically. |
+| **CWE class targeting** | SAST false positive detection and SAST vulnerability resolution | The Common Weakness Enumeration (CWE) classes the flow acts on. If you select none, the flow acts on all classes. |
+| **False-positive assessment** | SAST vulnerability resolution | Only findings with this assessment are resolved. Options are **Likely not a false positive, or assessment failed**, **Likely not a false positive**, and **Likely false positive**. |
+| **Upgrade policy** | Dependency scanning auto-remediation | The highest version bump allowed. Projects with agentic breaking change resolution turned on can also get major version upgrades. The options are listed after this table. |
+| **Cooldown** | Dependency scanning auto-remediation | The minimum number of days after a package is released before GitLab can use the package. A whole number from 0 to 100. 0 means no cooldown. Required. |
+| **Open merge requests** | Dependency scanning auto-remediation | How many merge requests the flow can have open at once. A whole number from 0 to 30. 0 means the flow opens no merge requests. Required. |
+| **Runner tags** | Dependency scanning auto-remediation | Tags of the runners that run the auto-remediation job. Optional, up to 20 tags. For the rules for each tag, see [set runner tags for auto-remediation jobs](../remediate/dependency_scanning_auto_remediation.md#set-runner-tags-for-auto-remediation-jobs). |
+
+The UI does not show the open merge request limit of SAST vulnerability resolution.
+A profile you create in the UI uses the default limit of 15 open merge requests for SAST vulnerability resolution.
+If you save changes to the flows of a profile in the UI, the limit resets to 15, including a limit set with the GraphQL API.
+
+##### Severity chips
+
+Severity has a chip for each of the following severities:
+
+- **Critical**
+- **High**
+- **Medium**
+- **Low**
+- **Unknown**
+- **Info**
+
+Select a chip to set the lowest severity the flow acts on.
+If you select the chip that is already the lowest, the lowest severity moves up one level.
+**Critical** is always selected.
+
+For dependency scanning auto-remediation, the lowest chip is **Low**.
+If the profile you start from uses `info` or `unknown` for this flow, as the Proactive preset does, the flow shows **Low**.
+
+The profile summary shows the setting as a scope, for example **Critical only** or **High and above**.
+
+##### Upgrade policy options
+
+Upgrade policy has the following options:
+
+- **Patch versions**
+- **Minor and patch versions**
+- **Major, minor and patch versions**
+
+#### Delete a custom automated triage and remediation profile
+
+Delete a custom profile that you no longer use.
+
+You cannot delete the GitLab-managed presets, or a profile that projects use.
+To delete a profile that projects use, apply another profile to those projects first.
+Archived projects do not count, and GitLab removes the profile from them when you delete it.
+
+Prerequisites:
+
+- The Security Manager, Maintainer, or Owner role for the top-level group,
+  or a custom role with the `apply_security_scan_profiles` and `delete_security_scan_profiles` permissions.
+
+> [!warning]
+> GitLab deletes the profile permanently. You cannot undo this action.
+
+To delete a custom profile:
+
+1. In the top bar, select **Search or go to** and find your group.
+1. In the left sidebar, select **Secure** > **Security configuration**.
+1. Select the **Automated Triage and Remediation** tab.
+1. Next to any preset, select **Manage profile**.
+1. Select the custom profile, then select the vertical ellipsis ({{< icon name="ellipsis_v" >}}) > **Delete**.
+1. In the confirmation dialog, select **Delete profile**.
+
+If you do not meet the prerequisites, or if projects use the profile,
+**Delete** is unavailable and its tooltip says why.
+
+#### Turn off automated triage and remediation for a project
+
+Turn off automated triage and remediation for a project to stop its flows there.
+
+Prerequisites:
+
+- The Security Manager, Maintainer, or Owner role for the project,
+  or a custom role with the `apply_security_scan_profiles` permission.
+
+To turn off automated triage and remediation for a project:
+
+1. In the top bar, select **Search or go to** and find your project.
+1. In the left sidebar, select **Secure** > **Security configuration**.
+1. Select the **Automated Triage and Remediation** tab.
+1. Select **Change profile**.
+1. Select the profile that is applied to the project, then select the vertical ellipsis ({{< icon name="ellipsis_v" >}}) > **Turn off**.
+1. In the confirmation dialog, select **Turn off**.
+
+After you turn off automated triage and remediation, its flows no longer run on the project.
+Merge requests that the flows already opened stay open.
+You can apply a profile again at any time.
+
+You can also select **Remove profile** ({{< icon name="remove" >}}) next to **Change profile**.
+**Remove profile** has the same effect as **Turn off**.
+
+To turn off several projects that use a GitLab-managed preset at once,
+use the **Turn off Automated Triage and Remediation** bulk action in the security inventory.
+The bulk action does not turn off projects that use a custom profile.
+
 ### Business logic profile
 
 {{< history >}}
@@ -396,7 +589,7 @@ apply the [Security Review profile](#security-review-profile).
 
 Prerequisites:
 
-- Turn on **Allow flow execution**, **Allow foundational flows**, and the **Business Logic Security Scan** flow
+- Turn on {{< ui text="DuoAgentPlatform|Flow execution" >}} and select the {{< ui text="FoundationalFlow|Business Logic Security Scan" >}} flow under {{< ui text="DuoAgentPlatform|Foundational flows" >}}
   [for the top-level group](../../duo_agent_platform/flows/foundational_flows/_index.md#turn-foundational-flows-on-or-off).
 
 ### Security Review profile
@@ -414,7 +607,7 @@ Prerequisites:
 {{< /history >}}
 
 The Security Review profile is a business logic profile that
-[runs Security Review Flow automatically](../security_review.md#run-reviews-automatically)
+[runs Security Review Flow automatically](../security_review.md#review-merge-requests-automatically)
 instead of the business logic scan, so findings are posted only as review threads on the merge request.
 They are not added to the [vulnerability report](../vulnerability_report/_index.md)
 or the merge request security widget.
@@ -448,10 +641,10 @@ Prerequisites:
 > The availability of this feature is controlled by feature flags. For more information, see the
 > history.
 
-The SkillGuard profile uses an AI agent to find security risks in the AI agent skill files in your
-repository, such as `SKILL.md`, `CLAUDE.md`, and `AGENTS.md`. It reports risks like prompt injection,
-credential exfiltration, and unsafe command execution. When you apply the profile to a project, the
-scan turns on for that project.
+The SkillGuard profile uses an AI agent to find security risks in the AI agent skill files
+(`SKILL.md`) in your repository.
+SkillGuard reports risks like prompt injection, credential exfiltration, and unsafe command execution.
+When you apply the profile to a project, the scan turns on for that project.
 
 The scan runs when a default branch pipeline succeeds.
 If the project has no CI/CD pipelines, no scans run.
@@ -461,7 +654,7 @@ alongside other scanners' findings.
 
 Prerequisites:
 
-- Turn on **Allow flow execution**, **Allow foundational flows**, and the **SkillGuard Security Scan** flow
+- Turn on {{< ui text="DuoAgentPlatform|Flow execution" >}} and select the {{< ui text="FoundationalFlow|SkillGuard Security Scan" >}} flow under {{< ui text="DuoAgentPlatform|Foundational flows" >}}
   [for the top-level group](../../duo_agent_platform/flows/foundational_flows/_index.md#turn-foundational-flows-on-or-off).
 - Turn on **Include recommended domains in the allowlist**
   [for the instance or top-level group](../../duo_agent_platform/environment_sandbox.md#configure-network-access-controls-for-your-instance-or-group).
@@ -476,11 +669,13 @@ Prerequisites:
 - [Enabled on GitLab.com, GitLab Self-Managed, and GitLab Dedicated](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/259962) in GitLab 19.5.
 - Dependency scanning scan profile configuration [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/629403) in GitLab 19.5 as an [experiment](../../../policy/development_stages_support.md#experiment), available through the GraphQL API only.
 - Dependency scanning custom profiles in the UI [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/634032) in GitLab 19.6.
+- `runnerTags` setting for SAST, dependency scanning, and secret detection profiles [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/636166) in GitLab 19.7 as an [experiment](../../../policy/development_stages_support.md#experiment).
 
 {{< /history >}}
 
 Custom profiles override the configuration a scanner uses when it runs.
-Each setting maps to an existing CI/CD variable for that scanner.
+Most settings map to an existing CI/CD variable for that scanner.
+The `runnerTags` setting sets the job `tags` keyword instead.
 
 Create a custom profile when the default configuration does not fit your projects. For example,
 use a custom profile to:
@@ -495,6 +690,8 @@ You can apply a custom profile to many projects at once.
 You do not have to set the same CI/CD variables in each project's `.gitlab-ci.yml` file.
 
 You can create secret detection, SAST, and dependency scanning profiles in the UI or with the GraphQL API.
+To create an automated triage and remediation profile, see
+[create a custom automated triage and remediation profile](#create-a-custom-automated-triage-and-remediation-profile).
 
 ### Create a custom profile in the UI
 
@@ -504,7 +701,7 @@ You can create secret detection, SAST, and dependency scanning profiles in the U
 
 Prerequisites:
 
-- The Maintainer or Security Manager role for the top-level group.
+- The Security Manager, Maintainer, or Owner role for the top-level group.
 
 To create a custom profile in the UI:
 
@@ -561,6 +758,7 @@ For more information about each setting, see [secret detection](../secret_detect
 | `logOptions` | **Log options** | Options passed to `git log` to control the commit range scanned. | `SECRET_DETECTION_LOG_OPTIONS` |
 | `excludedPaths` | **Paths to exclude** | Glob paths excluded from the scan. | `SECRET_DETECTION_EXCLUDED_PATHS` |
 | `rulesetGitReference` | **Ruleset Git reference** | Git reference of the remote ruleset configuration to use. | `SECRET_DETECTION_RULESET_GIT_REFERENCE` |
+| `runnerTags` | **Runner tags** | Runner tags for the jobs the profile adds to pipelines. Overrides [`default:tags`](../../../ci/yaml/_index.md#default). Up to 20 tags, each up to 255 characters. Tags cannot contain commas or CI/CD variables. | None. Sets the job [`tags`](../../../ci/yaml/_index.md#tags) keyword. |
 
 For example, to create a secret detection profile with a customized merge request pipeline trigger:
 
@@ -611,6 +809,7 @@ For more information about each setting, see [SAST](../sast/_index.md).
 | `excludedPaths` | **Paths to exclude** | Glob paths excluded from the scan. | `SAST_EXCLUDED_PATHS` |
 | `advancedSastPartialScan` | **Advanced SAST partial scanning** (Enabled, Disabled) | Controls [diff-based scanning](../sast/gitlab_advanced_sast.md) for GitLab Advanced SAST. Set to `DIFFERENTIAL` or `DISABLED`. | `ADVANCED_SAST_PARTIAL_SCAN` |
 | `gitlabAdvSastIncrScan` | **Advanced SAST incremental scanning** | Whether [incremental scanning](../sast/gitlab_advanced_sast.md) is enabled for GitLab Advanced SAST. | `GITLAB_ADV_SAST_INCR_SCAN` |
+| `runnerTags` | **Runner tags** | Runner tags for the jobs the profile adds to pipelines. Overrides [`default:tags`](../../../ci/yaml/_index.md#default). Up to 20 tags, each up to 255 characters. Tags cannot contain commas or CI/CD variables. | None. Sets the job [`tags`](../../../ci/yaml/_index.md#tags) keyword. |
 
 For example, to create a SAST profile with a customized merge request pipeline trigger:
 
@@ -680,6 +879,7 @@ For more information about each setting, see [dependency scanning](../dependency
 | `pipIndexUrl` | **pip index URL** | Base URL of the Python Package Index. | `PIP_INDEX_URL` |
 | `pipExtraIndexUrl` | **pip extra index URLs** | Additional URLs of Python package indexes to use in addition to `pipIndexUrl`. | `PIP_EXTRA_INDEX_URL` |
 | `searchIgnoreHiddenDirs` | **Ignore hidden directories** | Whether to ignore hidden directories when the analyzer searches for supported files. | `SEARCH_IGNORE_HIDDEN_DIRS` |
+| `runnerTags` | **Runner tags** | Runner tags for the jobs the profile adds to pipelines. Overrides [`default:tags`](../../../ci/yaml/_index.md#default). Up to 20 tags, each up to 255 characters. Tags cannot contain commas or CI/CD variables. | None. Sets the job [`tags`](../../../ci/yaml/_index.md#tags) keyword. |
 
 For example, to create a dependency scanning profile with a customized merge request pipeline trigger:
 
@@ -723,8 +923,5 @@ This can occur when a project uses legacy settings while also being assigned a n
 
 To resolve this issue:
 
-1. Check the **Security Configuration** page for the most accurate current profile state.
+1. Check the **Security configuration** page for the most accurate current profile state.
 1. If needed, remove legacy scanner configurations from your `.gitlab-ci.yml` file to rely solely on the profile-based configuration.
-
-> [!note]
-> The inventory tooltip is being refined to reflect the combined status of both legacy and profile-based settings.

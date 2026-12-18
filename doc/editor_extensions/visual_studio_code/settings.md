@@ -85,6 +85,7 @@ This extension also integrates with some commands provided by VS Code:
 - Default namespace setting in editor extensions [removed](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/2369) in GitLab 19.4.
   - `gitlab.duoAgentPlatform.defaultNamespace` [removed](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v6.90.0) in GitLab for VS Code 6.90.0.
 - `gitlab.duoCodeSuggestions.additionalLanguages` and `gitlab.duoCodeSuggestions.enabledSupportedLanguages` removed, and `gitlab.duoCodeSuggestions.disabledLanguages` [added](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v6.92.0) in GitLab for VS Code 6.92.0 during the GitLab 19.5 release.
+- GitLab Language Server debug logs in the Output panel [changed](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.10.5) from the `gitlab.debug` setting to the GitLab Language Server output channel log level in GitLab for VS Code 7.10.5 during the GitLab 19.7 release.
 
 {{< /history >}}
 
@@ -97,7 +98,7 @@ If you use self-signed certificates to connect to your GitLab instance, see [con
 | ------- | ------- | ----------- |
 | `gitlab.customQueries` | Not applicable | Defines the search queries that retrieve the items shown on the GitLab Panel. For more information, see [Custom Queries documentation](custom_queries.md). |
 | `gitlab.authentication.oauthClientIds` | Not applicable | The OAuth client ID to use (by GitLab instance URL) during [setup](setup.md#authenticate-with-gitlab). |
-| `gitlab.debug` | false | When `true`, enables debug mode. Debug mode improves error stack traces because the extension uses source maps to understand minified code. Debug mode also shows debug log messages in the [extension logs](troubleshooting.md#view-debug-logs). |
+| `gitlab.debug` | false | When `true`, enables debug mode. Debug mode improves error stack traces because the extension uses source maps to understand minified code. Debug mode also shows debug log messages in the [extension logs](troubleshooting.md#view-debug-logs) and adds GitLab Language Server debug logs to the `GitLab: Export Diagnostics` output. To show GitLab Language Server debug logs in the Output panel, set the [GitLab Language Server log level](troubleshooting.md#enable-debug-logs). |
 | `gitlab.duo.enabledWithoutGitlabProject` | true | When `true`, keeps GitLab Duo features enabled if the extension can't retrieve the project's `duoFeaturesEnabledForProject` setting. When `false`, disables all GitLab Duo features if the extension can't retrieve the project's `duoFeaturesEnabledForProject` setting. See [`duoFeaturesEnabledForProject` setting](#duofeaturesenabledforproject). |
 | `gitlab.duo.proxy.directConnection` | false | When `true`, traffic for GitLab Duo and other GitLab features handled by the GitLab Language Server connects directly instead of using VS Code or system proxy settings. |
 | `gitlab.duoCodeSuggestions.disabledLanguages` | `[]` | The [language identifiers](https://code.visualstudio.com/docs/languages/identifiers#_known-language-identifiers) for which to turn off Code Suggestions, like `python` or `markdown`. Code Suggestions works with all other languages except plain text. |

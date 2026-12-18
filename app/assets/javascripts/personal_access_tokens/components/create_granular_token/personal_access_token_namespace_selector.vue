@@ -60,7 +60,7 @@ export default {
       },
       error(error) {
         createAlert({
-          message: this.$options.i18n.fetchError,
+          message: s__('AccessTokens|Error loading groups and projects. Please refresh page.'),
           captureError: true,
           error,
         });
@@ -79,12 +79,6 @@ export default {
       return this.$apollo.queries.groupsAndProjects.loading;
     },
   },
-  i18n: {
-    fullPathHint: s__(
-      "AccessTokens|Enter a full path to find groups or projects you're not a member of.",
-    ),
-    fetchError: s__('AccessTokens|Error loading groups and projects. Please refresh page.'),
-  },
 };
 </script>
 
@@ -95,7 +89,9 @@ export default {
     :projects="groupsAndProjects.projects"
     :is-loading="isLoading"
     :error="error"
-    :search-hint="$options.i18n.fullPathHint"
+    :search-hint="
+      s__('AccessTokens|Enter a full path to find groups or projects you\'re not a member of.')
+    "
     @input="$emit('input', $event)"
     @search="searchTerm = $event"
   />

@@ -2,6 +2,8 @@
 
 module Resolvers
   class LastCommitResolver < BaseResolver
+    include ::Repositories::ReadRateLimitable
+
     type Types::Repositories::CommitType, null: true
 
     calls_gitaly!
@@ -24,6 +26,9 @@ module Resolvers
 
     def resolve(**args)
       repo = container.is_a?(Tree) ? container.repository : container
+
+      check_repository_read_rate_limit!(repo.project)
+      return unless repo.exists?
 
       ref = args[:ref]
       ref = container.sha if container.respond_to?(:sha)

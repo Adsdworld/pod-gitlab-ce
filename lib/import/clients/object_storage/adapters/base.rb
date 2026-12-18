@@ -71,7 +71,7 @@ module Import
               directory = storage.directories.new(key: bucket)
               file = directory.files.get(object_key, &block)
 
-              raise DownloadError, "Object not found" unless file
+              raise NotFoundError, "Object not found" unless file
 
               true
             end

@@ -8,9 +8,9 @@ import {
 } from '@gitlab/ui';
 import { findLastIndex } from 'lodash-es';
 import { getEmojiCategoryMap, state } from '~/emoji';
-import { __ } from '~/locale';
+import { isLoggedIn } from '~/lib/utils/common_utils';
 import { CATEGORY_NAMES, CATEGORY_ICON_MAP, FREQUENTLY_USED_KEY } from '../constants';
-import { isSkinTonePreferenceEnabled, userSkinTone } from '../skin_tone';
+import { userSkinTone } from '../skin_tone';
 import { updateSkinTonePreference } from '../skin_tone_preference';
 import EmojiList from './emoji_list.vue';
 import SkinToneSelector from './skin_tone_selector.vue';
@@ -90,7 +90,7 @@ export default {
       return this.newCustomEmojiPath || this.customEmojiPath;
     },
     hasSkinToneSelector() {
-      return isSkinTonePreferenceEnabled();
+      return isLoggedIn();
     },
     // Reactive through the skin tone helpers, so a change from any picker on the page shows here.
     skinTone() {
@@ -177,10 +177,6 @@ export default {
       updateSkinTonePreference(tone);
     },
   },
-  i18n: {
-    addReaction: __('Add reaction'),
-    createEmoji: __('Create new emoji'),
-  },
 };
 </script>
 
@@ -198,7 +194,7 @@ export default {
         <gl-button
           v-gl-tooltip
           v-bind="accessibilityAttributes"
-          :title="buttonTitle || $options.i18n.addReaction"
+          :title="buttonTitle || __('Add reaction')"
           :class="[toggleClass, { 'is-active': isVisible }]"
           :category="toggleCategory"
           class="add-reaction-button btn-icon gl-relative gl-h-full"
@@ -270,7 +266,7 @@ export default {
             data-testid="create-new-emoji"
             class="!gl-justify-start"
           >
-            {{ $options.i18n.createEmoji }}
+            {{ __('Create new emoji') }}
           </gl-button>
           <skin-tone-selector
             v-if="hasSkinToneSelector && isVisible"

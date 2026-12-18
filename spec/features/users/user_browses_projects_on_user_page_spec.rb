@@ -28,10 +28,6 @@ RSpec.describe 'Users > User browses projects on user page', :js, feature_catego
     end
   end
 
-  before do
-    stub_feature_flags(vue_profile_activity_calendar: false)
-  end
-
   it 'hides loading spinner after load', :js do
     visit user_path(user)
     click_nav_link('Personal projects')
@@ -138,7 +134,7 @@ RSpec.describe 'Users > User browses projects on user page', :js, feature_catego
           visit user_path(user)
 
           expect(title).to start_with(user.name)
-          expect(page).to have_css('.js-contrib-calendar')
+          expect(page).to have_selector('[data-testid="contrib-calendar"]')
 
           click_nav_link('Contributed projects')
 

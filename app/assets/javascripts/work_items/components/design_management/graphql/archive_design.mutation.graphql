@@ -1,3 +1,4 @@
+# @feature_category: design_management
 #import "./fragments/version.fragment.graphql"
 
 mutation archiveDesign($filenames: [String!]!, $projectPath: ID!, $iid: ID!) {

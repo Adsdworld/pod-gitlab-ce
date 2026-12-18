@@ -35,7 +35,9 @@ RSpec.shared_examples 'project issuable templates' do
     expectation = {}
 
     expectation["Project Templates"] = templates(issuable_type, project)
-    expectation["Group #{inherited_from.namespace.full_name}"] = templates(issuable_type, inherited_from) if inherited_from.present?
+    if inherited_from.present?
+      expectation["Group #{inherited_from.namespace.full_name}"] = templates(issuable_type, inherited_from)
+    end
 
     expectation
   end

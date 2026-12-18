@@ -74,7 +74,9 @@ class GroupPolicy < Namespaces::GroupProjectNamespaceSharedPolicy
   end
 
   condition(:design_management_enabled) do
-    group_projects_for(user: @user, group: @subject, exclude_shared: false).any?(&:design_management_enabled?)
+    group_projects_for(user: @user, group: @subject, exclude_shared: false).any? do |project|
+      DesignManagement.enabled_for?(project)
+    end
   end
 
   condition(:dependency_proxy_available, scope: :subject) do
@@ -126,9 +128,20 @@ class GroupPolicy < Namespaces::GroupProjectNamespaceSharedPolicy
   end
 
   condition(:archived, scope: :subject) { @subject.self_or_ancestors_archived? }
-  condition(:group_scheduled_for_deletion, scope: :subject) { @subject.scheduled_for_deletion_in_hierarchy_chain? }
 
-  rule { archived | group_scheduled_for_deletion }.policy do
+  desc "Group is being deleted, or it or an ancestor is scheduled for deletion"
+  condition(:group_deletion_pending, scope: :subject) do
+    # The model method checks the group's own in-progress state regardless of the flag, so gate it here to keep
+    # the legacy behavior while the flag is off. Remove the else branch with the flag:
+    # https://gitlab.com/gitlab-org/gitlab/-/work_items/600367
+    if Feature.enabled?(:replace_group_deletion_schedule, @subject)
+      @subject.deletion_in_progress_or_scheduled_in_hierarchy_chain?
+    else
+      @subject.scheduled_for_deletion_in_hierarchy_chain?
+    end
+  end
+
+  rule { archived | group_deletion_pending }.policy do
     prevent(*Authz::PermissionGroups::Internal.get('group:archived').permissions)
   end
 
@@ -222,31 +235,32 @@ class GroupPolicy < Namespaces::GroupProjectNamespaceSharedPolicy
   rule { (dependency_proxy_access_allowed | ai_service_account_with_composite_identity) & dependency_proxy_available }
     .enable :read_dependency_proxy
 
-  rule { ~dependency_proxy_available }.prevent :admin_dependency_proxy
+  rule { ~dependency_proxy_available }.prevent :admin_dependency_proxy, :read_dependency_proxy_setting
 
   rule { project_bot }.enable :project_bot_access
 
   rule { ~resource_access_token_feature_available }.policy do
-    prevent :read_resource_access_tokens
-    prevent :destroy_resource_access_tokens
+    prevent :read_resource_access_token
+    prevent :delete_resource_access_token
   end
 
   rule { ~resource_access_token_create_feature_available }.policy do
-    prevent :admin_setting_to_allow_resource_access_token_creation
+    prevent :update_resource_access_token_setting
   end
 
-  rule { resource_access_token_creation_allowed & can?(:read_resource_access_tokens) }.policy do
-    enable :create_resource_access_tokens
-    enable :manage_resource_access_tokens
+  rule { resource_access_token_creation_allowed & can?(:read_resource_access_token) }.policy do
+    enable :create_resource_access_token
+    enable :rotate_resource_access_token
   end
 
   rule { can?(:project_bot_access) }.policy do
-    prevent :create_resource_access_tokens
-    prevent :manage_resource_access_tokens
+    prevent :create_resource_access_token
+    prevent :rotate_resource_access_token
   end
 
   rule { support_bot & has_project_with_service_desk_enabled }.policy do
     enable :read_label
+    enable :read_milestone
   end
 
   rule { ~crm_enabled }.policy do

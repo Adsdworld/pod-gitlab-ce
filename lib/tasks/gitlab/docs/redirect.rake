@@ -4,13 +4,12 @@
 # https://docs.gitlab.com/ee/development/documentation/#move-or-rename-a-page
 #
 namespace :gitlab do
-  require 'date'
-  require 'pathname'
-  require 'yaml'
-
   namespace :docs do
     desc 'GitLab | Docs | Create a doc redirect'
     task :redirect, [:old_path, :new_path] do |_, args|
+      require 'date'
+      require 'pathname'
+
       if args.old_path
         old_path = args.old_path
       else

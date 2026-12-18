@@ -21,7 +21,7 @@ RSpec.describe 'Projects > Settings > User changes default branch', feature_cate
       # Otherwise, running JS may overwrite our change to project_default_branch
       wait_for_requests
 
-      expect(page).to have_selector(dropdown_selector)
+      expect(page).to have_css(dropdown_selector)
       click_button 'master'
       send_keys 'fix'
 
@@ -39,7 +39,7 @@ RSpec.describe 'Projects > Settings > User changes default branch', feature_cate
     let(:project) { create(:project_empty_repo, namespace: user.namespace) }
 
     it 'does not show default branch selector' do
-      expect(page).not_to have_selector('[data-testid="default-branch-dropdown"]')
+      expect(page).to have_no_testid('default-branch-dropdown')
     end
   end
 end

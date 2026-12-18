@@ -14,10 +14,12 @@ import {
 } from '@gitlab/ui';
 import csrf from '~/lib/utils/csrf';
 import { __ } from '~/locale';
+import { truncateSha } from '~/lib/utils/text_utility';
 import validation, { initFormField } from '~/vue_shared/directives/validation';
 import { helpPagePath } from '~/helpers/help_page_helper';
 import { InternalEvents } from '~/tracking';
 import { COMMIT_MESSAGE_SUBJECT_MAX_LENGTH, COMMIT_MESSAGE_BODY_MAX_LENGTH } from '../constants';
+import { isCommitSha } from '../utils/ref_type';
 
 export default {
   name: 'CommitChangesModal',
@@ -176,6 +178,12 @@ export default {
       return this.showLfsWarning
         ? __("The file you're about to delete is tracked by LFS")
         : this.$options.i18n.COMMIT_CHANGES;
+    },
+    isOnCommit() {
+      return isCommitSha(this.originalBranch);
+    },
+    shortOriginalSha() {
+      return truncateSha(this.originalBranch);
     },
     showForm() {
       return !this.isUsingLfs || (this.isUsingLfs && this.lfsWarningDismissed);
@@ -365,9 +373,23 @@ export default {
               >
                 <label for="branchNameInput" class="gl-font-normal gl-text-subtle">
                   <gl-sprintf
+                    v-if="isOnCommit"
                     :message="
                       __(
-                        'You don\'t have permission to commit to %{branchName}. %{linkStart}Learn more.%{linkEnd}',
+                        'You\'re viewing commit %{commitSha}, which isn\'t a branch. Commit your changes to a new branch.',
+                      )
+                    "
+                    data-testid="commit-sha-new-branch-message"
+                  >
+                    <template #commitSha
+                      ><code class="gl-text-subtle">{{ shortOriginalSha }}</code>
+                    </template>
+                  </gl-sprintf>
+                  <gl-sprintf
+                    v-else
+                    :message="
+                      __(
+                        'You can\'t commit directly to %{branchName}, so your changes go to a new branch. %{linkStart}Learn more about protected branches%{linkEnd}.',
                       )
                     "
                   >

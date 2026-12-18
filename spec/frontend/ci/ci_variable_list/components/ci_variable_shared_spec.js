@@ -290,7 +290,7 @@ describe('Ci Variable Shared Component', () => {
             });
           });
 
-          it(`refetches environments when search term is present`, async () => {
+          it('refetches environments with the search term', async () => {
             expect(mockEnvironments).toHaveBeenCalledTimes(1);
             expect(mockEnvironments).toHaveBeenCalledWith(expect.objectContaining({ search: '' }));
 
@@ -353,38 +353,53 @@ describe('Ci Variable Shared Component', () => {
           });
         });
 
-        it('throws the specific graphql error if present when user deletes variable', async () => {
-          const graphQLErrorMessage = 'There is a problem with this graphQL action';
-          mockMutation.mockResolvedValue({
-            ...mockGroupVariables.data,
-            errors: [graphQLErrorMessage],
+        describe('when user deletes variable', () => {
+          describe('when the mutation returns a graphql error', () => {
+            const graphQLErrorMessage = 'There is a problem with this graphQL action';
+
+            beforeEach(async () => {
+              mockMutation.mockResolvedValue({
+                ...mockGroupVariables.data,
+                errors: [graphQLErrorMessage],
+              });
+
+              await findCiSettings().vm.$emit('delete-variable', newVariable);
+              await waitForPromises();
+            });
+
+            it('shows the specific graphql error', () => {
+              expect(mockMutation).toHaveBeenCalled();
+              expect(createAlert).toHaveBeenCalledWith({ message: graphQLErrorMessage });
+            });
           });
 
-          await findCiSettings().vm.$emit('delete-variable', newVariable);
-          await waitForPromises();
+          describe('when the mutation fails with no graphql errors', () => {
+            beforeEach(async () => {
+              mockMutation.mockRejectedValue();
 
-          expect(mockMutation).toHaveBeenCalled();
-          expect(createAlert).toHaveBeenCalledWith({ message: graphQLErrorMessage });
-        });
+              await findCiSettings().vm.$emit('delete-variable', newVariable);
+              await waitForPromises();
+            });
 
-        it('throws generic error on failure with no graphql errors and user deletes variable', async () => {
-          mockMutation.mockRejectedValue();
+            it('shows a generic error', () => {
+              expect(mockMutation).toHaveBeenCalled();
+              expect(createAlert).toHaveBeenCalledWith({ message: genericMutationErrorText });
+            });
+          });
 
-          await findCiSettings().vm.$emit('delete-variable', newVariable);
-          await waitForPromises();
+          describe('when the mutation succeeds', () => {
+            beforeEach(async () => {
+              await findCiSettings().vm.$emit('delete-variable', newVariable);
+              await waitForPromises();
+            });
 
-          expect(mockMutation).toHaveBeenCalled();
-          expect(createAlert).toHaveBeenCalledWith({ message: genericMutationErrorText });
-        });
-
-        it('displays toast message after user deletes variable', async () => {
-          await findCiSettings().vm.$emit('delete-variable', newVariable);
-          await waitForPromises();
-
-          expect(mockMutation).toHaveBeenCalled();
-          expect(mockToastShow).toHaveBeenCalledWith(
-            `Variable ${newVariable.key} has been deleted.`,
-          );
+            it('displays toast message', () => {
+              expect(mockMutation).toHaveBeenCalled();
+              expect(mockToastShow).toHaveBeenCalledWith(
+                `Variable ${newVariable.key} has been deleted.`,
+              );
+            });
+          });
         });
       });
 
@@ -434,17 +449,18 @@ describe('Ci Variable Shared Component', () => {
             });
           });
 
-          it.each`
+          describe.each`
             actionName  | event
             ${'add'}    | ${'add-variable'}
             ${'update'} | ${'update-variable'}
             ${'delete'} | ${'delete-variable'}
-          `(
-            'calls the right mutation when user performs $actionName variable',
-            async ({ event, actionName }) => {
+          `('when user performs $actionName variable', ({ event, actionName }) => {
+            beforeEach(async () => {
               await findCiSettings().vm.$emit(event, newVariable);
               await waitForPromises();
+            });
 
+            it('calls the right mutation', () => {
               expect(mockMutationMap[actionName]).toHaveBeenCalledWith(
                 expect.anything(),
                 {
@@ -456,8 +472,8 @@ describe('Ci Variable Shared Component', () => {
                 expect.anything(),
                 expect.anything(),
               );
-            },
-          );
+            });
+          });
         },
       );
 
@@ -534,74 +550,85 @@ describe('Ci Variable Shared Component', () => {
       };
 
       describe('in a specific context as', () => {
-        it.each`
+        describe.each`
           name          | context
           ${'project'}  | ${projectVariablesContext}
           ${'group'}    | ${groupVariablesContext}
           ${'instance'} | ${instanceVariablesContext}
-        `('passes down all the required props when its a $name component', async ({ context }) => {
-          const props = context.propsFn();
-          const provide = context.provideFn();
+        `('a $name component', ({ context }) => {
+          let props;
 
-          mockVariables.mockResolvedValue(context.mockVariablesValue);
+          beforeEach(async () => {
+            props = context.propsFn();
+            const provide = context.provideFn();
 
-          if (context.withEnvironments) {
-            mockEnvironments.mockResolvedValue(context.mockEnvironmentsValue);
-          }
+            mockVariables.mockResolvedValue(context.mockVariablesValue);
 
-          let customHandlers = null;
+            if (context.withEnvironments) {
+              mockEnvironments.mockResolvedValue(context.mockEnvironmentsValue);
+            }
 
-          if (context.mutation) {
-            customHandlers = [[context.mutation, mockVariables]];
-          }
+            let customHandlers = null;
 
-          await createComponentWithApollo({
-            customHandlers,
-            props,
-            provide: { ...provide, ...pagesFeatureFlagProvide },
+            if (context.mutation) {
+              customHandlers = [[context.mutation, mockVariables]];
+            }
+
+            await createComponentWithApollo({
+              customHandlers,
+              props,
+              provide: { ...provide, ...pagesFeatureFlagProvide },
+            });
           });
 
-          expect(findCiSettings().props()).toMatchObject({
-            areEnvironmentsLoading: false,
-            areScopedVariablesAvailable: wrapper.props().areScopedVariablesAvailable,
-            entity: props.entity,
-            environments: context.expectedEnvironments,
-            hideEnvironmentScope: defaultProps.hideEnvironmentScope,
-            isLoading: false,
-            pageInfo: defaultProps.pageInfo,
-            mutationResponse: null,
-            maxVariableLimit: context.maxVariableLimit,
-            variables: wrapper.props().queryData.ciVariables.lookup(context.mockVariablesValue.data)
-              ?.nodes,
+          it('passes down all the required props', () => {
+            expect(findCiSettings().props()).toMatchObject({
+              areEnvironmentsLoading: false,
+              areScopedVariablesAvailable: wrapper.props().areScopedVariablesAvailable,
+              entity: props.entity,
+              environments: context.expectedEnvironments,
+              hideEnvironmentScope: defaultProps.hideEnvironmentScope,
+              isLoading: false,
+              pageInfo: defaultProps.pageInfo,
+              mutationResponse: null,
+              maxVariableLimit: context.maxVariableLimit,
+              variables: wrapper
+                .props()
+                .queryData.ciVariables.lookup(context.mockVariablesValue.data)?.nodes,
+            });
           });
         });
       });
 
       describe('refetchAfterMutation', () => {
-        it.each`
+        describe.each`
           bool     | text                                | timesQueryCalled
           ${true}  | ${'refetches the variables'}        | ${2}
           ${false} | ${'does not refetch the variables'} | ${1}
-        `('when $bool it $text', async ({ bool, timesQueryCalled }) => {
-          mockMutation.mockResolvedValue({ ...mockAdminVariables.data, errors: [] });
-          mockVariables.mockResolvedValue(mockAdminVariables);
+        `('when it is $bool', ({ bool, text, timesQueryCalled }) => {
+          beforeEach(async () => {
+            mockMutation.mockResolvedValue({ ...mockAdminVariables.data, errors: [] });
+            mockVariables.mockResolvedValue(mockAdminVariables);
 
-          await createComponentWithApollo({
-            customHandlers: [[getAdminVariables, mockVariables]],
-            customResolvers: {
-              Mutation: {
-                ...resolvers.Mutation,
-                addAdminVariable: mockMutation,
+            await createComponentWithApollo({
+              customHandlers: [[getAdminVariables, mockVariables]],
+              customResolvers: {
+                Mutation: {
+                  ...resolvers.Mutation,
+                  addAdminVariable: mockMutation,
+                },
               },
-            },
-            props: { ...createInstanceProps(), refetchAfterMutation: bool },
-            provide: pagesFeatureFlagProvide,
+              props: { ...createInstanceProps(), refetchAfterMutation: bool },
+              provide: pagesFeatureFlagProvide,
+            });
+
+            await findCiSettings().vm.$emit('add-variable', newVariable);
+            await waitForPromises();
           });
 
-          await findCiSettings().vm.$emit('add-variable', newVariable);
-          await waitForPromises();
-
-          expect(mockVariables).toHaveBeenCalledTimes(timesQueryCalled);
+          it(`${text} after a mutation`, () => {
+            expect(mockVariables).toHaveBeenCalledTimes(timesQueryCalled);
+          });
         });
       });
 

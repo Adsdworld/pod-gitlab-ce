@@ -3,7 +3,6 @@
 module ImportCsv
   class BaseService
     include Gitlab::Utils::StrongMemoize
-    include Gitlab::Allowable
 
     # The largest CSV export (Work Items EE) has 26 columns.
     # 50 provides headroom for future additions while bounding
@@ -142,7 +141,6 @@ module ImportCsv
       create_service.execute_without_rate_limiting
     end
 
-    # Overidden in subclasses to support specific parameters
     def extra_create_service_params
       {}
     end

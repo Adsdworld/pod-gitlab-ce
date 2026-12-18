@@ -25,7 +25,7 @@ describe('Diffs tree list component', () => {
 
   const createComponent = ({ hideFileStats = false, ...rest } = {}, { stubs, provide } = {}) => {
     wrapper = shallowMountExtended(TreeList, {
-      pinia,
+      global: { plugins: [pinia] },
       provide,
       propsData: { hideFileStats, rowHeight: 30, ...rest },
       directives: { GlTooltip: createMockDirective('gl-tooltip') },
@@ -40,7 +40,7 @@ describe('Diffs tree list component', () => {
           },
           {
             template:
-              '<div><template v-for="item in items"><slot :item="item"></slot></template></div>',
+              '<div><div v-for="(item, index) in items" :key="item.key"><slot :item="item" :index="index"></slot></div></div>',
           },
         ),
         GlSearchBoxByType: stubComponent(GlSearchBoxByType, { methods: { focusInput: jest.fn() } }),
@@ -219,6 +219,43 @@ describe('Diffs tree list component', () => {
       });
     });
 
+    describe('tree guides', () => {
+      const findGuides = () =>
+        wrapper.findAllByTestId('tree-list-guide').wrappers.map((guide) => {
+          const column = guide.element.style.getPropertyValue('--column');
+          const type = guide.classes().find((name) => name !== 'tree-list-guide');
+          return `${column} ${type.replace('tree-list-guide-', '')}`;
+        });
+
+      it('connects each row to its folder and ends the line at the last child', () => {
+        expect(findGuides()).toStrictEqual([
+          // app/javascript
+          '0 branch',
+          // app/javascript/file.rb
+          '0 line',
+          '1 last',
+          // app/index.js
+          '0 branch',
+          // app/test.rb
+          '0 last',
+        ]);
+      });
+
+      it('renders no guides when searching', async () => {
+        findDiffTreeSearch().vm.$emit('input', '*.rb');
+        await nextTick();
+
+        expect(findGuides()).toHaveLength(0);
+      });
+
+      it('renders no guides in list view', async () => {
+        useFileBrowser().renderTreeList = false;
+        await nextTick();
+
+        expect(findGuides()).toHaveLength(0);
+      });
+    });
+
     it('dispatches setTreeOpen with all paths for the current diff file', async () => {
       const spy = jest.spyOn(useFileBrowser(), 'setTreeOpen').mockReturnValue();
       await wrapper.setProps({ currentDiffFileId: 'appjavascriptfile' });
@@ -286,6 +323,65 @@ describe('Diffs tree list component', () => {
     });
   });
 
+  describe('collapsed folder stats', () => {
+    beforeEach(() => {
+      useFileBrowser().setTreeData([
+        { new_path: 'app/a.rb', file_hash: 'a', added_lines: 2, removed_lines: 1 },
+        { new_path: 'app/lib/b.rb', file_hash: 'b', added_lines: 3 },
+        { new_path: 'app/lib/c.rb', file_hash: 'c', removed_lines: 4 },
+        { new_path: 'docs/readme.md', file_hash: 'readme' },
+        { new_path: 'docs/guide.md', file_hash: 'guide' },
+      ]);
+    });
+
+    const findFolderRow = (path) =>
+      wrapper
+        .findAllComponents(FileRow)
+        .wrappers.find(
+          (row) => row.props('file').type === 'tree' && row.props('file').path === path,
+        );
+    const findFolderStats = (path) => findFolderRow(path).findComponent(FileRowStats);
+
+    it('does not render stats for opened folders', () => {
+      createComponent();
+
+      expect(findFolderStats('app').exists()).toBe(false);
+      expect(findFolderStats('app/lib').exists()).toBe(false);
+    });
+
+    it('renders stats summed across all nested files for a collapsed folder', async () => {
+      useFileBrowser().toggleTreeOpen('app');
+      createComponent();
+      await nextTick();
+
+      expect(findFolderStats('app').props('file')).toEqual({ addedLines: 5, removedLines: 5 });
+    });
+
+    it('renders stats for a collapsed nested folder', async () => {
+      useFileBrowser().toggleTreeOpen('app/lib');
+      createComponent();
+      await nextTick();
+
+      expect(findFolderStats('app/lib').props('file')).toEqual({ addedLines: 3, removedLines: 4 });
+    });
+
+    it('does not render stats for a collapsed folder without line changes', async () => {
+      useFileBrowser().toggleTreeOpen('docs');
+      createComponent();
+      await nextTick();
+
+      expect(findFolderRow('docs').find('[data-testid="folder-stats"]').exists()).toBe(false);
+    });
+
+    it('does not render folder stats when file stats are hidden', async () => {
+      useFileBrowser().toggleTreeOpen('app');
+      createComponent({ hideFileStats: true });
+      await nextTick();
+
+      expect(findFolderStats('app').exists()).toBe(false);
+    });
+  });
+
   describe('conflicts', () => {
     const conflictText = 'Conflict: This file was modified in both the source and target branches.';
     const findConflictIcons = () => wrapper.findAllComponentsByTestId('file-conflict-icon');
@@ -317,8 +413,8 @@ describe('Diffs tree list component', () => {
     it('adds the conflict to the row accessible name', () => {
       createComponent();
 
-      expect(findRow('conflicted').props('ariaLabel')).toBe(`conflicted.rb, ${conflictText}`);
-      expect(findRow('clean').props('ariaLabel')).toBe(null);
+      expect(findRow('conflicted').find('.gl-sr-only').text()).toBe(conflictText);
+      expect(findRow('clean').find('.gl-sr-only').exists()).toBe(false);
     });
 
     it('keeps the loading icon while the conflicted file loads', () => {

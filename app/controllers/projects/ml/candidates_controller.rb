@@ -6,6 +6,9 @@ module Projects
       before_action :set_candidate
       before_action :check_read, only: [:show]
       before_action :check_write, only: [:destroy, :promote]
+      before_action only: [:show] do
+        push_frontend_feature_flag(:ml_candidate_metrics_pagination, @project)
+      end
 
       feature_category :mlops
 

@@ -263,7 +263,10 @@ module QA
         post_body[:template_name] = @template_name if @template_name
 
         # Use experimental SHA256 support https://gitlab.com/groups/gitlab-org/-/epics/794
-        post_body[:repository_object_format] = 'sha256' if Runtime::Env.use_sha256_repository_object_storage
+        # A template's repository keeps the template's format, so the request is rejected there.
+        if Runtime::Env.use_sha256_repository_object_storage && !@template_name
+          post_body[:repository_object_format] = 'sha256'
+        end
 
         post_body
       end
@@ -295,7 +298,7 @@ module QA
       def has_file?(file_path)
         response = repository_tree
 
-        raise ResourceNotFoundError, (response[:message]).to_s if response.is_a?(Hash) && response.has_key?(:message)
+        raise ResourceNotFoundError, response[:message].to_s if response.is_a?(Hash) && response.has_key?(:message)
 
         response.any? { |file| file[:path] == file_path }
       end

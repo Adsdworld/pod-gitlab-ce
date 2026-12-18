@@ -63,6 +63,38 @@ RSpec.describe Gitlab::RepositoryCache do
     end
   end
 
+  describe '#expire_multi' do
+    it 'expires all the given keys from the cache in one call' do
+      cache.expire_multi([:foo, :bar])
+
+      expect(backend).to have_received(:delete_multi)
+        .with(["foo:#{namespace}", "bar:#{namespace}"], pipeline_per_key: true)
+    end
+
+    it 'splits more keys than the batch size over several calls' do
+      keys = Array.new(described_class::EXPIRE_BATCH_SIZE + 1) { |i| :"key_#{i}" }
+
+      cache.expire_multi(keys)
+
+      expect(backend).to have_received(:delete_multi).twice
+      expect(backend).to have_received(:delete_multi)
+        .with(["key_#{described_class::EXPIRE_BATCH_SIZE}:#{namespace}"], pipeline_per_key: true)
+    end
+
+    context 'with the repository cache store', :clean_gitlab_redis_repository_cache do
+      let(:cache) { described_class.new(repository) }
+
+      it 'expires every key when the first one has a hash tag' do
+        keys = %i[commit_count_${CI_COMMIT_REF_NAME} commit_count_main commit_count_feature]
+        keys.each { |key| cache.write(key, 1) }
+
+        cache.expire_multi(keys)
+
+        expect(keys.map { |key| cache.exist?(key) }).to all(be(false))
+      end
+    end
+  end
+
   describe '#fetch' do
     it 'fetches the given key from the cache' do
       cache.fetch(:bar)

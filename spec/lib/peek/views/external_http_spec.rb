@@ -92,6 +92,12 @@ RSpec.describe Peek::Views::ExternalHttp, :request_store, feature_category: :too
     ).to match_array(expected)
   end
 
+  describe '#format_call_details' do
+    it 'shows the proxy host and port when the call includes them' do
+      expect(subject.format_call_details(event_3)[:proxy]).to eq('Proxied via proxy.gitlab.com:8080')
+    end
+  end
+
   context 'when the host is in IPv4 format' do
     before do
       event_1[:host] = '1.2.3.4'

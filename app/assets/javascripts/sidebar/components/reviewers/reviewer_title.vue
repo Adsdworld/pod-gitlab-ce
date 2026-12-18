@@ -1,6 +1,5 @@
 <script>
 import { GlLoadingIcon } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import ReviewerDropdown from '~/merge_requests/components/reviewers/reviewer_dropdown.vue';
 
 export default {
@@ -24,9 +23,6 @@ export default {
       required: false,
       default: () => [],
     },
-  },
-  i18n: {
-    changeReviewer: s__('MergeRequest|Change reviewer'),
   },
 };
 </script>

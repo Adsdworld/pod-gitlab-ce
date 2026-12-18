@@ -583,4 +583,27 @@ RSpec.describe Mcp::Tools::MergeRequests::GetMergeRequestConflictsService, featu
 
     it_behaves_like 'an MCP custom tool authorizing granular tokens', :read_merge_request
   end
+
+  describe '#governed_containers' do
+    let_it_be(:user) { create(:user) }
+    let_it_be(:project) { create(:project, :public) }
+
+    let(:service) { described_class.new(name: service_name, version: '0.1.0') }
+
+    before do
+      service.set_cred(current_user: user)
+    end
+
+    def governed(arguments)
+      service.governed_containers(arguments.with_indifferent_access).containers
+    end
+
+    it 'governs by the project' do
+      expect(governed(project_id: project.id.to_s, merge_request_iid: 1)).to contain_exactly(project)
+    end
+
+    it 'governs nothing for a project that does not exist, so the tool answers for itself' do
+      expect(governed(project_id: 'no-group/no-project', merge_request_iid: 1)).to be_empty
+    end
+  end
 end

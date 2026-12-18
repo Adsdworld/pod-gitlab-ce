@@ -866,6 +866,106 @@ RSpec.describe Projects::CompareController, feature_category: :source_code_manag
         end
       end
 
+      context 'with several signed commits' do
+        render_views
+
+        let(:gpg_shas) do
+          %w[
+            0b4bc9a49b562e85de7cc9e834518ea6828729b9
+            0006aaeb44049d3bcb68d31f8be375b20ddc21f3
+            040bfbc15d11da60dba0d1d9d51f5d1de01575b5
+          ]
+        end
+
+        let(:ssh_sha) { '7b5160f9bb23a3d58a0accdbe89da13b96b1ece9' }
+        let(:x509_sha) { '189a6c924013fc3fe40d6f1ec1dc20214183bc97' }
+        let(:signed_shas) { [*gpg_shas, ssh_sha, x509_sha] }
+        # Uncached lookup, so signatures memoised on commits in other examples are not reused
+        let(:signed_commits) { project.repository.commits_by(oids: signed_shas) }
+
+        before do
+          allow_next_instance_of(Compare) do |compare|
+            allow(compare).to receive(:commits).and_return(CommitCollection.new(project, signed_commits))
+          end
+        end
+
+        it 'loads stored signatures with one query per signature type' do
+          gpg_key = create(:gpg_key)
+          gpg_shas.each { |sha| create(:gpg_signature, project: project, commit_sha: sha, gpg_key: gpg_key) }
+          create(:ssh_signature, project: project, commit_sha: ssh_sha)
+          create(:x509_commit_signature, project: project, commit_sha: x509_sha, committer_email: 'r@example.com')
+
+          recorder = ActiveRecord::QueryRecorder.new { signatures_request }
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(json_response['signatures'].pluck('commit_sha')).to match_array(signed_shas)
+          expect(recorder.log.grep(/FROM "gpg_signatures"/).size).to eq(1)
+          expect(recorder.log.grep(/FROM "ssh_signatures"/).size).to eq(1)
+          expect(recorder.log.grep(/FROM "x509_commit_signatures"/).size).to eq(1)
+        end
+
+        it 'fetches uncached signatures from Gitaly in one call' do
+          expect(Gitlab::Git::Commit).to receive(:batch_signature_extraction).once.and_call_original
+
+          signatures_request
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(json_response['signatures'].pluck('commit_sha')).to match_array(signed_shas)
+        end
+
+        it 'returns signatures only for the commits listed on the page', :aggregate_failures do
+          stub_const('MergeRequestDiff::COMMITS_SAFE_SIZE', 1)
+
+          signatures_request
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(json_response['signatures'].pluck('commit_sha')).to contain_exactly(signed_commits.first.sha)
+        end
+      end
+
+      it 'does not load pipelines or render Markdown for the commits', :aggregate_failures do
+        create(:ci_pipeline, project: project, sha: project.commit(to_ref).sha, ref: to_ref)
+
+        expect(Banzai::CommitRenderer).not_to receive(:render)
+        expect(Commit).not_to receive(:preload_markdown_cache!)
+
+        recorder = ActiveRecord::QueryRecorder.new { signatures_request }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(recorder.log.grep(/ci_pipelines/)).to be_empty
+      end
+
+      context 'when limiting commits fetched from Gitaly' do
+        context 'when user is not authenticated' do
+          before do
+            sign_out(user)
+          end
+
+          it 'limits the commits' do
+            expect_next_instance_of(Compare) do |compare|
+              expect(compare).to receive(:commits).with(limit: MergeRequestDiff::COMMITS_SAFE_SIZE + 1)
+                .and_call_original
+            end
+
+            signatures_request
+
+            expect(response).to have_gitlab_http_status(:ok)
+          end
+        end
+
+        context 'when user is authenticated' do
+          it 'does not limit the commits' do
+            expect_next_instance_of(Compare) do |compare|
+              expect(compare).to receive(:commits).with(limit: nil).and_call_original
+            end
+
+            signatures_request
+
+            expect(response).to have_gitlab_http_status(:ok)
+          end
+        end
+      end
+
       context 'when the user does not have access to the project', :sidekiq_inline do
         before do
           project.team.truncate

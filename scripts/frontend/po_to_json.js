@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 
+const { execFile } = require('child_process');
 const fs = require('fs/promises');
 const path = require('path');
+const { promisify } = require('util');
+
+const ROOT_PATH = path.resolve(__dirname, '../..');
 
 async function isDir(dirPath) {
   if (!dirPath) {
@@ -16,11 +20,33 @@ async function isDir(dirPath) {
 }
 
 /**
+ * Returns every message ID the frontend uses, with the extractor that feeds gitlab.pot.
+ * `@gitlab/require-valid-i18n-helpers` makes message IDs string literals, so it finds all of them.
+ * The extractor doesn't scan jh/, so JH keeps every translated message.
+ */
+async function extractFrontendMessageIds() {
+  // eslint-disable-next-line global-require
+  if (require('../../config/helpers/is_jh_env')) return null;
+
+  const { stdout } = await promisify(execFile)(
+    process.execPath,
+    [path.join(__dirname, 'extract_gettext_all.js'), '--all'],
+    { cwd: ROOT_PATH, maxBuffer: 256 * 1024 * 1024 },
+  );
+  const messageIds = new Set();
+  for (const messages of Object.values(JSON.parse(stdout))) {
+    // A plural message is `singular\0plural`, and Jed looks it up by the singular.
+    for (const [text] of messages) messageIds.add(text.split('\0')[0]);
+  }
+  return [...messageIds];
+}
+
+/**
  * This is the main function which starts multiple workers
  * in order to speed up the po file => app.js
  * locale conversions
  */
-async function main({ localeRoot, outputDir } = {}) {
+async function main({ localeRoot, outputDir, messageIds } = {}) {
   if (!(await isDir(localeRoot))) {
     throw new Error(`Provided localeRoot: '${localeRoot}' doesn't seem to be a folder`);
   }
@@ -35,6 +61,8 @@ async function main({ localeRoot, outputDir } = {}) {
   const { Worker } = require('jest-worker');
 
   const locales = glob.sync('*/*.po', { cwd: localeRoot });
+  const frontendMessageIds =
+    messageIds === undefined ? await extractFrontendMessageIds() : messageIds;
 
   const worker = new Worker(__filename, {
     exposedMethods: ['convertPoFileForLocale'],
@@ -51,6 +79,7 @@ async function main({ localeRoot, outputDir } = {}) {
         locale,
         localeFile: path.join(localeRoot, localeFile),
         resultDir: path.join(outputDir, locale),
+        messageIds: frontendMessageIds,
       });
     }),
   );
@@ -62,8 +91,12 @@ async function main({ localeRoot, outputDir } = {}) {
 
 /**
  * This is the conversion logic for: po => JS object for jed
+ *
+ * Untranslated messages are dropped, because Jed falls back to the message ID. With
+ * `messageIds`, only those messages are kept. The header always stays, so every locale
+ * keeps its plural rules.
  */
-function convertPoToJed(data, locale) {
+function convertPoToJed(data, locale, { messageIds = null } = {}) {
   // eslint-disable-next-line global-require
   const { parse } = require('gettext-parser/lib/poparser');
   const DEFAULT_CONTEXT = '';
@@ -72,15 +105,11 @@ function convertPoToJed(data, locale) {
 
   const translations = Object.values(parsed[DEFAULT_CONTEXT] ?? {}).reduce((acc, entry) => {
     const { msgid, msgstr } = entry;
+    const untranslated = msgstr.every((x) => x === '');
 
-    /* TODO: If a msgid has no translation, we can just drop the whole key,
-         as jed will just fallback to the keys
-         We are not doing that yet, because we do want to ensure that
-         the results of the new and old way of generating the files matches.
-    if (msgstr.every((x) => x === '')) {
+    if (msgid !== '' && (untranslated || (messageIds && !messageIds.has(msgid)))) {
       return acc;
-     }
-    */
+    }
 
     acc[msgid] = msgstr;
 
@@ -122,10 +151,12 @@ function convertPoToJed(data, locale) {
  * 2. converts it with convertPoToJed
  * 3. writes the file to
  */
-async function convertPoFileForLocale({ locale, localeFile, resultDir }) {
+async function convertPoFileForLocale({ locale, localeFile, resultDir, messageIds = null }) {
   const poContent = await fs.readFile(localeFile);
 
-  const { jed } = await convertPoToJed(poContent, locale);
+  const { jed } = await convertPoToJed(poContent, locale, {
+    messageIds: messageIds && new Set(messageIds),
+  });
 
   if (jed === null) {
     console.log(`${locale}: No translations. Skipping creation of app.js`);
@@ -170,4 +201,5 @@ module.exports = {
   main,
   convertPoToJed,
   convertPoFileForLocale,
+  extractFrontendMessageIds,
 };

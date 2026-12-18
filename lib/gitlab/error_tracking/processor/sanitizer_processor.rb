@@ -5,7 +5,7 @@ module Gitlab
     module Processor
       module SanitizerProcessor
         SANITIZED_HTTP_HEADERS = %w[
-          Authorization Private-Token Job-Token
+          Authorization Private-Token Job-Token Job-Scoped-Runner-Token
           X-Forge-Oauth-System X-Gitlab-Jira-User-Delegation
         ].freeze
         SANITIZED_ATTRIBUTES = %i[user contexts extra tags].freeze

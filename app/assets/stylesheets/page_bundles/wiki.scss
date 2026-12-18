@@ -33,119 +33,20 @@ $wiki-page-gap: var(--gl-spacing-scale-6);
   }
 }
 
-@mixin wiki-screen-lg {
-  .wiki-sidebar {
-    left: unset;
-    right: unset;
-    position: relative;
-  }
-
-  .wiki-sidebar .sidebar-container {
-    position: sticky;
-  }
-}
-
+// The sidebar renders in the layout's sidebar, which draws its border, collapses it and overlays
+// the content below `lg` (see Layouts::StaticPanelComponent)
 .wiki-sidebar {
-  @apply gl-border-r;
-  @apply gl-bg-default;
-  top: 0;
-  bottom: 0;
-  position: fixed;
-  right: auto;
-  left: 0;
-  z-index: 2;
-
-  &.transition-enabled {
-    @apply gl-transition-all;
-    @apply gl-duration-fast;
-    @apply motion-reduce:gl-transition-none;
-
-    &.sidebar-collapsed {
-      /* This transition delay ensures both the width transition
-      and the faster border color transition end at the same time */
-      transition-delay: calc($gl-transition-duration-medium - $gl-transition-duration-fast);
-    }
-
-    .sidebar-container {
-      @apply gl-transition-all;
-      @apply gl-duration-medium;
-      @apply motion-reduce:gl-transition-none;
-    }
-
-    &.sidebar-expanded {
-      .wiki-sidebar-toggle.toggle-action-open {
-        @apply gl-transition-all;
-        @apply gl-duration-medium;
-        /* wait until the sidebar has finished opening to hide the toggle */
-        transition-delay: $gl-transition-duration-medium;
-      }
-    }
-
-    + * .toggle-with-hide-transition {
-      @apply gl-transition-all;
-      @apply gl-overflow-hidden;
-      @apply gl-duration-medium;
-    }
-  }
-
-  &.sidebar-expanded {
-    /* Hide the open toggle. It can be both a descendant...
-    visibility (not just opacity/clipping) so the hidden toggle also leaves
-    the tab order and cannot anchor its tooltip; with transition: all in
-    place it flips hidden only after the collapse animation ends. */
-    .wiki-sidebar-toggle.toggle-action-open {
-      @apply gl-opacity-0;
-      @apply gl-invisible;
-    }
-
-    /* ...as well as a descendant of a sibling to the wiki sidebar. Clipping
-    must apply here too, not only under .transition-enabled: in the settled
-    expanded state (e.g. page load with the sidebar open) the zero-width box
-    otherwise keeps overflow: visible and paints the toggle under the title. */
-    + * .toggle-with-hide-transition {
-      @apply gl-w-0;
-      @apply gl-px-0;
-      @apply gl-overflow-hidden;
-
-      .wiki-sidebar-toggle {
-        @apply gl-invisible;
-      }
-    }
-  }
-
-  &.sidebar-collapsed {
-    @apply gl-border-transparent;
-
-    ~ .wiki-page-details .wiki-sticky-header {
-      margin-left: 0;
-    }
-
-    .sidebar-container {
-      width: 0 !important;
-      overflow: hidden;
-      visibility: hidden;
-    }
-
-    .resizer {
-      display: none;
-    }
-
-    + * .toggle-with-hide-transition {
-      @apply gl-w-8;
-    }
-  }
+  @apply gl-flex;
+  @apply gl-min-h-0;
+  @apply gl-flex-col;
+  flex: 1 1 auto;
 
   .sidebar-container {
-    top: $calc-application-header-height;
-    bottom: $calc-application-footer-height;
-    z-index: 3;
-    @apply gl-overflow-hidden;
-    -webkit-overflow-scrolling: touch;
-    width: var(--wiki-sidebar-width, #{$wiki-sidebar-inner-width});
-    position: relative;
     @apply gl-flex;
+    @apply gl-min-h-0;
     @apply gl-flex-col;
-    @apply gl-bg-default;
+    @apply gl-overflow-hidden;
+    flex: 1 1 auto;
 
     .blocks-container {
       @apply gl-flex;
@@ -155,7 +56,7 @@ $wiki-page-gap: var(--gl-spacing-scale-6);
     }
 
     .blocks-container > * {
-      @apply gl-px-3;
+      @apply gl-px-[--container-padding-x];
       min-width: 200px;
     }
 
@@ -166,17 +67,16 @@ $wiki-page-gap: var(--gl-spacing-scale-6);
   }
 
   li > .wiki-list {
-    &:hover,
-    &.active {
-      @apply gl-bg-neutral-50;
-      @apply dark:gl-bg-neutral-900;
+    // Keep the item highlighted while the pointer is on the chevron or + button laid over it
+    &:hover > .wiki-nav-item:not(.selected) {
+      background-color: var(--gl-nav-item-background-color-hover);
     }
 
-    a {
-      color: var(--gl-text-color-default);
+    .wiki-nav-item.selected::before {
+      @apply gl-hidden;
     }
 
-    &:hover, &:focus-visible, &:focus-within {
+    &:hover {
       .wiki-list-create-child-button {
         display: inline-flex;
       }
@@ -209,6 +109,7 @@ $wiki-page-gap: var(--gl-spacing-scale-6);
 
     h1, h2, h3 {
       @apply gl-mb-4;
+      @apply gl-mt-0;
     }
 
     h4, h5, h6 {
@@ -241,16 +142,6 @@ $wiki-page-gap: var(--gl-spacing-scale-6);
   }
 }
 
-/* Sidebar in edit mode */
-// stylelint-disable-next-line gitlab/no-has -- scoped to a specific wiki-overview element
-.wiki-overview:has(.wiki-form) .wiki-sidebar {
-
-  /* Hide the floating `open`-toggle since the edit header has its own */
-  .wiki-sidebar-toggle.toggle-action-open {
-    @apply gl-hidden;
-  }
-}
-
 .wiki-page-details, .wiki-comments {
   @apply gl-mx-auto;
   @apply gl-relative;
@@ -263,22 +154,6 @@ $wiki-page-gap: var(--gl-spacing-scale-6);
   .wiki-page-details, .wiki-comments {
     max-width: $wiki-content-default-width;
   }
-
-  .wiki-sticky-header > div {
-    max-width: $wiki-content-default-width;
-  }
-}
-
-.wiki-sticky-header {
-  margin-left: var(--wiki-sidebar-width, #{$wiki-sidebar-inner-width});
-
-  @include gl-container-width-up(lg) {
-    padding-left: $wiki-page-gap;
-  }
-
-  > div {
-    max-width: $wiki-content-max-width;
-  }
 }
 
 .wiki-overview {
@@ -288,6 +163,25 @@ $wiki-page-gap: var(--gl-spacing-scale-6);
 .layout-fluid .wiki-page-details {
   max-width: $wiki-content-max-width;
 }
+
+/* stylelint-disable gitlab/no-gl-class -- the page heading and alerts of `DetailLayout` (vue_shared/components/base_layout.vue) */
+.wiki-page-readable {
+  // Keep in sync with the sidebar column in layouts/detail_layout.scss
+  $content-column-width: calc(max(67%, 100% - #{px-to-rem(290px)} - 2rem));
+
+  .gl-base-layout > :is(header, .gl-base-layout-alerts), .wiki-comments, .wiki-content-placeholder {
+    max-width: $md-readable-width;
+    margin-inline: auto;
+  }
+
+  .wiki-page-has-toc > :is(header, .gl-base-layout-alerts) {
+    @include gl-container-width-up(md) {
+      max-width: min(#{$md-readable-width}, #{$content-column-width});
+      margin-left: max(0px, (#{$content-column-width} - #{$md-readable-width}) / 2);
+    }
+  }
+}
+/* stylelint-enable gitlab/no-gl-class */
 
 ul.wiki-pages-list.content-list {
   ul {
@@ -357,6 +251,16 @@ ul.wiki-pages-list.content-list {
 
   .flexible-input-container {
     @apply gl-w-full;
+  }
+
+  // Same text column as `.md-readable-width-inset` in framework/typography.scss
+  .wiki-form-header {
+    padding-inline: max(#{$gl-spacing-scale-5}, (100% - #{$md-readable-width}) / 2);
+  }
+
+  // Extends the editor toolbar's bottom border to the panel edges, which clip it
+  .md-readable-width-inset {
+    border-image: linear-gradient(var(--gl-border-color-default), var(--gl-border-color-default)) 1 / 0 0 1px / 0 100vw;
   }
 
   @supports (field-sizing: content) {
@@ -429,6 +333,22 @@ ul.wiki-pages-list.content-list {
     display: none;
   }
 
+  .paneled-view-portal {
+    display: none;
+  }
+
+  // print.scss hides the table of contents nav, so drop its sidebar column instead of leaving it empty
+  // stylelint-disable-next-line gitlab/no-gl-class
+  .gl-detail-layout-container {
+    display: flex;
+    flex-direction: column;
+  }
+
+  // stylelint-disable-next-line gitlab/no-gl-class
+  .gl-detail-layout-sidebar {
+    display: none;
+  }
+
   .content-wrapper {
     padding: 0;
   }
@@ -496,20 +416,7 @@ ul.wiki-pages-list.content-list {
   }
 }
 
-@include gl-container-width-up(lg) {
-  @include wiki-screen-lg;
-}
-
 .paneled-view {
-  .wiki-overview {
-    @include gl-container-width-up(lg) {
-      .wiki-sidebar {
-        position: relative;
-        right: auto;
-      }
-    }
-  }
-
   // stylelint-disable-next-line gitlab/no-has -- WARNING: this code can be potentially very slow, refactor ASAP
   &.content-wrapper:has(.wiki-page-header),
   &.content-wrapper:has(.wiki-page-details) {
@@ -519,30 +426,6 @@ ul.wiki-pages-list.content-list {
 
     @include gl-container-width-up(lg) {
       padding-right: 0 !important;
-    }
-  }
-
-  .wiki-sidebar {
-    .sidebar-container {
-      top: 0;
-      height: var(--panel-content-inner-height); /* This variable is subject to change */
-    }
-  }
-}
-
-/*
-* Remove the below after the UI has been fully migrated to paneled views.
-* These make the breakpoint queries backwards compatible when gl-container-width
-* is not available.
-*/
-html:not(.page-with-panels) {
-  @include media-breakpoint-up(lg) {
-    @include wiki-screen-lg;
-  }
-
-  .wiki-sidebar {
-    .sidebar-container {
-      height: $calc-application-viewport-height;
     }
   }
 }

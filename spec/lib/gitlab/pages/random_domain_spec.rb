@@ -12,7 +12,7 @@ RSpec.describe Gitlab::Pages::RandomDomain, feature_category: :pages do
       expect(SecureRandom)
         .to receive(:hex)
         .and_wrap_original do |_, size, _|
-          ('h' * size * 2)
+          'h' * size * 2
         end
 
       generated = generator.generate

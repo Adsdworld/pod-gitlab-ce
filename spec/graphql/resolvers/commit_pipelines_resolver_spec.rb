@@ -52,4 +52,8 @@ RSpec.describe Resolvers::CommitPipelinesResolver do
 
     expect(pipelines.to_a).to eq([pipeline2, pipeline])
   end
+
+  it 'preloads the project of the pipelines' do
+    expect(resolve_pipelines.to_a).to all(satisfy { |resolved| resolved.association(:project).loaded? })
+  end
 end

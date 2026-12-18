@@ -20,17 +20,18 @@ describe('collaborative_editing/action_cable_provider', () => {
   let subscription;
   let callbacks;
 
-  const createProvider = () => {
+  const createProvider = (options = {}) => {
     provider = new ActionCableProvider({
       channel: 'CollaborativeEditing::WikiPageChannel',
       channelParams,
+      ...options,
     });
   };
 
   const connectAndInit = ({ updates = [], seed = false } = {}) => {
     provider.connect();
     callbacks.connected();
-    callbacks.received({ type: 'init', updates, seed });
+    callbacks.received({ type: 'init', updates, seed, sessionId: 'session-one', version: 'v1' });
   };
 
   const sentMessages = (type) =>
@@ -58,7 +59,7 @@ describe('collaborative_editing/action_cable_provider', () => {
   };
 
   beforeEach(() => {
-    subscription = { send: jest.fn(), unsubscribe: jest.fn() };
+    subscription = { send: jest.fn(), perform: jest.fn(), unsubscribe: jest.fn() };
 
     jest.spyOn(cable.subscriptions, 'create').mockImplementation((_params, handlers) => {
       callbacks = handlers;
@@ -70,6 +71,115 @@ describe('collaborative_editing/action_cable_provider', () => {
 
   afterEach(() => {
     provider.destroy();
+  });
+
+  describe('needsRecovery', () => {
+    it('proves retained insertions and deletions without requiring identical content', async () => {
+      connectAndInit();
+      await provider.seed(() => provider.doc.getText('content').insert(0, 'ABC'));
+      acknowledge(sentMessages('sync').at(-1));
+      acknowledge(sentMessages('sync').at(-1));
+      provider.doc.getText('content').delete(1, 1);
+      acknowledge(sentMessages('sync').at(-1));
+      const recovery = provider.recoveryState;
+      expect(recovery).not.toBeNull();
+      expect(provider.containsRecoveryState(recovery)).toBe(true);
+      provider.doc.getText('content').insert(1, 'new');
+      expect(provider.recoveryState).toBeNull();
+      acknowledge(sentMessages('sync').at(-1));
+      expect(provider.containsRecoveryState(recovery)).toBe(true);
+      expect(provider.containsRecoveryState({ ...recovery, sessionId: 'replaced' })).toBe(false);
+      expect(provider.containsRecoveryState({ ...recovery, version: 'saved-later' })).toBe(false);
+      expect(provider.containsRecoveryState({ ...recovery, update: 'broken' })).toBe(false);
+    });
+
+    it('does not mistake an unrelated or incomplete CRDT for retained work', async () => {
+      connectAndInit();
+      await provider.seed(() => provider.doc.getText('content').insert(0, 'ABC'));
+      acknowledge(sentMessages('sync').at(-1));
+      acknowledge(sentMessages('sync').at(-1));
+      const recovery = provider.recoveryState;
+      const unrelated = new Y.Doc();
+      unrelated.getText('content').insert(0, 'ABC');
+      expect(
+        provider.containsRecoveryState({
+          ...recovery,
+          update: bytesToBase64(Y.encodeStateAsUpdate(unrelated)),
+        }),
+      ).toBe(false);
+      unrelated.destroy();
+    });
+
+    it('requires recovery until connected and initialised, including each reconnect', () => {
+      expect(provider.needsRecovery).toBe(true);
+      provider.connect();
+      expect(provider.needsRecovery).toBe(true);
+      callbacks.connected();
+      expect(provider.needsRecovery).toBe(true);
+      callbacks.received({ type: 'init', sessionId: 'session-one', version: 'v1' });
+      expect(provider.needsRecovery).toBe(false);
+      callbacks.disconnected();
+      expect(provider.needsRecovery).toBe(true);
+      callbacks.connected();
+      expect(provider.synced).toBe(true);
+      expect(provider.needsRecovery).toBe(true);
+      callbacks.received({ type: 'init', sessionId: 'session-one', version: 'v1' });
+      expect(provider.needsRecovery).toBe(false);
+    });
+
+    it('tracks immediate pending and queued edits before any stall timeout', () => {
+      connectAndInit();
+      provider.doc.getText('content').insert(0, 'A');
+      expect(provider.stallReason).toBeNull();
+      expect(provider.needsRecovery).toBe(true);
+      provider.doc.getText('content').insert(1, 'B');
+      acknowledge(sentMessages('sync')[0]);
+      expect(provider.needsRecovery).toBe(true);
+      acknowledge(sentMessages('sync')[1]);
+      expect(provider.needsRecovery).toBe(false);
+      provider.doc.getText('content').insert(2, 'C');
+      expect(provider.needsRecovery).toBe(true);
+    });
+
+    it.each(['session_invalidated', 'lookup_failed'])('preserves state after %s', (reason) => {
+      connectAndInit();
+      callbacks.received({ type: 'session_invalidated', reason });
+      expect(provider.needsRecovery).toBe(true);
+      callbacks.received({ type: 'init', sessionId: 'session-one', version: 'v1' });
+      expect(provider.needsRecovery).toBe(true);
+    });
+
+    it.each([true, false])(
+      'tracks the save barrier and its queued edits: accepted %s',
+      async (accepted) => {
+        connectAndInit();
+        const saving = provider.startSave().catch(() => {});
+        expect(provider.needsRecovery).toBe(true);
+        provider.doc.getText('content').insert(0, 'after barrier');
+        callbacks.received({
+          type: 'ack',
+          messageId: sentMessages('sync')[0].messageId,
+          saveAccepted: accepted,
+        });
+        await saving;
+        expect(provider.needsRecovery).toBe(true);
+        acknowledge(sentMessages('sync')[1]);
+        expect(provider.needsRecovery).toBe(false);
+      },
+    );
+
+    it('keeps rejected and disconnected updates until the full-state resend is acknowledged', () => {
+      connectAndInit();
+      provider.doc.getText('content').insert(0, 'private');
+      callbacks.received({ type: 'document_full', messageId: sentMessages('sync')[0].messageId });
+      expect(provider.needsRecovery).toBe(true);
+      callbacks.disconnected();
+      callbacks.connected();
+      callbacks.received({ type: 'init', sessionId: 'session-one', version: 'v1' });
+      expect(provider.needsRecovery).toBe(true);
+      acknowledge(sentMessages('sync').at(-1));
+      expect(provider.needsRecovery).toBe(false);
+    });
   });
 
   describe('connect', () => {
@@ -89,7 +199,393 @@ describe('collaborative_editing/action_cable_provider', () => {
     });
   });
 
+  describe('collaborative saves', () => {
+    beforeEach(() => {
+      connectAndInit();
+    });
+
+    it('resolves only the matching accepted acknowledgement', async () => {
+      const saving = provider.startSave();
+      const message = sentMessages('sync').at(-1);
+      const resolved = jest.fn();
+      const observed = saving.then(resolved);
+      callbacks.received({ type: 'ack', messageId: message.messageId + 1, saveAccepted: true });
+      await Promise.resolve();
+      expect(resolved).not.toHaveBeenCalled();
+      callbacks.received({ type: 'ack', messageId: message.messageId, saveAccepted: true });
+      await expect(saving).resolves.toEqual({ sessionId: 'session-one', saveId: message.saveId });
+      await observed;
+    });
+
+    it('rejects a second barrier and resumes incremental edits after the accepted snapshot', async () => {
+      const saving = provider.startSave();
+      await expect(provider.startSave()).rejects.toThrow('unsynchronised');
+      provider.doc.getText('content').insert(0, 'later edit');
+      const message = sentMessages('sync')[0];
+      callbacks.received({ type: 'request_snapshot', token: 'compaction' });
+      expect(sentMessages('snapshot')).toHaveLength(0);
+      callbacks.received({ type: 'ack', messageId: message.messageId, saveAccepted: true });
+      await saving;
+
+      expect(sentMessages('sync')).toHaveLength(2);
+    });
+
+    it.each(['busy', 'document_full', 'payload_too_large', 'disconnect', 'timeout', 'invalidated'])(
+      'rejects %s without retrying the save request',
+      async (reason) => {
+        const saving = provider.startSave();
+        const rejection = saving.catch((error) => error.message);
+        const message = sentMessages('sync').at(-1);
+        if (reason === 'disconnect') callbacks.disconnected();
+        else if (reason === 'timeout') jest.advanceTimersByTime(10000);
+        else if (reason === 'invalidated') callbacks.received({ type: 'session_invalidated' });
+        else
+          callbacks.received({
+            type: reason === 'busy' ? 'ack' : reason,
+            messageId: message.messageId,
+            saveAccepted: false,
+          });
+        expect(await rejection).toEqual(expect.any(String));
+        callbacks.received({ type: 'ack', messageId: message.messageId, saveAccepted: true });
+        jest.advanceTimersByTime(120000);
+        const retries = sentMessages('sync').slice(1);
+        expect(retries.every((retry) => retry.saveId === undefined)).toBe(true);
+        expect(sentMessages('sync')).toHaveLength(
+          ['document_full', 'payload_too_large', 'timeout'].includes(reason) ? 5 : 1,
+        );
+      },
+    );
+
+    it('flushes queued edits after a busy acknowledgement without resending the full state', async () => {
+      const saving = provider.startSave();
+      const rejected = saving.catch((error) => error.message);
+      provider.doc.getText('content').insert(0, 'after snapshot');
+      const message = sentMessages('sync')[0];
+      callbacks.received({ type: 'ack', messageId: message.messageId, saveAccepted: false });
+      expect(await rejected).toBe('busy');
+      expect(sentMessages('sync')).toHaveLength(2);
+      acknowledge(sentMessages('sync')[1]);
+      jest.advanceTimersByTime(120000);
+      expect(sentMessages('sync')).toHaveLength(2);
+    });
+
+    it.each([undefined, '', 1])('rejects INIT with unusable version %s', (version) => {
+      callbacks.received({ type: 'init', sessionId: 'session-one', version, updates: [] });
+      expect(provider.stallReason).toBe('session_invalidated');
+      expect(provider.version).toBe('v1');
+    });
+
+    it.each([true, false])(
+      'pairs state and version events in either order (%s)',
+      (versionFirst) => {
+        const sync = { type: 'sync', payload: updateFrom('saved'), clientId: -1, saveId: 'save' };
+        const version = { type: 'version', previousVersion: 'v1', version: 'v2', saveId: 'save' };
+        callbacks.received(versionFirst ? version : sync);
+        expect(provider.version).toBe('v1');
+        callbacks.received(versionFirst ? sync : version);
+        expect(provider.version).toBe('v2');
+      },
+    );
+
+    it('does not adopt a saved version from malformed state', () => {
+      callbacks.received({ type: 'version', previousVersion: 'v1', version: 'v2', saveId: 'bad' });
+      callbacks.received({ type: 'sync', payload: 'not base64', clientId: -1, saveId: 'bad' });
+
+      expect(provider.version).toBe('v1');
+      expect(logError).toHaveBeenCalled();
+    });
+
+    it('adopts the reconnect version after applying the complete log', () => {
+      const observed = jest.fn(() => provider.doc.getText('content').toString());
+      provider.onVersionChange = observed;
+      callbacks.disconnected();
+      callbacks.connected();
+      callbacks.received({
+        type: 'init',
+        sessionId: 'session-one',
+        version: 'v4',
+        updates: [updateFrom('saved log')],
+      });
+
+      expect(observed).toHaveBeenCalledWith('v4');
+      expect(observed.mock.results[0].value).toBe('saved log');
+    });
+  });
+
+  describe('resuming a retained session', () => {
+    const resume = { sessionId: 'session-one', version: 'v1', update: '' };
+    let onVersionChange;
+    let onStallChange;
+
+    const init = () =>
+      callbacks.received({
+        type: 'init',
+        updates: [],
+        seed: false,
+        sessionId: 'session-one',
+        version: 'v1',
+      });
+
+    beforeEach(() => {
+      provider.destroy();
+      onVersionChange = jest.fn();
+      onStallChange = jest.fn();
+      createProvider({ version: 'v1', resume, onVersionChange, onStallChange });
+    });
+
+    it('asks the server to only resume the retained session', () => {
+      provider.connect();
+      callbacks.connected();
+
+      expect(subscription.perform).toHaveBeenCalledWith('initialize_session', {
+        version: 'v1',
+        sessionId: 'session-one',
+        resumeOnly: true,
+      });
+    });
+
+    it('fails closed when the socket never connects', async () => {
+      provider.connect();
+
+      jest.advanceTimersByTime(9999);
+      expect(provider.stallReason).toBeNull();
+
+      jest.advanceTimersByTime(1);
+      expect(provider.stallReason).toBe('lookup_failed');
+      expect(onStallChange).toHaveBeenCalledTimes(1);
+      expect(onStallChange).toHaveBeenCalledWith('lookup_failed');
+      await expect(provider.whenSynced).resolves.toEqual({ seed: true });
+    });
+
+    it('fails closed when the server never replies', async () => {
+      provider.connect();
+      callbacks.connected();
+
+      jest.advanceTimersByTime(10000);
+
+      expect(provider.stallReason).toBe('lookup_failed');
+      expect(onStallChange).toHaveBeenCalledTimes(1);
+      await expect(provider.whenSynced).resolves.toEqual({ seed: true });
+    });
+
+    it('does not extend the deadline when the socket reconnects', () => {
+      provider.connect();
+      callbacks.connected();
+      jest.advanceTimersByTime(9000);
+      callbacks.disconnected();
+      callbacks.connected();
+
+      jest.advanceTimersByTime(1000);
+
+      expect(provider.stallReason).toBe('lookup_failed');
+    });
+
+    it('cancels the deadline once the session is proven', async () => {
+      provider.connect();
+      callbacks.connected();
+      init();
+
+      jest.advanceTimersByTime(60000);
+
+      expect(provider.stallReason).toBeNull();
+      expect(onStallChange).not.toHaveBeenCalled();
+      await expect(provider.whenSynced).resolves.toEqual({ seed: false });
+    });
+
+    it('cancels the deadline when the server rejects the session', async () => {
+      provider.connect();
+      callbacks.connected();
+      callbacks.received({ type: 'session_invalidated', reason: 'session_expired' });
+      onStallChange.mockClear();
+
+      jest.advanceTimersByTime(60000);
+
+      expect(provider.stallReason).toBe('session_invalidated');
+      expect(onStallChange).not.toHaveBeenCalled();
+      await expect(provider.whenSynced).resolves.toEqual({ seed: true });
+    });
+
+    it('cancels the deadline on destroy', () => {
+      provider.connect();
+
+      provider.destroy();
+      jest.advanceTimersByTime(60000);
+
+      expect(provider.stallReason).toBeNull();
+      expect(onStallChange).not.toHaveBeenCalled();
+    });
+
+    it('does not start a deadline before connect', () => {
+      jest.advanceTimersByTime(60000);
+
+      expect(provider.stallReason).toBeNull();
+    });
+
+    describe('after completing the resume', () => {
+      beforeEach(() => {
+        provider.connect();
+        callbacks.connected();
+        init();
+        onVersionChange.mockClear();
+      });
+
+      it('reports versions and stalls to the new owner only', () => {
+        const nextOnVersionChange = jest.fn();
+        const nextOnStallChange = jest.fn();
+        provider.completeResume({
+          onVersionChange: nextOnVersionChange,
+          onStallChange: nextOnStallChange,
+        });
+
+        callbacks.received({ type: 'sync', clientId: -1, payload: updateFrom('x'), saveId: 's1' });
+        callbacks.received({ type: 'version', previousVersion: 'v1', version: 'v2', saveId: 's1' });
+        callbacks.received({ type: 'session_invalidated', reason: 'session_expired' });
+
+        expect(nextOnVersionChange).toHaveBeenCalledWith('v2');
+        expect(nextOnStallChange).toHaveBeenCalledWith('session_invalidated');
+        expect(onVersionChange).not.toHaveBeenCalled();
+        expect(onStallChange).not.toHaveBeenCalled();
+      });
+
+      it('stops asking the server to only resume when reconnecting', () => {
+        provider.completeResume({ onVersionChange: jest.fn(), onStallChange: jest.fn() });
+        subscription.perform.mockClear();
+
+        callbacks.disconnected();
+        callbacks.connected();
+
+        expect(subscription.perform).toHaveBeenCalledWith('initialize_session', {
+          version: 'v1',
+          sessionId: 'session-one',
+        });
+      });
+    });
+
+    describe('without a resume', () => {
+      beforeEach(() => {
+        provider.destroy();
+        createProvider({ version: 'v1', onStallChange });
+      });
+
+      it('has no deadline before the socket connects', () => {
+        provider.connect();
+
+        jest.advanceTimersByTime(60000);
+
+        expect(provider.stallReason).toBeNull();
+        expect(onStallChange).not.toHaveBeenCalled();
+      });
+
+      it('does not ask the server to only resume', () => {
+        provider.connect();
+        callbacks.connected();
+
+        expect(subscription.perform).toHaveBeenCalledWith('initialize_session', {
+          version: 'v1',
+          sessionId: null,
+        });
+      });
+    });
+  });
+
   describe('receiving the initial state', () => {
+    it('enters recovery if readiness never produces an initial replay', async () => {
+      provider.connect();
+      callbacks.connected();
+      const onStallChange = jest.fn();
+      provider.onStallChange = onStallChange;
+
+      jest.advanceTimersByTime(10000);
+
+      expect(provider.stallReason).toBe('lookup_failed');
+      expect(onStallChange).toHaveBeenCalledWith('lookup_failed');
+      await expect(provider.whenSynced).resolves.toEqual({ seed: true });
+      await provider.seed(() => provider.doc.getText('content').insert(0, 'recovery content'));
+      callbacks.received({ type: 'init', sessionId: 'late', updates: [updateFrom('late server')] });
+      expect(provider.doc.getText('content').toString()).toBe('recovery content');
+      expect(provider.stallReason).toBe('lookup_failed');
+      expect(subscription.perform).toHaveBeenCalledTimes(1);
+      expect(subscription.send).not.toHaveBeenCalled();
+    });
+
+    it('keeps the session and resubscribes with a longer wait when a reconnect gets no replay', () => {
+      connectAndInit();
+      callbacks.disconnected();
+      callbacks.connected();
+      callbacks.received({ type: 'sync', payload: updateFrom('stale stream'), clientId: -1 });
+
+      jest.advanceTimersByTime(10000);
+
+      expect(provider.stallReason).toBe('unacknowledged');
+      expect(subscription.unsubscribe).toHaveBeenCalledTimes(1);
+      expect(cable.subscriptions.create).toHaveBeenCalledTimes(2);
+
+      callbacks.connected();
+      jest.advanceTimersByTime(19999);
+      expect(cable.subscriptions.create).toHaveBeenCalledTimes(2);
+      callbacks.received({ type: 'init', sessionId: 'session-one', version: 'v1', updates: [] });
+
+      expect(provider.stallReason).toBeNull();
+      expect(provider.doc.getText('content').toString()).toBe('');
+      jest.advanceTimersByTime(60000);
+      expect(cable.subscriptions.create).toHaveBeenCalledTimes(2);
+    });
+
+    it('requests replay only after subscription confirmation', () => {
+      provider.connect();
+      expect(subscription.perform).not.toHaveBeenCalled();
+
+      callbacks.connected();
+
+      expect(subscription.perform).toHaveBeenCalledWith('initialize_session', {
+        version: undefined,
+        sessionId: null,
+      });
+    });
+
+    it('applies a live update received between catch-up read and init delivery', () => {
+      provider.connect();
+      callbacks.connected();
+      callbacks.received({ type: 'sync', payload: updateFrom('in the gap'), clientId: -1 });
+
+      expect(provider.doc.getText('content').toString()).toBe('');
+
+      callbacks.received({ type: 'init', sessionId: 'session-one', version: 'v1', updates: [] });
+
+      expect(provider.doc.getText('content').toString()).toBe('in the gap');
+    });
+
+    it('clears buffered updates on disconnect before replay', () => {
+      provider.connect();
+      callbacks.connected();
+      callbacks.received({ type: 'sync', payload: updateFrom('old stream'), clientId: -1 });
+      callbacks.disconnected();
+      callbacks.connected();
+      callbacks.received({ type: 'init', sessionId: 'session-one', version: 'v1', updates: [] });
+
+      expect(provider.doc.getText('content').toString()).toBe('');
+    });
+
+    it('fails closed when pre-init messages exceed the buffer limit', () => {
+      provider.connect();
+      callbacks.connected();
+      for (let i = 0; i <= 2000; i += 1) {
+        callbacks.received({ type: 'sync', payload: '', clientId: -1 });
+      }
+
+      expect(provider.stallReason).toBe('session_invalidated');
+      expect(subscription.send).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when pre-init payloads exceed the byte limit', () => {
+      provider.connect();
+      callbacks.connected();
+      callbacks.received({ type: 'sync', payload: 'a'.repeat(16 * 1024 * 1024 + 1), clientId: -1 });
+
+      expect(provider.stallReason).toBe('session_invalidated');
+      expect(subscription.send).not.toHaveBeenCalled();
+    });
+
     it('does not send local changes until the initial state arrives', () => {
       provider.connect();
       callbacks.connected();
@@ -97,7 +593,7 @@ describe('collaborative_editing/action_cable_provider', () => {
 
       expect(sentMessages('sync')).toHaveLength(0);
 
-      callbacks.received({ type: 'init', updates: [] });
+      callbacks.received({ type: 'init', updates: [], sessionId: 'session-one', version: 'v1' });
 
       expect(documentFrom(sentMessages('sync')[0].payload)).toBe('before init');
     });
@@ -145,6 +641,9 @@ describe('collaborative_editing/action_cable_provider', () => {
 
       callbacks.connected();
 
+      expect(sentMessages('awareness')).toHaveLength(0);
+      callbacks.received({ type: 'init', sessionId: 'session-one', version: 'v1', updates: [] });
+
       const [announcement] = sentMessages('awareness');
       expect(sentMessages('awareness')).toHaveLength(1);
 
@@ -191,15 +690,17 @@ describe('collaborative_editing/action_cable_provider', () => {
 
       it('sends full state on reconnect, because the dropped delta is unrecoverable', () => {
         callbacks.connected();
-        callbacks.received({ type: 'init', updates: [] });
+        expect(sentMessages('sync')).toHaveLength(0);
+        callbacks.received({ type: 'init', updates: [], sessionId: 'session-one', version: 'v1' });
 
         const [resent] = sentMessages('sync');
 
+        expect(resent.sessionId).toBe('session-one');
         expect(documentFrom(resent.payload)).toBe('typed while offline');
       });
 
       it('sends offline edits when init arrives before the connected callback', () => {
-        callbacks.received({ type: 'init', updates: [] });
+        callbacks.received({ type: 'init', updates: [], sessionId: 'session-one', version: 'v1' });
         expect(sentMessages('sync')).toHaveLength(0);
 
         callbacks.connected();
@@ -209,7 +710,7 @@ describe('collaborative_editing/action_cable_provider', () => {
 
       it('returns to sending incremental updates once reconnected', () => {
         callbacks.connected();
-        callbacks.received({ type: 'init', updates: [] });
+        callbacks.received({ type: 'init', updates: [], sessionId: 'session-one', version: 'v1' });
         acknowledge(sentMessages('sync')[0]);
         provider.doc.getText('content').insert(0, 'and ');
 
@@ -220,11 +721,11 @@ describe('collaborative_editing/action_cable_provider', () => {
 
       it('re-arms when the connection drops again', () => {
         callbacks.connected();
-        callbacks.received({ type: 'init', updates: [] });
+        callbacks.received({ type: 'init', updates: [], sessionId: 'session-one', version: 'v1' });
         callbacks.disconnected();
         provider.doc.getText('content').insert(0, 'and ');
         callbacks.connected();
-        callbacks.received({ type: 'init', updates: [] });
+        callbacks.received({ type: 'init', updates: [], sessionId: 'session-one', version: 'v1' });
 
         const [, resent] = sentMessages('sync');
 
@@ -302,7 +803,7 @@ describe('collaborative_editing/action_cable_provider', () => {
         callbacks.disconnected();
         callbacks.connected();
         expect(sentMessages('sync')).toHaveLength(1);
-        callbacks.received({ type: 'init', updates: [] });
+        callbacks.received({ type: 'init', updates: [], sessionId: 'session-one', version: 'v1' });
 
         expect(documentFrom(sentMessages('sync')[1].payload)).toBe('first');
       });
@@ -314,7 +815,7 @@ describe('collaborative_editing/action_cable_provider', () => {
 
         expect(sentMessages('sync')).toHaveLength(1);
 
-        callbacks.received({ type: 'init', updates: [] });
+        callbacks.received({ type: 'init', updates: [], sessionId: 'session-one', version: 'v1' });
 
         expect(documentFrom(sentMessages('sync')[1].payload)).toBe('first second');
       });
@@ -322,7 +823,7 @@ describe('collaborative_editing/action_cable_provider', () => {
       it('resends unacknowledged and queued edits when init precedes connected', () => {
         provider.doc.getText('content').insert(5, ' second');
         callbacks.disconnected();
-        callbacks.received({ type: 'init', updates: [] });
+        callbacks.received({ type: 'init', updates: [], sessionId: 'session-one', version: 'v1' });
         expect(sentMessages('sync')).toHaveLength(1);
 
         callbacks.connected();
@@ -368,7 +869,7 @@ describe('collaborative_editing/action_cable_provider', () => {
         const [first] = sentMessages('sync');
         callbacks.disconnected();
         callbacks.connected();
-        callbacks.received({ type: 'init', updates: [] });
+        callbacks.received({ type: 'init', updates: [], sessionId: 'session-one', version: 'v1' });
         acknowledge(first);
         jest.advanceTimersByTime(5000);
 
@@ -397,11 +898,80 @@ describe('collaborative_editing/action_cable_provider', () => {
         expect(sentMessages('sync')).toHaveLength(1);
 
         callbacks.connected();
-        callbacks.received({ type: 'init', updates: [] });
+        callbacks.received({ type: 'init', updates: [], sessionId: 'session-one', version: 'v1' });
 
         expect(documentFrom(sentMessages('sync')[1].payload)).toBe('first');
       });
     });
+  });
+
+  describe('session generations', () => {
+    beforeEach(() => {
+      connectAndInit();
+      provider.doc.getText('content').insert(0, 'keep my work');
+      callbacks.disconnected();
+      subscription.send.mockClear();
+    });
+
+    it('neither applies nor uploads content after a generation change', () => {
+      callbacks.connected();
+      subscription.send.mockClear();
+      callbacks.received({
+        type: 'sync',
+        payload: updateFrom('buffered replacement'),
+        clientId: -1,
+      });
+      callbacks.received({
+        type: 'init',
+        sessionId: 'replacement',
+        updates: [updateFrom('replacement content')],
+        seed: true,
+      });
+      callbacks.received({ type: 'ack', messageId: 1 });
+      callbacks.received({ type: 'sync', payload: updateFrom('late content'), clientId: -1 });
+      callbacks.received({ type: 'request_snapshot', token: 'late-claim' });
+      callbacks.disconnected();
+      callbacks.connected();
+      callbacks.received({ type: 'init', sessionId: 'session-one', version: 'v1', updates: [] });
+      jest.advanceTimersByTime(120000);
+
+      expect(provider.doc.getText('content').toString()).toBe('keep my work');
+      expect(provider.stallReason).toBe('session_invalidated');
+      expect(subscription.send).not.toHaveBeenCalled();
+    });
+  });
+
+  describe.each([
+    { type: 'session_invalidated', reason: 'page_changed' },
+    { type: 'init', seed: true },
+  ])('initial recovery for $type', (message) => {
+    beforeEach(() => {
+      provider.connect();
+      callbacks.connected();
+      callbacks.received({ ...message, updates: [updateFrom('unsafe')] });
+    });
+
+    it('allows local recovery content without sending a seed', async () => {
+      expect(provider.doc.getText('content').toString()).toBe('');
+      await expect(provider.whenSynced).resolves.toEqual({ seed: true });
+      await provider.seed(() => provider.doc.getText('content').insert(0, 'local recovery'));
+
+      expect(provider.doc.getText('content').toString()).toBe('local recovery');
+      expect(provider.stallReason).toBe('session_invalidated');
+      expect(subscription.send).not.toHaveBeenCalled();
+    });
+  });
+
+  it('preserves lookup failure as a terminal recovery reason', async () => {
+    provider.connect();
+    callbacks.connected();
+    callbacks.received({ type: 'session_invalidated', reason: 'lookup_failed' });
+    await provider.seed(() => provider.doc.getText('content').insert(0, 'keep'));
+    callbacks.received({ type: 'init', sessionId: 'late', updates: [] });
+
+    expect(provider.stallReason).toBe('lookup_failed');
+    expect(provider.doc.getText('content').toString()).toBe('keep');
+    expect(subscription.send).not.toHaveBeenCalled();
   });
 
   describe('remote messages', () => {
@@ -625,7 +1195,7 @@ describe('collaborative_editing/action_cable_provider', () => {
       callbacks.disconnected();
       callbacks.received({ type: 'request_snapshot', token: 'a-compaction-token' });
       callbacks.connected();
-      callbacks.received({ type: 'init', updates: [] });
+      callbacks.received({ type: 'init', updates: [], sessionId: 'session-one', version: 'v1' });
 
       const [, resent] = sentMessages('sync');
 
@@ -647,6 +1217,157 @@ describe('collaborative_editing/action_cable_provider', () => {
       jest.advanceTimersByTime(5000);
 
       expect(documentFrom(sentMessages('sync')[1].payload)).toBe('and dropped by the server');
+    });
+  });
+
+  describe('when the server reports a payload is too large', () => {
+    let onStallChange;
+
+    beforeEach(() => {
+      onStallChange = jest.fn();
+      provider.destroy();
+      provider = new ActionCableProvider({
+        channel: 'CollaborativeEditing::WikiPageChannel',
+        channelParams,
+        onStallChange,
+      });
+      connectAndInit();
+    });
+
+    describe('with an update awaiting acknowledgement', () => {
+      beforeEach(() => {
+        provider.doc.getText('content').insert(0, 'too large');
+        callbacks.received({ type: 'payload_too_large' });
+      });
+
+      it('reports the stall', () => {
+        expect(provider.stallReason).toBe('payload_too_large');
+        expect(onStallChange).toHaveBeenCalledTimes(1);
+        expect(onStallChange).toHaveBeenCalledWith('payload_too_large');
+      });
+
+      it('stops resending state the server would reject again', () => {
+        provider.doc.getText('content').insert(0, 'and ');
+        jest.advanceTimersByTime(120000);
+
+        expect(sentMessages('sync')).toHaveLength(1);
+        expect(provider.doc.getText('content').toString()).toBe('and too large');
+      });
+
+      it('does not resend after a reconnect', () => {
+        callbacks.disconnected();
+        callbacks.connected();
+        callbacks.received({ type: 'init', updates: [], sessionId: 'session-one', version: 'v1' });
+
+        expect(sentMessages('sync')).toHaveLength(1);
+      });
+
+      it('does not answer a compaction request', () => {
+        callbacks.received({ type: 'request_snapshot', token: 'a-compaction-token' });
+
+        expect(sentMessages('snapshot')).toHaveLength(0);
+      });
+
+      it('keeps applying updates from other clients', () => {
+        const remote = new Y.Doc();
+        remote.getText('other').insert(0, 'typed elsewhere');
+
+        callbacks.received({
+          type: 'sync',
+          payload: bytesToBase64(Y.encodeStateAsUpdate(remote)),
+          clientId: provider.doc.clientID + 1,
+        });
+
+        expect(provider.doc.getText('other').toString()).toBe('typed elsewhere');
+      });
+
+      it('recovers when the pending update is acknowledged after all', () => {
+        acknowledge(sentMessages('sync')[0]);
+
+        expect(provider.stallReason).toBeNull();
+        expect(onStallChange).toHaveBeenLastCalledWith(null);
+      });
+    });
+
+    it('ignores a rejection for a snapshot nobody is waiting on', () => {
+      callbacks.received({ type: 'request_snapshot', token: 'a-compaction-token' });
+      callbacks.received({ type: 'payload_too_large' });
+      provider.doc.getText('content').insert(0, 'still syncing');
+
+      expect(provider.stallReason).toBeNull();
+      expect(onStallChange).not.toHaveBeenCalled();
+      expect(documentFrom(sentMessages('sync')[0].payload)).toBe('still syncing');
+    });
+  });
+
+  describe('when updates stay unacknowledged', () => {
+    let onStallChange;
+
+    const rejectLatest = () =>
+      callbacks.received({
+        type: 'document_full',
+        messageId: sentMessages('sync').at(-1).messageId,
+      });
+
+    beforeEach(() => {
+      onStallChange = jest.fn();
+      provider.destroy();
+      provider = new ActionCableProvider({
+        channel: 'CollaborativeEditing::WikiPageChannel',
+        channelParams,
+        onStallChange,
+      });
+      connectAndInit();
+      provider.doc.getText('content').insert(0, 'unsynchronized');
+    });
+
+    it('does not report a stall while a full document may still be compacted', () => {
+      rejectLatest();
+      jest.advanceTimersByTime(5000);
+      rejectLatest();
+      jest.advanceTimersByTime(10000);
+
+      expect(provider.stallReason).toBeNull();
+      expect(onStallChange).not.toHaveBeenCalled();
+    });
+
+    it('reports a stall once the document stays full', () => {
+      for (const delay of [5000, 10000, 20000]) {
+        rejectLatest();
+        jest.advanceTimersByTime(delay);
+      }
+
+      expect(provider.stallReason).toBe('unacknowledged');
+      expect(onStallChange).toHaveBeenCalledTimes(1);
+      expect(onStallChange).toHaveBeenCalledWith('unacknowledged');
+    });
+
+    it('reports a stall when the server stays silent', () => {
+      jest.advanceTimersByTime(35000);
+
+      expect(provider.stallReason).toBe('unacknowledged');
+    });
+
+    it('keeps retrying and recovers once the server acknowledges', () => {
+      jest.advanceTimersByTime(35000);
+      const sentWhenStalled = sentMessages('sync').length;
+      jest.advanceTimersByTime(40000);
+
+      expect(sentMessages('sync')).toHaveLength(sentWhenStalled + 1);
+
+      acknowledge(sentMessages('sync').at(-1));
+
+      expect(provider.stallReason).toBeNull();
+      expect(onStallChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it('starts counting again after an acknowledgement', () => {
+      jest.advanceTimersByTime(15000);
+      acknowledge(sentMessages('sync').at(-1));
+      provider.doc.getText('content').insert(0, 'more ');
+      jest.advanceTimersByTime(15000);
+
+      expect(provider.stallReason).toBeNull();
     });
   });
 
@@ -738,6 +1459,39 @@ describe('collaborative_editing/action_cable_provider', () => {
       Y.applyUpdate(provider.doc, Y.encodeStateAsUpdate(other.doc));
 
       expect(provider.doc.getText('content').toString()).toBe('seeded');
+
+      other.destroy();
+    });
+
+    it('reports its own seed, but not local edits, and keeps it once the content is deleted', async () => {
+      provider.doc.getText('content').insert(0, 'typed');
+
+      expect(provider.seeded).toBe(false);
+
+      await provider.seed(() => provider.doc.getText('content').insert(0, 'seeded'));
+      provider.doc.getText('content').delete(0, 11);
+
+      expect(provider.doc.getText('content').toString()).toBe('');
+      expect(provider.seeded).toBe(true);
+    });
+
+    it('reports a seed that had no content to write', async () => {
+      await provider.seed(() => {});
+
+      expect(provider.seeded).toBe(true);
+    });
+
+    it('reports a seed received from another client', async () => {
+      const other = new ActionCableProvider({ channel: 'c', channelParams });
+
+      await other.seed(() => other.doc.getText('content').insert(0, 'seeded'));
+      callbacks.received({
+        type: 'sync',
+        payload: bytesToBase64(Y.encodeStateAsUpdate(other.doc)),
+        clientId: -1,
+      });
+
+      expect(provider.seeded).toBe(true);
 
       other.destroy();
     });

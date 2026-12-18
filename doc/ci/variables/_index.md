@@ -163,7 +163,7 @@ Alternatively, project variables can be added [by using the API](../../api/proje
 
 {{< /history >}}
 
-You can make a CI/CD variable available to all projects in a group. Groups can have a maximum of 30000 CI/CD variables.
+You can make a CI/CD variable available to all projects in a group. Groups can have a maximum of 30,000 CI/CD variables, or 1,000 on GitLab.com.
 
 Prerequisites:
 
@@ -247,6 +247,40 @@ To add an instance variable:
      It is not possible to reference another variable if {{< ui text="Visibility" >}} is set to {{< ui text="CiVariables|Masked" >}} or {{< ui text="CiVariables|Masked and hidden" >}}.
 
 Alternatively, instance variables can be added [by using the API](../../api/instance_level_ci_variables.md).
+
+### Project and group variable limits
+
+{{< history >}}
+
+- Value size limits [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267953) in GitLab 19.7 [with feature flags](../../administration/feature_flags/_index.md) named `ci_project_variable_limits` and `ci_group_variable_limits`. Enabled by default. Disabled on GitLab.com.
+- [Count limits per plan](../../administration/cicd/limits.md#count-limits-per-plan) [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/613420) in GitLab 19.7 with the same feature flags. Enabled by default. Disabled on GitLab.com.
+- [Enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/work_items/639853) for group variables in GitLab 19.7.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+
+Project and group variables have a
+[count limit](../../administration/cicd/limits.md#group-and-project-cicd-variable-limits),
+and values are bound by the [shared size limits](../../administration/cicd/limits.md#limit-cicd-variable-values).
+
+| Limit                           | GitLab.com | Default (GitLab Self-Managed and GitLab Dedicated) |
+|---------------------------------|------------|----------------------------------------------------|
+| Variables per project           | 8,000      | 8,000                                              |
+| Variables per group             | 1,000      | 30,000                                             |
+| Value size                      | 128 KiB    | Not set                                            |
+| Value size, file type variables | 1 MiB      | Not set                                            |
+
+GitLab checks the count limit when you add a variable, and the size limits when
+you change a variable value or type. When a limit is exceeded, the variable is
+not saved and GitLab returns an error. For a size limit, the error names the variable.
+
+Existing data is not affected. A project or group that already holds more
+variables than the limit keeps working and can still be edited, and a variable
+whose stored value is already over the size limit keeps working until someone
+changes it.
 
 ## CI/CD variable security
 
@@ -399,6 +433,8 @@ File type variables:
   - The CI/CD variable key as the environment variable name.
   - The CI/CD variable value saved to a temporary file.
   - The path to the temporary file as the environment variable value.
+- Use their value, not the file path, when GitLab uses them outside job scripts,
+  for example for pipeline configuration in `rules:if` or `environment:url`.
 
 Use file type CI/CD variables for tools that need a file as input.
 
@@ -442,12 +478,9 @@ job:
 
 - **Expand variable** option [disabled](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/209144) by default in GitLab 18.6.
 - Expanded variable size limit [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/265796) in GitLab 19.6 [with a feature flag](../../administration/feature_flags/_index.md) named `ci_variable_expansion_size_limit`. Enabled by default.
+- Expanded variable size limit [generally available](https://gitlab.com/gitlab-org/gitlab/-/work_items/637322) in GitLab 19.7. Feature flag `ci_variable_expansion_size_limit` removed.
 
 {{< /history >}}
-
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
 
 You can set a variable to treat values with the `$` character as a reference to another variable.
 When the pipeline runs, the reference expands to use the value of the referenced variable.
@@ -604,7 +637,7 @@ Variables defined in the `.gitlab-ci.yml` file are not checked, except when a tr
 [downstream pipeline](../pipelines/downstream_pipelines.md#pass-cicd-variables-to-a-downstream-pipeline).
 All variables that a trigger job passes downstream count as pipeline variables of the downstream pipeline.
 For pipelines created with the trigger API, the [`TRIGGER_PAYLOAD`](../triggers/_index.md#access-webhook-payload)
-variable also counts toward these limits.
+and [`TRIGGER_REQUEST_BODY`](../triggers/_index.md#access-only-the-request-body) variables also count toward these limits.
 
 | Limit                           | GitLab.com | Default (GitLab Self-Managed and GitLab Dedicated) |
 |---------------------------------|------------|----------------------------------------------------|

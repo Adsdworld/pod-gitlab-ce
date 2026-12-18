@@ -23,6 +23,8 @@ module Milestones
           # Without create_milestone (for example, in archived projects) no copy is created, so this is nil.
           # Clearing is required: a milestone outside the new hierarchy fails Milestoneable validation on every save.
           new_milestone = find_or_create_milestone(milestone)
+          # Moving within the same root can resolve to the same ancestor milestone.
+          next if new_milestone == milestone
 
           update_issues_milestone(milestone, new_milestone)
           update_merge_requests_milestone(milestone.id, new_milestone&.id)

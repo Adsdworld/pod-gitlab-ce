@@ -259,6 +259,22 @@ describe('vue_shared/components/awards_list', () => {
     });
   });
 
+  describe('with no user and several skin tones of an emoji', () => {
+    beforeEach(() => {
+      createComponent({
+        awards: [
+          createAward(EMOJI_THUMBS_UP, USERS.ada),
+          createAward('thumbsup_tone1', USERS.marie),
+        ],
+        canAwardEmoji: false,
+      });
+    });
+
+    it('shows one award for the emoji', () => {
+      expect(findAwardsData()).toEqual([expect.objectContaining({ count: 2 })]);
+    });
+  });
+
   describe('with the emoji skin tone preference', () => {
     const EMOJI_THUMBS_UP_TONE1 = 'thumbsup_tone1';
     const EMOJI_THUMBS_UP_TONE3 = 'thumbsup_tone3';
@@ -326,16 +342,24 @@ describe('vue_shared/components/awards_list', () => {
         ]);
       });
 
-      it('emits your own tone when you click an award you reacted to', () => {
-        findAwardButtons().at(0).vm.$emit('click');
+      describe('when you click an award you reacted to', () => {
+        beforeEach(() => {
+          findAwardButtons().at(0).vm.$emit('click');
+        });
 
-        expect(wrapper.emitted().award).toEqual([[EMOJI_THUMBS_UP_TONE3]]);
+        it('emits your own tone', () => {
+          expect(wrapper.emitted().award).toEqual([[EMOJI_THUMBS_UP_TONE3]]);
+        });
       });
 
-      it('emits your preferred tone when you click an award you have not reacted to', () => {
-        findAwardButtons().at(3).vm.$emit('click');
+      describe('when you click an award you have not reacted to', () => {
+        beforeEach(() => {
+          findAwardButtons().at(3).vm.$emit('click');
+        });
 
-        expect(wrapper.emitted().award).toEqual([['ok_hand_tone3']]);
+        it('emits your preferred tone', () => {
+          expect(wrapper.emitted().award).toEqual([['ok_hand_tone3']]);
+        });
       });
 
       it('emits the plain name for an emoji without tones', () => {
@@ -377,10 +401,14 @@ describe('vue_shared/components/awards_list', () => {
         ]);
       });
 
-      it('emits the toned default when the empty pill is clicked', () => {
-        findAwardButtons().at(1).vm.$emit('click');
+      describe('when the empty pill is clicked', () => {
+        beforeEach(() => {
+          findAwardButtons().at(1).vm.$emit('click');
+        });
 
-        expect(wrapper.emitted('award')).toEqual([['thumbsdown_tone3']]);
+        it('emits the toned default', () => {
+          expect(wrapper.emitted('award')).toEqual([['thumbsdown_tone3']]);
+        });
       });
     });
 
@@ -389,10 +417,14 @@ describe('vue_shared/components/awards_list', () => {
         createComponentWithTone('default');
       });
 
-      it('emits the plain name when you click an award you have not reacted to', () => {
-        findAwardButtons().at(3).vm.$emit('click');
+      describe('when you click an award you have not reacted to', () => {
+        beforeEach(() => {
+          findAwardButtons().at(3).vm.$emit('click');
+        });
 
-        expect(wrapper.emitted().award).toEqual([[EMOJI_OK]]);
+        it('emits the plain name', () => {
+          expect(wrapper.emitted().award).toEqual([[EMOJI_OK]]);
+        });
       });
 
       it('emits the new tone after the preference changes on the page', async () => {

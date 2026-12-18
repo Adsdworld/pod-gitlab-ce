@@ -10,17 +10,24 @@ import DynamicComponent from './components/dynamic_component.vue';
 import CustomElement from './components/custom_element.vue';
 
 describe('Vue.js 3 compiler edge cases', () => {
-  it('workarounds issue #6063 when same slot is used with whitespace preserve', () => {
+  it('does not throw for the same slot used with whitespace preserve (issue #6063)', () => {
     expect(() => mount(SlotsWithSameName)).not.toThrow();
   });
 
-  it('workarounds issue #7725 when v-once is used inside v-if', () => {
+  it('does not throw for v-once inside v-if (issue #7725)', () => {
     expect(() => mount(VOnceInsideVIf)).not.toThrow();
   });
 
-  it('renders vue.js 2 component when key is inside template', () => {
-    const wrapper = mount(KeyInsideTemplate);
-    expect(wrapper.text()).toBe('12345');
+  describe('when key is inside template', () => {
+    let wrapper;
+
+    beforeEach(() => {
+      wrapper = mount(KeyInsideTemplate);
+    });
+
+    it('renders vue.js 2 component', () => {
+      expect(wrapper.text()).toBe('12345');
+    });
   });
 
   it('passes attributes to component with trailing comments on root level', () => {

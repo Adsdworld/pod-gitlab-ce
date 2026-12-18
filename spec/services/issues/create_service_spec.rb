@@ -40,6 +40,38 @@ RSpec.describe Issues::CreateService, feature_category: :team_planning do
       end
     end
 
+    context 'when creating a ticket' do
+      let_it_be(:reporter) { create(:user, reporter_of: project) }
+
+      let(:ticket_type) { build(:work_item_system_defined_type, :ticket) }
+      let(:opts) { { title: 'Ticket', work_item_type_id: ticket_type.id, external_author: 'user@example.com' } }
+
+      before do
+        allow(::ServiceDesk).to receive(:enabled?).with(project).and_return(true)
+      end
+
+      context 'when the current user is not the Support Bot' do
+        let(:user) { reporter }
+
+        it 'returns an error and does not create the ticket', :aggregate_failures do
+          expect { result }.not_to change { Issue.count }
+
+          expect(result).to be_error
+          expect(result.http_status).to eq(422)
+          expect(result.message).to contain_exactly('Work item type ticket can only be created by Service Desk.')
+        end
+      end
+
+      context 'when the current user is the Support Bot' do
+        let(:user) { Users::Internal.in_organization(project.organization_id).support_bot }
+
+        it 'creates the ticket', :aggregate_failures do
+          expect(result).to be_success
+          expect(issue.work_item_type).to eq(ticket_type)
+        end
+      end
+    end
+
     context 'when params are valid' do
       let_it_be(:labels) { create_pair(:label, project: project) }
 
@@ -318,6 +350,7 @@ RSpec.describe Issues::CreateService, feature_category: :team_planning do
           expect(issue).to be_persisted
           expect(issue.relative_position).to be_present
           expect(issue.relative_position).to be_between(issue_before.relative_position, issue_after.relative_position)
+          expect(issue.reload.relative_position).to be_between(issue_before.relative_position, issue_after.relative_position)
         end
       end
 

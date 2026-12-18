@@ -547,8 +547,8 @@ describe('ForkForm component', () => {
 
             const formGroup = wrapper.findComponent('[data-testid="fork-name-form-group"]');
 
-            expect(formGroup.vm.$attrs['invalid-feedback']).toBe(expectedErrorMessage);
-            expect(formGroup.vm.$attrs.description).toBe(null);
+            expect(formGroup.props('invalidFeedback')).toBe(expectedErrorMessage);
+            expect(formGroup.props('description')).toBe(null);
           },
         );
 
@@ -561,8 +561,8 @@ describe('ForkForm component', () => {
 
           const formGroup = wrapper.findComponent('[data-testid="fork-name-form-group"]');
 
-          expect(formGroup.vm.$attrs['invalid-feedback']).toBe('');
-          expect(formGroup.vm.$attrs.description).not.toBe(null);
+          expect(formGroup.props('invalidFeedback')).toBe('');
+          expect(formGroup.props('description')).not.toBe(null);
         });
       });
     });

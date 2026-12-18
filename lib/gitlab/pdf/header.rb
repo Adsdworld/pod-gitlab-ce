@@ -131,7 +131,7 @@ module Gitlab
         </svg>
         SVG
 
-        @pdf.svg gradient_svg, at: [0, @pdf.bounds.top - GRADIENT_BAR_Y_OFFSET]
+        Gitlab::PDF::SVG.draw(@pdf, gradient_svg, trusted: true, at: [0, @pdf.bounds.top - GRADIENT_BAR_Y_OFFSET])
       end
 
       def exportable_label

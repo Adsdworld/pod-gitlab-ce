@@ -50,4 +50,41 @@ RSpec.describe Gitlab::Routing::OrganizationsHelper, feature_category: :organiza
       end
     end
   end
+
+  describe '.route_path_prefix' do
+    using RSpec::Parameterized::TableSyntax
+
+    where(:route_path, :expected) do
+      'o/my-org/my-group'            | 'o/my-org'
+      'o/my-org/my-group/my-project' | 'o/my-org'
+      'my-group'                     | nil
+      'my-group/my-project'          | nil
+      'o/my-org'                     | nil
+      'o'                            | nil
+      ''                             | nil
+      nil                            | nil
+    end
+
+    with_them do
+      it { expect(described_class.route_path_prefix(route_path)).to eq(expected) }
+    end
+  end
+
+  describe '.unprefixed_route_path' do
+    using RSpec::Parameterized::TableSyntax
+
+    where(:route_path, :expected) do
+      'o/my-org/my-group'            | 'my-group'
+      'o/my-org/my-group/my-project' | 'my-group/my-project'
+      'my-group'                     | 'my-group'
+      'my-group/my-project'          | 'my-group/my-project'
+      'o/my-org'                     | 'o/my-org'
+      'o'                            | 'o'
+      nil                            | nil
+    end
+
+    with_them do
+      it { expect(described_class.unprefixed_route_path(route_path)).to eq(expected) }
+    end
+  end
 end

@@ -14,18 +14,18 @@ description: Publish static websites from your repository with automatic CI/CD d
 {{< /details >}}
 
 GitLab Pages publishes static websites directly from a repository in GitLab.
+To publish a site, see [Getting started](#getting-started).
 
 These websites:
 
 - Deploy automatically with GitLab CI/CD pipelines.
 - Support any static site generator (like Hugo, Jekyll, or Gatsby) or plain HTML, CSS, JavaScript, and Wasm.
-- Run on GitLab-provided infrastructure at no additional cost.
+- Are available in every tier at no additional cost.
+  On GitLab.com and GitLab Dedicated, GitLab hosts them.
 - Connect with custom domains and SSL/TLS certificates.
 - Control access through built-in authentication.
 - Scale reliably for personal, business, or project documentation sites.
 
-To publish a website with Pages, use any static site generator like Gatsby, Jekyll, Hugo, Middleman, Harp, Hexo, or Brunch.
-Pages also supports websites written directly in plain HTML, CSS, JavaScript, and Wasm.
 Dynamic server-side processing (like `.php` and `.asp`) is not supported.
 For more information, see [Static vs dynamic websites](https://about.gitlab.com/blog/ssg-overview-gitlab-pages-part-1-dynamic-x-static/).
 
@@ -92,6 +92,16 @@ To restrict access to your website, turn on [GitLab Pages Access Control](pages_
 If you're using a GitLab Self-Managed instance, your websites are published on your
 own server, according to the [Pages settings](../../../administration/pages/_index.md)
 chosen by your sysadmin, who can make them public or internal.
+
+## Maximum size of a Pages site
+
+The maximum size of a Pages site depends on where your site is hosted:
+
+- On GitLab.com, the maximum size is 1 GB.
+  The maximum artifact size also limits the size of a site.
+  For more information, see [GitLab Pages on GitLab.com](../../gitlab_com/_index.md#gitlab-pages).
+- On GitLab Self-Managed and GitLab Dedicated, the default maximum size is 100 MiB.
+  On GitLab Self-Managed, administrators can [change this limit](../../../administration/pages/_index.md#configurable-limits).
 
 ## Pages examples
 

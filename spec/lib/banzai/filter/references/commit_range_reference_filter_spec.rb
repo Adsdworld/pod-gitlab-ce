@@ -45,7 +45,7 @@ RSpec.describe Banzai::Filter::References::CommitRangeReferenceFilter, feature_c
       reference = "#{commit1.short_id}...#{commit2.id}"
       reference2 = "#{commit1.id}...#{commit2.short_id}"
 
-      exp = commit1.short_id + '...' + commit2.short_id
+      exp = "#{commit1.short_id}...#{commit2.short_id}"
 
       expect(reference_filter("See #{reference}").css('a').first.text).to eq exp
       expect(reference_filter("See #{reference2}").css('a').first.text).to eq exp

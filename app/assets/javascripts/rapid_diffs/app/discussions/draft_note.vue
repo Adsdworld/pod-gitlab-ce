@@ -88,7 +88,7 @@ export default {
       >
         <template #badge>
           <gl-badge
-            v-gl-tooltip:tooltipcontainer.bottom
+            v-gl-tooltip.bottom
             data-testid="draft-note-indicator"
             variant="warning"
             class="gl-ml-2"

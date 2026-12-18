@@ -3,7 +3,6 @@ import { GlAvatarLabeled, GlBadge, GlIcon } from '@gitlab/ui';
 import { TYPE_ISSUE, TYPE_MERGE_REQUEST } from '~/issues/constants';
 import { userIsAgent, userIsDisabled, userDisabledReason } from '~/ai/agents_utils';
 import { FLOW_TRIGGER_EVENTS } from '~/vue_shared/constants';
-import { __ } from '~/locale';
 
 const AVAILABILITY_STATUS = {
   NOT_SET: 'NOT_SET',
@@ -53,10 +52,6 @@ export default {
       return this.isDisabled ? this.disabledReason : `@${this.user.username}`;
     },
   },
-  i18n: {
-    busy: __('Busy'),
-    agent: __('AI'),
-  },
 };
 </script>
 
@@ -82,10 +77,10 @@ export default {
     </template>
     <div class="gl-mt-2 gl-gap-1">
       <gl-badge v-if="isBusy" variant="warning" data-testid="busy-badge">
-        {{ $options.i18n.busy }}
+        {{ __('Busy') }}
       </gl-badge>
       <gl-badge v-if="isAgent" variant="neutral" data-testid="sidebar-participant-agent-badge">
-        {{ $options.i18n.agent }}
+        {{ __('AI') }}
       </gl-badge>
     </div>
   </gl-avatar-labeled>

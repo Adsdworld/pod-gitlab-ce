@@ -45,14 +45,16 @@ export const timelineItemI18n = Object.freeze({
   timeUTC: __('%{time} UTC'),
 });
 
-export const timelineEventTagsI18n = Object.freeze({
-  startTime: __('Start time'),
-  impactDetected: __('Impact detected'),
-  responseInitiated: __('Response initiated'),
-  impactMitigated: __('Impact mitigated'),
-  causeIdentified: __('Cause identified'),
-  endTime: __('End time'),
-});
+/* eslint-disable @gitlab/require-i18n-strings -- Values must match TimelineEventTag::PREDEFINED_TAGS. */
+export const TIMELINE_EVENT_TAGS = [
+  { text: __('Start time'), value: 'Start time' },
+  { text: __('Impact detected'), value: 'Impact detected' },
+  { text: __('Response initiated'), value: 'Response initiated' },
+  { text: __('Impact mitigated'), value: 'Impact mitigated' },
+  { text: __('Cause identified'), value: 'Cause identified' },
+  { text: __('End time'), value: 'End time' },
+];
+/* eslint-enable @gitlab/require-i18n-strings */
 
 export const timelineEventTagsPopover = Object.freeze({
   title: s__('Incident|Event tag'),
@@ -63,8 +65,3 @@ export const timelineEventTagsPopover = Object.freeze({
 });
 
 export const MAX_TEXT_LENGTH = 280;
-
-export const TIMELINE_EVENT_TAGS = Object.values(timelineEventTagsI18n).map((item) => ({
-  text: item,
-  value: item,
-}));

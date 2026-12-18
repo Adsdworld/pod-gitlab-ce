@@ -215,29 +215,31 @@ describe('MlExperimentsShow', () => {
       createWrapper({ mountFn: mountExtended });
     });
 
-    it('navigates to the correct component when tab is clicked', async () => {
-      findCandidatesTab().vm.$emit('click');
-      await waitForPromises();
+    describe('when tab is clicked', () => {
+      it('navigates to the correct component', async () => {
+        findCandidatesTab().vm.$emit('click');
+        await waitForPromises();
 
-      expect(findTabs().props('value')).toBe(1);
-      await waitForPromises();
+        expect(findTabs().props('value')).toBe(1);
+        await waitForPromises();
 
-      expect(findCandidatesList().exists()).toBe(true);
-      expect(wrapper.findComponent(ExperimentMetadata).exists()).toBe(false);
+        expect(findCandidatesList().exists()).toBe(true);
+        expect(wrapper.findComponent(ExperimentMetadata).exists()).toBe(false);
 
-      findMetadataTab().vm.$emit('click');
-      await waitForPromises();
+        findMetadataTab().vm.$emit('click');
+        await waitForPromises();
 
-      expect(findTabs().props('value')).toBe(0);
-      expect(wrapper.findComponent(ExperimentMetadata).exists()).toBe(true);
-      expect(wrapper.findComponent(CandidateList).exists()).toBe(false);
+        expect(findTabs().props('value')).toBe(0);
+        expect(wrapper.findComponent(ExperimentMetadata).exists()).toBe(true);
+        expect(wrapper.findComponent(CandidateList).exists()).toBe(false);
 
-      findPerformanceTab().vm.$emit('click');
-      await waitForPromises();
+        findPerformanceTab().vm.$emit('click');
+        await waitForPromises();
 
-      expect(findTabs().props('value')).toBe(2);
-      expect(wrapper.findComponent(ExperimentMetadata).exists()).toBe(false);
-      expect(wrapper.findComponent(PerformanceGraph).exists()).toBe(true);
+        expect(findTabs().props('value')).toBe(2);
+        expect(wrapper.findComponent(ExperimentMetadata).exists()).toBe(false);
+        expect(wrapper.findComponent(PerformanceGraph).exists()).toBe(true);
+      });
     });
   });
 });

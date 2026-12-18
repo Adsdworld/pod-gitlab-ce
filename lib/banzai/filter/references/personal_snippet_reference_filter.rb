@@ -77,7 +77,7 @@ module Banzai
           end
 
           @snippets_by_id = if ids.any?
-                              PersonalSnippet.id_in(ids.to_a).index_by(&:id)
+                              reference_resolver.personal_snippets.id_in(ids.to_a).index_by(&:id)
                             else
                               {}
                             end

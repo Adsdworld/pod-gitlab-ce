@@ -74,6 +74,7 @@
   --rd-content-border-color: var(--rd-diff-file-border-color, var(--gl-border-color-default));
   $border-color: var(--rd-diff-file-outer-border-color, var(--rd-diff-file-border-color));
   $corner-gap-offset: calc(var(--rd-diff-file-border-radius) * -1);
+  content-visibility: var(--rd-diff-file-body-content-visibility, visible);
   // the line under the header, then side borders under the stuck header's rounded corners,
   // which show through until the body scrolls far enough to fill them
   box-shadow:
@@ -269,6 +270,30 @@ diff-file:has([data-note-form], [data-testid='base-dropdown-toggle'][aria-expand
 .rd-diff-file[data-collapsed] .rd-diff-file-toggle-button[data-opened],
 .rd-diff-file:not([data-collapsed]) .rd-diff-file-toggle-button[data-closed] {
   display: none;
+}
+
+// a viewed file before it mounts looks collapsed: the header draws its own rounded bottom edge
+@container style(--rd-diff-file-body-content-visibility: hidden) {
+  // only for specificity: matches the expanded-state rules these override
+  .rd-diff-file:not([data-collapsed]) {
+    .rd-diff-file-header {
+      border-bottom-color: var(--rd-diff-file-outer-border-color, var(--rd-diff-file-border-color));
+      border-radius: var(--rd-diff-file-header-collapsed-radius);
+    }
+
+    .rd-diff-file-toggle-button[data-opened] {
+      display: none;
+    }
+
+    // matches .gl-button
+    .rd-diff-file-toggle-button[data-closed] {
+      display: inline-flex;
+    }
+  }
+
+  .rd-diff-file-details {
+    box-shadow: none;
+  }
 }
 
 .rd-diff-file-toggle-button::before {

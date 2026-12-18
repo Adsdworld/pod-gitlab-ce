@@ -176,7 +176,7 @@ RSpec.describe Projects::ArtifactsController, feature_category: :job_artifacts d
         end
 
         context 'when file is stored remotely' do
-          let(:cdn_config) {}
+          let(:cdn_config) { nil }
 
           before do
             stub_artifacts_object_storage(cdn: cdn_config)

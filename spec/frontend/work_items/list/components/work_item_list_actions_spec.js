@@ -1,5 +1,5 @@
 import { GlDisclosureDropdown } from '@gitlab/ui';
-import { createMockDirective } from 'helpers/vue_mock_directive';
+import { createMockDirective, getBinding } from 'helpers/vue_mock_directive';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
 import WorkItemListActions from '~/work_items/list/components/work_item_list_actions.vue';
 import WorkItemCsvExportModal from '~/work_items/list/components/work_items_csv_export_modal.vue';
@@ -66,6 +66,7 @@ describe('WorkItemsListActions component', () => {
       toggleText: 'More actions',
     });
     expect(findDropdown().attributes('title')).toBe('More actions');
+    expect(getBinding(findDropdown().element, 'gl-tooltip').modifiers.bottom).toBe(true);
   });
 
   describe('import/export options', () => {

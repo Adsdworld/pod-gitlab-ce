@@ -26,6 +26,8 @@ module WorkItems
       def initialize_callbacks!(work_item)
         # reset system notes timestamp
         work_item.system_note_timestamp = nil
+        copied_notes = {}
+
         @callbacks = original_work_item.widgets.filter_map do |widget|
           sync_data_callback_class = widget.class.sync_data_callback_class
           next if sync_data_callback_class.nil?
@@ -40,7 +42,7 @@ module WorkItems
             work_item: original_work_item,
             target_work_item: work_item,
             current_user: current_user,
-            params: callback_params.merge({ operation: operation })
+            params: callback_params.merge({ operation: operation, copied_notes: copied_notes })
           )
         end
 
@@ -60,6 +62,11 @@ module WorkItems
       end
 
       private
+
+      # Moving or cloning a ticket copies an existing ticket.
+      def ticket_creation_allowed?
+        true
+      end
 
       # In legacy Issues::MoveService and Issues::CloneService, system notes are created within the
       # work item move transaction, so we replicate the behaviour for now.

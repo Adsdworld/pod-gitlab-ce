@@ -21,8 +21,8 @@ const WORK_ITEM_CHILD_ID = 'gid://gitlab/WorkItem/3';
 const workItemAncestorsQueryResponse = {
   data: {
     workItem: {
-      widgets: [
-        {
+      features: {
+        hierarchy: {
           ancestors: {
             nodes: [
               {
@@ -31,7 +31,7 @@ const workItemAncestorsQueryResponse = {
             ],
           },
         },
-      ],
+      },
     },
   },
 };
@@ -334,12 +334,38 @@ describe('WorkItemTokenInput', () => {
     );
   });
 
-  it('renders red border around token selector input when work item is not valid', () => {
+  it('sets the token selector to its invalid state when the selection is not valid', () => {
     createComponent({
       areWorkItemsToAddValid: false,
     });
 
-    expect(findTokenSelector().props('containerClass')).toBe('!gl-shadow-inner-1-red-500');
+    expect(findTokenSelector().props('state')).toBe(false);
+  });
+
+  it('announces a selection error and describes it on the text input until cleared', async () => {
+    await createComponent({ mountFn: mountExtended });
+
+    const feedback = wrapper.findByTestId('work-item-selection-error');
+    const input = findTokenSelector().find('input');
+    const errorMessage = '#4 cannot be added';
+
+    expect(feedback.attributes('role')).toBe('alert');
+    expect(feedback.text()).toBe('');
+    expect(input.attributes('aria-describedby')).toBeUndefined();
+
+    await wrapper.setProps({ selectionError: errorMessage });
+
+    expect(feedback.text()).toBe(errorMessage);
+    expect(findTokenSelector().props('state')).toBe(false);
+    expect(input.attributes('aria-invalid')).toBe('true');
+    expect(input.attributes('aria-describedby')).toBe(feedback.attributes('id'));
+
+    await wrapper.setProps({ selectionError: null });
+
+    expect(feedback.text()).toBe('');
+    expect(findTokenSelector().props('state')).toBeNull();
+    expect(input.attributes('aria-invalid')).toBeUndefined();
+    expect(input.attributes('aria-describedby')).toBeUndefined();
   });
 
   it('renders the escaped dropdown items', async () => {

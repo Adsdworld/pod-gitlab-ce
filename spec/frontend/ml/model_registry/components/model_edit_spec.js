@@ -138,13 +138,15 @@ describe('ModelEdit', () => {
       await submitForm();
     });
 
-    it('shows an alert when the mutation fails', () => {
-      expect(findGlAlert().text()).toBe('Unable to update model');
-      expect(findGlAlert().exists()).toBe(true);
-    });
+    describe('when the mutation fails', () => {
+      it('shows an alert', () => {
+        expect(findGlAlert().text()).toBe('Unable to update model');
+        expect(findGlAlert().exists()).toBe(true);
+      });
 
-    it('does not navigate away when the mutation fails', () => {
-      expect(visitUrl).not.toHaveBeenCalled();
+      it('does not navigate away', () => {
+        expect(visitUrl).not.toHaveBeenCalled();
+      });
     });
   });
 });

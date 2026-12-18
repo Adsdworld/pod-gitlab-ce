@@ -6,6 +6,7 @@ module Gitlab
       class Adapter
         SEARCH_RETRY_FACTOR = [1, 1, 2, 3].freeze
         MAX_SEARCH_RETRIES = Rails.env.test? ? 1 : SEARCH_RETRY_FACTOR.size
+        CONNECTION_ERROR_REPORT_INTERVAL = 600
         NON_ERROR_LDAP_RESPONSE_CODES = [
           10, # REFERRAL
           32  # NO_SUCH_OBJECT
@@ -14,13 +15,40 @@ module Gitlab
         attr_reader :provider, :ldap
 
         def self.open(provider, &block)
+          connected = false
+
           Net::LDAP.open(config(provider).adapter_options) do |ldap|
-            yield(self.new(provider, ldap))
+            connected = true
+            yield(new(provider, ldap))
           end
+        rescue Net::LDAP::Error, Errno::ECONNREFUSED => error
+          # Net::LDAP.open connects and binds before it yields, so once it has yielded the failure
+          # belongs to the caller's block rather than to the connection.
+          raise if connected
+
+          if report_connection_error?(provider)
+            Gitlab::ErrorTracking.track_exception(error, provider: provider)
+          else
+            Gitlab::ErrorTracking.log_exception(error, provider: provider)
+          end
+
+          raise ConnectionFailedError,
+            "LDAP connection to #{provider} raised exception #{error.class}: #{error.message}"
         end
 
         def self.config(provider)
           Gitlab::Auth::Ldap::Config.new(provider)
+        end
+
+        # Admit Sentry reports without making LDAP failure handling depend on Redis availability.
+        # @param provider [String] the configured provider identifier
+        # @return [Boolean] whether to report to Sentry as well as the local log
+        private_class_method def self.report_connection_error?(provider)
+          Gitlab::Utils::RedisThrottle.execute_every(
+            CONNECTION_ERROR_REPORT_INTERVAL, "ldap:connection_error:#{provider}", skip_in_development: false
+          ) { true }
+        rescue ::Redis::BaseError, ::RedisClient::Error, ::ConnectionPool::TimeoutError
+          true
         end
 
         def initialize(provider, ldap = nil)
@@ -63,7 +91,9 @@ module Gitlab
               results
             end
           end
-        rescue Net::LDAP::Error, Timeout::Error => error
+        rescue Net::LDAP::Error, Errno::ECONNREFUSED, Timeout::Error => error
+          # renew_connection_adapter replaces the open connection with one that connects on the next
+          # search, so a retry can hit the bare Errno::ECONNREFUSED that Adapter.open also rescues.
           retries += 1
           error_message = connection_error_message(error)
 
@@ -102,7 +132,9 @@ module Gitlab
           options[:size] = limit if limit
 
           if fields.include?('dn')
-            raise ArgumentError, 'It is not currently possible to search the DN and other fields at the same time.' if fields.size > 1
+            if fields.size > 1
+              raise ArgumentError, 'It is not currently possible to search the DN and other fields at the same time.'
+            end
 
             options[:base] = value
             options[:scope] = Net::LDAP::SearchScope_BaseObject

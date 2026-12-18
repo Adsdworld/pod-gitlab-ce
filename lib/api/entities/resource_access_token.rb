@@ -16,6 +16,15 @@ module API
       end
       # rubocop:enable API/AccessLevelStringType
 
+      expose :role,
+        documentation: {
+          type: 'String',
+          example: 'Maintainer',
+          desc: 'Name of the default or custom role for the token.'
+        } do |token, _options|
+        token.user.members.first&.human_access
+      end
+
       expose :resource_type,
         documentation: {
           type: 'String',

@@ -17,10 +17,10 @@ module Gitlab
         # nothing at all on a subject that omits it.
         #
         # An unclearable violation is still reachable from the other direction: the
-        # authored value is validated for its own type but never against the
-        # setting's declared one, so a string `"true"` compared against a stored
-        # boolean can never match. The settings catalog that closes that gap lands
-        # with https://gitlab.com/gitlab-org/gitlab/-/work_items/630153.
+        # engine checks the authored value against the setting's declared type only
+        # when the trigger's context schema lists the setting, so a string `"true"`
+        # for an unlisted boolean can never match. The settings catalog that closes
+        # that gap lands with https://gitlab.com/gitlab-org/gitlab/-/work_items/630153.
         class SettingValidation < Base
           # Every trigger this rule can pair with carries a project, so the subject the
           # settings hang off is fixed.
@@ -88,9 +88,8 @@ module Gitlab
           # emitter produces is the violation head, which carries the dotted path, the
           # expected value and the actual-value variable; the sprintf line carries the
           # same expected value beside the shorter bare setting name, so the one budget
-          # covers both. Only a `custom` rule is validated on its own, so a rule that
-          # crosses the limit reaches the engine as part of the merged program and reads
-          # as an engine fault rather than a refusal.
+          # covers both. Refusing here names the limit, where the engine reports only a
+          # parse error.
           def refuse_oversized_line!
             width = rego_string(setting_path).bytesize + rego_string(expected).bytesize + SETTING_LINE_PREFIX_COLUMNS
             return if width <= MAX_LINE_COLUMNS

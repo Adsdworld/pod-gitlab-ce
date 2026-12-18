@@ -71,6 +71,7 @@ class LabelsFinder < UnionFinder
     return items.sorted_by_similarity_desc(params[:search]) if sort_by_similarity?
     return items.order_by(params[:sort]) if params[:sort]
     return items.order_contiguous_matches_first(params[:search], search_in: params[:search_in]) if fuzzy_search?
+    return items.order_exact_title_matches_first(params[:search]) if search?
 
     items.reorder(title: :asc)
   end
@@ -200,6 +201,11 @@ class LabelsFinder < UnionFinder
   override :groups_user_can_read_items
   def groups_user_can_read_items(groups)
     return groups if group? && user_can_access_all_subgroup_labels?
+
+    # Anonymous users can only read public groups. Legacy public projects in non-public groups break that rule:
+    # group searches return only the labels of the group directly holding one (projects.group_ids), by design.
+    # Project searches keep the policy check so visitors to those projects still see their labels.
+    groups = groups.select(&:public?) if group? && current_user.nil? && !skip_authorization
 
     super
   end

@@ -34,6 +34,7 @@ module Gitlab
           Database::BatchedBackgroundMigrationWorker
           Database::BatchedBackgroundMigration::CiDatabaseWorker
           Database::BatchedBackgroundMigration::SecDatabaseWorker
+          Database::BatchedBackgroundMigration::PmDatabaseWorker
           RedisMigrationWorker
         ].to_set
 

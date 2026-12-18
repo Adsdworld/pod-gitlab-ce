@@ -28,7 +28,7 @@ RSpec.describe ReportableChanges, feature_category: :code_review_workflow do
     Class.new(base_klass) do
       include ReportableChanges
 
-      attr_accessor :name
+      attr_reader :name
 
       define_attribute_methods :name
 

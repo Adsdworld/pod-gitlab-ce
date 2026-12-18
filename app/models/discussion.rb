@@ -10,6 +10,9 @@ class Discussion
   # Bump this if we need to refresh the cached versions of discussions
   CACHE_VERSION = 1
 
+  # Counts every note in the thread, including the first note and system notes.
+  MAX_NOTES_LIMIT = 500
+
   attr_reader :context_noteable
   attr_accessor :notes
 

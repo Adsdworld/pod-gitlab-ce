@@ -412,11 +412,11 @@ span.idiff {
 // 100 (because the width of '100' is always bigger than '70'). By
 // outputting the last line right away, we prevent that as the column
 // will always be expanded to the maximum needed width.
-.blob-viewer[data-loading] .file-content.code .line:nth-of-type(1n+70):not(:last-of-type),
-.blob-viewer[data-loading] .file-content.code .file-line-num:nth-of-type(1n+70):not(:last-of-type) {display: none !important;}
+.blob-viewer.is-loading .file-content.code .line:nth-of-type(1n+70):not(:last-of-type),
+.blob-viewer.is-loading .file-content.code .file-line-num:nth-of-type(1n+70):not(:last-of-type) {display: none !important;}
 
-.blob-viewer[data-loading] .file-content.code .line:nth-of-type(69):not(:last-of-type),
-.blob-viewer[data-loading] .file-content.code .file-line-num:nth-of-type(69):not(:last-of-type) {
+.blob-viewer.is-loading .file-content.code .line:nth-of-type(69):not(:last-of-type),
+.blob-viewer.is-loading .file-content.code .file-line-num:nth-of-type(69):not(:last-of-type) {
   &::after {
     display: block;
     font-weight: $gl-font-weight-bold;
@@ -424,7 +424,7 @@ span.idiff {
   }
 }
 
-.blob-viewer[data-loading] .file-content.code .line:nth-of-type(69):not(:last-of-type) {
+.blob-viewer.is-loading .file-content.code .line:nth-of-type(69):not(:last-of-type) {
   &::after {
     text-align: center;
   }
@@ -434,12 +434,14 @@ span.idiff {
 // viewing a file. Even though the HTML is injected in the DOM, as long as we do
 // not render those elements, the browser doesn't need to spend resources
 // calculating and repainting what's hidden.
-.file-holder [data-loading] .file-content *:nth-of-type(1n+30) {
+.file-holder .blob-viewer.is-loading .file-content *:nth-of-type(1n+30) {
   display: none;
 }
 
 .mr-tree-list {
   --file-row-level-padding: 16px;
+  --file-row-margin: #{$gl-spacing-scale-1};
+  --file-row-padding-x: #{$gl-spacing-scale-3};
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -457,7 +459,7 @@ span.idiff {
   max-height: none;
 }
 
-.mr-tree-list:not(.tree-list-blobs) .tree-list-parent::before, .repository-tree-list .tree-list-parent::before {
+.repository-tree-list .tree-list-parent::before {
   content: '';
   position: absolute;
   z-index: 1;
@@ -473,6 +475,49 @@ span.idiff {
     linear-gradient(to right, var(--gl-border-color-default) 1px, transparent 1px)
     repeat-x
     0 / var(--file-row-level-padding) 100%;
+}
+
+.tree-list-guide {
+  --row-height: var(--file-row-height);
+  --icon-left: calc(var(--file-row-margin) + var(--file-row-padding-x));
+  // Set by the row icons' size prop
+  --icon-size: 16px;
+  --gap: 4px;
+  --line-width: 1px;
+  --curve-width: 6px;
+  --curve-height: 8px;
+  // The folder icon is vertically centred in the row above
+  --top: calc((var(--icon-size) - var(--row-height)) / 2 + var(--gap));
+  position: absolute;
+  z-index: 1;
+  top: var(--top);
+  bottom: 0;
+  left: calc(
+    var(--icon-left) + (var(--icon-size) - var(--line-width)) / 2 +
+      var(--column) * var(--file-row-level-padding)
+  );
+  width: var(--line-width);
+  pointer-events: none;
+  background: var(--gl-border-color-default);
+}
+
+.tree-list-guide-last {
+  background: none;
+}
+
+// Drawn twice: a single 1px curve fades where it leaves the line
+.tree-list-guide-branch::before,
+.tree-list-guide-branch::after,
+.tree-list-guide-last::before,
+.tree-list-guide-last::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: var(--curve-width);
+  height: calc(var(--row-height) / 2 - var(--top));
+  border-bottom-left-radius: var(--curve-width) var(--curve-height);
+  border-left: var(--line-width) solid var(--gl-border-color-default);
+  border-bottom: var(--line-width) solid var(--gl-border-color-default);
 }
 
 .blame-age-indicator {

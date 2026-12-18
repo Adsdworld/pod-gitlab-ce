@@ -25,11 +25,11 @@ RSpec.describe Gitlab::Graphql::Subscriptions::RateLimitPolicy, feature_category
         .with(:ci_pipeline_statuses_subscription, scope: { project: project.id.to_s })
         .and_return(true)
 
-      expect(policy.throttled?(args, object)).to be(true)
+      expect(policy.throttled?(policy.scope_for(args, object))).to be(true)
     end
 
     it 'counts the event', :clean_gitlab_redis_rate_limiting do
-      policy.throttled?(args, object)
+      policy.throttled?(policy.scope_for(args, object))
 
       expect(rule_counters).not_to be_empty
     end

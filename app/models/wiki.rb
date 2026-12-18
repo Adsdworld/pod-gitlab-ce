@@ -81,14 +81,13 @@ class Wiki
   TEMPLATES_DIR = 'templates'
   REDIRECTS_YML = '.gitlab/redirects.yml'
 
-  TITLE_ORDER = 'title'
-  CREATED_AT_ORDER = 'created_at'
   DIRECTION_DESC = 'desc'
   DIRECTION_ASC = 'asc'
 
   REDIRECTS_YML_SIZE_LIMIT = 0.5.megabytes
 
   LAST_COMMITS_BATCH_SIZE = 1000
+  LAST_VERSIONS_PRELOAD_WINDOW = 100
 
   attr_reader :container, :user
 
@@ -259,35 +258,19 @@ class Wiki
 
   # Returns { page path => last Commit } for the given pages, using one Gitaly call per
   # directory instead of one per page (the per-page version times out on large wikis).
-  def last_commits_for_pages(pages)
+  # With a `window`, it reads only that many entries from the start of each directory, and
+  # leaves pages beyond them out of the result.
+  def last_commits_for_pages(pages, window: nil)
     paths = pages.filter_map { |wiki_page| wiki_page.page&.path }
     return {} if paths.empty?
 
     paths.group_by { |path| tree_directory(path) }.each_with_object({}) do |(dir, dir_paths), commits|
       wanted = dir_paths.to_set
-      found = 0
-      offset = 0
 
       # Scoped per directory so a Gitaly error in one directory only skips that directory's
       # pages, instead of discarding every already-collected commit.
       succeeded = capture_git_error(:last_commits_for_pages, response_on_error: nil) do
-        loop do
-          batch = repository.list_last_commits_for_tree(
-            default_branch, dir, offset: offset, limit: LAST_COMMITS_BATCH_SIZE, literal_pathspec: true)
-          break if batch.empty?
-
-          batch.each do |path, commit|
-            next unless wanted.include?(path)
-
-            commits[path] = commit
-            found += 1
-          end
-
-          offset += batch.size
-          directory_exhausted = batch.size < LAST_COMMITS_BATCH_SIZE
-          all_wanted_found = found >= wanted.size
-          break if directory_exhausted || all_wanted_found
-        end
+        collect_last_commits(dir, wanted, commits, window: window)
 
         true
       end
@@ -303,6 +286,13 @@ class Wiki
         )
       )
     end
+  end
+
+  def preload_last_versions(pages)
+    pending = pages.reject(&:last_version_looked_up?)
+    last_commits = last_commits_for_pages(pending, window: LAST_VERSIONS_PRELOAD_WINDOW)
+
+    pending.each { |page| page.last_version = last_commits[page.path] }
   end
 
   # Finds a page within the repository based on a title
@@ -334,6 +324,7 @@ class Wiki
         format: format,
         path: path,
         raw_data: blob.data,
+        size: blob.size,
         name: canonicalize_filename(path),
         historical: version == default_branch ? false : check_page_historical(path, commit),
         version: Gitlab::Git::WikiPageVersion.new(commit, format)
@@ -407,11 +398,11 @@ class Wiki
           repository.move_dir_files_actions(new_url_path, page.url_path, branch_name: branch) +
           update_redirection_actions(new_url_path, page.url_path)
 
-        repository.commit_files(user, **options.merge(actions: actions))
+        commit_sha = repository.commit_files(user, **options.merge(actions: actions))
 
         after_page_change
 
-        true
+        commit_sha
       rescue Gitlab::Git::Index::IndexError
         duplicated_page_error(sanitized_path)
       end
@@ -500,6 +491,30 @@ class Wiki
   end
 
   private
+
+  def collect_last_commits(dir, wanted, commits, window:)
+    batch_size = window || LAST_COMMITS_BATCH_SIZE
+    found = 0
+    offset = 0
+
+    loop do
+      batch = repository.list_last_commits_for_tree(
+        default_branch, dir, offset: offset, limit: batch_size, literal_pathspec: true)
+      break if batch.empty?
+
+      batch.each do |path, commit|
+        next unless wanted.include?(path)
+
+        commits[path] = commit
+        found += 1
+      end
+
+      offset += batch.size
+      directory_exhausted = batch.size < batch_size
+      all_wanted_found = found >= wanted.size
+      break if window || directory_exhausted || all_wanted_found
+    end
+  end
 
   def after_page_change
     clear_memoization(:has_home_page?)

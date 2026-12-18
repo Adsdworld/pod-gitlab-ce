@@ -58,4 +58,34 @@ RSpec.describe SshKeysHelper, feature_category: :system_access do
       expect(result).to include("'ssh-rsa'")
     end
   end
+
+  describe '#ssh_key_type_and_size' do
+    using RSpec::Parameterized::TableSyntax
+
+    where(:factory, :expected) do
+      :rsa_key_4096       | 'RSA 4096'
+      :dsa_key_2048       | 'DSA 2048'
+      :ecdsa_key_256      | 'ECDSA 256'
+      :ed25519_key_256    | 'ED25519'
+      :ecdsa_sk_key_256   | 'ECDSA_SK'
+      :ed25519_sk_key_256 | 'ED25519_SK'
+      :mldsa44_ed25519_key_512 | 'MLDSA44_ED25519'
+    end
+
+    with_them do
+      it 'returns the type and, for variable-size types, the size' do
+        expect(helper.ssh_key_type_and_size(build_stubbed(factory))).to eq(expected)
+      end
+    end
+
+    it 'returns Unknown when the key does not parse' do
+      expect(helper.ssh_key_type_and_size(build_stubbed(:key, key: 'ssh-rsa not-a-key'))).to eq(_('Unknown'))
+    end
+
+    context 'when FIPS mode is enabled', :fips_mode do
+      it 'still describes an existing DSA key' do
+        expect(helper.ssh_key_type_and_size(build_stubbed(:dsa_key_2048))).to eq('DSA 2048')
+      end
+    end
+  end
 end

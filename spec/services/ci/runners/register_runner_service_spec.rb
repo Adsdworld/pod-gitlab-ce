@@ -403,7 +403,7 @@ RSpec.describe ::Ci::Runners::RegisterRunnerService, '#execute', :freeze_time, f
 
       context 'and tag list exceeds limit' do
         let(:args) do
-          { tag_list: (1..Ci::Runner::TAG_LIST_MAX_LENGTH + 1).map { |i| "tag#{i}" } }
+          { tag_list: (1..(Ci::Runner::TAG_LIST_MAX_LENGTH + 1)).map { |i| "tag#{i}" } }
         end
 
         it 'does not create any tags' do

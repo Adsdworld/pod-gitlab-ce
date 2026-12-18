@@ -239,6 +239,11 @@ module Gitlab
       # This is used by `to_hash` and `init_from_hash`.
       alias_method :too_large, :too_large?
 
+      # @note The stored external diff ended before this file's diff, so the empty diff is not the real change.
+      def external_diff_missing?
+        !!@external_diff_missing
+      end
+
       def prune!
         @diff = ''
         @line_count = 0
@@ -321,6 +326,9 @@ module Gitlab
         SERIALIZE_KEYS.each do |key|
           send(:"#{key}=", raw_diff[key.to_sym]) # rubocop:disable GitlabSecurity/PublicSend
         end
+
+        # Not in SERIALIZE_KEYS, so `to_hash` never writes it to `merge_request_diff_files`.
+        @external_diff_missing = raw_diff[:external_diff_missing]
       end
 
       def init_from_gitaly(gitaly_diff)

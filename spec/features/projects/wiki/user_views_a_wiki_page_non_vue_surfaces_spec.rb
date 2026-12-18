@@ -18,6 +18,7 @@ RSpec.describe 'Project wiki > User views a wiki page non-Vue surfaces', feature
 
   context 'when a page has history' do
     before do
+      stub_feature_flags(wiki_vue_pages: false)
       wiki_page.update(message: 'updated home', content: 'updated [some link](other-page)') # rubocop:disable Rails/SaveBang -- not an ActiveRecord
     end
 
@@ -36,6 +37,7 @@ RSpec.describe 'Project wiki > User views a wiki page non-Vue surfaces', feature
 
   context 'when a page has XSS in its message' do
     before do
+      stub_feature_flags(wiki_vue_pages: false)
       wiki_page.update(message: '<script>alert(true)<script>', content: 'XSS update') # rubocop:disable Rails/SaveBang -- not an ActiveRecord
     end
 

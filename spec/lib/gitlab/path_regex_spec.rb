@@ -18,7 +18,7 @@ RSpec.describe Gitlab::PathRegex, feature_category: :groups_and_projects do
     path_segments = path.split('/').reject(&:empty?)
     wildcard_index = path_segments.index { |segment| parameter?(segment) }
 
-    segments_before_wildcard = path_segments[0..wildcard_index - 1]
+    segments_before_wildcard = path_segments[0..(wildcard_index - 1)]
 
     segments_before_wildcard.join('/')
   end
@@ -677,6 +677,10 @@ RSpec.describe Gitlab::PathRegex, feature_category: :groups_and_projects do
 
       it { is_expected.not_to match('root/snippets/1') }
       it { is_expected.not_to match('gitlab-org/gitlab-test/snippets/foo') }
+
+      it 'compiles the regex once' do
+        expect(subject).to be(described_class.full_snippets_repository_path_regex)
+      end
     end
   end
 

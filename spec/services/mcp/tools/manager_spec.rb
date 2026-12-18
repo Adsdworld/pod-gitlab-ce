@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe Mcp::Tools::Manager, feature_category: :ai_agents do
+  using RSpec::Parameterized::TableSyntax
+
   before do
     custom_tools = {
       'get_mcp_server_version' => Mcp::Tools::GetServerVersionService
@@ -329,6 +331,16 @@ RSpec.describe Mcp::Tools::Manager, feature_category: :ai_agents do
       end
     end
 
+    context 'with API tool' do
+      it 'returns distinct instances, so lookups governance records stay with one call' do
+        tool_a = manager.get_tool(name: 'list_branches')
+        tool_b = manager.get_tool(name: 'list_branches')
+
+        expect(tool_a).not_to equal(tool_b)
+        expect(tool_a.governed_lookups).not_to equal(tool_b.governed_lookups)
+      end
+    end
+
     context 'with tool alias' do
       context 'when requesting by alias name' do
         it 'resolves to the canonical tool' do
@@ -356,6 +368,41 @@ RSpec.describe Mcp::Tools::Manager, feature_category: :ai_agents do
             expect(error.requested_version).to eq('99.99.99')
             expect(error.available_versions).to eq(['0.1.0'])
           end
+        end
+      end
+
+      context 'with the top-5-by-volume aliases' do
+        before do
+          graphql_tools = described_class::GRAPHQL_TOOLS.merge(
+            'get_repository_file' => Mcp::Tools::Repositories::GetRepositoryFileService,
+            'list_repository_tree' => Mcp::Tools::Repositories::ListRepositoryTreeService,
+            'get_merge_request_notes' => Mcp::Tools::MergeRequests::GetMergeRequestNotesService
+          )
+          stub_const("#{described_class}::GRAPHQL_TOOLS", graphql_tools)
+        end
+
+        where(:alias_name, :canonical_tool_class) do
+          [
+            ['get_file_contents', Mcp::Tools::Repositories::GetRepositoryFileService],
+            ['get_file', Mcp::Tools::Repositories::GetRepositoryFileService],
+            ['get_repository_tree', Mcp::Tools::Repositories::ListRepositoryTreeService],
+            ['list_merge_request_discussions', Mcp::Tools::MergeRequests::GetMergeRequestNotesService]
+          ]
+        end
+
+        with_them do
+          it 'resolves the alias to its canonical tool through the manager' do
+            tool = manager.get_tool(name: alias_name)
+
+            expect(tool).to be_a(canonical_tool_class)
+          end
+        end
+
+        it 'resolves the route-backed list_pipeline_jobs alias to the get_pipeline_jobs API tool' do
+          tool = manager.get_tool(name: 'list_pipeline_jobs')
+
+          expect(tool).to be_a(Mcp::Tools::Base::ApiTool)
+          expect(tool.name).to eq('get_pipeline_jobs')
         end
       end
     end
@@ -419,6 +466,7 @@ RSpec.describe Mcp::Tools::Manager, feature_category: :ai_agents do
       let(:aliased_app) { instance_double(Grape::Endpoint) }
       let(:aliased_route) { instance_double(Grape::Router::Route, app: aliased_app) }
       let(:aliased_api_tool) { instance_double(Mcp::Tools::Base::ApiTool) }
+      let(:aliased_api_tool_copy) { instance_double(Mcp::Tools::Base::ApiTool) }
       let(:fake_api_class) { Class.new(API::Base) }
 
       before do
@@ -429,13 +477,14 @@ RSpec.describe Mcp::Tools::Manager, feature_category: :ai_agents do
         allow(Mcp::Tools::Base::ApiTool).to receive(:new)
           .with(name: 'new_api_tool', route: aliased_route)
           .and_return(aliased_api_tool)
-        allow(aliased_api_tool).to receive_messages(tool_aliases: ['old_api_tool'], version: '1.0.0')
+        allow(aliased_api_tool).to receive_messages(tool_aliases: ['old_api_tool'], version: '1.0.0',
+          dup: aliased_api_tool_copy)
       end
 
-      it 'resolves the alias to the discovered ApiTool' do
+      it 'resolves the alias to a copy of the discovered ApiTool' do
         tool = manager.get_tool(name: 'old_api_tool')
 
-        expect(tool).to eq(aliased_api_tool)
+        expect(tool).to eq(aliased_api_tool_copy)
       end
     end
   end

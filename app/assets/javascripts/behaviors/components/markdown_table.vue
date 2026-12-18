@@ -73,6 +73,11 @@ export default {
       required: false,
       default: () => ({}),
     },
+    columnGroups: {
+      type: Array,
+      required: false,
+      default: () => [],
+    },
     sections: {
       type: Array,
       required: false,
@@ -173,7 +178,7 @@ export default {
     window.addEventListener(MARKDOWN_TABLE_EXPANDED_EVENT, this.onExpandedChange);
     window.addEventListener('resize', this.scheduleUpdateClipped);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener(MARKDOWN_TABLE_EXPANDED_EVENT, this.onExpandedChange);
     window.removeEventListener('resize', this.scheduleUpdateClipped);
     cancelAnimationFrame(this.clippedFrame);
@@ -249,7 +254,7 @@ export default {
 <template>
   <component
     :is="caption ? 'figure' : 'div'"
-    class="gl-my-5 gl-flex gl-w-fit gl-max-w-full gl-flex-col [&:has(>.gl-table-shadow-overlay:dir(rtl))]:gl-ml-auto"
+    class="markdown-table gl-my-5 gl-flex gl-w-fit gl-max-w-full gl-flex-col [&:has(>.gl-table-shadow-overlay:dir(rtl))]:gl-ml-auto"
   >
     <figcaption
       v-if="caption"
@@ -284,6 +289,17 @@ export default {
           data-print-scale-target
           class="gl-min-w-full gl-overflow-y-hidden"
         >
+          <colgroup
+            v-for="(group, groupIndex) in columnGroups"
+            :key="`colgroup-${groupIndex}`"
+            v-bind="group.attributes"
+          >
+            <col
+              v-for="(column, columnIndex) in group.columns"
+              :key="columnIndex"
+              v-bind="column"
+            />
+          </colgroup>
           <component
             :is="section.tagName"
             v-for="(section, index) in sortedSections"

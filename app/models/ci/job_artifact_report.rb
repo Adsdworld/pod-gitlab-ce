@@ -10,10 +10,13 @@ module Ci
     self.primary_key = :job_artifact_id
 
     query_constraints :job_artifact_id, :partition_id
-    partitionable scope: :job_artifact, partitioned: true
+    partitionable partitioned: true
 
-    belongs_to :job_artifact, ->(report) { in_partition(report) },
-      class_name: 'Ci::JobArtifact', partition_foreign_key: :partition_id, inverse_of: :artifact_report
+    belongs_to :job_artifact,
+      class_name: 'Ci::JobArtifact',
+      foreign_key: [:job_artifact_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: :artifact_report
 
     validates :job_artifact, presence: true
     validates :validation_error, length: { maximum: MAX_VALIDATION_ERROR_LENGTH }

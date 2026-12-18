@@ -13,7 +13,7 @@ module IssueLinks
 
     override :linkable_issuables
     def linkable_issuables
-      referenced_issuables.select { |issue| can?(current_user, :admin_issue_link, issue) }
+      referenced_issuables.select { |issue| Ability.allowed?(current_user, :admin_issue_link, issue) }
     end
     strong_memoize_attr :linkable_issuables
 

@@ -10,7 +10,10 @@ module Types
 
         implements Types::ContainerRegistry::Protection::AccessLevelInterface
 
-        authorize :admin_container_image
+        authorize :read_container_registry_protection_tag_rule
+
+        authorize_granular_token permissions: :read_container_registry_protection_tag_rule, boundary: :project,
+          boundary_type: :project
 
         expose_permissions Types::PermissionTypes::ContainerRegistry::Protection::TagRule
 

@@ -93,6 +93,7 @@ export const DESIGN_TODO = {
     id: 'gid://gitlab/DiffNote/1760',
     bodyFirstLineHtml:
       '<p><a href="/root" data-reference-type="user" data-user="1" class="gfm gfm-project_member js-user-link current-user" title="Administrator">@root</a> What is this?</p>',
+    systemNoteMetadata: null,
     __typename: 'Note',
   },
   group: null,

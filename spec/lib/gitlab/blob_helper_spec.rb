@@ -9,6 +9,7 @@ RSpec.describe Gitlab::BlobHelper, feature_category: :source_code_management do
   let(:blob) { fake_blob(path: 'file.txt') }
   let(:bmp_blob) { fake_blob(path: 'file.bmp') }
   let(:webp_blob) { fake_blob(path: 'file.webp') }
+  let(:avif_blob) { fake_blob(path: 'file.avif') }
   let(:large_blob) { fake_blob(path: 'test.pdf', size: 2.megabytes, binary: true) }
 
   describe '#extname' do
@@ -79,6 +80,12 @@ RSpec.describe Gitlab::BlobHelper, feature_category: :source_code_management do
     context 'with a .webp file' do
       it 'returns true' do
         expect(webp_blob.image?).to be_truthy
+      end
+    end
+
+    context 'with a .avif file' do
+      it 'returns true' do
+        expect(avif_blob.image?).to be_truthy
       end
     end
   end

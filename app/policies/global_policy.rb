@@ -25,6 +25,8 @@ class GlobalPolicy < BasePolicy
 
   condition(:service_account, scope: :user) { @user&.service_account? }
 
+  condition(:personal_agent, scope: :user) { @user.is_a?(::User) && ::Users::PersonalAgents.agent?(@user) }
+
   condition(:bot, scope: :user) { @user&.bot? }
 
   # By default bots should not be allowed to use quick actions as they have too many permissions and it can lead to
@@ -98,6 +100,12 @@ class GlobalPolicy < BasePolicy
 
   rule { project_bot | service_account }.policy do
     prevent :log_in
+  end
+
+  # A personal agent's token runs as its owner. A request that still ends up as the agent itself is refused.
+  rule { personal_agent }.policy do
+    prevent :access_api
+    prevent :access_git
   end
 
   rule { project_bot | service_account_generated_email }.policy do
@@ -189,12 +197,25 @@ class GlobalPolicy < BasePolicy
     enable :read_admin_projects
     enable :read_application_statistics
     enable :read_user_access_level
+
+    enable :delete_user
+
+    enable :admin_service_accounts
+    enable :create_service_account
+    enable :read_service_account
+    enable :update_service_account
+    enable :delete_service_account
+    enable :create_service_account_personal_access_token
+    enable :read_service_account_personal_access_token
+    enable :revoke_service_account_personal_access_token
+    enable :rotate_service_account_personal_access_token
   end
 
   # We can't use `read_statistics` because the user may have different permissions for different projects
   rule { admin }.enable :use_project_statistics_filters
 
-  rule { admin }.enable :admin_service_accounts
+  # Instance-wide deploy token list. Group and project tokens are checked on their own scope.
+  rule { admin }.enable :read_deploy_token
 
   rule { external_user }.prevent :create_snippet
 end

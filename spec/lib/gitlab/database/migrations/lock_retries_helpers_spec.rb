@@ -13,7 +13,7 @@ RSpec.describe Gitlab::Database::Migrations::LockRetriesHelpers, feature_categor
     let(:env) { { 'DISABLE_LOCK_RETRIES' => 'true' } }
 
     it 'sets the migration class name in the logs' do
-      model.with_lock_retries(env: env, logger: in_memory_logger) {}
+      model.with_lock_retries(env: env, logger: in_memory_logger) { nil }
 
       buffer.rewind
       expect(buffer.read).to include("\"class_name\":\"#{model.class}\"")
@@ -27,7 +27,7 @@ RSpec.describe Gitlab::Database::Migrations::LockRetriesHelpers, feature_categor
         expect(Gitlab::Database::WithLockRetries).to receive(:new).and_return(with_lock_retries)
         expect(with_lock_retries).to receive(:run).with(raise_on_exhaustion: raise_on_exhaustion)
 
-        model.with_lock_retries(env: env, logger: in_memory_logger, raise_on_exhaustion: raise_on_exhaustion) {}
+        model.with_lock_retries(env: env, logger: in_memory_logger, raise_on_exhaustion: raise_on_exhaustion) { nil }
       end
     end
 
@@ -36,7 +36,7 @@ RSpec.describe Gitlab::Database::Migrations::LockRetriesHelpers, feature_categor
       expect(Gitlab::Database::WithLockRetries).to receive(:new).and_return(with_lock_retries)
       expect(with_lock_retries).to receive(:run).with(raise_on_exhaustion: true)
 
-      model.with_lock_retries(env: env, logger: in_memory_logger) {}
+      model.with_lock_retries(env: env, logger: in_memory_logger) { nil }
     end
 
     it 'defaults to allowing subtransactions' do
@@ -46,7 +46,7 @@ RSpec.describe Gitlab::Database::Migrations::LockRetriesHelpers, feature_categor
         .to receive(:new).with(hash_including(allow_savepoints: true)).and_return(with_lock_retries)
       expect(with_lock_retries).to receive(:run).with(raise_on_exhaustion: true)
 
-      model.with_lock_retries(env: env, logger: in_memory_logger) {}
+      model.with_lock_retries(env: env, logger: in_memory_logger) { nil }
     end
   end
 end

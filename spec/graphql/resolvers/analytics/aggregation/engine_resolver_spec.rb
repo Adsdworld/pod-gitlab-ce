@@ -4,19 +4,19 @@ require 'spec_helper'
 
 RSpec.describe Resolvers::Analytics::Aggregation::EngineResolver, :aggregate_failures, feature_category: :value_stream_management do
   let(:engine_class) do
-    Gitlab::Database::Aggregation::Engine.build do
+    Gitlab::Analytics::Aggregation::Engine.build do
       def self.metrics_mapping
-        { metric: Gitlab::Database::Aggregation::ClickHouse::MetricDefinition }
+        { metric: Gitlab::Analytics::Aggregation::ClickHouse::MetricDefinition }
       end
 
       def self.dimensions_mapping
-        { column: Gitlab::Database::Aggregation::ClickHouse::DimensionDefinition }
+        { column: Gitlab::Analytics::Aggregation::ClickHouse::DimensionDefinition }
       end
 
       def self.filters_mapping
         {
-          exact_match: Gitlab::Database::Aggregation::ClickHouse::ExactMatchFilter,
-          metric_range: Gitlab::Database::Aggregation::ClickHouse::MetricRangeFilter
+          exact_match: Gitlab::Analytics::Aggregation::ClickHouse::ExactMatchFilter,
+          metric_range: Gitlab::Analytics::Aggregation::ClickHouse::MetricRangeFilter
         }
       end
 
@@ -47,7 +47,7 @@ RSpec.describe Resolvers::Analytics::Aggregation::EngineResolver, :aggregate_fai
     end
 
     let(:request) do
-      Gitlab::Database::Aggregation::Request.new(
+      Gitlab::Analytics::Aggregation::Request.new(
         filters: [],
         dimensions: [{ identifier: :user_id, parameters: {} }],
         metrics: [{ identifier: :total, parameters: {} }]

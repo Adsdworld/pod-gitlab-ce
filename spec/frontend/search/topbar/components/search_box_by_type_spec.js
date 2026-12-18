@@ -24,16 +24,24 @@ describe('search box by type component', () => {
     wrapper.findComponent('[data-testid="reqular-expression-toggle"]');
 
   describe('borderless', () => {
-    it('renders default class on input when `borderless` prop is false', () => {
-      createComponent({ borderless: false });
+    describe('when `borderless` prop is false', () => {
+      beforeEach(() => {
+        createComponent({ borderless: false });
+      });
 
-      expect(findInput().classes()).toContain('gl-search-box-by-type-input');
+      it('renders default class on input', () => {
+        expect(findInput().classes()).toContain('gl-search-box-by-type-input');
+      });
     });
 
-    it('renders borderless class on input when `borderless` prop is true', () => {
-      createComponent({ borderless: true });
+    describe('when `borderless` prop is true', () => {
+      beforeEach(() => {
+        createComponent({ borderless: true });
+      });
 
-      expect(findInput().classes()).toContain('gl-search-box-by-type-input-borderless');
+      it('renders borderless class on input', () => {
+        expect(findInput().classes()).toContain('gl-search-box-by-type-input-borderless');
+      });
     });
   });
 
@@ -42,52 +50,79 @@ describe('search box by type component', () => {
       createComponent({ value: 'somevalue' });
     });
 
-    it('is not rendered when value is empty', () => {
-      createComponent({ value: '' });
-
-      expect(findClearIcon().exists()).toBe(false);
-    });
-
-    it('is not rendered when it is disabled', () => {
-      createComponent({ disabled: true, value: 'somevalue' });
-
-      expect(findClearIcon().exists()).toBe(false);
-    });
-
-    it('is rendered when value is provided', () => {
-      expect(findClearIcon().exists()).toBe(true);
-    });
-
-    it('emits empty value when clicked', () => {
-      findClearIcon().vm.$emit('click', { stopPropagation: jest.fn() });
-
-      expect(wrapper.emitted('input')).toEqual([['']]);
-    });
-
-    it('emits `focusin` event when focus inside the component', () => {
-      findInput().vm.$emit('focusin', { preventDefault: jest.fn() });
-
-      expect(wrapper.emitted('focus')).toBe(undefined);
-      expect(wrapper.emitted('focusin')).toHaveLength(1);
-    });
-    it('emits `focusout` event when focus moves outside the component', () => {
-      findInput().vm.$emit('focusout', { preventDefault: jest.fn() });
-      expect(wrapper.emitted('blur')).toBe(undefined);
-
-      expect(wrapper.emitted('focusout')).toHaveLength(1);
-    });
-
-    it('does NOT emit `focusout` event when tabbing inside the component back and forth', () => {
-      findInput().vm.$emit('focusout', {
-        preventDefault: jest.fn(),
-        relatedTarget: wrapper.vm.$refs.input.$el,
-      });
-      findClearIcon().vm.$emit('focusout', {
-        preventDefault: jest.fn(),
-        relatedTarget: wrapper.vm.$refs.clearButton.$el,
+    describe('when value is empty', () => {
+      beforeEach(() => {
+        createComponent({ value: '' });
       });
 
-      expect(wrapper.emitted('focusout')).toBe(undefined);
+      it('is not rendered', () => {
+        expect(findClearIcon().exists()).toBe(false);
+      });
+    });
+
+    describe('when it is disabled', () => {
+      beforeEach(() => {
+        createComponent({ disabled: true, value: 'somevalue' });
+      });
+
+      it('is not rendered', () => {
+        expect(findClearIcon().exists()).toBe(false);
+      });
+    });
+
+    describe('when value is provided', () => {
+      it('is rendered', () => {
+        expect(findClearIcon().exists()).toBe(true);
+      });
+    });
+
+    describe('when clicked', () => {
+      beforeEach(() => {
+        findClearIcon().vm.$emit('click', { stopPropagation: jest.fn() });
+      });
+
+      it('emits empty value', () => {
+        expect(wrapper.emitted('input')).toEqual([['']]);
+      });
+    });
+
+    describe('when focus inside the component', () => {
+      beforeEach(() => {
+        findInput().vm.$emit('focusin', { preventDefault: jest.fn() });
+      });
+
+      it('emits `focusin` event', () => {
+        expect(wrapper.emitted('focus')).toBe(undefined);
+        expect(wrapper.emitted('focusin')).toHaveLength(1);
+      });
+    });
+    describe('when focus moves outside the component', () => {
+      beforeEach(() => {
+        findInput().vm.$emit('focusout', { preventDefault: jest.fn() });
+      });
+
+      it('emits `focusout` event', () => {
+        expect(wrapper.emitted('blur')).toBe(undefined);
+
+        expect(wrapper.emitted('focusout')).toHaveLength(1);
+      });
+    });
+
+    describe('when tabbing inside the component back and forth', () => {
+      beforeEach(() => {
+        findInput().vm.$emit('focusout', {
+          preventDefault: jest.fn(),
+          relatedTarget: wrapper.vm.$refs.input.$el,
+        });
+        findClearIcon().vm.$emit('focusout', {
+          preventDefault: jest.fn(),
+          relatedTarget: wrapper.vm.$refs.clearButton.$el,
+        });
+      });
+
+      it('does NOT emit `focusout` event', () => {
+        expect(wrapper.emitted('focusout')).toBe(undefined);
+      });
     });
   });
 
@@ -103,7 +138,7 @@ describe('search box by type component', () => {
       expect(findInput().element.value).toEqual(newValue);
     });
 
-    it(`emits ${modelEvent} event when input value changes`, () => {
+    it(`emits ${modelEvent} event if input value changes`, () => {
       findInput().setValue(newValue);
 
       expect(wrapper.emitted('input')).toEqual([[newValue]]);
@@ -167,10 +202,14 @@ describe('search box by type component', () => {
     });
   });
 
-  it('renders loading icon when `isLoading` prop is provided', () => {
-    createComponent({ isLoading: true });
+  describe('when `isLoading` prop is provided', () => {
+    beforeEach(() => {
+      createComponent({ isLoading: true });
+    });
 
-    expect(wrapper.findComponent(GlLoadingIcon).exists()).toBe(true);
+    it('renders loading icon', () => {
+      expect(wrapper.findComponent(GlLoadingIcon).exists()).toBe(true);
+    });
   });
 
   describe('regular expression button active', () => {
@@ -187,10 +226,14 @@ describe('search box by type component', () => {
       expect(findRegulareExpressionToggle().exists()).toBe(true);
     });
 
-    it('triggers correct action when clicked', () => {
-      findRegulareExpressionToggle().vm.$emit('click');
+    describe('when clicked', () => {
+      beforeEach(() => {
+        findRegulareExpressionToggle().vm.$emit('click');
+      });
 
-      expect(regexButtonHandlerSpy).toHaveBeenCalled();
+      it('triggers correct action', () => {
+        expect(regexButtonHandlerSpy).toHaveBeenCalled();
+      });
     });
   });
 

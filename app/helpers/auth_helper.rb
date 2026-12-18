@@ -21,6 +21,7 @@ module AuthHelper
   POPULAR_PROVIDERS = %w[google_oauth2 github].freeze
   SHA1_CHAR_PAIR_COUNT = 20
   SHA256_CHAR_PAIR_COUNT = 32
+  IAM_PROVIDER_PREFIX = 'iam_'
 
   delegate :slack_app_id, to: :'Gitlab::CurrentSettings.current_application_settings'
 
@@ -36,9 +37,13 @@ module AuthHelper
     Gitlab::Auth.omniauth_enabled?
   end
 
+  # @return [Array<String>] the sign-up buttons, one per provider, matched against
+  #   allow_single_sign_on by canonical name
   def enabled_button_based_providers_for_signup
     if Gitlab.config.omniauth.allow_single_sign_on.is_a?(Array)
-      enabled_button_based_providers & Gitlab.config.omniauth.allow_single_sign_on
+      enabled_button_based_providers.select do |provider|
+        Gitlab.config.omniauth.allow_single_sign_on.include?(normalize_provider(provider))
+      end
     elsif Gitlab.config.omniauth.allow_single_sign_on
       enabled_button_based_providers
     else
@@ -141,29 +146,124 @@ module AuthHelper
     auth_providers.reject { |provider| form_based_provider?(provider) }
   end
 
+  # @return [Array<Symbol>] the profile connect entries, one per provider
+  def profile_button_based_providers
+    button_based_providers.reject do |provider|
+      hidden_iam_provider?(provider) || swapped_out_provider?(provider)
+    end
+  end
+
   def display_providers_on_profile?
-    button_based_providers.any?
+    profile_button_based_providers.any?
   end
 
   def providers_for_base_controller
     auth_providers.reject { |provider| LDAP_PROVIDER === provider }
   end
 
+  # @return [Array<String>] the sign-in buttons, one per provider, popular ones first
   def enabled_button_based_providers
-    disabled_providers = Gitlab::CurrentSettings.disabled_oauth_sign_in_sources || []
+    providers = sign_in_enabled_button_based_providers.reject do |provider|
+      hidden_iam_provider?(provider) || swapped_out_provider?(provider)
+    end
 
-    providers = button_based_providers.map(&:to_s) - disabled_providers
     providers.sort_by do |provider|
-      POPULAR_PROVIDERS.index(provider) || POPULAR_PROVIDERS.length
+      POPULAR_PROVIDERS.index(normalize_provider(provider)) || POPULAR_PROVIDERS.length
     end
   end
 
+  # @return [Array<String>] the sign-in buttons whose canonical name is a popular provider
   def popular_enabled_button_based_providers
-    enabled_button_based_providers & POPULAR_PROVIDERS
+    enabled_button_based_providers.select { |provider| POPULAR_PROVIDERS.include?(normalize_provider(provider)) }
   end
 
   def button_based_providers_enabled?
     enabled_button_based_providers.any?
+  end
+
+  def federated_button_based_providers
+    sign_in_enabled_button_based_providers.select { |provider| iam_provider?(provider) }
+  end
+
+  # @note Called from the views, so a page that SessionsController#create re-renders after a
+  #   failed reCAPTCHA counts too.
+  def count_sign_in_page_providers(sign_in_page, providers)
+    return unless federated_login_enabled?
+
+    counter = sign_in_page_provider_buttons_counter
+
+    providers.map(&:to_s).each do |provider|
+      counter.increment(
+        sign_in_page: sign_in_page,
+        provider: normalize_provider(provider),
+        flow: iam_provider?(provider) ? 'federated' : 'direct'
+      )
+    end
+  end
+
+  def sign_in_page_provider_buttons_counter
+    Gitlab::Metrics.counter(
+      :gitlab_sign_in_page_provider_buttons_total,
+      'Provider buttons shown on the sign-in pages, by page, provider and flow',
+      { sign_in_page: nil, provider: nil, flow: nil }
+    )
+  end
+
+  def sign_in_enabled_button_based_providers
+    disabled_providers = Gitlab::CurrentSettings.disabled_oauth_sign_in_sources || []
+
+    button_based_providers.map(&:to_s) - disabled_providers
+  end
+
+  def federated_login_enabled?
+    ::Feature.enabled?(:iam_federated_login, :instance)
+  end
+
+  def iam_provider?(provider)
+    provider.to_s.start_with?(IAM_PROVIDER_PREFIX)
+  end
+
+  def hidden_iam_provider?(provider)
+    iam_provider?(provider) && !federated_login_enabled?
+  end
+
+  # @param provider [String, Symbol] a canonical provider name, such as "github"
+  # @return [String, Symbol] the provider name or its iam_ partner, whichever the button starts
+  # @note The iam_ strategy wins when the direct one cannot sign in, or when the
+  #   visitor's session falls in the provider's rollout percentage.
+  def sign_in_provider_for(provider)
+    return provider unless federated_login_enabled?
+
+    iam_provider = "#{IAM_PROVIDER_PREFIX}#{provider}"
+    sign_in_providers = sign_in_enabled_button_based_providers
+    return provider unless sign_in_providers.include?(iam_provider)
+    return iam_provider unless sign_in_providers.include?(provider.to_s)
+
+    federated_oidc_rollout_enabled?(provider.to_s) ? iam_provider : provider
+  end
+
+  # @param provider [String, Symbol] a configured provider name
+  # @return [Boolean]
+  # @note True when the button for this provider starts its partner instead, so
+  #   button lists keep one entry per provider.
+  def swapped_out_provider?(provider)
+    provider.to_s != sign_in_provider_for(normalize_provider(provider.to_s)).to_s
+  end
+
+  # @param provider [String] a canonical provider name
+  # @return [Boolean] true when the provider's rollout flag is on for this session
+  def federated_oidc_rollout_enabled?(provider)
+    actor = ::Authn::FederatedLoginSession.from_session(session)
+    return false unless actor
+
+    case provider
+    when 'github' then ::Feature.enabled?(:federated_oidc_rollout_github, actor)
+    when 'bitbucket' then ::Feature.enabled?(:federated_oidc_rollout_bitbucket, actor)
+    when 'google_oauth2' then ::Feature.enabled?(:federated_oidc_rollout_google_oauth2, actor)
+    when 'salesforce' then ::Feature.enabled?(:federated_oidc_rollout_salesforce, actor)
+    when 'chatgpt' then ::Feature.enabled?(:federated_oidc_rollout_chatgpt, actor)
+    else false
+    end
   end
 
   def step_up_auth_params(provider_name, step_up_auth_scope)
@@ -226,11 +326,15 @@ module AuthHelper
   end
   # rubocop: enable CodeReuse/ActiveRecord
 
+  # @param provider [String, nil] a provider name, such as "iam_github"
+  # @return [String, nil] the name without the iam_ prefix while iam_federated_login is on
+  # @note The iam_ partner of a provider is shown, tracked and matched against the
+  #   omniauth rules under the provider's own name.
   def normalize_provider(provider)
-    return provider unless ::Feature.enabled?(:iam_svc_login, :instance)
+    return provider unless federated_login_enabled?
     return provider if provider.blank?
 
-    provider.delete_prefix('iam_')
+    provider.delete_prefix(IAM_PROVIDER_PREFIX)
   end
 
   def unlink_provider_allowed?(provider)
@@ -245,8 +349,16 @@ module AuthHelper
     current_user.allow_password_authentication_for_web? && !current_user.password_automatically_set?
   end
 
+  # @note Ownerless instance applications on GitLab.com are GitLab's own, so the consent screen skips the trust warning.
+  # @param application [Authn::OauthApplication]
+  # @return [Boolean]
+  def gitlab_provided_oauth_application?(application)
+    Gitlab.com? && !application.owner && !application.dynamic? && !application.cimd? # rubocop:disable Gitlab/AvoidGitlabInstanceChecks -- moved unchanged from the consent views; specs stub Gitlab.com?
+  end
+
   def auth_app_owner_text(application)
     return _('An anonymous service added this dynamically created OAuth application ') if application.dynamic?
+    return _('An anonymous service added this OAuth application ') if application.cimd?
     return _('An administrator added this OAuth application ') unless application.owner
 
     if application.owner.is_a?(Group)

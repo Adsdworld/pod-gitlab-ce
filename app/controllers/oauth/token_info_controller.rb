@@ -2,6 +2,7 @@
 
 class Oauth::TokenInfoController < Doorkeeper::TokenInfoController
   include EnforcesTwoFactorAuthentication
+  include Oauth::IamTokenAuthenticatable
 
   def show
     if doorkeeper_token && doorkeeper_token.accessible?

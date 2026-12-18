@@ -20,7 +20,6 @@ class Gitlab::Seeder::CodeReviewWorkflow
 
     seed_merge_request_user_mentions
     seed_commit_user_mentions
-    seed_excluded_merge_requests
   end
 
   private
@@ -91,18 +90,6 @@ class Gitlab::Seeder::CodeReviewWorkflow
   rescue StandardError => e
     warn "\nCould not create a commit note: #{e.message}"
     nil
-  end
-
-  # No model for this table. No unique constraint either, so guard to stay idempotent.
-  def seed_excluded_merge_requests
-    ApplicationRecord.connection.execute(<<~SQL.squish)
-      INSERT INTO excluded_merge_requests (merge_request_id)
-      SELECT #{merge_request.id.to_i}
-      WHERE NOT EXISTS (
-        SELECT 1 FROM excluded_merge_requests WHERE merge_request_id = #{merge_request.id.to_i}
-      )
-    SQL
-    print '.'
   end
 end
 

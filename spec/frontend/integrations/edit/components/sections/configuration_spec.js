@@ -22,7 +22,7 @@ describe('IntegrationSectionCoonfiguration', () => {
     });
     wrapper = shallowMount(IntegrationSectionCoonfiguration, {
       propsData: { ...props },
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

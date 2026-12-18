@@ -30,7 +30,7 @@ class NotificationRecipient
   end
 
   # The address this recipient's notifications go to. Memoized because builders
-  # reset the user's notification settings after {#notifiable?} has read them.
+  # read it before they reset the user's notification settings.
   #
   # @return [String, nil]
   def notification_email
@@ -124,6 +124,10 @@ class NotificationRecipient
   end
 
   def email_blocked?
+    # The failure counters are only ever written while handling a Mailgun webhook, which is
+    # rejected with a 406 unless Mailgun events are enabled, so nothing can have set them.
+    return false unless Gitlab::CurrentSettings.mailgun_events_enabled?
+
     Gitlab::ApplicationRateLimiter.peek(:permanent_email_failure, scope: { email: notification_email }) ||
       Gitlab::ApplicationRateLimiter.peek(:temporary_email_failure, scope: { email: notification_email })
   end

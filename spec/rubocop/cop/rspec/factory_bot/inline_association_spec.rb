@@ -126,6 +126,10 @@ RSpec.describe RuboCop::Cop::RSpec::FactoryBot::InlineAssociation, feature_categ
   end
 
   def msg(type)
-    format(described_class::MSG, type: type)
+    format(
+      'Prefer inline `association` over `%{type}`. See ' \
+        'https://docs.gitlab.com/development/testing_guide/best_practices/#factories',
+      type: type
+    )
   end
 end

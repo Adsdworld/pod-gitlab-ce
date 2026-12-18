@@ -1,27 +1,56 @@
 import Vue from 'vue';
 import VueRouter from 'vue-router';
+import Visibility from 'visibilityjs';
 import { GlLoadingIcon } from '@gitlab/ui';
-import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
+import { mountExtended, shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import setWindowLocation from 'helpers/set_window_location_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import createEventHub from '~/helpers/event_hub_factory';
 import MRWidgetService from 'ee_else_ce/vue_merge_request_widget/services/mr_widget_service';
-import SmartInterval from '~/smart_interval';
+import { defaultClient } from '~/graphql_shared/issuable_client';
 import App from '~/merge_requests/reports/components/app.vue';
+import RouterViewWithSlot from '~/vue_shared/spa/components/router_view_with_slot';
 import ReportsEmptyState from '~/merge_requests/reports/components/reports_empty_state.vue';
 import routes from '~/merge_requests/reports/routes';
 import { resetMergeRequestData } from '~/merge_requests/reports/merge_request_data';
+import { checkMrWidgetData } from 'jest/vue_merge_request_widget/mock_data';
 
 jest.mock('ee_else_ce/vue_merge_request_widget/services/mr_widget_service', () => ({
   fetchInitialData: jest.fn().mockReturnValue(new Promise(() => {})),
 }));
 
-jest.mock('~/smart_interval');
+jest.mock('~/graphql_shared/issuable_client', () => ({ defaultClient: { subscribe: jest.fn() } }));
 
 Vue.use(VueRouter);
 
 describe('Merge request reports App component', () => {
   let wrapper;
+  let subscriptionObserver;
+  let subscriptionContext;
+  let autoConfirm;
+  const unsubscribe = jest.fn();
+
+  const pushHeadPipeline = (headPipeline) =>
+    subscriptionObserver.next({ data: { mergeRequestMergeStatusUpdated: { headPipeline } } });
+
+  beforeEach(() => {
+    autoConfirm = true;
+    defaultClient.subscribe.mockImplementation(({ context }) => {
+      subscriptionContext = context;
+
+      return {
+        subscribe: (observer) => {
+          subscriptionObserver = observer;
+          // ActionCable confirms asynchronously, after the subscription is created.
+          if (autoConfirm)
+            Promise.resolve()
+              .then(() => context.onSubscriptionConfirmed())
+              .catch(() => {});
+          return { unsubscribe };
+        },
+      };
+    });
+  });
 
   const findSecurityScansProvider = () => wrapper.findComponent({ name: 'SecurityScansProvider' });
   const findSecurityNavItem = () => wrapper.findComponent({ name: 'SecurityNavItem' });
@@ -33,8 +62,7 @@ describe('Merge request reports App component', () => {
   const findTestSummaryNavItem = () => wrapper.findComponent({ name: 'TestSummaryNavItem' });
   const findTerraformNavItem = () => wrapper.findComponent({ name: 'TerraformNavItem' });
   const findLoadingIcon = () => wrapper.findComponent(GlLoadingIcon);
-  const findKeepAlive = () => wrapper.findByTestId('keep-alive');
-  const findRouterView = () => wrapper.findComponent({ name: 'RouterView' });
+  const findRouterView = () => wrapper.findComponent(RouterViewWithSlot);
   const findEmptyState = () => wrapper.findComponent(ReportsEmptyState);
   const findSidebar = () => wrapper.find('aside');
   const findLiveRegion = () => wrapper.find('[role="status"]');
@@ -59,15 +87,16 @@ describe('Merge request reports App component', () => {
     });
   };
 
-  const mockPipeline = (active, data = {}) => {
+  const mockPipeline = (active, data = {}, { id = 1, finishedAt = null } = {}) => {
     MRWidgetService.fetchInitialData.mockResolvedValue({
       data: {
         current_user: {},
         pipeline: {
           active,
-          iid: 1,
-          path: '/gitlab-org/gitlab/-/pipelines/1',
-          details: { status: {} },
+          id,
+          iid: id,
+          path: `/gitlab-org/gitlab/-/pipelines/${id}`,
+          details: { status: {}, finished_at: finishedAt },
         },
         ...data,
       },
@@ -84,15 +113,22 @@ describe('Merge request reports App component', () => {
     await waitForPromises();
   };
 
-  const createComponent = ({ initialRoute = '/', basePath = '' } = {}) => {
-    gl.mrWidgetData = {
+  const createComponent = ({
+    initialRoute = '/',
+    basePath = '',
+    mrId = 1,
+    routerRoutes = routes,
+    mountFn = shallowMountExtended,
+  } = {}) => {
+    gl.mrWidgetData = checkMrWidgetData({
+      id: mrId,
       merge_request_cached_widget_path: '/',
       merge_request_widget_path: '/',
-    };
+    });
 
-    const router = new VueRouter({ mode: 'history', routes });
+    const router = new VueRouter({ mode: 'history', routes: routerRoutes });
     router.push(initialRoute).catch(() => {});
-    wrapper = shallowMountExtended(App, {
+    wrapper = mountFn(App, {
       router,
       provide: {
         projectPath: 'gitlab-org/gitlab',
@@ -100,9 +136,6 @@ describe('Merge request reports App component', () => {
         basePath,
       },
       stubs: {
-        'keep-alive': {
-          template: '<div data-testid="keep-alive"><slot /></div>',
-        },
         SecurityScansProvider: {
           name: 'SecurityScansProvider',
           template: '<div><slot /></div>',
@@ -273,11 +306,6 @@ describe('Merge request reports App component', () => {
       expect(findRouterView().exists()).toBe(true);
     });
 
-    it('keeps the report view mounted so users do not re-fetch data when switching tabs', () => {
-      expect(findKeepAlive().exists()).toBe(true);
-      expect(findKeepAlive().findComponent({ name: 'RouterView' }).exists()).toBe(true);
-    });
-
     it('does not show an empty state', () => {
       expect(findEmptyState().exists()).toBe(false);
     });
@@ -392,13 +420,13 @@ describe('Merge request reports App component', () => {
       expect(wrapper.vm.$route.name).toBe('code-quality');
     });
 
-    it('syncs the route when polling completes the pipeline', async () => {
+    it('syncs the route when the subscription reports the pipeline finished', async () => {
       mockPipeline(true);
       createComponent();
       await waitForPromises();
 
       mockPipeline(false);
-      await SmartInterval.mock.calls[0][0].callback();
+      pushHeadPipeline({ id: 'gid://gitlab/Ci::Pipeline/1', active: false });
       await waitForPromises();
       await emitSecurityScansChange(true);
 
@@ -423,53 +451,512 @@ describe('Merge request reports App component', () => {
     });
   });
 
-  describe('MR data polling', () => {
-    it('starts polling when pipeline is active', async () => {
+  describe('MR data subscription', () => {
+    const headPipeline = { id: 'gid://gitlab/Ci::Pipeline/1', active: true };
+
+    it('subscribes first and loads the data once the subscription is confirmed', async () => {
+      autoConfirm = false;
       mockPipeline(true);
       createComponent();
       await waitForPromises();
 
-      expect(SmartInterval).toHaveBeenCalledWith(
-        expect.objectContaining({
-          callback: expect.any(Function),
-          startingInterval: 5000,
-          maxInterval: 120000,
-          incrementByFactorOf: 2,
-          immediateExecution: false,
-        }),
+      expect(defaultClient.subscribe).toHaveBeenCalledWith(
+        expect.objectContaining({ variables: { issuableId: 'gid://gitlab/MergeRequest/1' } }),
+      );
+      expect(MRWidgetService.fetchInitialData).not.toHaveBeenCalled();
+
+      subscriptionContext.onSubscriptionConfirmed();
+      await waitForPromises();
+
+      expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(1);
+    });
+
+    describe('when the page prefetched the data at startup', () => {
+      beforeEach(() => {
+        gl.startup_calls = { '/': {} };
+      });
+
+      afterEach(() => {
+        delete gl.startup_calls;
+      });
+
+      it('loads it before the subscription is confirmed', async () => {
+        autoConfirm = false;
+        mockPipeline(false);
+        createComponent();
+        await waitForPromises();
+
+        expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(1);
+      });
+
+      it.each`
+        description                   | mock                         | fetches
+        ${'there is no pipeline'}     | ${() => mockNoPipeline()}    | ${2}
+        ${'the pipeline is running'}  | ${() => mockPipeline(true)}  | ${2}
+        ${'the pipeline is complete'} | ${() => mockPipeline(false)} | ${1}
+      `(
+        'loads $fetches time(s) in total once confirmed when $description',
+        async ({ mock, fetches }) => {
+          mock();
+          createComponent();
+          await waitForPromises();
+
+          expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(fetches);
+        },
       );
     });
 
-    it('starts polling when no pipeline exists', async () => {
-      mockNoPipeline();
+    it.each`
+      description                   | mock
+      ${'there is no pipeline'}     | ${() => mockNoPipeline()}
+      ${'the pipeline is running'}  | ${() => mockPipeline(true)}
+      ${'the pipeline is complete'} | ${() => mockPipeline(false)}
+    `('loads once and does not poll when $description', async ({ mock }) => {
+      jest.useFakeTimers();
+      mock();
       createComponent();
       await waitForPromises();
 
-      expect(SmartInterval).toHaveBeenCalledWith(
-        expect.objectContaining({
-          callback: expect.any(Function),
-        }),
-      );
+      jest.advanceTimersByTime(10 * 60 * 1000);
+      await waitForPromises();
+
+      expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(1);
     });
 
-    it('does not start polling when pipeline is complete', async () => {
+    it('refetches only when the head pipeline changes', async () => {
+      mockPipeline(true);
+      createComponent();
+      await waitForPromises();
+
+      pushHeadPipeline(headPipeline);
+      pushHeadPipeline(headPipeline);
+      await waitForPromises();
+
+      expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(1);
+
+      pushHeadPipeline({ ...headPipeline, active: false });
+      await waitForPromises();
+
+      expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(2);
+
+      pushHeadPipeline({ id: 'gid://gitlab/Ci::Pipeline/2', active: true });
+      await waitForPromises();
+
+      expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(3);
+    });
+
+    it('fetches once more when the head pipeline changes during a request', async () => {
+      mockPipeline(true);
+      createComponent();
+      await waitForPromises();
+
+      let resolveRequest;
+      MRWidgetService.fetchInitialData.mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveRequest = resolve;
+        }),
+      );
+
+      pushHeadPipeline({ ...headPipeline, active: false });
+      pushHeadPipeline({ id: 'gid://gitlab/Ci::Pipeline/2', active: true });
+      await waitForPromises();
+
+      expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(2);
+
+      resolveRequest({ data: { current_user: {} } });
+      await waitForPromises();
+
+      expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(3);
+    });
+
+    it('refetches when the head pipeline changes back during a queued refetch', async () => {
+      mockPipeline(true);
+      createComponent();
+      await waitForPromises();
+
+      const response = (active) => ({
+        data: { current_user: {}, pipeline: { active, id: 1, iid: 1, details: { status: {} } } },
+      });
+      let resolveFinished;
+      let resolveRetried;
+      MRWidgetService.fetchInitialData
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            resolveFinished = resolve;
+          }),
+        )
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            resolveRetried = resolve;
+          }),
+        );
+
+      // The pipeline finishes, is retried while that refetch runs, and finishes again.
+      pushHeadPipeline({ ...headPipeline, active: false });
+      pushHeadPipeline(headPipeline);
+      resolveFinished(response(false));
+      await waitForPromises();
+      mockPipeline(false);
+      pushHeadPipeline({ ...headPipeline, active: false });
+      resolveRetried(response(true));
+      await waitForPromises();
+
+      expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(4);
+      expect(findEmptyState().exists()).toBe(false);
+    });
+
+    it('retries a failed head pipeline refetch on the next push', async () => {
+      mockPipeline(true);
+      createComponent();
+      await waitForPromises();
+
+      MRWidgetService.fetchInitialData.mockRejectedValueOnce(new Error());
+      pushHeadPipeline({ ...headPipeline, active: false });
+      await waitForPromises();
+
+      expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(2);
+
+      pushHeadPipeline({ ...headPipeline, active: false });
+      await waitForPromises();
+
+      expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(3);
+    });
+
+    it('loads again when ActionCable reconnects', async () => {
       mockPipeline(false);
       createComponent();
       await waitForPromises();
 
-      expect(SmartInterval).not.toHaveBeenCalled();
+      subscriptionContext.onSubscriptionConfirmed();
+      await waitForPromises();
+
+      expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(2);
     });
 
-    it('cleans up polling on destroy', async () => {
-      const destroy = jest.fn();
-      SmartInterval.mockImplementation(() => ({ destroy }));
+    it('loads after 5 seconds when the subscription is never confirmed', async () => {
+      jest.useFakeTimers();
+      autoConfirm = false;
+      mockPipeline(true);
+      createComponent();
+      await waitForPromises();
+
+      jest.advanceTimersByTime(4999);
+      await waitForPromises();
+
+      expect(MRWidgetService.fetchInitialData).not.toHaveBeenCalled();
+
+      jest.advanceTimersByTime(1);
+      await waitForPromises();
+
+      expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(1);
+    });
+
+    it.each`
+      description                   | mock                         | fetches
+      ${'the pipeline is running'}  | ${() => mockPipeline(true)}  | ${2}
+      ${'the pipeline is complete'} | ${() => mockPipeline(false)} | ${1}
+    `(
+      'loads $fetches time(s) in total when the confirmation comes after 5 seconds and $description',
+      async ({ mock, fetches }) => {
+        jest.useFakeTimers();
+        autoConfirm = false;
+        mock();
+        createComponent();
+        jest.advanceTimersByTime(5000);
+        await waitForPromises();
+
+        subscriptionContext.onSubscriptionConfirmed();
+        await waitForPromises();
+
+        expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(fetches);
+      },
+    );
+
+    it('retries a failed load once after 5 seconds', async () => {
+      jest.useFakeTimers();
+      mockNoPipeline();
+      MRWidgetService.fetchInitialData.mockRejectedValueOnce(new Error());
+      createComponent();
+      await waitForPromises();
+
+      expect(findLoadingIcon().exists()).toBe(true);
+
+      jest.advanceTimersByTime(5000);
+      await waitForPromises();
+
+      expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(2);
+      expect(findEmptyState().props('type')).toBe('no-pipeline');
+    });
+
+    it('skips the retry when a refetch queued during the failed load brought the data', async () => {
+      jest.useFakeTimers();
+      mockNoPipeline();
+      let rejectLoad;
+      let resolveRefetch;
+      MRWidgetService.fetchInitialData
+        .mockReturnValueOnce(
+          new Promise((_resolve, reject) => {
+            rejectLoad = reject;
+          }),
+        )
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            resolveRefetch = resolve;
+          }),
+        );
+      createComponent();
+      await waitForPromises();
+
+      pushHeadPipeline(headPipeline);
+      rejectLoad(new Error());
+      await waitForPromises();
+      resolveRefetch({ data: { current_user: {} } });
+      await waitForPromises();
+      jest.advanceTimersByTime(5000);
+      await waitForPromises();
+
+      expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(2);
+      expect(findEmptyState().props('type')).toBe('no-pipeline');
+    });
+
+    describe('when the tab is hidden', () => {
+      let onVisibilityChange;
+
+      const show = async () => {
+        Visibility.hidden.mockReturnValue(false);
+        onVisibilityChange();
+        await waitForPromises();
+      };
+
+      beforeEach(() => {
+        jest.spyOn(Visibility, 'hidden').mockReturnValue(true);
+        jest.spyOn(Visibility, 'change').mockImplementation((callback) => {
+          onVisibilityChange = callback;
+          return 1;
+        });
+        jest.spyOn(Visibility, 'unbind');
+      });
+
+      it('loads once the tab is shown', async () => {
+        mockPipeline(true);
+        createComponent();
+        await waitForPromises();
+
+        expect(MRWidgetService.fetchInitialData).not.toHaveBeenCalled();
+
+        await show();
+
+        expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(1);
+      });
+
+      describe('after the data has loaded', () => {
+        beforeEach(async () => {
+          mockPipeline(true);
+          createComponent();
+          await waitForPromises();
+          await show();
+          Visibility.hidden.mockReturnValue(true);
+        });
+
+        const finishPipeline = () => pushHeadPipeline({ ...headPipeline, active: false });
+        const startPipeline = () =>
+          pushHeadPipeline({ id: 'gid://gitlab/Ci::Pipeline/2', active: true });
+        const reconnect = () => subscriptionContext.onSubscriptionConfirmed();
+
+        it.each([
+          ['the head pipeline changes', finishPipeline],
+          ['ActionCable reconnects', reconnect],
+          [
+            'several updates and a reconnect',
+            () => {
+              finishPipeline();
+              startPipeline();
+              reconnect();
+            },
+          ],
+        ])('refetches once when shown after %s', async (_description, update) => {
+          update();
+          await waitForPromises();
+
+          expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(1);
+
+          await show();
+
+          expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(2);
+        });
+
+        it('does not fetch when shown with nothing changed', async () => {
+          await show();
+
+          expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(1);
+        });
+
+        it.each([
+          ['a push', () => pushHeadPipeline({ id: 'gid://gitlab/Ci::Pipeline/2', active: false })],
+          ['a reconnect', reconnect],
+        ])(
+          'does not load on show when a refetch queued before hiding follows %s',
+          async (_description, update) => {
+            Visibility.hidden.mockReturnValue(false);
+            let resolveRequest;
+            MRWidgetService.fetchInitialData.mockReturnValueOnce(
+              new Promise((resolve) => {
+                resolveRequest = resolve;
+              }),
+            );
+            finishPipeline();
+            startPipeline();
+            Visibility.hidden.mockReturnValue(true);
+            update();
+            resolveRequest({ data: { current_user: {} } });
+            await waitForPromises();
+
+            expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(3);
+
+            await show();
+
+            expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(3);
+          },
+        );
+      });
+
+      describe('when the page prefetched the data at startup', () => {
+        beforeEach(() => {
+          gl.startup_calls = { '/': {} };
+        });
+
+        afterEach(() => {
+          delete gl.startup_calls;
+        });
+
+        it('loads it at once and waits to be shown for the confirmation load', async () => {
+          mockPipeline(true);
+          createComponent();
+          await waitForPromises();
+
+          expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(1);
+
+          await show();
+
+          expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(2);
+        });
+      });
+
+      it('stops listening on destroy', async () => {
+        mockPipeline(true);
+        createComponent();
+        await waitForPromises();
+
+        wrapper.destroy();
+
+        expect(Visibility.unbind).toHaveBeenCalledWith(1);
+      });
+    });
+
+    it('loads without subscribing when the page has no merge request id', async () => {
+      mockPipeline(true);
+      createComponent({ mrId: null });
+      await waitForPromises();
+
+      expect(defaultClient.subscribe).not.toHaveBeenCalled();
+      expect(MRWidgetService.fetchInitialData).toHaveBeenCalledTimes(1);
+    });
+
+    it('unsubscribes on destroy', async () => {
       mockPipeline(true);
       createComponent();
       await waitForPromises();
 
       wrapper.destroy();
 
-      expect(destroy).toHaveBeenCalled();
+      expect(unsubscribe).toHaveBeenCalled();
+    });
+  });
+
+  describe('when switching between report pages', () => {
+    const createdHook = jest.fn();
+    const ReportPageA = { created: () => createdHook('a'), template: '<div></div>' };
+    const ReportPageB = { created: () => createdHook('b'), template: '<div></div>' };
+
+    it('keeps the report pages alive so they do not re-fetch data', async () => {
+      mockPipeline(false, codeQualityConfigured);
+      createComponent({
+        routerRoutes: [
+          { path: '/', component: ReportPageA },
+          { path: '/b', component: ReportPageB },
+        ],
+        mountFn: mountExtended,
+      });
+      await waitForPromises();
+
+      await wrapper.vm.$router.push('/b');
+      await waitForPromises();
+      await wrapper.vm.$router.push('/');
+      await waitForPromises();
+      await wrapper.vm.$router.push('/b');
+      await waitForPromises();
+
+      expect(createdHook.mock.calls).toEqual([['a'], ['b']]);
+    });
+  });
+
+  (IS_EE ? describe : describe.skip)('when status checks keep the report view open', () => {
+    const TestSummaryPage = {
+      props: { mr: { type: Object, required: true } },
+      data() {
+        return { reportPath: this.mr.testResultsPath };
+      },
+      template: '<div>{{ reportPath }}</div>',
+    };
+    const StatusChecksPage = { template: '<div>Status checks</div>' };
+    const reportData = { ...testSummaryConfigured, api_status_checks_path: '/status_checks' };
+
+    it.each`
+      description                                           | id   | retry    | finishedAt
+      ${'a retry of the same pipeline'}                     | ${1} | ${true}  | ${null}
+      ${'a retry that finished before it was seen running'} | ${1} | ${false} | ${'2026-12-09T08:00:00Z'}
+      ${'a new pipeline that is already complete'}          | ${2} | ${false} | ${null}
+    `('loads fresh report data after $description', async ({ id, retry, finishedAt }) => {
+      mockPipeline(false, reportData);
+      createComponent({
+        initialRoute: '/test-summary',
+        routerRoutes: [
+          { path: '/test-summary', alias: '/', name: 'test-summary', component: TestSummaryPage },
+          { path: '/status-checks', name: 'status-checks', component: StatusChecksPage },
+        ],
+        mountFn: mountExtended,
+      });
+      await waitForPromises();
+      expect(wrapper.text()).toContain(reportData.test_reports_path);
+      const initialSidebarProvider = findTestSummaryProvider().element;
+
+      await wrapper.vm.$router.push('/status-checks');
+      await waitForPromises();
+
+      const pipelineUpdate = (active) =>
+        pushHeadPipeline({ id: `gid://gitlab/Ci::Pipeline/${id}`, active });
+      if (retry) {
+        mockPipeline(true, reportData, { id });
+        pipelineUpdate(true);
+        await waitForPromises();
+        expect(wrapper.text()).toContain('Status checks');
+      }
+
+      const updatedReportPath = 'updated_test_reports.json';
+      mockPipeline(
+        false,
+        { ...reportData, test_reports_path: updatedReportPath },
+        { id, finishedAt },
+      );
+      // A reconnect reloads the data, but the pushed pipeline key does not change.
+      if (finishedAt) subscriptionContext.onSubscriptionConfirmed();
+      else pipelineUpdate(false);
+      await waitForPromises();
+      await wrapper.vm.$router.push('/test-summary');
+      await waitForPromises();
+
+      expect(wrapper.text()).toContain(updatedReportPath);
+      expect(findTestSummaryProvider().element).not.toBe(initialSidebarProvider);
     });
   });
 });

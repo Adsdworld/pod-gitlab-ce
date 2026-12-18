@@ -348,6 +348,84 @@ RSpec.describe Gitlab::ContentSecurityPolicy::ConfigLoader, feature_category: :s
             it { expect(url_for_provider).to be_present }
 
             it { expect(directives['connect_src']).to include(url_for_provider) }
+
+            context 'with S3 host settings' do
+              using RSpec::Parameterized::TableSyntax
+
+              let(:lfs_config) { super().merge(remote_directory: bucket) }
+              let(:object_store_connection_config) { super().merge(connection_settings) }
+
+              where(:bucket, :connection_settings, :expected_url) do
+                'lfs-objects' | { region: 'eu-north-1' }                   | 'https://lfs-objects.s3.eu-north-1.amazonaws.com/'
+                'lfs-objects' | { region: 'us-east-1' }                    | 'https://lfs-objects.s3.amazonaws.com/'
+                'lfs-objects' | { region: 'eu-north-1', path_style: true } | 'https://s3.eu-north-1.amazonaws.com/lfs-objects/'
+                'lfs.objects' | { region: 'eu-north-1' }                   | 'https://s3.eu-north-1.amazonaws.com/lfs.objects/'
+                'lfs-objects' | { region: 'cn-north-1' }                   | 'https://lfs-objects.s3.cn-north-1.amazonaws.com.cn/'
+                'lfs-objects' | { region: 'gdk', endpoint: 'http://minio.example.com:9000', path_style: true } |
+                  'http://minio.example.com:9000/lfs-objects/'
+                'lfs-objects' | { region: 'us-east-1', endpoint: 'https://s3.example.com' } |
+                  'https://lfs-objects.s3.example.com/'
+              end
+
+              with_them do
+                it 'allows the origin of signed download URLs', :aggregate_failures do
+                  uploader = LfsObjectUploader.new(nil)
+                  fog = CarrierWave::Storage::Fog.new(uploader)
+                  signed_url = CarrierWave::Storage::Fog::File.new(uploader, fog, 'aa/bb/test').url
+
+                  expect(connect_src).to include(expected_url)
+                  expect(URI.join(url_for_provider, '/')).to eq(URI.join(signed_url, '/'))
+                end
+              end
+            end
+
+            context 'with an IAM profile' do
+              let(:object_store_connection_config) do
+                { provider: 'AWS', use_iam_profile: true, region: 'eu-north-1' }
+              end
+
+              it 'does not fetch IAM credentials', :aggregate_failures do
+                allow(Fog::AWS::Storage).to receive(:fetch_credentials).and_call_original
+                expect(Fog::AWS::Storage).not_to receive(:fetch_credentials).with(hash_including(use_iam_profile: true))
+
+                expect(connect_src).to include('https://lfs-objects.s3.eu-north-1.amazonaws.com/')
+              end
+
+              context 'without a region' do
+                let(:object_store_connection_config) { { provider: 'AWS', use_iam_profile: true } }
+
+                before do
+                  stub_env('AWS_REGION', 'eu-north-1')
+                end
+
+                it 'uses the region from the environment' do
+                  expect(connect_src).to include('https://lfs-objects.s3.eu-north-1.amazonaws.com/')
+                end
+              end
+            end
+
+            context 'when the S3 URL cannot be built' do
+              let(:previous_url) do
+                uploader = LfsObjectUploader.new(nil)
+                CarrierWave::Storage::Fog::File.new(uploader, CarrierWave::Storage::Fog.new(uploader), nil).public_url
+              end
+
+              context 'with an invalid connection option' do
+                let(:object_store_connection_config) { super().merge(aws_signature_version: 3) }
+
+                it 'tracks the error and keeps the previous LFS source', :aggregate_failures do
+                  expect(Gitlab::ErrorTracking).to receive(:track_exception).with(an_instance_of(RuntimeError))
+
+                  expect(connect_src).to include(previous_url)
+                end
+              end
+
+              context 'with a blank bucket' do
+                let(:lfs_config) { super().merge(remote_directory: '') }
+
+                it { expect(url_for_provider).to eq(previous_url) }
+              end
+            end
           end
 
           context 'when provider is AzureRM' do
@@ -575,20 +653,12 @@ RSpec.describe Gitlab::ContentSecurityPolicy::ConfigLoader, feature_category: :s
           expect(mfe_directives).to all(include(mfe_server_origin))
         end
 
-        it 'does not add MFE_SERVER_ORIGIN to default-src' do
-          expect(directives['default_src']).to eq("'self'")
-        end
+        it 'leaves the other directives unchanged' do
+          other_directives = directives.except(*mfe_directive_names)
 
-        context 'when MFE_SERVER_ORIGIN is blank' do
-          let(:mfe_server_origin) { '' }
+          stub_env('MFE_SERVER_ORIGIN', nil)
 
-          it 'leaves the directives unchanged' do
-            expected = mfe_directives
-
-            stub_env('MFE_SERVER_ORIGIN', nil)
-
-            expect(described_class.default_directives.values_at(*mfe_directive_names)).to eq(expected)
-          end
+          expect(described_class.default_directives.except(*mfe_directive_names)).to eq(other_directives)
         end
       end
 

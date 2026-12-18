@@ -19,6 +19,6 @@ export default {
       }}
     </template>
 
-    <keep-alive><router-view /></keep-alive>
+    <router-view />
   </settings-section>
 </template>

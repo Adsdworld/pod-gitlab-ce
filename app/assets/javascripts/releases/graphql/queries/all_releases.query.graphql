@@ -1,3 +1,4 @@
+# @feature_category: release_orchestration
 #import "../fragments/release.fragment.graphql"
 
 query allReleases(

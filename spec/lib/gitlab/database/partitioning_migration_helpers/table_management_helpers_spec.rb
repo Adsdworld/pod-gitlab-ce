@@ -50,6 +50,7 @@ RSpec.describe Gitlab::Database::PartitioningMigrationHelpers::TableManagementHe
   context 'list partitioning conversion helpers' do
     shared_examples_for 'delegates to ConvertTable' do
       let(:extra_options) { {} }
+
       it 'throws an error if in a transaction' do
         allow(migration).to receive(:transaction_open?).and_return(true)
         expect { migrate }.to raise_error(/cannot be run inside a transaction/)
@@ -452,7 +453,7 @@ RSpec.describe Gitlab::Database::PartitioningMigrationHelpers::TableManagementHe
         let(:opts) { {} }
 
         it 'creates partitions for the current and next month' do
-          current_date = Date.new(2020, 05, 22)
+          current_date = Date.new(2020, 5, 22)
           travel_to(current_date.to_time) do
             subject
 
@@ -880,7 +881,7 @@ RSpec.describe Gitlab::Database::PartitioningMigrationHelpers::TableManagementHe
 
       migration.create_hash_partitions(partitioned_table, partitions)
 
-      (0..partitions - 1).each do |partition|
+      (0..(partitions - 1)).each do |partition|
         partition_name = "#{partitioned_table}_#{'%01d' % partition}"
         expect_hash_partition_of(partition_name, partitioned_table, partitions, partition)
       end
@@ -891,7 +892,7 @@ RSpec.describe Gitlab::Database::PartitioningMigrationHelpers::TableManagementHe
 
       migration.create_hash_partitions(partitioned_table, partitions)
 
-      (0..partitions - 1).each do |partition|
+      (0..(partitions - 1)).each do |partition|
         partition_name = "#{partitioned_table}_#{'%02d' % partition}"
         expect_hash_partition_of(partition_name, partitioned_table, partitions, partition)
       end

@@ -54,7 +54,7 @@ describe('Poll', () => {
     };
   });
 
-  it('calls the success callback when no header for interval is provided', () => {
+  it('calls the success callback for a response without an interval header', () => {
     mockServiceCall({ status: HTTP_STATUS_OK });
     setup();
 
@@ -64,7 +64,7 @@ describe('Poll', () => {
     });
   });
 
-  it('calls the error callback when the http request returns an error', () => {
+  it('calls the error callback for a failed http request', () => {
     mockServiceCall({ status: HTTP_STATUS_INTERNAL_SERVER_ERROR }, true);
     setup();
 
@@ -74,7 +74,7 @@ describe('Poll', () => {
     });
   });
 
-  it('skips the error callback when request is aborted', () => {
+  it('skips the error callback for an aborted request', () => {
     mockServiceCall({ status: 0 }, true);
     setup();
 
@@ -85,7 +85,7 @@ describe('Poll', () => {
     });
   });
 
-  it('should call the success callback when the interval header is -1', () => {
+  it('should call the success callback for an interval header of -1', () => {
     mockServiceCall({ status: HTTP_STATUS_OK, headers: { 'poll-interval': -1 } });
     return setup().then(() => {
       expect(callbacks.success).toHaveBeenCalled();
@@ -95,7 +95,7 @@ describe('Poll', () => {
 
   describe('for 2xx status code', () => {
     successCodes.forEach((httpCode) => {
-      it(`starts polling when http status is ${httpCode} and interval header is provided`, () => {
+      it(`starts polling for http status ${httpCode} with an interval header`, () => {
         mockServiceCall({ status: httpCode, headers: { 'poll-interval': 1 } });
 
         const Polling = new Poll({
@@ -150,7 +150,7 @@ describe('Poll', () => {
   });
 
   describe('stop', () => {
-    it('stops polling when method is called', () => {
+    it('stops polling after the stop method is called', () => {
       mockServiceCall({ status: HTTP_STATUS_OK, headers: { 'poll-interval': 1 } });
 
       const Polling = new Poll({
@@ -201,7 +201,7 @@ describe('Poll', () => {
   });
 
   describe('restart', () => {
-    it('should restart polling when its called', () => {
+    it('should restart polling after the restart method is called', () => {
       mockServiceCall({ status: HTTP_STATUS_OK, headers: { 'poll-interval': 1 } });
 
       const Polling = new Poll({

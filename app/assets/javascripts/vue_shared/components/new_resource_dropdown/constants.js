@@ -13,14 +13,17 @@ export const RESOURCE_TYPES = [
 export const RESOURCE_OPTIONS = {
   [RESOURCE_TYPE_ISSUE]: {
     path: 'issues/new',
-    label: __('issue'),
+    selectProjectText: __('Select project to create issue'),
+    newInProjectText: __('New issue in %{project}'),
   },
   [RESOURCE_TYPE_MERGE_REQUEST]: {
     path: 'merge_requests/new',
-    label: __('merge request'),
+    selectProjectText: __('Select project to create merge request'),
+    newInProjectText: __('New merge request in %{project}'),
   },
   [RESOURCE_TYPE_MILESTONE]: {
     path: 'milestones/new',
-    label: __('milestone'),
+    selectProjectText: __('Select project to create milestone'),
+    newInProjectText: __('New milestone in %{project}'),
   },
 };

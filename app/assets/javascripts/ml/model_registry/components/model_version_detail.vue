@@ -1,6 +1,5 @@
 <script>
 import IssuableDescription from '~/vue_shared/issuable/show/components/issuable_description.vue';
-import { s__ } from '~/locale';
 
 export default {
   name: 'ModelVersionDetail',
@@ -41,11 +40,6 @@ export default {
       };
     },
   },
-  i18n: {
-    EMPTY_VERSION_CARD_DESCRIPTION: s__(
-      'MlModelRegistry|No description available. To add a description, click "Edit model version" above.',
-    ),
-  },
 };
 </script>
 
@@ -66,7 +60,11 @@ export default {
       />
     </div>
     <div v-else class="gl-text-subtle" data-testid="emptyDescriptionState">
-      {{ $options.i18n.EMPTY_VERSION_CARD_DESCRIPTION }}
+      {{
+        s__(
+          'MlModelRegistry|No description available. To add a description, click "Edit model version" above.',
+        )
+      }}
     </div>
   </div>
 </template>

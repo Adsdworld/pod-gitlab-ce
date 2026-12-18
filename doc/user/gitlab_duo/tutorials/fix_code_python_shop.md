@@ -22,7 +22,7 @@ a [Python](https://www.python.org/) web application with a database backend
 that meets these requirements.
 
 You'll use [GitLab Duo Agentic Chat](../../gitlab_duo_chat/agentic_chat.md)
-and [GitLab Duo Code Suggestions](../../duo_agent_platform/code_suggestions/_index.md)
+and [GitLab Duo Code Suggestions](../../project/repository/code_suggestions/_index.md)
 to help you:
 
 - Set up an organized Python project with standard directories and essential files.
@@ -63,7 +63,7 @@ Depending on your subscription add-on, you can use Chat in the GitLab UI, the We
 #### Use Chat in the GitLab UI
 
 1. In the top bar, select **Search or go to** and find your project.
-1. On the GitLab Duo sidebar, select **Add new chat** ({{< icon name="pencil-square" >}}).
+1. On the GitLab Duo sidebar, select **New GitLab Duo Chat** ({{< icon name="pencil-square" >}}).
 1. From the dropdown list, select an agent.
 
    A Chat conversation opens in the GitLab Duo sidebar on the right side of your screen.
@@ -93,7 +93,7 @@ How you use Chat in your IDE differs depending on which IDE you use.
 {{< tab title="VS Code" >}}
 
 1. In VS Code, open a file. The file does not need to be a file in a Git repository.
-1. In the left sidebar, select **GitLab Duo Chat** ({{< icon name="duo-chat" >}}).
+1. In the Secondary Side Bar, select **GitLab Duo Non-Agentic Chat**.
 1. In the message box, enter your question. Press **Enter**, or select **Send**.
 1. In the chat pane, in the upper-right corner, select **Show Status** to show information
    in the Command Palette.
@@ -102,9 +102,12 @@ You can also interact with GitLab Duo Chat while you're working with a subset of
 
 1. In VS Code, open a file. The file does not need to be a file in a Git repository.
 1. In the file, select some code.
-1. Right-click and select **GitLab Duo Chat**.
-1. Select an option, or **Open Quick Chat** and ask a question, like
-   `Can you simplify this code?` and press <kbd>Enter</kbd>.
+1. Right-click and select **GitLab Duo Non-Agentic Chat**.
+1. Select an option, or **Open Quick Chat** and ask a question, like:
+
+   > Can you simplify this code?
+
+   Then press <kbd>Enter</kbd>.
 
 For more information, see [Use GitLab Duo Chat in VS Code](../../gitlab_duo_chat/agentic_chat.md#use-gitlab-duo-chat-in-vs-code).
 
@@ -143,7 +146,7 @@ To use Code Suggestions:
    - To reject a suggestion, press <kbd>Esc</kbd>.
    - To ignore a suggestion, keep typing as you usually would.
 
-For more information, see the [Code Suggestions](../../duo_agent_platform/code_suggestions/_index.md) documentation.
+For more information, see [Code Suggestions](../../project/repository/code_suggestions/_index.md).
 
 Now that you know how to use Chat and Code Suggestions, let's start building the
 web application. First, you will create an organized Python project structure.
@@ -160,10 +163,8 @@ ensures you do not miss critical components.
 
 1. Open Chat in your IDE and enter:
 
-   ```plaintext
-   What is the recommended project structure for a Python web application? Include
-   common files, and explain the purpose of each file.
-   ```
+   > What is the recommended project structure for a Python web application? Include
+   > common files, and explain the purpose of each file.
 
    This prompt helps you understand Python project organization before creating files.
 
@@ -194,18 +195,14 @@ ensures you do not miss critical components.
 
 1. You must populate the `.gitignore` file. Enter the following into Chat:
 
-   ```plaintext
-   Generate a .gitignore file for a Python project that uses Flask, SQLite, and
-   virtual environments. Include common IDE files.
-   ```
+   > Generate a `.gitignore` file for a Python project that uses Flask, SQLite, and
+   > virtual environments. Include common IDE files.
 
 1. Copy the response into the `.gitignore` file.
 1. For the `README` file, enter the following into Chat:
 
-   ```plaintext
-   Generate a README.md file for a Python web application that manages a bookstore
-   inventory. Make sure that it includes all sections for requirements, setup, and usage.
-   ```
+   > Generate a `README.md` file for a Python web application that manages a bookstore
+   > inventory. Make sure that it includes all sections for requirements, setup, and usage.
 
 You have now created a properly-structured Python project that follows industry
 best practices. This organization makes your code easier to maintain and test.
@@ -247,16 +244,12 @@ foundation for development.
 
 1. Use Chat to understand the best practices for setting up a Python environment:
 
-   ```plaintext
-   What are the recommended steps for setting up a Python virtual environment with
-   Flask? Include information about requirements.txt and pip.
-   ```
+   > What are the recommended steps for setting up a Python virtual environment with
+   > Flask? Include information about `requirements.txt` and `pip`.
 
    Ask any follow-up questions that you need to. For example:
 
-   ```plaintext
-   What does the requirements.txt do in a Python web app?
-   ```
+   > What does the `requirements.txt` do in a Python web app?
 
 1. Based on the response, first create and activate a virtual environment
    (for example, on MacOS using Homebrew's `python3` package):
@@ -268,10 +261,8 @@ foundation for development.
 
 1. You must also create a `requirements.txt` file. Ask Chat the following:
 
-   ```plaintext
-   What should be included in requirements.txt for a Flask web application with
-   SQLite database and testing capabilities? Include specific version numbers.
-   ```
+   > What should be included in `requirements.txt` for a Flask web application with
+   > SQLite database and testing capabilities? Include specific version numbers.
 
    Copy the response to the `requirements.txt` file.
 
@@ -346,12 +337,10 @@ what you're configuring and why.
    [the context you're working in](../../duo_agent_platform/context.md#context-available-to-gitlab-duo),
    including the `setup.py` file you just created.
 
-   ```plaintext
-   You have used Code Suggestions to generate a Python configuration file, `setup.py`,
-   for a Flask web application. This file includes dependencies for Flask, testing,
-   and database functionality. If I were to review this file, what might I want
-   to change and adjust?
-   ```
+   > You have used Code Suggestions to generate a Python configuration file, `setup.py`,
+   > for a Flask web application. This file includes dependencies for Flask, testing,
+   > and database functionality. If I were to review this file, what might I want
+   > to change and adjust?
 
 1. Save the file.
 
@@ -361,9 +350,7 @@ Next, you're going to use both Chat and Code Suggestions to set the environment 
 
 1. In Chat, ask the following:
 
-   ```plaintext
-   In a Python project, what environment variables should be set for a Flask application in development mode? Include database configuration.
-   ```
+   > In a Python project, what environment variables should be set for a Flask application in development mode? Include database configuration.
 
 1. You have already created a `.env` file to store environment variables.
 
@@ -558,14 +545,13 @@ python-shop-app/
 1. If the generated code doesn't fully meet your needs, or you want to understand
    how to improve it, you can ask Chat from within the `shop.py` file:
 
-   ```plaintext
-   Can you suggest improvements for my Flask routes in this shop.py file?
-   I want to ensure that:
-   1. The routes follow RESTful API design principles
-   2. Responses include appropriate HTTP status codes
-   3. Input validation is handled properly
-   4. The code follows Flask best practices
-   ```
+   > Can you suggest improvements for my Flask routes in this `shop.py` file?
+   > I want to ensure that:
+   >
+   > 1. The routes follow RESTful API design principles
+   > 1. Responses include appropriate HTTP status codes
+   > 1. Input validation is handled properly
+   > 1. The code follows Flask best practices
 
 1. You also need to create the Flask application instance in the `__init__.py`
    file inside the `app` directory. Open this file and use Code Suggestions to
@@ -609,14 +595,14 @@ a `database.py` file:
 
 1. Enter the following into Chat:
 
-   ```plaintext
-   Generate a Python class that manages SQLite database operations for a bookstore inventory. Include:
-   - Context manager for connections
-   - Table creation
-   - CRUD operations
-   - Error handling
-   Show the complete code with comments.
-   ```
+   > Generate a Python class that manages SQLite database operations for a bookstore inventory. Include:
+   >
+   > - Context manager for connections
+   > - Table creation
+   > - CRUD operations
+   > - Error handling
+   >
+   > Show the complete code with comments.
 
 1. Review and adjust the generated code as needed, and save the file.
 
@@ -1381,9 +1367,7 @@ def create_app(test_config=None):
 1. Check your code files against these examples.
 1. To verify if your code works, ask Chat how to start a local application server:
 
-   ```plaintext
-   How do I start a local application server for my Python web application?
-   ```
+   > How do I start a local application server for my Python web application?
 
 1. Follow the instructions, and check if your application is working.
 

@@ -8,6 +8,8 @@ module Types
       graphql_name 'TestReportSummary'
       description 'Test report for a pipeline'
 
+      authorize_granular_token parent_authorizes: :read_pipeline_test_report_summary
+
       field :total, Types::Ci::TestReportTotalType, null: false,
         description: 'Total report statistics for a pipeline test report.'
 

@@ -12,10 +12,20 @@ namespace :ci do
 
     pipeline_path = args[:pipeline_path] || "tmp"
     decision = QA::Tools::Ci::E2eSelectionDecision.new(mr_labels: mr_labels, mr_diff: -> { mr_diff })
+    record_selection = ->(reason, selected_specs = []) do
+      QA::Tools::Ci::E2eSelectionRecorder.new(
+        pipeline_tier: decision.pipeline_tier,
+        # The skip label decision avoids fetching the MR diff
+        changed_files: reason == :skip_label ? [] : decision.changes.changed_files,
+        selected_specs: selected_specs,
+        decision_reason: reason
+      ).record
+    end
 
     if decision.noop?
       noop_pipeline_creator = QA::Tools::Ci::PipelineCreator.new([], pipeline_path: pipeline_path, logger: logger)
-      next noop_pipeline_creator.create_noop(reason: decision.message)
+      noop_pipeline_creator.create_noop(reason: decision.message)
+      next record_selection.call(decision.reason)
     end
 
     logger.info("Following specs were selected for execution: '#{decision.tests}'") if decision.tests.any?
@@ -31,27 +41,29 @@ namespace :ci do
     pipeline_creator.create
     logger.info("*** Creating Non-Functional E2E test pipeline definitions ***")
     pipeline_creator.create_non_functional
-    next unless decision.selective?
+    # The mappings only cover functional tests on CNG
+    pipeline_creator.create_noop(reason: decision.message, pipeline_types: [:test_on_cng]) if decision.cng_noop?
+    next record_selection.call(decision.reason, decision.tests) unless decision.selective?
 
     pipelines_for_selective_improved = [:test_on_cng]
     logger.warn("*** Recreating #{pipelines_for_selective_improved} using spec list based on coverage mappings ***")
-    tests_from_mapping = decision.changes.qa_tests(from_code_path_mapping: true)
-
-    logger.info("Following specs were selected for execution: '#{tests_from_mapping}'")
     begin
+      tests_from_mapping = decision.mapped_tests
+      logger.info("Following specs were selected for execution: '#{tests_from_mapping}'")
       QA::Tools::Ci::PipelineCreator.new(tests_from_mapping, **creator_args).create(pipelines_for_selective_improved)
       # An empty list runs the full suite, so nothing was selected
       if tests_from_mapping.any?
-        QA::Tools::Ci::E2eSelectionRecorder.new(
-          pipeline_tier: decision.pipeline_tier,
-          changed_files: decision.changes.changed_files,
-          selected_specs: tests_from_mapping
-        ).record
+        record_selection.call(decision.reason, tests_from_mapping)
+      elsif decision.changes.dependency_changes
+        record_selection.call(:dependency_changes)
+      else
+        record_selection.call(:mapping_empty)
       end
     rescue StandardError => e
-      logger.warn("*** Error while creating pipeline with selected specs: #{e.backtrace} ***")
+      logger.warn("*** Error while creating pipeline with selected specs: #{e.message} #{e.backtrace} ***")
       logger.info("*** Defaulting to running full suite ***")
       QA::Tools::Ci::PipelineCreator.new([], **creator_args).create
+      record_selection.call(:mapping_error)
     end
   end
 

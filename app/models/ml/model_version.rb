@@ -39,6 +39,8 @@ module Ml
     scope :including_relations, -> { includes(:project, :model, :candidate) }
     scope :order_by_version, ->(order) { reorder(version: order) }
     scope :lock_for_update, -> { lock('FOR UPDATE') }
+    scope :of_deleted_model, -> { joins(:model).where.not(model: { deleted_on: nil }) }
+    scope :of_not_deleted_model, -> { joins(:model).where(model: { deleted_on: nil }) }
 
     cache_markdown_field :description
 
@@ -54,18 +56,23 @@ module Ml
 
     class << self
       def by_project_id_and_id(project_id, id)
-        find_by(project_id: project_id, id: id)
+        of_not_deleted_model.find_by(project_id: project_id, id: id)
       end
 
       def by_project_id_name_and_version(project_id, name, version)
         joins(:model).find_by(model: { name: name, project_id: project_id, deleted_on: nil }, project_id: project_id,
           version: version)
       end
+
+      # @note Call it in a transaction: the row locks last until it ends.
+      def lock_ids_and_package_ids(batch_size)
+        reorder(:id).lock_for_update.limit(batch_size).pluck(:id, :package_id)
+      end
     end
 
     def version=(value)
       self.semver = value
-      super(value)
+      super
     end
 
     private

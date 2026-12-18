@@ -214,7 +214,7 @@ RSpec.describe Gitlab::Checks::TagCheck, feature_category: :source_code_manageme
             expect { change_check.validate! }.to raise_error(
               Gitlab::GitAccess::ForbiddenError,
               'You are not allowed to delete protected tags from this project. ' \
-              'Only a project maintainer or owner can delete a protected tag.'
+                'Only a project maintainer or owner can delete a protected tag.'
             )
           end
         end

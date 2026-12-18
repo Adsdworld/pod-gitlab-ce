@@ -32,7 +32,7 @@ describe('~/user_lists/components/user_lists.vue', () => {
     store = useUserLists();
     store.$patch({ projectId: '1' });
     wrapper = fn(UserListsComponent, {
-      pinia,
+      global: { plugins: [pinia] },
       provide,
     });
   };
@@ -149,12 +149,18 @@ describe('~/user_lists/components/user_lists.vue', () => {
           expect(pagination.exists()).toBe(true);
         });
 
-        it('should update the page option when page is clicked', () => {
-          const setOptionsSpy = jest.spyOn(store, 'setUserListsOptions');
+        describe('when page is clicked', () => {
+          let setOptionsSpy;
 
-          pagination.vm.change('4');
+          beforeEach(() => {
+            setOptionsSpy = jest.spyOn(store, 'setUserListsOptions');
 
-          expect(setOptionsSpy).toHaveBeenCalledWith({ page: '4' });
+            pagination.vm.change('4');
+          });
+
+          it('should update the page option', () => {
+            expect(setOptionsSpy).toHaveBeenCalledWith({ page: '4' });
+          });
         });
       });
     });

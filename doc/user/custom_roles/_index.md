@@ -20,8 +20,9 @@ description: Create custom roles with tailored permissions to meet specific orga
 - Ability to create and remove an instance-wide custom role on GitLab Self-Managed [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/141562) in GitLab 16.9.
 - Custom admin roles [introduced](https://gitlab.com/groups/gitlab-org/-/epics/15854) as an [experiment](../../policy/development_stages_support.md) in GitLab 17.7 [with a feature flag](../../administration/feature_flags/_index.md) named `custom_ability_read_admin_dashboard`.
 - Ability to manage custom admin roles with the UI [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/181346) in GitLab 17.9 [with a feature flag](../../administration/feature_flags/_index.md) named `custom_admin_roles`. Disabled by default.
+- Feature flag `custom_ability_read_admin_dashboard` [removed](https://gitlab.com/gitlab-org/gitlab/-/work_items/536133) in GitLab 18.1.
 - Custom admin roles [generally available](https://gitlab.com/groups/gitlab-org/-/epics/15957) in GitLab 18.3. Feature flag `custom_admin_roles` enabled by default.
-- Feature flag `custom_admin_roles` removed in GitLab 19.0.
+- Feature flag `custom_admin_roles` [removed](https://gitlab.com/gitlab-org/gitlab/-/work_items/548639) in GitLab 19.0.
 
 {{< /history >}}
 
@@ -220,7 +221,7 @@ Prerequisites:
 To assign a custom admin role to an existing user:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Users**.
+1. In the left sidebar, select **Instance overview** > **Users**.
 1. Select **Edit** for a user.
 1. In the **Access** section, set the access level to either **Regular** or **Auditor**.
 1. From the **Admin area** dropdown list, select a custom admin role.

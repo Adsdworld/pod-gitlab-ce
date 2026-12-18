@@ -63,13 +63,20 @@ describe('TwoFactorActionConfirm', () => {
         expect(findButton().props('size')).toBe(size);
       });
 
-      it('renders the modal when button is clicked', async () => {
-        createComponent({}, mountExtended);
+      it('does not show the modal before the button is clicked', () => {
         expect(findModal().props('visible')).toBe(false);
+      });
 
-        await findButton().trigger('click');
+      describe('when button is clicked', () => {
+        beforeEach(async () => {
+          createComponent({}, mountExtended);
 
-        expect(findModal().props('visible')).toBe(true);
+          await findButton().trigger('click');
+        });
+
+        it('renders the modal', () => {
+          expect(findModal().props('visible')).toBe(true);
+        });
       });
     });
 
@@ -96,13 +103,20 @@ describe('TwoFactorActionConfirm', () => {
         expect(findButton().props('variant')).toBe('default');
       });
 
-      it('renders the modal when button is clicked', async () => {
-        createComponent({ icon }, mountExtended);
+      it('does not show the modal before the button is clicked', () => {
         expect(findModal().props('visible')).toBe(false);
+      });
 
-        await findButton().trigger('click');
+      describe('when button is clicked', () => {
+        beforeEach(async () => {
+          createComponent({ icon }, mountExtended);
 
-        expect(findModal().props('visible')).toBe(true);
+          await findButton().trigger('click');
+        });
+
+        it('renders the modal', () => {
+          expect(findModal().props('visible')).toBe(true);
+        });
       });
     });
   });

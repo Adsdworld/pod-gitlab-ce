@@ -91,7 +91,7 @@ Response:
     "namespace": {
       "name": "Gitlab Org",
       "futureField": null,
-      "webUrl": "http://gdk.test:3000/groups/gitlab-org",
+      "webUrl": "http://gitlab.example.com/groups/gitlab-org",
       "otherFutureField": null
     }
   }
@@ -266,6 +266,12 @@ When you add this limit, make sure that the affected field's `description` is al
 field :environments,
       description: 'Environments of the project. This field can only be resolved for one project in any single request.'
 ```
+
+To rate limit expensive requests instead of rejecting every request over a cap, use the
+`Gitlab::Graphql::Limit::FieldCallRateLimit` extension. A request that resolves the field more than
+`threshold` times counts once against a [`Gitlab::ApplicationRateLimiter` key](application_limits.md#implement-rate-limits-using-gitlabapplicationratelimiter).
+Requests within the threshold are not counted. For more information, see
+[GraphQL fields](application_limits.md#graphql-fields).
 
 ## Breaking changes
 
@@ -729,6 +735,14 @@ end
 Then when we use it, any field that uses `BranchResolver` has the correct
 value for `calls_gitaly:`.
 
+### Feature categories
+
+Every new field must have a feature category.
+Declare a `feature_category` on the field, its resolver or mutation, or the type that defines it.
+If a new field has no feature category, `spec/graphql/every_graphql_field_spec.rb` and the
+`graphql_feature_categories` Lefthook pre-push hook fail.
+For more information, see [feature categorization](feature_categorization/_index.md#graphql-types-and-fields).
+
 ### Exposing permissions for a type
 
 To expose permissions the current user has on a resource, you can call
@@ -922,7 +936,7 @@ Examples:
 ```ruby
 field :designs, ::Types::DesignManagement::DesignCollectionType, null: true,
       deprecated: { reason: 'Use `designCollection`', milestone: '10.0' },
-      description: 'The designs associated with this issue.',
+      description: 'The designs associated with this issue.'
 ```
 
 ```ruby
@@ -1459,6 +1473,7 @@ class JobsResolver < BaseResolver
   def resolve(**args)
     JobsFinder.new(pipeline, current_user, args.compact).execute
   end
+end
 ```
 
 Here we have a resolver for getting pipeline jobs. The `name` argument is
@@ -1482,7 +1497,7 @@ class JobsResolver < BaseResolver
   when_single do
     argument :name, ::GraphQL::Types::String, required: false
     argument :id, ::Types::GlobalIDType[::Job],
-             required: false
+             required: false,
              prepare: ->(id, ctx) { id.model_id }
 
     def ready?(**args)
@@ -1493,9 +1508,10 @@ class JobsResolver < BaseResolver
   def resolve(**args)
     JobsFinder.new(pipeline, current_user, args.compact).execute
   end
+end
 ```
 
-Then we can use these resolver on fields:
+Then we can use these resolvers on fields:
 
 ```ruby
 # In PipelineType
@@ -1680,7 +1696,7 @@ Example:
 
 ```ruby
 module Resolvers
-  MyResolver < BaseResolver
+  class MyResolver < BaseResolver
     type Types::MyType, null: true
     extras [:lookahead]
     description 'Retrieve a single MyType'
@@ -2764,8 +2780,9 @@ More about complexity:
 Our schema is located at `app/graphql/gitlab_schema.rb`.
 See the [schema reference](../api/graphql/reference/_index.md) for details.
 
-This generated GraphQL documentation needs to be updated when the schema changes.
-For information on generating GraphQL documentation and schema files, see
+When the schema changes, you must update the generated GraphQL documentation and the introspection schema files.
+To update all of them, run `bundle exec rake gitlab:graphql:update_all`.
+For more information, see
 [updating the schema documentation](rake_tasks.md#update-graphql-documentation-and-schema-definitions).
 
 To help our readers, you should also add a new page to our [GraphQL API](../api/graphql/_index.md) documentation.

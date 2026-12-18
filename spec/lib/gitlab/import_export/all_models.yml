@@ -97,6 +97,7 @@ events:
 - target
 - push_event_payload
 - personal_namespace
+- duo_created_workflow_link
 notes:
 - award_emoji
 - namespace
@@ -226,7 +227,6 @@ merge_requests:
 - todos
 - target_project
 - source_project
-- merge_data
 - merge_user
 - merge_request_diffs
 - merge_request_diff
@@ -235,11 +235,13 @@ merge_requests:
 - merge_request_context_commit_diff_files
 - merge_request_stage_events
 - merge_schedule
-- risk_assessment
+- code_owner_rule_sync
 - events
 - merge_request_issues
 - merge_request_closing_issues
 - cached_closes_issues
+- merge_request_description_issues
+- cached_description_issues
 - metrics
 - timelogs
 - head_pipeline
@@ -272,7 +274,6 @@ merge_requests:
 - note_authors
 - user_note_authors
 - cleanup_schedule
-- compliance_violations
 - created_environments
 - predictions
 - user_agent_detail
@@ -295,10 +296,6 @@ merge_requests:
 - duo_workflow_links
 - linked_duo_workflows
 external_pull_requests:
-merge_data:
-- merge_request
-- project
-- merge_user
 merge_request_diff:
 - merge_request
 - merge_request_diff_commits
@@ -441,6 +438,7 @@ builds:
 - report_results
 - namespace
 - inputs
+- intervention
 - job_artifacts
 - job_variables
 - sourced_pipelines
@@ -782,7 +780,6 @@ project:
 - feature_usage
 - regular_or_any_approver_approval_rules
 - approval_rules
-- approval_merge_request_rules
 - v2_approval_rules
 - v2_approval_rules_projects
 - path_locks
@@ -924,7 +921,7 @@ project:
 - project_requirement_compliance_statuses
 - analyzer_statuses
 - security_inventory_filters
-- configured_ai_catalog_items
+- ai_catalog_item_consumers
 - security_project_tracked_contexts
 - security_attributes
 - project_to_security_attributes

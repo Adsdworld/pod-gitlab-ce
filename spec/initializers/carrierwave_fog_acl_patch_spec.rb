@@ -61,6 +61,18 @@ RSpec.describe 'CarrierWave::Storage::Fog::File', feature_category: :job_artifac
     end
   end
 
+  shared_examples 'no multipart chunk size on store' do
+    it 'does not pass multipart_chunk_size to files.create' do
+      sanitized_file = instance_double(CarrierWave::SanitizedFile,
+        content_type: 'text/plain', to_file: nil, read: test_data)
+
+      expect(fog_file.send(:directory).files)
+        .to receive(:create).with(hash_excluding(:multipart_chunk_size))
+
+      fog_file.store(sanitized_file)
+    end
+  end
+
   context 'with AWS provider' do
     let(:connection_options) do
       {
@@ -107,6 +119,96 @@ RSpec.describe 'CarrierWave::Storage::Fog::File', feature_category: :job_artifac
         it 'includes x-amz-acl: private in copy options when fog_public is nil' do
           expect(fog_file.send(:copy_to_options)['x-amz-acl']).to eq('private')
         end
+      end
+    end
+
+    describe '#store multipart chunk size' do
+      let(:file_size) { 6.megabytes }
+      let(:local_file) do
+        Tempfile.new('upload').tap do |file|
+          file.write('a' * file_size)
+          file.flush
+        end
+      end
+
+      let(:sanitized_file) { CarrierWave::SanitizedFile.new(local_file.path) }
+      let(:service) { fog_file.send(:directory).service }
+
+      before do
+        stub_const('CarrierWaveFogFileAclPatch::DEFAULT_AWS_MULTIPART_CHUNK_SIZE', 5.megabytes)
+      end
+
+      after do
+        local_file.close!
+      end
+
+      shared_examples 'uploads in parts' do
+        it 'uploads the file in 5 MiB parts' do
+          expect(service).to receive(:upload_part).twice.and_call_original
+          expect(service).not_to receive(:put_object)
+
+          fog_file.store(sanitized_file)
+
+          # The fog-aws mock reports content_length 0 for multipart objects, so check the body.
+          expect(bucket.files.get(test_filename).body.bytesize).to eq(file_size)
+        end
+      end
+
+      shared_examples 'uploads in a single request' do
+        it 'uploads the file with one PUT' do
+          expect(service).to receive(:put_object).and_call_original
+          expect(service).not_to receive(:upload_part)
+
+          fog_file.store(sanitized_file)
+
+          expect(bucket.files.get(test_filename).body.bytesize).to eq(file_size)
+        end
+      end
+
+      it_behaves_like 'uploads in parts'
+
+      context 'when the file is smaller than the default chunk size' do
+        let(:file_size) { 4.megabytes }
+
+        it_behaves_like 'uploads in a single request'
+      end
+
+      context 'when FIPS mode is enabled' do
+        let(:connection_options) { super().merge(disable_content_md5_validation: true) }
+
+        before do
+          allow(::Gitlab::FIPS).to receive(:enabled?).and_return(true)
+        end
+
+        it_behaves_like 'uploads in parts'
+
+        it 'does not send a Content-MD5 header with the parts' do
+          expect(service).to receive(:upload_part)
+            .with(anything, anything, anything, anything, anything, hash_excluding('Content-MD5'))
+            .twice.and_call_original
+
+          fog_file.store(sanitized_file)
+        end
+      end
+
+      context 'when the connection sets max_put_chunk_size' do
+        let(:connection_options) { super().merge(max_put_chunk_size: 10.megabytes) }
+
+        it 'uses the connection setting instead of the default' do
+          files = fog_file.send(:directory).files
+
+          expect(files).to receive(:create).with(hash_excluding(:multipart_chunk_size)).and_call_original
+
+          fog_file.store(sanitized_file)
+        end
+
+        it_behaves_like 'uploads in a single request'
+      end
+
+      context 'when the connection sets max_put_chunk_size to nil' do
+        let(:connection_options) { super().merge(max_put_chunk_size: nil) }
+
+        it_behaves_like 'uploads in parts'
       end
     end
 
@@ -205,6 +307,8 @@ RSpec.describe 'CarrierWave::Storage::Fog::File', feature_category: :job_artifac
       }
     end
 
+    it_behaves_like 'no multipart chunk size on store'
+
     context 'when fog_acl is false (ACLs disabled)' do
       before do
         allow(uploader).to receive(:fog_acl).and_return(false)
@@ -255,6 +359,8 @@ RSpec.describe 'CarrierWave::Storage::Fog::File', feature_category: :job_artifac
         azure_storage_access_key: 'AZURE_ACCESS_KEY'
       }
     end
+
+    it_behaves_like 'no multipart chunk size on store'
 
     describe '#copy_to' do
       let(:dest_filename) { 'copied.txt' }

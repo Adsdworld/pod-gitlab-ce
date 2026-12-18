@@ -97,11 +97,15 @@ describe('Pipeline editor branch switcher', () => {
       createComponent();
     });
 
-    it('reloads the page with the correct branch when selecting a different branch', () => {
-      findBranchSelector().vm.$emit('select-branch', newBranch);
+    describe('when selecting a different branch', () => {
+      beforeEach(() => {
+        findBranchSelector().vm.$emit('select-branch', newBranch);
+      });
 
-      expect(visitUrl).toHaveBeenCalled();
-      expect(visitUrl.mock.calls[0][0]).toContain(`?branch_name=${newBranch}`);
+      it('reloads the page with the correct branch', () => {
+        expect(visitUrl).toHaveBeenCalled();
+        expect(visitUrl.mock.calls[0][0]).toContain(`?branch_name=${newBranch}`);
+      });
     });
 
     describe('with unsaved changes', () => {

@@ -11,11 +11,12 @@ import {
   GlLink,
   GlTooltipDirective,
 } from '@gitlab/ui';
+import { visitUrlWithAlerts } from '@gitlab/frontend-utils';
 import TitleArea from '~/vue_shared/components/registry/title_area.vue';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import { createAlert, VARIANT_DANGER } from '~/alert';
-import { __, s__, sprintf } from '~/locale';
-import { setUrlFragment, visitUrlWithAlerts } from '~/lib/utils/url_utility';
+import { s__, sprintf } from '~/locale';
+import { setUrlFragment } from '~/lib/utils/url_utility';
 import { copyToClipboard } from '~/lib/utils/copy_to_clipboard';
 import getModelVersionQuery from '~/ml/model_registry/graphql/queries/get_model_version.query.graphql';
 import deleteModelVersionMutation from '~/ml/model_registry/graphql/mutations/delete_model_version.mutation.graphql';
@@ -158,7 +159,7 @@ export default {
       return this.$apollo.queries.modelWithModelVersion.loading;
     },
     title() {
-      return `${this.modelName} / ${this.$options.i18n.versionLabelText} ${this.versionName}`;
+      return `${this.modelName} / ${s__('MlModelRegistry|version')} ${this.versionName}`;
     },
     queryVariables() {
       return {
@@ -258,15 +259,11 @@ export default {
     },
   },
   i18n: {
-    editModelVersionButtonLabel: __('Edit'),
-    authorTitle: s__('MlModelRegistry|Publisher'),
     tabs: {
       modelVersionCard: s__('MlModelRegistry|Version card'),
       artifacts: s__('MlModelRegistry|Artifacts'),
       performance: s__('MlModelRegistry|Performance'),
     },
-    noneText: __('None'),
-    versionLabelText: s__('MlModelRegistry|version'),
   },
   ROUTE_DETAILS,
   ROUTE_ARTIFACTS,
@@ -291,7 +288,7 @@ export default {
             <template #author>
               <gl-link
                 class="js-user-link gl-font-bold !gl-text-subtle"
-                :href="author.webUrl"
+                :href="author.webPath"
                 :data-user-id="authorId"
               >
                 <span class="@sm/panel:gl-inline">{{ author.name }}</span>
@@ -307,7 +304,7 @@ export default {
           data-testid="edit-model-version-button"
           category="secondary"
           :href="editModelVersionPath"
-          >{{ $options.i18n.editModelVersionButtonLabel }}</gl-button
+          >{{ __('Edit') }}</gl-button
         >
         <model-version-actions-dropdown
           :model-version="modelWithModelVersion"
@@ -341,18 +338,18 @@ export default {
       </div>
 
       <div class="gl-flex gl-flex-col gl-gap-5 @md/panel:gl-col-span-1">
-        <sidebar-item :title="$options.i18n.authorTitle" class="gl-border-t-0">
+        <sidebar-item :title="s__('MlModelRegistry|Publisher')" class="gl-border-t-0">
           <div class="gl-mt-2" data-testid="sidebar-author">
             <gl-link
               v-if="showAuthor"
               data-testid="sidebar-author-link"
               class="js-user-link gl-font-bold !gl-text-subtle"
-              :href="author.webUrl"
+              :href="author.webPath"
             >
               <gl-avatar :label="author.name" :src="author.avatarUrl" :size="24" />
               {{ author.name }}
             </gl-link>
-            <span v-else>{{ $options.i18n.noneText }}</span>
+            <span v-else>{{ __('None') }}</span>
           </div>
         </sidebar-item>
 

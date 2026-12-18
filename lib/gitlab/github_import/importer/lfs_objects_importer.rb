@@ -29,7 +29,9 @@ module Gitlab
         end
 
         def each_object_to_import
-          download_service = Projects::LfsPointers::LfsObjectDownloadListService.new(project)
+          import_url = ::Import::Github::RefreshOauthTokenService.new(project).fetch_url
+          download_service = Projects::LfsPointers::LfsObjectDownloadListService.new(project, nil,
+            { import_url: import_url })
 
           download_service.each_list_item do |object|
             next if already_imported?(object)

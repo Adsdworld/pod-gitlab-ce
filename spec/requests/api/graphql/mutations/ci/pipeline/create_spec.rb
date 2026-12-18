@@ -42,11 +42,7 @@ RSpec.describe 'PipelineCreate', feature_category: :pipeline_composition do
   end
 
   context 'when the user is authorized' do
-    let_it_be(:user) { create(:user) }
-
-    before_all do
-      project.add_developer(user)
-    end
+    let_it_be(:user) { create(:user, developer_of: project) }
 
     context 'when inputs contain sensitive values' do
       let(:operation_name) { 'internalPipelineCreate' }

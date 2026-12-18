@@ -21,9 +21,9 @@ module Types
         :create_merge_request_from, :create_wiki, :push_code,
         :create_deployment, :push_to_delete_protected_branch,
         :admin_wiki, :admin_project, :update_pages,
-        :admin_remote_mirror, :create_label, :update_wiki, :destroy_wiki,
-        :create_pages, :destroy_pages, :read_pages_content, :admin_operations,
-        :read_merge_request, :read_design, :create_design, :update_design, :destroy_design,
+        :admin_remote_mirror, :create_label, :update_wiki,
+        :create_pages, :read_pages_content, :admin_operations,
+        :read_merge_request, :read_design, :create_design, :update_design,
         :move_design, :read_environment, :view_edit_page, :admin_issue, :create_work_item,
         :import_issues, :read_crm_contact, :read_crm_organization
 
@@ -34,8 +34,21 @@ module Types
       permission_field :can_leave,
         description: 'If `true`, the user can leave this project.'
 
+      permission_field :destroy_pages,
+        description: 'Always `false`. No role has this permission.'
+
+      permission_field :destroy_wiki,
+        description: 'Always `false`. No role has this permission.'
+
+      # Keeps the public destroyDesign field; the permission behind it is delete_design.
+      permission_field :destroy_design
+
       def create_snippet
         Ability.allowed?(context[:current_user], :create_snippet, object)
+      end
+
+      def destroy_pages
+        false
       end
 
       def can_leave
@@ -43,7 +56,15 @@ module Types
 
         # ProjectMemberType and ProjectInvitationType expose these permissions on a ProjectMember.
         member = object.is_a?(ProjectMember) ? object : object.member(current_user)
-        Ability.allowed?(current_user, :destroy_project_member, member)
+        Ability.allowed?(current_user, :delete_project_member, member)
+      end
+
+      def destroy_wiki
+        false
+      end
+
+      def destroy_design
+        Ability.allowed?(context[:current_user], :delete_design, object)
       end
 
       def admin_all_resources

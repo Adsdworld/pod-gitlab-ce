@@ -35,64 +35,70 @@ describe('Visibility icon button', () => {
 
   describe('visibilityTooltip', () => {
     describe('if item represents group', () => {
-      it.each`
+      describe.each`
         visibilityLevel                     | visibilityTooltip                                          | visibilityIcon                                            | tooltipPlacement
         ${VISIBILITY_LEVEL_PUBLIC_STRING}   | ${GROUP_VISIBILITY_TYPE[VISIBILITY_LEVEL_PUBLIC_STRING]}   | ${VISIBILITY_TYPE_ICON[VISIBILITY_LEVEL_PUBLIC_STRING]}   | ${'top'}
         ${VISIBILITY_LEVEL_INTERNAL_STRING} | ${GROUP_VISIBILITY_TYPE[VISIBILITY_LEVEL_INTERNAL_STRING]} | ${VISIBILITY_TYPE_ICON[VISIBILITY_LEVEL_INTERNAL_STRING]} | ${'bottom'}
         ${VISIBILITY_LEVEL_PRIVATE_STRING}  | ${GROUP_VISIBILITY_TYPE[VISIBILITY_LEVEL_PRIVATE_STRING]}  | ${VISIBILITY_TYPE_ICON[VISIBILITY_LEVEL_PRIVATE_STRING]}  | ${'right'}
       `(
-        'should return corresponding text when visibility level is $visibilityLevel',
+        'when visibility level is $visibilityLevel',
         ({ visibilityLevel, visibilityTooltip, visibilityIcon, tooltipPlacement }) => {
-          createComponent({ isGroup: true, visibilityLevel, tooltipPlacement });
+          beforeEach(() => {
+            createComponent({ isGroup: true, visibilityLevel, tooltipPlacement });
+          });
 
-          expect(findIconButton().attributes()).toEqual(
-            expect.objectContaining({
-              'aria-label': visibilityTooltip,
-            }),
-          );
+          it('renders the matching aria-label, icon and tooltip', () => {
+            expect(findIconButton().attributes()).toEqual(
+              expect.objectContaining({
+                'aria-label': visibilityTooltip,
+              }),
+            );
 
-          expect(findIcon().props()).toEqual(
-            expect.objectContaining({
-              name: visibilityIcon,
-            }),
-          );
+            expect(findIcon().props()).toEqual(
+              expect.objectContaining({
+                name: visibilityIcon,
+              }),
+            );
 
-          expect(glTooltipDirectiveMock.mock.calls[0][1].value).toEqual({
-            placement: tooltipPlacement,
-            boundary: 'viewport',
-            title: visibilityTooltip,
+            expect(glTooltipDirectiveMock.mock.calls[0][1].value).toEqual({
+              placement: tooltipPlacement,
+              title: visibilityTooltip,
+            });
           });
         },
       );
     });
 
     describe('if item represents project', () => {
-      it.each`
+      describe.each`
         visibilityLevel                     | visibilityTooltip                                            | visibilityIcon                                            | tooltipPlacement
         ${VISIBILITY_LEVEL_PUBLIC_STRING}   | ${PROJECT_VISIBILITY_TYPE[VISIBILITY_LEVEL_PUBLIC_STRING]}   | ${VISIBILITY_TYPE_ICON[VISIBILITY_LEVEL_PUBLIC_STRING]}   | ${'top'}
         ${VISIBILITY_LEVEL_INTERNAL_STRING} | ${PROJECT_VISIBILITY_TYPE[VISIBILITY_LEVEL_INTERNAL_STRING]} | ${VISIBILITY_TYPE_ICON[VISIBILITY_LEVEL_INTERNAL_STRING]} | ${'bottom'}
         ${VISIBILITY_LEVEL_PRIVATE_STRING}  | ${PROJECT_VISIBILITY_TYPE[VISIBILITY_LEVEL_PRIVATE_STRING]}  | ${VISIBILITY_TYPE_ICON[VISIBILITY_LEVEL_PRIVATE_STRING]}  | ${'left'}
       `(
-        'should return corresponding text when visibility level is $visibilityLevel',
+        'when visibility level is $visibilityLevel',
         ({ visibilityLevel, visibilityTooltip, visibilityIcon, tooltipPlacement }) => {
-          createComponent({ visibilityLevel, tooltipPlacement });
+          beforeEach(() => {
+            createComponent({ visibilityLevel, tooltipPlacement });
+          });
 
-          expect(findIconButton().attributes()).toEqual(
-            expect.objectContaining({
-              'aria-label': visibilityTooltip,
-            }),
-          );
+          it('renders the matching aria-label, icon and tooltip', () => {
+            expect(findIconButton().attributes()).toEqual(
+              expect.objectContaining({
+                'aria-label': visibilityTooltip,
+              }),
+            );
 
-          expect(findIcon().props()).toEqual(
-            expect.objectContaining({
-              name: visibilityIcon,
-            }),
-          );
+            expect(findIcon().props()).toEqual(
+              expect.objectContaining({
+                name: visibilityIcon,
+              }),
+            );
 
-          expect(glTooltipDirectiveMock.mock.calls[0][1].value).toEqual({
-            placement: tooltipPlacement,
-            boundary: 'viewport',
-            title: visibilityTooltip,
+            expect(glTooltipDirectiveMock.mock.calls[0][1].value).toEqual({
+              placement: tooltipPlacement,
+              title: visibilityTooltip,
+            });
           });
         },
       );

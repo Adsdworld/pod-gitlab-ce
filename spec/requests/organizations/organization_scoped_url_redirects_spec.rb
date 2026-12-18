@@ -109,6 +109,32 @@ RSpec.describe 'Organization-scoped URL redirects', feature_category: :organizat
       expect(response).to have_gitlab_http_status(:temporary_redirect)
       expect(response.location).to end_with("/#{project.full_path}.git/git-upload-pack")
     end
+
+    # Clone URLs of personal snippets and group wikis were built on the scoped root.
+    it 'redirects the ref discovery of a personal snippet and of a group wiki', :aggregate_failures do
+      get "/o/#{organization.path}/snippets/1.git/info/refs?service=git-upload-pack"
+
+      expect(response).to redirect_to('/snippets/1.git/info/refs?service=git-upload-pack')
+
+      get "/o/#{organization.path}/#{group.path}.wiki.git/info/refs?service=git-upload-pack"
+
+      expect(response).to redirect_to("/#{group.path}.wiki.git/info/refs?service=git-upload-pack")
+    end
+
+    it 'redirects a pack request of a group wiki with 307' do
+      post "/o/#{organization.path}/#{group.path}.wiki.git/git-upload-pack"
+
+      expect(response).to have_gitlab_http_status(:temporary_redirect)
+      expect(response.location).to end_with("/#{group.path}.wiki.git/git-upload-pack")
+    end
+
+    # Cloning without the trailing `.git` normally redirects to the `.git`
+    # form first. That redirect must not claim the scoped URL either.
+    it 'redirects the ref discovery without the .git suffix' do
+      get "/o/#{organization.path}/#{project.full_path}/info/refs?service=git-upload-pack"
+
+      expect(response).to redirect_to("/#{project.full_path}/info/refs?service=git-upload-pack")
+    end
   end
 
   describe 'pages that stay organization-scoped' do

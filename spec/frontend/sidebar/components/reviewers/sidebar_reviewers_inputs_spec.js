@@ -15,6 +15,7 @@ const mockReviewersResponse = (nodes = []) => ({
     namespace: {
       __typename: 'Project',
       id: 'gid://gitlab/Project/1',
+      duoCodeReviewDefaultLevel: null,
       issuable: {
         __typename: 'MergeRequest',
         id: 'gid://gitlab/MergeRequest/1',
@@ -66,6 +67,7 @@ describe('Sidebar reviewers inputs component', () => {
             approved: false,
             reviewState: null,
             applicableApprovalRules: [],
+            duoCodeReviewLastLevel: null,
           },
         },
         {
@@ -85,6 +87,7 @@ describe('Sidebar reviewers inputs component', () => {
             approved: false,
             reviewState: null,
             applicableApprovalRules: [],
+            duoCodeReviewLastLevel: null,
           },
         },
       ]),

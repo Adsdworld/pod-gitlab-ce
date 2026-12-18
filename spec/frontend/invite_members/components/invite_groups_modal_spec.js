@@ -69,9 +69,8 @@ describe('InviteGroupsModal', () => {
   const findGroupSelect = () => wrapper.findComponent(GroupSelect);
   const findInviteGroupAlert = () => wrapper.findComponent(InviteGroupNotification);
   const findIntroText = () => wrapper.findByTestId('modal-base-intro-text').text();
-  const findMembersFormGroup = () => wrapper.findByTestId('members-form-group');
-  const membersFormGroupInvalidFeedback = () =>
-    findMembersFormGroup().attributes('invalid-feedback');
+  const findMembersFormGroup = () => wrapper.findComponentByTestId('members-form-group');
+  const membersFormGroupInvalidFeedback = () => findMembersFormGroup().props('invalidFeedback');
   const findBase = () => wrapper.findComponent(InviteModalBase);
   const triggerGroupSelect = (val) => findGroupSelect().vm.$emit('input', val);
   const hideModal = () => findModal().vm.$emit('hidden', { preventDefault: jest.fn() });
@@ -167,10 +166,14 @@ describe('InviteGroupsModal', () => {
   });
 
   describe('rendering the invite group notification', () => {
-    it('shows the user limit notification alert when free user cap is enabled', () => {
-      createComponent({ freeUserCapEnabled: true });
+    describe('when free user cap is enabled', () => {
+      beforeEach(() => {
+        createComponent({ freeUserCapEnabled: true });
+      });
 
-      expect(findInviteGroupAlert().exists()).toBe(true);
+      it('shows the user limit notification alert', () => {
+        expect(findInviteGroupAlert().exists()).toBe(true);
+      });
     });
 
     it('does not show the user limit notification alert', () => {
@@ -328,10 +331,15 @@ describe('InviteGroupsModal', () => {
     it('displays error alert', async () => {
       createComponent();
 
-      findGroupSelect().vm.$emit('error', GroupSelect.i18n.errorMessage);
+      findGroupSelect().vm.$emit(
+        'error',
+        'An error occurred fetching the groups. Please refresh the page to try again.',
+      );
       await nextTick();
 
-      expect(wrapper.findComponent(GlAlert).text()).toBe(GroupSelect.i18n.errorMessage);
+      expect(wrapper.findComponent(GlAlert).text()).toBe(
+        'An error occurred fetching the groups. Please refresh the page to try again.',
+      );
     });
   });
 

@@ -20,7 +20,7 @@ describe('Deploy freeze settings', () => {
     store.projectId = '8';
     store.timezoneData = timezoneDataFixture;
     wrapper = shallowMount(DeployFreezeSettings, {
-      pinia,
+      global: { plugins: [pinia] },
     });
   });
 

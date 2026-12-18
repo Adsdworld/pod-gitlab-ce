@@ -36,7 +36,7 @@ describe('WorkItemsCreateSavedViewDropdown', () => {
   const findDropdownItems = () => wrapper.findAllComponents(GlDisclosureDropdownItem);
   const findNewSavedViewModal = () => wrapper.findComponent(WorkItemsNewSavedViewModal);
   const findExistingSavedViewsModal = () => wrapper.findComponent(WorkItemsExistingSavedViewsModal);
-  const findWarningMessage = () => wrapper.find('.gl-bg-orange-50');
+  const findWarningMessage = () => wrapper.find('.gl-bg-feedback-warning');
   const findWarningIcon = () => wrapper.findComponent(GlIcon);
   const findLearnMoreLink = () => wrapper.findComponent(GlLink);
   const findAddViewButton = () => wrapper.findComponentByTestId('add-saved-view-fallback');

@@ -95,12 +95,16 @@ describe('CI Templates', () => {
       unmockTracking();
     });
 
-    it('sends an event when template is clicked', () => {
-      findTemplateLink().vm.$emit('click');
+    describe('when template is clicked', () => {
+      beforeEach(() => {
+        findTemplateLink().vm.$emit('click');
+      });
 
-      expect(trackingSpy).toHaveBeenCalledTimes(1);
-      expect(trackingSpy).toHaveBeenCalledWith(undefined, 'template_clicked', {
-        label: 'Android',
+      it('sends an event', () => {
+        expect(trackingSpy).toHaveBeenCalledTimes(1);
+        expect(trackingSpy).toHaveBeenCalledWith(undefined, 'template_clicked', {
+          label: 'Android',
+        });
       });
     });
   });

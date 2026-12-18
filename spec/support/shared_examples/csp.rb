@@ -35,7 +35,7 @@ RSpec.shared_examples 'setting CSP' do |rule_name|
       end
 
       context 'when feature is disabled' do
-        include_context 'disable feature'
+        include_context 'with feature disabled'
 
         it "keeps original #{rule_name}" do
           is_expected.to include("#{rule_name} #{default_csp_values}")
@@ -54,7 +54,7 @@ RSpec.shared_examples 'setting CSP' do |rule_name|
       end
 
       context 'when feature is disabled' do
-        include_context 'disable feature'
+        include_context 'with feature disabled'
 
         it "does not add #{rule_name}" do
           is_expected.to include("default-src #{default_csp_values}")
@@ -73,7 +73,7 @@ RSpec.shared_examples 'setting CSP' do |rule_name|
       end
 
       context 'when feature is disabled' do
-        include_context 'disable feature'
+        include_context 'with feature disabled'
 
         it "does not add #{rule_name}" do
           is_expected.to include("font-src #{default_csp_values}")

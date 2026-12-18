@@ -74,6 +74,156 @@ RSpec.describe 'Query.project.jobs', feature_category: :continuous_integration d
     end
   end
 
+  context 'when requesting tags, source and readJobArtifacts' do
+    let(:query) do
+      <<~QUERY
+      {
+        project(fullPath: "#{project.full_path}") {
+          jobs {
+            nodes {
+              name
+              tags
+              source
+              userPermissions { readJobArtifacts }
+            }
+          }
+        }
+      }
+      QUERY
+    end
+
+    def create_jobs
+      create_list(:ci_build, 2, :tags, :private_artifacts, pipeline: pipeline)
+      create_list(:ci_build, 2, :tags, :artifacts, :with_job_source, pipeline: create(:ci_pipeline, project: project))
+    end
+
+    def expect_job_values
+      nodes = graphql_data_at(:project, :jobs, :nodes)
+      expect(nodes.size).to eq(7)
+      expect(nodes.find { |node| node['name'] == 'private' }).to eq(
+        'name' => 'private', 'tags' => %w[docker ruby], 'source' => 'push',
+        'userPermissions' => { 'readJobArtifacts' => false }
+      )
+      expect(nodes.pluck('tags').count(%w[docker ruby])).to eq(5)
+      expect(nodes.pluck('source').tally).to eq('push' => 5, 'scan_execution_policy' => 2)
+      expect(nodes.map { |node| node.dig('userPermissions', 'readJobArtifacts') }.tally).to eq(true => 4, false => 3)
+    end
+
+    before do
+      create(:ci_build, :tags, :private_artifacts, pipeline: pipeline, name: 'private')
+
+      post_graphql(query, current_user: user)
+    end
+
+    it 'does not generate N+1 queries as jobs are added', :request_store, :use_sql_query_cache, :aggregate_failures do
+      control = ActiveRecord::QueryRecorder.new(skip_cached: false) { post_graphql(query, current_user: user) }
+
+      create_jobs
+
+      expect { post_graphql(query, current_user: user) }.not_to exceed_all_query_limit(control)
+
+      expect_job_values
+    end
+
+    it 'reads the feature flag once per request' do
+      allow(Feature).to receive(:enabled?).and_call_original
+      expect(Feature).to receive(:enabled?)
+        .with(:ci_project_jobs_resolver_extra_preloads, project).once.and_call_original
+
+      post_graphql(query, current_user: user)
+    end
+
+    context 'when requesting bridges' do
+      let(:query) do
+        <<~QUERY
+        {
+          project(fullPath: "#{project.full_path}") {
+            jobs(kind: BRIDGE) {
+              nodes {
+                name
+                userPermissions { readJobArtifacts }
+              }
+            }
+          }
+        }
+        QUERY
+      end
+
+      before do
+        create(:ci_bridge, :success, pipeline: pipeline, name: 'bridge')
+      end
+
+      it 'does not preload the artifacts archive', :request_store, :use_sql_query_cache, :aggregate_failures do
+        control = ActiveRecord::QueryRecorder.new(skip_cached: false) { post_graphql(query, current_user: user) }
+
+        create_list(:ci_bridge, 2, :success, pipeline: create(:ci_pipeline, project: project))
+
+        expect { post_graphql(query, current_user: user) }.not_to exceed_all_query_limit(control)
+
+        expect_graphql_errors_to_be_empty
+        expect(graphql_data_at(:project, :jobs, :nodes).map { |node| node.dig('userPermissions', 'readJobArtifacts') })
+          .to eq([false, false, false])
+      end
+    end
+
+    context 'when ci_project_jobs_resolver_extra_preloads is disabled' do
+      before do
+        stub_feature_flags(ci_project_jobs_resolver_extra_preloads: false)
+      end
+
+      it 'keeps the previous preloads', :request_store, :use_sql_query_cache, :aggregate_failures do
+        control = ActiveRecord::QueryRecorder.new(skip_cached: false) { post_graphql(query, current_user: user) }
+
+        create_jobs
+
+        expect { post_graphql(query, current_user: user) }.to exceed_all_query_limit(control)
+
+        expect_job_values
+      end
+    end
+  end
+
+  describe '.jobDescription' do
+    let(:query) do
+      <<~QUERY
+      {
+        project(fullPath: "#{project.full_path}") {
+          jobs {
+            nodes {
+              name
+              jobDescription
+            }
+          }
+        }
+      }
+      QUERY
+    end
+
+    it 'returns the description of each job', :aggregate_failures do
+      create(:ci_build, pipeline: pipeline, name: 'rspec', options: { script: 'echo', description: 'Unit tests' })
+
+      post_graphql(query, current_user: user)
+
+      expect_graphql_errors_to_be_empty
+      expect(graphql_data_at(:project, :jobs, :nodes)).to contain_exactly(
+        { 'name' => 'job 1', 'jobDescription' => nil },
+        { 'name' => 'job 2', 'jobDescription' => nil },
+        { 'name' => 'rspec', 'jobDescription' => 'Unit tests' }
+      )
+    end
+
+    it 'does not generate N+1 queries as jobs are added', :request_store, :use_sql_query_cache, :aggregate_failures do
+      post_graphql(query, current_user: user)
+
+      control = ActiveRecord::QueryRecorder.new(skip_cached: false) { post_graphql(query, current_user: user) }
+
+      create_list(:ci_build, 3, pipeline: pipeline, options: { script: 'echo', description: 'More tests' })
+
+      expect { post_graphql(query, current_user: user) }.not_to exceed_all_query_limit(control)
+      expect(graphql_data_at(:project, :jobs, :nodes).pluck('jobDescription').count('More tests')).to eq(3)
+    end
+  end
+
   describe '.userId' do
     let_it_be(:other_user) { create(:user) }
 

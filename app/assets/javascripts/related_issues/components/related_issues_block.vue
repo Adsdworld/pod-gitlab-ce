@@ -180,8 +180,15 @@ export default {
     },
     emptyStateMessage() {
       return this.showCategorizedIssues
-        ? sprintf(this.$options.i18n.emptyItemsPremium, { issuableType: this.issuableType })
-        : sprintf(this.$options.i18n.emptyItemsFree, { issuableType: this.issuableType });
+        ? sprintf(
+            __(
+              "Link %{issuableType}s together to show that they're related or that one is blocking others.",
+            ),
+            { issuableType: this.issuableType },
+          )
+        : sprintf(__("Link %{issuableType}s together to show that they're related."), {
+            issuableType: this.issuableType,
+          });
     },
   },
   watch: {
@@ -208,12 +215,6 @@ export default {
     },
   },
   linkedIssueTypesTextMap,
-  i18n: {
-    emptyItemsFree: __("Link %{issuableType}s together to show that they're related."),
-    emptyItemsPremium: __(
-      "Link %{issuableType}s together to show that they're related or that one is blocking others.",
-    ),
-  },
 };
 </script>
 

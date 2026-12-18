@@ -43,6 +43,7 @@ RSpec.describe NotesHelper, feature_category: :team_planning do
     let_it_be(:project) { create(:project, :repository) }
 
     let(:anchor) { discussion.line_code }
+    let(:note_anchor) { "note_#{discussion.first_note.id}" }
 
     context 'for a merge request discusion' do
       let_it_be(:merge_request) { create(:merge_request, source_project: project, target_project: project, importing: true) }
@@ -54,8 +55,34 @@ RSpec.describe NotesHelper, feature_category: :team_planning do
         context 'when the discussion is active' do
           let(:discussion) { create(:diff_note_on_merge_request, noteable: merge_request, project: project).to_discussion }
 
-          it 'returns the diff path with the line code' do
-            expect(helper.discussion_path(discussion)).to eq(diffs_project_merge_request_path(project, merge_request, anchor: discussion.line_code))
+          it 'returns the diff path with the linked file and the note anchor' do
+            expect(helper.discussion_path(discussion)).to eq(
+              diffs_project_merge_request_path(project, merge_request, file_path: discussion.position.new_path, anchor: note_anchor)
+            )
+          end
+
+          context 'when the file was renamed' do
+            before do
+              allow(discussion).to receive(:position).and_return(build(:text_diff_position, :moved))
+            end
+
+            it 'returns the diff path with the old and new paths' do
+              expect(helper.discussion_path(discussion)).to eq(
+                diffs_project_merge_request_path(project, merge_request, old_path: 'path/to/file', new_path: 'path/to/new.file', anchor: note_anchor)
+              )
+            end
+          end
+
+          context 'when the position has no old path' do
+            before do
+              allow(discussion).to receive(:position).and_return(build(:image_diff_position, old_path: nil))
+            end
+
+            it 'returns the diff path with the linked file' do
+              expect(helper.discussion_path(discussion)).to eq(
+                diffs_project_merge_request_path(project, merge_request, file_path: 'path/to/file', anchor: note_anchor)
+              )
+            end
           end
         end
 
@@ -76,8 +103,10 @@ RSpec.describe NotesHelper, feature_category: :team_planning do
             diff_note.save!
           end
 
-          it 'returns the diff version path with the line code' do
-            expect(helper.discussion_path(discussion)).to eq(diffs_project_merge_request_path(project, merge_request, diff_id: merge_request_diff1, anchor: discussion.line_code))
+          it 'returns the diff version path with the linked file and the note anchor' do
+            expect(helper.discussion_path(discussion)).to eq(
+              diffs_project_merge_request_path(project, merge_request, diff_id: merge_request_diff1, file_path: '.gitmodules', anchor: note_anchor)
+            )
           end
         end
 
@@ -102,8 +131,14 @@ RSpec.describe NotesHelper, feature_category: :team_planning do
             diff_note.save!
           end
 
-          it 'returns the diff version comparison path with the line code' do
-            expect(helper.discussion_path(discussion)).to eq(diffs_project_merge_request_path(project, merge_request, diff_id: merge_request_diff3, start_sha: merge_request_diff1.head_commit_sha, anchor: discussion.line_code))
+          it 'returns the diff version comparison path with the linked file and the note anchor' do
+            expect(helper.discussion_path(discussion)).to eq(
+              diffs_project_merge_request_path(
+                project, merge_request,
+                diff_id: merge_request_diff3, start_sha: merge_request_diff1.head_commit_sha,
+                file_path: '.gitmodules', anchor: note_anchor
+              )
+            )
           end
         end
 

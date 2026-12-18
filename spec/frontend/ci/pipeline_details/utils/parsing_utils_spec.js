@@ -221,26 +221,33 @@ describe('DAG visualization parsing utilities', () => {
           },
         ];
 
-        it('creates different links when using NEEDS_PROPERTY vs ALL_JOBS_FROM_PREVIOUS_STAGE_PROPERTY', () => {
-          const needsResult = parseData(mockNodes, { needsKey: NEEDS_PROPERTY });
-          const unionResult = parseData(mockNodes, {
-            needsKey: ALL_JOBS_FROM_PREVIOUS_STAGE_PROPERTY,
+        describe('when using NEEDS_PROPERTY vs ALL_JOBS_FROM_PREVIOUS_STAGE_PROPERTY', () => {
+          let needsResult;
+          let unionResult;
+
+          beforeEach(() => {
+            needsResult = parseData(mockNodes, { needsKey: NEEDS_PROPERTY });
+            unionResult = parseData(mockNodes, {
+              needsKey: ALL_JOBS_FROM_PREVIOUS_STAGE_PROPERTY,
+            });
           });
 
-          expect(needsResult.links).toHaveLength(1);
-          expect(needsResult.links[0]).toMatchObject({
-            source: 'build_job',
-            target: 'test_job',
-          });
+          it('creates different links', () => {
+            expect(needsResult.links).toHaveLength(1);
+            expect(needsResult.links[0]).toMatchObject({
+              source: 'build_job',
+              target: 'test_job',
+            });
 
-          expect(unionResult.links).toHaveLength(2);
-          expect(unionResult.links[0]).toMatchObject({
-            source: 'build_job',
-            target: 'test_job',
-          });
-          expect(unionResult.links[1]).toMatchObject({
-            source: 'test_job',
-            target: 'deploy_job',
+            expect(unionResult.links).toHaveLength(2);
+            expect(unionResult.links[0]).toMatchObject({
+              source: 'build_job',
+              target: 'test_job',
+            });
+            expect(unionResult.links[1]).toMatchObject({
+              source: 'test_job',
+              target: 'deploy_job',
+            });
           });
         });
 
@@ -251,20 +258,34 @@ describe('DAG visualization parsing utilities', () => {
           expect(defaultResult.links).toEqual(explicitNeedsResult.links);
         });
 
-        it('handles jobs with only union dependencies when using ALL_JOBS_FROM_PREVIOUS_STAGE_PROPERTY', () => {
-          const unionResult = parseData(mockNodes, {
-            needsKey: ALL_JOBS_FROM_PREVIOUS_STAGE_PROPERTY,
+        describe('when using ALL_JOBS_FROM_PREVIOUS_STAGE_PROPERTY', () => {
+          let deployLinks;
+
+          beforeEach(() => {
+            const unionResult = parseData(mockNodes, {
+              needsKey: ALL_JOBS_FROM_PREVIOUS_STAGE_PROPERTY,
+            });
+
+            deployLinks = unionResult.links.filter((link) => link.target === 'deploy_job');
           });
 
-          const deployLinks = unionResult.links.filter((link) => link.target === 'deploy_job');
-          expect(deployLinks).toHaveLength(1);
+          it('handles jobs with only union dependencies', () => {
+            expect(deployLinks).toHaveLength(1);
+          });
         });
 
-        it('ignores union dependencies when using NEEDS_PROPERTY', () => {
-          const needsResult = parseData(mockNodes, { needsKey: NEEDS_PROPERTY });
+        describe('when using NEEDS_PROPERTY', () => {
+          let deployLinks;
 
-          const deployLinks = needsResult.links.filter((link) => link.target === 'deploy_job');
-          expect(deployLinks).toHaveLength(0);
+          beforeEach(() => {
+            const needsResult = parseData(mockNodes, { needsKey: NEEDS_PROPERTY });
+
+            deployLinks = needsResult.links.filter((link) => link.target === 'deploy_job');
+          });
+
+          it('ignores union dependencies', () => {
+            expect(deployLinks).toHaveLength(0);
+          });
         });
       });
 

@@ -43,7 +43,8 @@ RSpec.shared_examples 'board lists create mutation' do
 
           backlog_id = board.lists.backlog.first.id
 
-          expect { subject }.not_to change { board.lists.backlog.count }
+          expect { mutation.resolve(board_id: board.to_global_id, **list_create_params) }
+            .not_to change { board.lists.backlog.count }
           expect(board.lists.backlog.last.id).to eq backlog_id
         end
       end

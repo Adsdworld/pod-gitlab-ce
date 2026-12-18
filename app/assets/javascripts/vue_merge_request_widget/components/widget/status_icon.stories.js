@@ -18,7 +18,6 @@ const Template = (args, { argTypes }) => ({
     <div class="gl-flex">
       <status-icon
         v-for="variant in $options.variants"
-        :name="name"
         :icon-name="variant"
         :level="level"
         :is-loading="isLoading"
@@ -30,7 +29,6 @@ const Template = (args, { argTypes }) => ({
 export const LevelOne = Template.bind({});
 LevelOne.args = {
   level: 1,
-  name: 'Status',
   isLoading: false,
   iconName: 'success',
 };

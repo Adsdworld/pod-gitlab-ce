@@ -2,6 +2,7 @@
 
 require 'rubocop/cop/rspec/base'
 require 'rubocop/cop/rspec/mixin/top_level_group'
+require_relative '../../../../tooling/lib/tooling/domains'
 
 module RuboCop
   module Cop
@@ -27,6 +28,7 @@ module RuboCop
           DOC_LINK = "https://docs.gitlab.com/development/ee_features/#testing-ee-features-based-on-ce-features"
           MSG = "Misplaced EE spec file. This spec should be moved to `%<suggested_spec_path>s` since " \
             "there is an EE extension file: `%<extension_path>s`. See #{DOC_LINK}.".freeze
+          EE_SPEC_PATH = %r{\A(?<root>#{Tooling::Domains::PATH_PREFIX})ee/spec/(?<spec_type>[^/]+)/(?<file_path>.+)}
 
           def on_top_level_group(node)
             path = file_path_for_node(node.send_node).sub(%r{\A#{rails_root}/}, '')
@@ -81,7 +83,7 @@ module RuboCop
 
           # `root` is `domains/<name>/` for a domain spec, or empty for a top-level spec.
           def extract_path_components(spec_path)
-            match = spec_path.match(%r{\A(?<root>(?:domains/[^/]+/)?)ee/spec/(?<spec_type>[^/]+)/(?<file_path>.+)})
+            match = spec_path.match(EE_SPEC_PATH)
             return unless match
 
             [match[:root], match[:spec_type], match[:file_path]]

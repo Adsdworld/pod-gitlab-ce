@@ -8,9 +8,7 @@ module PageLayoutHelper
 
     @page_title.push(*titles.compact) if titles.any?
 
-    if titles.any? && !defined?(@breadcrumb_title)
-      @breadcrumb_title = @page_title.last
-    end
+    @breadcrumb_title = @page_title.last if titles.any? && !defined?(@breadcrumb_title)
 
     # Segments are separated by middot
     site_title = defined?(current_appearance) ? site_name : nil
@@ -116,12 +114,11 @@ module PageLayoutHelper
   # This helper ensures there is always a default `Gitlab::SearchContext` available
   # to all controller that use the application layout.
   def search_context
-    strong_memoize(:search_context) do
-      next super if defined?(super)
+    return super if defined?(super)
 
-      Gitlab::SearchContext::Builder.new(controller.view_context).build!
-    end
+    Gitlab::SearchContext::Builder.new(controller.view_context).build!
   end
+  strong_memoize_attr :search_context
 
   def fluid_layout
     @force_fluid_layout == true || (current_user && current_user.layout == "fluid")
@@ -130,9 +127,7 @@ module PageLayoutHelper
   def container_class
     css_class = ["container-fluid"]
 
-    unless fluid_layout
-      css_class << "container-limited"
-    end
+    css_class << "container-limited" unless fluid_layout
 
     css_class.join(' ')
   end
@@ -147,6 +142,17 @@ module PageLayoutHelper
     else
       @page_itemtype || {}
     end
+  end
+
+  # @note Vue pages call it without a block and fill the sidebar with `PanelSidebarPortal`.
+  # @param label [String] names the sidebar landmark, like "Wiki"
+  # @param title [String] shown in the sidebar header, next to the close button
+  # @param storage_key [String] remembers the width and open state in cookies with this prefix
+  # @param min_width [Integer] the narrowest width in pixels
+  # @return [void]
+  def panel_sidebar(label:, storage_key:, title: nil, min_width: nil, &block)
+    @panel_sidebar_options = { label: label, title: title, storage_key: storage_key, min_width: min_width }
+    content_for(:static_panel_sidebar, &block) if block
   end
 
   def user_status_properties(user)
@@ -169,14 +175,13 @@ module PageLayoutHelper
   private
 
   def generic_canonical_url
-    strong_memoize(:generic_canonical_url) do
-      next unless request.get? || request.head?
-      next unless generate_generic_canonical_url?
+    return unless request.get? || request.head?
+    return unless generate_generic_canonical_url?
 
-      # Request#url builds the url without the trailing slash
-      request.url
-    end
+    # Request#url builds the url without the trailing slash
+    request.url
   end
+  strong_memoize_attr :generic_canonical_url
 
   def generate_generic_canonical_url?
     # For the main domain it doesn't matter whether there is

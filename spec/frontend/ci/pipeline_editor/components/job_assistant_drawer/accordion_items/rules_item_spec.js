@@ -47,43 +47,49 @@ describe('Rules item', () => {
     expect(findLink().attributes('href')).toEqual(HELP_PATHS.rulesHelpPath);
   });
 
-  it('should emit update job event when filling inputs', () => {
+  it('does not emit update job event initially', () => {
     expect(wrapper.emitted('update-job')).toBeUndefined();
+  });
 
-    findRulesWhenSelect().vm.$emit('input', dummyRulesWhen);
+  describe('when filling inputs', () => {
+    beforeEach(() => {
+      findRulesWhenSelect().vm.$emit('input', dummyRulesWhen);
+    });
 
-    expect(wrapper.emitted('update-job')).toHaveLength(2);
-    expect(wrapper.emitted('update-job')[0]).toEqual([
-      'rules[0].when',
-      JOB_RULES_WHEN.delayed.value,
-    ]);
-    expect(wrapper.emitted('update-job')[1]).toEqual([
-      'rules[0].start_in',
-      `1 ${JOB_RULES_START_IN.second.value}`,
-    ]);
+    it('should emit update job event', () => {
+      expect(wrapper.emitted('update-job')).toHaveLength(2);
+      expect(wrapper.emitted('update-job')[0]).toEqual([
+        'rules[0].when',
+        JOB_RULES_WHEN.delayed.value,
+      ]);
+      expect(wrapper.emitted('update-job')[1]).toEqual([
+        'rules[0].start_in',
+        `1 ${JOB_RULES_START_IN.second.value}`,
+      ]);
 
-    findRulesStartInNumberInput().vm.$emit('input', dummyRulesStartInNumber);
+      findRulesStartInNumberInput().vm.$emit('input', dummyRulesStartInNumber);
 
-    expect(wrapper.emitted('update-job')).toHaveLength(3);
-    expect(wrapper.emitted('update-job')[2]).toEqual([
-      'rules[0].start_in',
-      `2 ${JOB_RULES_START_IN.second.value}s`,
-    ]);
+      expect(wrapper.emitted('update-job')).toHaveLength(3);
+      expect(wrapper.emitted('update-job')[2]).toEqual([
+        'rules[0].start_in',
+        `2 ${JOB_RULES_START_IN.second.value}s`,
+      ]);
 
-    findRulesStartInUnitSelect().vm.$emit('input', dummyRulesStartInUnit);
+      findRulesStartInUnitSelect().vm.$emit('input', dummyRulesStartInUnit);
 
-    expect(wrapper.emitted('update-job')).toHaveLength(4);
-    expect(wrapper.emitted('update-job')[3]).toEqual([
-      'rules[0].start_in',
-      `2 ${dummyRulesStartInUnit}s`,
-    ]);
+      expect(wrapper.emitted('update-job')).toHaveLength(4);
+      expect(wrapper.emitted('update-job')[3]).toEqual([
+        'rules[0].start_in',
+        `2 ${dummyRulesStartInUnit}s`,
+      ]);
 
-    findRulesAllowFailureCheckBox().vm.$emit('input', dummyRulesAllowFailure);
+      findRulesAllowFailureCheckBox().vm.$emit('input', dummyRulesAllowFailure);
 
-    expect(wrapper.emitted('update-job')).toHaveLength(5);
-    expect(wrapper.emitted('update-job')[4]).toEqual([
-      'rules[0].allow_failure',
-      dummyRulesAllowFailure,
-    ]);
+      expect(wrapper.emitted('update-job')).toHaveLength(5);
+      expect(wrapper.emitted('update-job')[4]).toEqual([
+        'rules[0].allow_failure',
+        dummyRulesAllowFailure,
+      ]);
+    });
   });
 });

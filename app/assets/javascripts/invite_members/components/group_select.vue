@@ -58,7 +58,7 @@ export default {
   },
   computed: {
     toggleText() {
-      return this.selectedGroup.name || this.$options.i18n.dropdownText;
+      return this.selectedGroup.name || s__('GroupSelect|Select a group');
     },
     infiniteScroll() {
       return Boolean(this.pagination.nextPage);
@@ -163,18 +163,13 @@ export default {
       if (axios.isCancel(error)) return;
       this.isFetching = false;
       this.infiniteScrollLoading = false;
-      this.$emit('error', this.$options.i18n.errorMessage);
+      this.$emit(
+        'error',
+        s__(
+          'GroupSelect|An error occurred fetching the groups. Please refresh the page to try again.',
+        ),
+      );
     },
-  },
-  i18n: {
-    dropdownText: s__('GroupSelect|Select a group'),
-    searchPlaceholder: s__('GroupSelect|Search groups'),
-    emptySearchResult: s__(
-      "GroupSelect|No groups found. You can only invite groups you're a member of.",
-    ),
-    errorMessage: s__(
-      'GroupSelect|An error occurred fetching the groups. Please refresh the page to try again.',
-    ),
   },
   defaultFetchOptions: {
     exclude_internal: true,
@@ -191,12 +186,14 @@ export default {
       :items="groups"
       :toggle-text="toggleText"
       searchable
-      :search-placeholder="$options.i18n.searchPlaceholder"
+      :search-placeholder="s__('GroupSelect|Search groups')"
       block
       fluid-width
       is-check-centered
       :searching="isFetching"
-      :no-results-text="$options.i18n.emptySearchResult"
+      :no-results-text="
+        s__('GroupSelect|No groups found. You can only invite groups you\'re a member of.')
+      "
       :infinite-scroll="infiniteScroll"
       :infinite-scroll-loading="infiniteScrollLoading"
       :total-items="pagination.total"

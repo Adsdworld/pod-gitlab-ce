@@ -4,11 +4,15 @@ module API
   module Mcp
     module Handlers
       class CallTool
-        class ToolResponseError < StandardError
-          attr_reader :result
+        include ::Gitlab::InternalEventsTracking
+        include ::Gitlab::Utils::StrongMemoize
 
-          def initialize(result)
+        class ToolResponseError < StandardError
+          attr_reader :result, :unreadable_project
+
+          def initialize(result, unreadable_project: false)
             @result = result
+            @unreadable_project = unreadable_project
             super(::Mcp::Tools::Base::Response.error_message(result) || 'Tool returned an error response')
           end
         end
@@ -20,6 +24,7 @@ module API
         DISPATCH_KEY = ::Mcp::Tools::Base::AggregatedService::DISPATCH_KEY
         ARGUMENT_REWRITERS = [::Gitlab::Mcp::WorkItemIdArgument, ::Gitlab::Mcp::LegacyProjectArgument].freeze
         ROUTE_STATUS_KEY = ::Mcp::Tools::Base::ApiTool::ROUTE_STATUS_KEY
+        PROJECT_NOT_FOUND_MESSAGE = '404 Project Not Found'
 
         class ToolDeniedError < StandardError
           attr_reader :tool_name, :denied_by
@@ -33,7 +38,7 @@ module API
 
           def result_text
             location = " in #{denied_by}" if denied_by
-            "#{tool_name} is denied by an Always Deny rule#{location}."
+            "#{tool_name} is denied by a Deny rule#{location}."
           end
         end
 
@@ -42,15 +47,20 @@ module API
         end
 
         # @param client_info [Gitlab::Mcp::ClientInfo, nil] the identity the client reports, if any
-        def invoke(request, params, current_user = nil, context: nil, tool_name_prefix: nil, client_info: nil)
+        def invoke(
+          request, params, current_user = nil, context: nil, tool_name_prefix: nil, client_info: nil,
+          read_only: false)
           @client_info = client_info
           @context = context
+          @read_only = read_only
           @db_fields = {}
+          @gitaly_fields = {}
+          @redis_fields = {}
           @requested_version = nil
           tool_name = params[:name]
           listed_tool_name = tool_name.dup
           tool_name.delete_prefix!(tool_name_prefix) if tool_name_prefix.present?
-          request_id = request[:id] || SecureRandom.uuid
+          request_id = request.params['id'] || SecureRandom.uuid
 
           tool = fetch_tool(tool_name, request_id, current_user, params, listed_tool_name)
           @caller_argument_keys = tool_arguments(params)&.keys
@@ -65,7 +75,7 @@ module API
 
         private
 
-        attr_reader :manager, :client_info, :context, :caller_argument_keys, :normalized_arguments
+        attr_reader :manager, :client_info, :context, :read_only, :caller_argument_keys, :normalized_arguments
 
         def tool_arguments(params)
           params.to_h.with_indifferent_access[:arguments]
@@ -81,7 +91,12 @@ module API
         def fetch_tool(tool_name, request_id, current_user, params, listed_tool_name)
           start = current_monotonic_time
           version = requested_version(params, tool_name, listed_tool_name)
-          manager.get_tool(name: tool_name, version: version, context: context)
+          tool = manager.get_tool(name: tool_name, version: version, context: context)
+          if read_only && !::Mcp::Tools::ReadOnly.permitted?(tool)
+            raise ::Mcp::Tools::Manager::ToolNotFoundError, tool_name
+          end
+
+          tool
         rescue ::Mcp::Tools::Manager::ToolNotFoundError,
           ::Mcp::Tools::Manager::VersionNotFoundError,
           ::Mcp::Tools::Manager::InvalidVersionFormatError,
@@ -141,15 +156,16 @@ module API
         end
 
         def configure_tool_credentials(tool, current_user)
-          tool.set_cred(current_user: current_user) if tool.is_a?(::Mcp::Tools::Base::AggregatedService)
-
-          return unless tool.is_a?(::Mcp::Tools::Base::CustomService) || tool.is_a?(::Mcp::Tools::Base::GraphqlService)
+          return unless tool.is_a?(::Mcp::Tools::Base::AggregatedService) ||
+            tool.is_a?(::Mcp::Tools::Base::CustomService) || tool.is_a?(::Mcp::Tools::Base::GraphqlService)
 
           tool.set_cred(current_user: current_user, access_token: context&.access_token)
         end
 
         def execute_tool_with_tracking(tool, request, params, tool_name, request_id, current_user)
           start_db_counters = current_db_counters
+          start_gitaly_counters = current_gitaly_counters
+          start_redis_counters = current_redis_counters
           start = current_monotonic_time
           result = tool.execute(request: request, params: params)
           route_status = result[ROUTE_STATUS_KEY] if result.is_a?(Hash)
@@ -157,6 +173,8 @@ module API
           raise ToolResponseError, failure if failure
 
           @db_fields = db_counter_fields(start_db_counters)
+          @gitaly_fields = gitaly_counter_fields(start_gitaly_counters)
+          @redis_fields = redis_counter_fields(start_redis_counters)
           duration = duration_since(start)
           dispatch = dispatch_info(result)
           track_finish_event(tool_name, request_id, current_user,
@@ -167,7 +185,10 @@ module API
           result
         rescue ToolResponseError => e
           @db_fields = db_counter_fields(start_db_counters)
+          @gitaly_fields = gitaly_counter_fields(start_gitaly_counters)
+          @redis_fields = redis_counter_fields(start_redis_counters)
           duration = duration_since(start)
+          e = classify_project_not_found(e.result, tool, params, current_user, route_status)
           dispatch = dispatch_info(e.result)
           track_finish_event(tool_name, request_id, current_user,
             success: false, error: e, tool: tool, params: params, duration_s: duration, dispatch: dispatch)
@@ -177,6 +198,8 @@ module API
           result
         rescue StandardError => error
           @db_fields = db_counter_fields(start_db_counters)
+          @gitaly_fields = gitaly_counter_fields(start_gitaly_counters)
+          @redis_fields = redis_counter_fields(start_redis_counters)
           duration = duration_since(start)
           discard_result(result)
           track_finish_event(tool_name, request_id, current_user,
@@ -193,7 +216,7 @@ module API
           metadata.assert_valid_keys(:dispatch, :route_status)
 
           arguments = tool_arguments(params) || {}
-          namespace = tool_call_namespace(tool, params)
+          namespace = tool_call_namespace(tool, params, current_user)
 
           expanded = { arguments: filter_parameters(arguments) }
           error_fields = {}
@@ -214,9 +237,12 @@ module API
             requested_tool_version: @requested_version,
             request_id: request_id,
             tool_status: tool_status(error),
+            read_only: read_only ? 'true' : 'false',
             **route_status_fields(metadata[:route_status]),
             ::Labkit::Fields::DURATION_S => duration_s,
             **@db_fields,
+            **@gitaly_fields,
+            **@redis_fields,
             argument_keys: caller_argument_keys || arguments.keys,
             ::Labkit::Fields::GL_ROOT_NAMESPACE_ID => namespace&.id,
             namespace: namespace,
@@ -230,6 +256,47 @@ module API
 
         def discard_result(_result); end
 
+        # @note REST returns the same 404 for a missing project and an unreadable one.
+        #   Only the recorded reason is changed: the agent still gets the original response.
+        def classify_project_not_found(failure, tool, params, current_user, route_status)
+          if unreadable_project_not_found?(failure, tool, params, current_user, route_status)
+            return ToolResponseError.new(
+              failure.merge(reason: ::Mcp::Tools::Base::Response::Reason::UNAUTHORIZED), unreadable_project: true
+            )
+          end
+
+          ToolResponseError.new(failure)
+        end
+
+        def unreadable_project_not_found?(failure, tool, params, current_user, route_status)
+          return false unless route_status == 404
+          return false unless ::Mcp::Tools::Base::Response.error_message(failure) == PROJECT_NOT_FOUND_MESSAGE
+
+          projects = project_not_found_containers(tool, params).grep(::Project)
+          projects.any? { |project| !::Ability.allowed?(current_user, :read_project, project) }
+        rescue ArgumentError
+          false
+        rescue StandardError => e
+          ::Gitlab::ErrorTracking.track_exception(e, mcp_tool: params[:name])
+          false
+        end
+
+        def project_not_found_containers(tool, params)
+          tool_governed_containers(tool, params).containers
+        end
+
+        def tool_governed_containers(tool, params)
+          strong_memoize(:tool_governed_containers) do
+            tool.governed_containers(arguments_as_sent(params))
+          end
+        end
+
+        # @note Memoized by the start event, which runs before the tool: aggregated tools reassign
+        #   params[:arguments] to the shape they dispatch, so a later read would see that instead.
+        def arguments_as_sent(params)
+          strong_memoize(:arguments_as_sent) { params.to_h.with_indifferent_access[:arguments] || {} }
+        end
+
         def failed_result(result)
           result if ::Mcp::Tools::Base::Response.error?(result)
         end
@@ -242,6 +309,10 @@ module API
           return {} unless dispatch
 
           { dispatched_tool_name: dispatch[:tool_name] }
+        end
+
+        def search_fields(_tool_name, _params)
+          {}
         end
 
         def normalized_argument_fields
@@ -270,7 +341,7 @@ module API
         def tool_status(error)
           case error
           when nil then 'ok'
-          when ToolResponseError then ::Mcp::Tools::Base::Response.error_reason(error.result).to_s
+          when ToolResponseError then tool_response_status(error.result)
           when ::Mcp::Tools::Manager::ToolNotFoundError then 'not_found'
           when ToolDeniedError then 'unauthorized'
           when ::Mcp::Tools::Concerns::GovernanceContainerResolver::TooManyContainersError,
@@ -279,6 +350,14 @@ module API
             InvalidToolRequirementsError then 'bad_request'
           else 'error'
           end
+        end
+
+        # @note A throttled call carries `Reason::ERROR`, so read the error type to tell it apart.
+        def tool_response_status(result)
+          rate_limited_type = ::Mcp::Tools::Base::Response::RATE_LIMITED_ERROR_TYPE
+          return rate_limited_type if result.dig(:structuredContent, :error, :type) == rate_limited_type
+
+          ::Mcp::Tools::Base::Response.error_reason(result).to_s
         end
 
         def filter_parameters(arguments)
@@ -315,6 +394,32 @@ module API
           fields.merge(db_duration_s: fields.values_at(*duration_keys).compact.sum.round(3))
         end
 
+        def current_gitaly_counters
+          { calls: ::Gitlab::GitalyClient.get_request_count, duration_s: ::Gitlab::GitalyClient.query_time }
+        end
+
+        def gitaly_counter_fields(start_counters)
+          end_counters = current_gitaly_counters
+          calls = end_counters[:calls] - start_counters[:calls]
+          return {} if calls == 0
+
+          duration_s = end_counters[:duration_s] - start_counters[:duration_s]
+          { gitaly_calls: calls, gitaly_duration_s: duration_s.round(::Gitlab::InstrumentationHelper::DURATION_PRECISION) }
+        end
+
+        def current_redis_counters
+          ::Gitlab::Instrumentation::Redis.payload
+        end
+
+        def redis_counter_fields(start_counters)
+          current_redis_counters.each_with_object({}) do |(key, value), diff|
+            delta = value - start_counters.fetch(key, 0)
+            next if delta == 0
+
+            diff[key] = delta.is_a?(Float) ? delta.round(::Gitlab::InstrumentationHelper::DURATION_PRECISION) : delta
+          end
+        end
+
         def log_db_counter?(key, delta, start_counters, end_counters)
           return false if key.end_with?('_txn_max_duration_s')
           return true unless delta == 0
@@ -326,23 +431,58 @@ module API
           end_counters.fetch(count_key, 0) > start_counters.fetch(count_key, 0)
         end
 
-        # Stub methods for CE - will be overridden in EE
         def track_start_event(tool_name, request_id, current_user, tool: nil, params: nil)
-          # No-op in CE
+          arguments_as_sent(params)
+
+          track_internal_event(
+            'start_mcp_tool_call',
+            user: current_user,
+            **tracking_scope(tool, params, current_user),
+            additional_properties: {
+              request_id: request_id,
+              tool_name: tool_name,
+              **alias_fields(tool_name),
+              **client_fields
+            }
+          )
         end
 
-        # rubocop:disable Metrics/ParameterLists -- every field is forwarded to the EE override
+        # rubocop:disable Metrics/ParameterLists, Lint/UnusedMethodArgument -- matches the EE override, which reads duration_s
         def track_finish_event(
           tool_name, request_id, current_user, success:, tool: nil, error: nil, params: nil,
           duration_s: nil, dispatch: nil
         )
-          # rubocop:enable Metrics/ParameterLists
-          # No-op in CE
+          # rubocop:enable Metrics/ParameterLists, Lint/UnusedMethodArgument
+          additional_properties = {
+            request_id: request_id,
+            tool_name: tool_name,
+            **alias_fields(tool_name),
+            has_tool_call_success: success.to_s,
+            **client_fields,
+            **dispatch_fields(dispatch),
+            **search_fields(tool_name, params)
+          }
+
+          additional_properties[:normalized_arguments] = normalized_arguments.join(',') if normalized_arguments
+
+          if error
+            additional_properties[:failure_reason] = tool_status(error)
+            additional_properties[:error_status] = error.message.truncate(255)
+          end
+
+          track_internal_event(
+            'finish_mcp_tool_call',
+            user: current_user,
+            **tracking_scope(tool, params, current_user),
+            additional_properties: additional_properties
+          )
         end
 
-        def tool_call_namespace(_tool, _params)
-          # Tool-call telemetry and expanded logging are EE-only, so CE never resolves a namespace.
+        def tracking_scope(_tool, _params, _current_user)
+          {}
         end
+
+        def tool_call_namespace(_tool, _params, _current_user); end
 
         def check_tool_governance!(_tool, _tool_name, _current_user, _params); end
       end

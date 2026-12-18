@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Resolvers::ProjectMergeRequestsResolver do
+RSpec.describe Resolvers::ProjectMergeRequestsResolver, feature_category: :code_review_workflow do
   include GraphqlHelpers
 
   let_it_be_with_reload(:project) { create(:project, :repository) }

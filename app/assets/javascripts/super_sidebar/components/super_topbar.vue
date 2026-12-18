@@ -31,6 +31,12 @@ export default {
     UserCounts,
     UserMenu,
     PromoMenu,
+    SessionsDrawerLauncher: defineAsyncComponent(
+      () =>
+        import(
+          /* webpackChunkName: 'sessions_drawer_launcher' */ 'ee_component/sessions_drawer/components/sessions_drawer_launcher.vue'
+        ),
+    ),
     OrganizationSwitcher: defineAsyncComponent(
       () => import(/* webpackChunkName: 'organization_switcher' */ './organization_switcher.vue'),
     ),
@@ -48,8 +54,6 @@ export default {
   },
   mixins: [glFeatureFlagsMixin()],
   i18n: {
-    skipToMainContent: __('Skip to main content'),
-    adminArea: s__('Navigation|Admin'),
     searchBtnText: __('Search or go to…'),
     analyticsDashboardsBtnText: s__('Analytics|View GitLab Intelligence'),
   },
@@ -131,7 +135,7 @@ export default {
       href="#content-body"
       variant="confirm"
     >
-      {{ $options.i18n.skipToMainContent }}
+      {{ __('Skip to main content') }}
     </gl-button>
     <div class="gl-flex gl-items-center gl-gap-3">
       <brand-logo :logo-url="sidebarData.logo_url" class="!gl-p-0" />
@@ -217,6 +221,7 @@ export default {
         ></div>
 
         <user-counts v-if="isLoggedIn" :sidebar-data="sidebarData" class="gl-hidden md:gl-flex" />
+        <sessions-drawer-launcher v-if="glFeatures.sdlcSessionsDrawer" />
 
         <gl-button
           v-if="showAdminButton"
@@ -225,7 +230,7 @@ export default {
           class="topbar-admin-link gl-hidden !gl-rounded-lg sm:gl-mr-1 xl:gl-flex"
           data-testid="topbar-admin-link"
         >
-          {{ $options.i18n.adminArea }}
+          {{ s__('Navigation|Admin') }}
         </gl-button>
 
         <user-menu :data="sidebarData" />

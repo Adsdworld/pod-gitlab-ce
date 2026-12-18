@@ -80,6 +80,58 @@ RSpec.describe Cells::BulkClaimsWorker, feature_category: :cell do
       end
     end
 
+    context 'with create_record_ids for a model whose organization_key reads an association' do
+      let_it_be(:groups) { create_list(:group, 2) }
+
+      it 'builds metadata with organization_id without a query per record' do
+        route_ids = groups.map { |group| group.route.id }
+        creates = nil
+
+        allow(Cells::Claims::BulkClaimService).to receive(:new) do |args|
+          creates = args[:creates]
+          mock_service
+        end
+        allow(mock_service).to receive(:execute).and_return(service_result)
+
+        control = ActiveRecord::QueryRecorder.new do
+          worker.perform('Route', 'path', { 'create_record_ids' => route_ids.first(1) })
+        end
+
+        expect do
+          worker.perform('Route', 'path', { 'create_record_ids' => route_ids })
+        end.not_to exceed_query_limit(control)
+
+        expect(creates.pluck(:organization_id)).to match_array(groups.map(&:organization_id))
+      end
+
+      it 'skips records excluded by cells_claims_scope' do
+        # Keep the save-time Namespace claim from reaching Topology Service.
+        allow(Cells::TransactionRecord).to receive(:current_transaction).and_return(nil)
+        sub_group = create(:group, parent: groups.first)
+
+        expect(Cells::Claims::BulkClaimService).not_to receive(:new)
+
+        worker.perform('Route', 'path', { 'create_record_ids' => [sub_group.route.id] })
+      end
+    end
+
+    context 'with create_record_ids for a model with a Symbol organization_key' do
+      let_it_be(:key) { create(:key) }
+
+      it 'builds metadata from the narrowed SELECT' do
+        expect(Cells::Claims::BulkClaimService).to receive(:new) do |args|
+          create_entry = args[:creates].sole
+          expect(create_entry[:subject][:id]).to eq(key.organization_id)
+          expect(create_entry[:organization_id]).to eq(key.organization_id)
+
+          mock_service
+        end
+        expect(mock_service).to receive(:execute).and_return(service_result)
+
+        worker.perform('Key', 'fingerprint_sha256', { 'create_record_ids' => [key.id] })
+      end
+    end
+
     context 'with destroy_metadata' do
       let(:destroy_metadata) do
         [{
@@ -88,11 +140,12 @@ RSpec.describe Cells::BulkClaimsWorker, feature_category: :cell do
           'subject_type' => Cells::Claimable::CLAIMS_SUBJECT_TYPE::NAMESPACE,
           'subject_id' => 42,
           'source_type' => RedirectRoute.cells_claims_source_type,
-          'primary_key' => 99
+          'primary_key' => 99,
+          'organization_id' => 7
         }]
       end
 
-      it 'reconstructs metadata and passes to BulkClaimService' do
+      it 'reconstructs metadata without organization_id and passes to BulkClaimService' do
         expect(Cells::Claims::BulkClaimService).to receive(:new) do |args|
           expect(args[:model]).to eq(RedirectRoute)
           expect(args[:attribute]).to eq(:path)
@@ -105,6 +158,7 @@ RSpec.describe Cells::BulkClaimsWorker, feature_category: :cell do
           expect(destroy[:subject][:id]).to eq(42)
           expect(destroy[:source][:type]).to eq(RedirectRoute.cells_claims_source_type)
           expect(destroy[:source][:rails_primary_key_id]).to eq(Cells::Serialization.to_bytes(99))
+          expect(destroy).not_to have_key(:organization_id)
 
           mock_service
         end

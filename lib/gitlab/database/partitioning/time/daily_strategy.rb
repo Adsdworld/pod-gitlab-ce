@@ -20,25 +20,29 @@ module Gitlab
           def missing_partitions
             ensure_connection_set
 
-            desired_partitions - current_partitions
+            existing_partitions = current_partitions
+            desired_partitions(existing_partitions: existing_partitions) - existing_partitions
           end
 
           def extra_partitions
             ensure_connection_set
 
-            partitions = current_partitions - desired_partitions
+            existing_partitions = current_partitions
+            partitions = existing_partitions - desired_partitions(existing_partitions: existing_partitions)
             partitions.reject!(&:holds_data?) if retain_non_empty_partitions
 
             partitions
           end
 
-          def desired_partitions
+          # @param existing_partitions [Array<TimePartition>, nil]
+          # @return [Array<TimePartition>]
+          def desired_partitions(existing_partitions: nil)
             ensure_connection_set
 
             retention = retain_for
 
             [].tap do |parts|
-              min_date, max_date = relevant_range(retention)
+              min_date, max_date = relevant_range(retention, existing_partitions: existing_partitions)
 
               if pruning_old_partitions?(retention) && min_date <= oldest_active_date(retention)
                 min_date = oldest_active_date(retention).beginning_of_day.to_date
@@ -56,10 +60,13 @@ module Gitlab
             end
           end
 
-          def relevant_range(retention = retain_for)
+          # @param retention [ActiveSupport::Duration, nil]
+          # @param existing_partitions [Array<TimePartition>, nil] read from the catalog when nil
+          # @return [Array<Date>] min and max date
+          def relevant_range(retention = retain_for, existing_partitions: nil)
             ensure_connection_set
 
-            first_partition = current_partitions.min
+            first_partition = (existing_partitions || current_partitions).min
 
             if first_partition
               # Case 1: First partition starts with MINVALUE, i.e. from is nil -> start with first real partition

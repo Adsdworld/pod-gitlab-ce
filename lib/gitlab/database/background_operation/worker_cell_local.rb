@@ -10,10 +10,13 @@ module Gitlab
 
         WORKER_TYPE = :cell_local
 
-        ALLOWED_ENQUEUER = 'Database::BackgroundOperation::CronEnqueueWorker'
+        ALLOWED_ENQUEUERS = %w[
+          Database::BackgroundOperation::CronEnqueueWorker
+          Database::DbKeyBaseReencryptionPlannerWorker
+        ].freeze
 
-        def self.allowed_enqueuer
-          ALLOWED_ENQUEUER
+        def self.allowed_enqueuers
+          ALLOWED_ENQUEUERS
         end
 
         self.table_name = :background_operation_workers_cell_local

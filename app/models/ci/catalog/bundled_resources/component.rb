@@ -6,6 +6,7 @@ module Ci
       class Component < ::ApplicationRecord
         include FileStoreMounter
         include ShaAttribute
+        include ::Ci::Catalog::OrderedInputs
 
         self.table_name = 'catalog_bundled_resource_components'
 
@@ -22,7 +23,22 @@ module Ci
         validates :name, presence: true, length: { maximum: 255 },
           format: { with: NAME_REGEX },
           uniqueness: { scope: :catalog_bundled_version_id }
+        scope :for_bundled_resources, ->(bundled_resource_ids) {
+          where(catalog_bundled_resource_id: bundled_resource_ids)
+        }
+        scope :with_digest, -> { where.not(file_sha256: nil) }
+        scope :ordered_by_id, -> { order(id: :asc) }
+        scope :with_natural_key, -> { preload(:bundled_resource, :version) }
+
         validates :spec, json_schema: { filename: 'catalog_resource_component_spec', size_limit: 64.kilobytes }
+
+        def self.supported_keyset_orderings
+          { id: [:asc] }
+        end
+
+        def include_path
+          "#{bundled_resource.server_fqdn}/#{bundled_resource.full_path}/#{name}@#{version.name}"
+        end
       end
     end
   end

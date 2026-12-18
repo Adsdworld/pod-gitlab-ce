@@ -14,6 +14,9 @@ module BulkImports
     end
 
     def execute
+      return ServiceResponse.success if offline_export_id &&
+        ::Import::Offline::Export.find_by_id(offline_export_id)&.canceled?
+
       validate_user_permissions!
 
       config = FileTransfer.config_for(portable, offline: offline_export_id.present?)

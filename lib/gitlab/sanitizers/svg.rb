@@ -27,9 +27,7 @@ module Gitlab
               attr.unlink if unsafe_href?(attr)
             else
               # Arbitrary data attributes are allowed.
-              unless allows_data_attribute?(node) && data_attribute?(attr)
-                attr.unlink
-              end
+              attr.unlink unless allows_data_attribute?(node) && data_attribute?(attr)
             end
           end
         end

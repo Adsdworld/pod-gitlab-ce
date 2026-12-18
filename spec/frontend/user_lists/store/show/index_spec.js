@@ -39,14 +39,18 @@ describe('User Lists Show Store', () => {
       expect(store.userIds).toEqual(userList.user_xids.split(','));
     });
 
-    it('sets empty userIds when user_xids is empty', async () => {
-      Api.fetchFeatureFlagUserList.mockResolvedValue({
-        data: { ...userList, user_xids: '' },
+    describe('when user_xids is empty', () => {
+      beforeEach(async () => {
+        Api.fetchFeatureFlagUserList.mockResolvedValue({
+          data: { ...userList, user_xids: '' },
+        });
+
+        await store.fetchUserList();
       });
 
-      await store.fetchUserList();
-
-      expect(store.userIds).toEqual([]);
+      it('sets empty userIds', () => {
+        expect(store.userIds).toEqual([]);
+      });
     });
 
     it('sets error state on failure and leaves user list data unchanged', async () => {
@@ -98,6 +102,18 @@ describe('User Lists Show Store', () => {
         user_xids: stringifyUserIds([...parseUserIds(userList.user_xids), 'newuser']),
       });
     });
+
+    describe('when the update fails', () => {
+      beforeEach(async () => {
+        Api.updateFeatureFlagUserList.mockRejectedValue({ message: 'fail' });
+
+        await store.addUserIds('newuser');
+      });
+
+      it('restores the saved user IDs', () => {
+        expect(store.userIds).toEqual(['user3', 'user4', 'user5']);
+      });
+    });
   });
 
   describe('removeUserId', () => {
@@ -132,6 +148,18 @@ describe('User Lists Show Store', () => {
 
       expect(Api.updateFeatureFlagUserList).toHaveBeenCalled();
     });
+
+    describe('when the update fails', () => {
+      beforeEach(async () => {
+        Api.updateFeatureFlagUserList.mockRejectedValue({ message: 'fail' });
+
+        await store.removeUserId(originalUserIds[0]);
+      });
+
+      it('restores the saved user IDs', () => {
+        expect(store.userIds).toEqual(['user3', 'user4', 'user5']);
+      });
+    });
   });
 
   describe('updateUserList', () => {
@@ -162,14 +190,28 @@ describe('User Lists Show Store', () => {
       expect(store.userIds).toEqual(userList.user_xids.split(','));
     });
 
-    it('sets error state on failure and leaves user list data unchanged', async () => {
+    it('sets error state on failure and restores the saved user IDs', async () => {
       Api.updateFeatureFlagUserList.mockRejectedValue({ message: 'fail' });
 
       await store.updateUserList();
 
       expect(store.state).toBe(states.ERROR);
       expect(store.userList).toEqual(userList);
-      expect(store.userIds).toEqual(['user1', 'user2', 'user3']);
+      expect(store.userIds).toEqual(['user3', 'user4', 'user5']);
+    });
+
+    describe('when no user list was loaded', () => {
+      beforeEach(async () => {
+        store.userList = null;
+        Api.updateFeatureFlagUserList.mockRejectedValue({ message: 'fail' });
+
+        await store.updateUserList();
+      });
+
+      it('clears the user IDs on failure', () => {
+        expect(store.state).toBe(states.ERROR);
+        expect(store.userIds).toEqual([]);
+      });
     });
 
     it.each`

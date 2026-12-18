@@ -4,8 +4,6 @@ module Sidebars
   module YourWork
     module Menus
       class TodosMenu < ::Sidebars::Menu
-        include Gitlab::Utils::StrongMemoize
-
         override :link
         def link
           dashboard_todos_path(organization_path: nil)

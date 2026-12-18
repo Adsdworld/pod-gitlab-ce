@@ -37,7 +37,12 @@ Most [brute-force attacks](https://en.wikipedia.org/wiki/Brute-force_attack) are
 similarly mitigated by a rate limit.
 
 > [!note]
-> The rate limits for API requests do not affect requests made by the frontend, because these requests are always counted as web traffic.
+> General API rate limits exclude requests with a valid cross-site request forgery (CSRF) token from
+> a browser session.
+> With the LabKit rate limiter, these requests count as web traffic unless a specialized API limit applies.
+
+To find which request limits apply together and which take precedence, see
+[request rate limit precedence](precedence.md).
 
 ## Configuration options
 
@@ -68,6 +73,13 @@ You can set these rate limits with the [application settings API](../api/setting
 - [Autocomplete users rate limit](../administration/instance_limits.md#autocomplete-users-rate-limit)
 - [AI action](../api/settings.md#available-settings) (`ai_action_api_rate_limit`): 160 calls every
   8 hours for each authenticated user. Applies to the GraphQL `aiAction` mutation.
+- [Third-party agents direct access rate limit](../api/settings.md#available-settings)
+  (`third_party_agents_direct_access_limit`): 50 requests every minute for each authenticated user.
+  Applies to the `POST /ai/third_party_agents/direct_access` REST API endpoint.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/276989) in GitLab 19.7
+  [with a feature flag](../administration/feature_flags/_index.md) named
+  `third_party_agents_direct_access_rate_limit`. Disabled by default. While the flag is disabled,
+  requests over the limit are logged but not blocked.
 - [Create tag rate limit](../api/settings.md#available-settings) (`tags_create_limit`): 100 requests
   every 30 minutes for each project. Applies to the REST API endpoint for creating a tag, the
   GraphQL `tagCreate` mutation, tag creation in the UI, and the `/tag` quick action.
@@ -78,7 +90,7 @@ You can set these rate limits with the [application settings API](../api/setting
   named `issuable_csv_import_rate_limit`. Disabled by default. This setting is in
   [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice.
 - [Work item move and clone rate limit](../api/settings.md#available-settings) (`work_item_move_limit`):
-  30 requests every minute for each authenticated user. Applies to moving and cloning issues and work
+  100 requests every minute for each authenticated user. Applies to moving and cloning issues and work
   items in the UI, through the REST API endpoints for [moving an issue](../api/issues.md#move-an-issue)
   and [cloning an issue](../api/issues.md#clone-an-issue), through the `issueMove` and `workItemBulkMove`
   GraphQL mutations, through the `/move` and `/clone` quick actions, and through the Slack `issue move`
@@ -105,11 +117,20 @@ You can set these rate limits with the [application settings API](../api/setting
   [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice.
   While the feature flag is disabled, requests over the limit are logged but not blocked.
 - [Delete label rate limit](../api/settings.md#available-settings) (`label_delete_limit`):
-  120 requests every minute for each authenticated user. Applies to deleting project and group
+  500 requests every minute for each authenticated user. Applies to deleting project and group
   labels in the UI and to the REST API endpoints for [deleting a project label](../api/labels.md#delete-a-project-label)
   and [deleting a group label](../api/group_labels.md#delete-a-group-label). The limit is shared between them.
   [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267374) in GitLab 19.6 [with a feature flag](../administration/feature_flags/_index.md)
   named `label_delete_rate_limit`. Disabled by default. While the flag is disabled, deletes over the
+  limit are logged but not blocked. This setting is in
+  [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice.
+- [Merge request update rate limit](../api/settings.md#available-settings) (`merge_requests_update_limit`):
+  600 updates every minute for each authenticated user. Applies to
+  [updating a merge request](../api/merge_requests.md#update-a-merge-request) with the REST API,
+  the GraphQL mutations that update merge requests, updating merge requests in the UI, and quick actions.
+  The limit is shared between them.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/270214) in GitLab 19.7 [with a feature flag](../administration/feature_flags/_index.md)
+  named `merge_requests_update_rate_limit`. Disabled by default. While the flag is disabled, updates over the
   limit are logged but not blocked. This setting is in
   [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice.
 - [Pages deployments query rate limit](../api/settings.md#available-settings)
@@ -122,7 +143,7 @@ You can set these rate limits with the [application settings API](../api/setting
   This setting is in [beta](../policy/development_stages_support.md#beta)
   and might be changed or removed without notice.
 - [Issue, epic, and work item update rate limit](../api/settings.md#available-settings) (`work_item_update_limit`):
-  1,000 updates every minute for each authenticated user.
+  1,200 updates every minute for each authenticated user.
   Applies to updating issues, epics, and work items from their pages, boards, and quick actions in the UI,
   through the REST API endpoints for [updating an issue](../api/issues.md#update-an-issue),
   [reordering an issue](../api/issues.md#reorder-an-issue), [issue time tracking](../api/issues.md#time-tracking),
@@ -133,7 +154,15 @@ You can set these rate limits with the [application settings API](../api/setting
   A bulk edit counts as one update for each item, and a bulk edit with more items than the limit is rejected.
   [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268180) in GitLab 19.6 [with a feature flag](../administration/feature_flags/_index.md)
   named `work_item_update_rate_limit`. Disabled by default.
-  While the feature flag is disabled, updates over the limit are logged but not blocked.
+  While the `work_item_update_rate_limit` feature flag is disabled, updates over the limit are logged but not blocked.
+  [Extended](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/271245) to issues closed by commits pushed to the default branch
+  in GitLab 19.7 [with a feature flag](../administration/feature_flags/_index.md) named `rate_limit_issue_closing_from_commits`.
+  Disabled by default.
+  When `rate_limit_issue_closing_from_commits` is enabled, a commit pushed to the default branch counts as
+  one update for each issue that the commit closes.
+  Issues that are already closed are skipped and do not count.
+  When `work_item_update_rate_limit` is enabled and the user who pushed the commit
+  is over the limit, the commit closes no issues.
   This setting is in [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice.
 - [Epic board move rate limit](../api/settings.md#available-settings) (`epic_move_list_limit`):
   200 moves every minute for each authenticated user. Applies to the `epicMoveList` GraphQL
@@ -141,6 +170,12 @@ You can set these rate limits with the [application settings API](../api/setting
   named `epic_move_list_rate_limit`. Disabled by default. While the flag is disabled, moves over
   the limit are logged but not blocked. This setting is in
   [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice.
+- [Preview billable user change rate limit](../api/settings.md#available-settings) (`preview_billable_user_change_limit`):
+  The default is `0`, which disables the limit. Set a value to limit the
+  `gitlabSubscriptionsPreviewBillableUserChange` GraphQL field every minute for each user.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/271586) in GitLab 19.7 [with a feature flag](../administration/feature_flags/_index.md)
+  named `preview_billable_user_change_rate_limit`. Disabled by default. While the flag is disabled,
+  requests over the limit are logged but not blocked.
 - [Cross-reference rate limit](../api/settings.md#available-settings) (`cross_reference_checks_limit`):
   800 references every minute for each user. When you save a description or comment, GitLab adds
   a "mentioned in" note to each item it references.
@@ -170,10 +205,14 @@ You can set these rate limits with the [application settings API](../api/setting
   Unauthenticated requests are limited to 100 requests every minute for each IP address.
   Applies to [downloading repository archives](../api/repositories.md#retrieve-file-archive-from-a-repository)
   through the UI or the API.
-  Requires the `archive_rate_limit` [feature flag](../administration/feature_flags/_index.md).
+  Requires the `archive_rate_limit` [feature flag](../administration/feature_flags/_index.md),
+  which is disabled by default.
   [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/270059) in GitLab 19.6
   [with a flag](../administration/feature_flags/_index.md) named `cross_project_archive_rate_limit`.
-  Disabled by default. While the flag is disabled, requests over the limit are logged but not blocked.
+  Disabled by default.
+  While the flag is disabled, requests over the limit are logged but not blocked.
+  This setting is in [beta](../policy/development_stages_support.md#beta) and might be changed
+  or removed without notice.
 - [Retrieve file blame rate limit](api/repository-files.md#configure-file-blame-rate-limits)
   (`project_repositories_blame_limit`, `project_repositories_blame_unauthenticated_limit`):
   400 requests every minute for each user and project. Unauthenticated requests are limited
@@ -190,6 +229,25 @@ You can set these rate limits with the [application settings API](../api/setting
   [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267664) in GitLab 19.6
   [with a feature flag](../administration/feature_flags/_index.md) named
   `rate_limit_project_repository_commits_api`. Disabled by default.
+- [Compare repository refs rate limit](api/projects.md#configure-rate-limits-on-comparing-repository-refs)
+  (`project_repositories_compare_limit`, `project_repositories_compare_unauthenticated_limit`):
+  on GitLab.com, 5,000 requests every minute for each user, and 100 requests every minute for
+  each IP address for unauthenticated requests. Off by default on GitLab Self-Managed and
+  GitLab Dedicated. Applies to the REST API endpoint for
+  [comparing branches, tags, or commits](../api/repositories.md#compare-branches-tags-or-commits).
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268459) in GitLab 19.7
+  [with a feature flag](../administration/feature_flags/_index.md) named
+  `compare_api_rate_limit`. Disabled by default. This setting is in
+  [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice.
+- [Delete merged branches rate limit](api/projects.md#configure-rate-limits-on-deleting-merged-branches)
+  (`delete_merged_branches_limit`): on GitLab.com, 60 requests every minute for each user.
+  Off by default on GitLab Self-Managed and GitLab Dedicated. Applies to
+  [deleting all merged branches](../api/branches.md#delete-all-merged-branches) through the API
+  and the UI. The limit is shared between them.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269510) in GitLab 19.6
+  [with a feature flag](../administration/feature_flags/_index.md) named
+  `delete_merged_branches_rate_limit`. Disabled by default.
+  Setting [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272637) in GitLab 19.7.
 - [List to-do items rate limit](../api/settings.md#available-settings) (`todos_list_api_limit`):
   300 requests every minute for each authenticated user. Applies to the REST API endpoint for
   [listing to-do items](../api/todos.md#list-all-to-do-items). [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/265469)
@@ -209,15 +267,19 @@ You can set these rate limits with the [application settings API](../api/setting
   [beta](../policy/development_stages_support.md#beta) and might be changed or removed without
   notice.
 - [Markdown uploads rate limit](../api/settings.md#available-settings)
-  (`markdown_upload_limit_megabytes_per_day`): 10,240 MB of uploaded files for each user, in a
-  24-hour window that starts with the user's first upload rather than at midnight.
+  (`markdown_upload_limit_megabytes_per_day`): 10,240 MB of uploaded files for each user in a
+  24-hour window.
+  The window starts with the user's first upload rather than at midnight.
   Unauthenticated uploads are limited for each IP address.
   Applies to files uploaded for use in Markdown in the UI, including for personal snippets and
-  abuse reports, with the REST API for [projects](../api/project_markdown_uploads.md) and
-  [groups](../api/group_markdown_uploads.md), and with the GraphQL `uploadCreate` mutation.
+  abuse reports.
+  Also applies to the REST API for [projects](../api/project_markdown_uploads.md) and
+  [groups](../api/group_markdown_uploads.md), and to the GraphQL `uploadCreate` mutation.
   [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269433) in GitLab 19.6
   [with a feature flag](../administration/feature_flags/_index.md) named
-  `markdown_uploads_rate_limit_enforce`. Disabled by default. This setting is in
+  `markdown_uploads_rate_limit_enforce`. Disabled by default.
+  [Enabled on GitLab.com](https://gitlab.com/gitlab-org/gitlab/-/work_items/639259) in GitLab 19.6.
+  While the flag is disabled, uploads over the limit are logged but not blocked. This setting is in
   [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice.
 - [Read wiki pages rate limit](../api/settings.md#available-settings)
   (`wiki_read_request_limit_unauthenticated`): 500 requests every minute for each project or group wiki,
@@ -233,21 +295,60 @@ You can set these rate limits with the [application settings API](../api/setting
   40,000 every day for each authenticated user. Applies to the GraphQL `subscriptionUsage`
   and `trialUsage` fields, which share one limit. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267552) in GitLab 19.6
   [with a feature flag](../administration/feature_flags/_index.md) named
-  `enforce_subscription_usage_rate_limits`. Disabled by default.
+  `enforce_subscription_usage_rate_limits`. Disabled by default. Available on GitLab.com only.
 - [GitLab Credits budget cap rate limit](../api/settings.md#available-settings)
   (`budget_cap_update_per_minute_limit`, `budget_cap_update_per_hour_limit`,
   `budget_cap_update_per_day_limit`): 150 mutation calls every minute, 1,000 every hour, and
   20,000 every day for each authenticated user. Applies to the GraphQL
   `upsertUserBudgetCapOverrides` and `upsertFlatUserCap` mutations, which share one limit.
   [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267593) in GitLab 19.6 [with a feature flag](../administration/feature_flags/_index.md)
-  named `enforce_budget_cap_rate_limits`. Disabled by default.
+  named `enforce_budget_cap_rate_limits`. Disabled by default. Available on GitLab.com only.
 - [GitLab Credits user usage rate limit](../api/settings.md#available-settings)
   (`credits_usage_per_minute_limit`, `credits_usage_per_hour_limit`,
   `credits_usage_per_day_limit`): 60 requests every minute, 300 every hour, and
   3,000 every day for each authenticated user. Applies to the GraphQL `creditsUsage`
   field of `currentUser`. [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268363) in GitLab 19.6
   [with a feature flag](../administration/feature_flags/_index.md) named
-  `enforce_credits_usage_rate_limits`. Disabled by default.
+  `enforce_credits_usage_rate_limits`. Disabled by default. Available on GitLab.com only.
+- [Billable users rate limit](../api/settings.md#available-settings)
+  (`billed_users_scan_per_minute_limit`, `billed_users_scan_per_hour_limit`,
+  `billed_users_scan_per_day_limit`): 500 requests every minute, 2,500 every hour, and
+  20,000 every day for each authenticated user in each top-level group. Applies to requests
+  that calculate the billable users of a top-level group, which share one limit:
+  - The REST API endpoint to [list all billable group members](../api/group_members.md#list-all-billable-group-members).
+  - The GraphQL `billableMembersCount` field of `Group`.
+  - [Seat usage data exports](../subscriptions/manage_seats.md#export-seat-usage-data).
+  - The `GET /namespaces/:id/gitlab_subscription` REST API endpoint, only for groups on GitLab.com
+    on the Free tier or a trial.
+
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269334) in GitLab 19.7
+  [with a feature flag](../administration/feature_flags/_index.md) named
+  `enforce_billed_users_scan_rate_limits`. Disabled by default. While the flag is disabled,
+  requests over the limit are logged but not blocked.
+- [Seat usage export rate limit](../api/settings.md#available-settings) (`seat_usage_export_limit`):
+  10 exports every hour for each authenticated user in each top-level group. Applies to seat usage
+  data exports, in addition to the billable users rate limit.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269383) in GitLab 19.7
+  [with a feature flag](../administration/feature_flags/_index.md) named
+  `enforce_billed_users_scan_rate_limits`. Disabled by default. While the flag is disabled,
+  requests over the limit are logged but not blocked.
+- [Payment form rate limit](../api/settings.md#available-settings)
+  (`subscriptions_payment_form_per_hour_limit`, `subscriptions_validate_payment_method_per_hour_limit`):
+  35 payment form requests and 10 payment method validation requests every hour for each
+  authenticated user, or for each IP address during identity verification.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269651) in GitLab 19.7
+  [with a feature flag](../administration/feature_flags/_index.md) named
+  `enforce_subscriptions_payment_form_rate_limits`. Disabled by default.
+  Available on GitLab.com only.
+- [Trial and hand-raise lead rate limits](../api/settings.md#available-settings)
+  (`trial_create_limit`, `hand_raise_lead_create_limit`): 10 requests every hour for each
+  authenticated user. Applies to creating a trial and to submitting a hand-raise lead on GitLab.com.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/271030) in GitLab 19.7.
+- [Bulk add-on seat assignment rate limit](../api/settings.md#available-settings)
+  (`user_add_on_assignment_bulk_create_limit`): disabled by default (`0`). When set to a value
+  above `0`, counts calls every minute for each authenticated user. Applies to the
+  `userAddOnAssignmentBulkCreate` GraphQL mutation.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/270545) in GitLab 19.7.
 - [Rebase merge request rate limit](../api/settings.md#available-settings) (`merge_requests_rebase_limit`):
   30 requests every minute for each authenticated user. Applies to the REST API endpoint for
   [rebasing a merge request](../api/merge_requests.md#rebase-a-merge-request), rebasing from the UI,
@@ -275,6 +376,191 @@ You can set these rate limits with the [application settings API](../api/setting
   `merge_request_diffs_page_rate_limit`. Disabled by default. While the flag is disabled,
   requests over the limit are logged but not blocked. This setting is in
   [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice.
+- [Compute usage projects rate limit](../api/settings.md#available-settings)
+  (`ci_minutes_usage_projects_per_minute_limit`, `ci_minutes_usage_projects_per_hour_limit`):
+  60 requests every minute and 600 every hour for each authenticated user. Applies to
+  requests to the GraphQL `ciMinutesUsage` field that select the `projects` field.
+  Requests over the limit return the monthly usage, but not the `projects` field.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/269636) in GitLab 19.7 [with a feature flag](../administration/feature_flags/_index.md)
+  named `enforce_ci_minutes_usage_rate_limits`. Disabled by default. While the flag is disabled,
+  requests over the limit are logged but not blocked.
+  Available on GitLab.com only.
+- [Merge request branch autocomplete rate limits](../api/settings.md#available-settings)
+  (`merge_request_branches_autocomplete_request_limit`,
+  `merge_request_branches_autocomplete_unauthenticated_request_limit`): 300 requests every minute
+  for each authenticated user, and 10 unauthenticated requests every minute for each IP address.
+  Applies to the branch suggestions in source and target branch filters for merge requests,
+  such as on merge request lists and in search results.
+  Source and target branch requests count toward the same limit.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/275316) in GitLab 19.7
+  [with a feature flag](../administration/feature_flags/_index.md) named
+  `merge_request_branches_autocomplete_rate_limit`. Disabled by default. While the flag is disabled,
+  requests over the limit are logged but not blocked. These settings are in
+  [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice.
+- [Merge request closing issues rate limit](../api/settings.md#available-settings)
+  (`merge_request_closes_issues_request_limit`): 2,500 requests every minute for each
+  authenticated user, or for each IP address for unauthenticated requests. Applies to the API endpoint that
+  [lists issues that close on merge](../api/merge_requests.md#list-issues-that-close-on-merge)
+  and to the deprecated GraphQL `MergeRequest.linkedWorkItems` field, which share one limit,
+  when the project uses an [external issue tracker](../integration/external-issue-tracker.md).
+  A GraphQL query can request `linkedWorkItems` for only one merge request, so each query
+  counts as at most one request against this limit.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268860) in GitLab 19.7
+  [with a feature flag](../administration/feature_flags/_index.md) named
+  `merge_request_closes_issues_rate_limit`. Disabled by default. While the flag is disabled,
+  requests over the limit are logged but not blocked. This setting is in
+  [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice.
+- [Merge request diff and patch download rate limit](../api/settings.md#available-settings)
+  (`merge_request_diff_download_request_limit`): 120 requests every minute for each
+  authenticated user, or for each IP address for unauthenticated requests. Applies to
+  downloading a merge request as a `.diff` or `.patch` file, including a single version of a merge request.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/270001) in GitLab 19.7
+  [with a feature flag](../administration/feature_flags/_index.md) named
+  `merge_request_diff_download_rate_limit`. Disabled by default. While the flag is disabled,
+  requests over the limit are logged but not blocked. This setting is in
+  [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice.
+- [Merge request comment fetch rate limit](../api/settings.md#available-settings)
+  (`merge_request_notes_index_unauthenticated_limit`): 60 unauthenticated requests every minute
+  for each IP address. Applies to the
+  endpoint that merge request pages call to fetch new and changed comments.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272455) in GitLab 19.7
+  [with a feature flag](../administration/feature_flags/_index.md) named
+  `merge_request_notes_index_unauthenticated_rate_limit`. Disabled by default. While the flag is disabled,
+  requests over the limit are logged but not blocked. This setting is in
+  [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice.
+- [Merge request diff read rate limit](../api/settings.md#available-settings) (`merge_requests_read_diffs_limit`):
+  300 requests every minute for each authenticated user, or for each IP address for unauthenticated
+  requests. Applies to the REST API endpoints that retrieve merge request changes, diffs, raw diffs,
+  and diff versions. The limit is shared between them, and each page of diffs counts as one request.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/270291) in GitLab 19.7
+  [with a feature flag](../administration/feature_flags/_index.md) named
+  `merge_requests_read_diffs_rate_limit_enforce`. Disabled by default. While the flag is disabled,
+  requests over the limit are logged but not blocked. This setting is in
+  [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice.
+- [Merge ref rate limit](../api/settings.md#available-settings) (`merge_requests_merge_ref_limit`):
+  Disabled by default. When set, limits requests every minute for each user, or for each IP address
+  for unauthenticated requests.
+  Applies to the REST API endpoint to
+  [merge to the default merge ref path](../api/merge_requests.md#merge-to-default-merge-ref-path).
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/270070) in GitLab 19.7.
+- [DAST configuration page rate limit](../api/settings.md#available-settings) (`dast_configuration_show_limit`):
+  Disabled by default. When set, limits views of the DAST configuration page every minute for each user.
+  Applies only when the `dast_configuration_rate_limit` [feature flag](../administration/feature_flags/_index.md) is enabled.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272432) in GitLab 19.7.
+- [Scanned resources CSV download rate limit](../api/settings.md#available-settings) (`scanned_resources_csv_download_limit`):
+  Disabled by default. When set, limits downloads of the scanned resources CSV for a pipeline every minute for each user.
+  Applies only when the `scanned_resources_csv_limits` [feature flag](../administration/feature_flags/_index.md) is enabled.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272432) in GitLab 19.7.
+- [Scanned resources GraphQL rate limit](../api/settings.md#available-settings) (`scanned_resources_pipelines_query_limit`):
+  Disabled by default. When set, limits the number of pipelines every minute, for each user, whose
+  `scannedResources` or `scannedResourcesCount` GraphQL fields are requested.
+  Applies only when the `scanned_resources_graphql_limits` [feature flag](../administration/feature_flags/_index.md) is enabled.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272432) in GitLab 19.7.
+- [Vulnerability bulk dismissal rate limits](../api/settings.md#available-settings)
+  (`vulnerability_bulk_dismiss_per_minute_limit` and `vulnerability_bulk_dismiss_per_hour_limit`):
+  Disabled by default. When set, limit calls to the `vulnerabilitiesDismiss` GraphQL mutation
+  every minute and every hour for each user. On GitLab.com, 520 calls every minute and 11,200 every hour.
+  Calls over a limit are rejected only when the `enforce_vulnerability_bulk_dismiss_rate_limit`
+  [feature flag](../administration/feature_flags/_index.md) is enabled. Otherwise, they are only logged.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/276040) in GitLab 19.7.
+- [Namespace visit tracking rate limit](../api/settings.md#available-settings)
+  (`track_namespace_visits_limit`): 60 requests every minute for each authenticated user.
+  Applies to the requests the left sidebar sends to record your group and project visits.
+  GitLab uses these visits to suggest frequently visited groups and projects.
+  When the limit is enforced, visits over the limit are not recorded.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272280) in GitLab 19.7
+  [with a feature flag](../administration/feature_flags/_index.md) named
+  `enforce_track_namespace_visits_rate_limit`. Disabled by default. While the flag is disabled,
+  requests over the limit are logged but not blocked. This setting is in
+  [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice.
+- [Vulnerability severity override rate limits](../api/settings.md#available-settings)
+  (`vulnerability_severity_override_per_minute_limit` and `vulnerability_severity_override_per_hour_limit`):
+  Disabled by default. When set, limit calls to the `vulnerabilitiesSeverityOverride` GraphQL mutation
+  every minute and every hour for each user. On GitLab.com, 160 calls every minute and 4,000 every hour.
+  Calls over a limit are rejected only when the `enforce_vulnerability_severity_override_rate_limit`
+  [feature flag](../administration/feature_flags/_index.md) is enabled. Otherwise, they are only logged.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/276041) in GitLab 19.7.
+- [Auto-remediation scheduler rate limit](../api/settings.md#available-settings)
+  (`security_update_scheduler_project_period_in_seconds` in `dependency_management_settings`):
+  1 run and 1 reschedule run for each project every 300 seconds. Applies to
+  [dependency scanning auto-remediation](../user/application_security/remediate/dependency_scanning_auto_remediation.md)
+  scheduler runs. GitLab skips a run over the limit and does not retry it. The next pipeline after
+  the period starts a new run. Reschedule runs, which fill a slot freed by a dismissed update, have
+  their own limit. Set to `0` to remove both limits. The maximum is `86400` seconds. A shorter period
+  applies to a project after its current period ends.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267539) in GitLab 19.6
+  [with a feature flag](../administration/feature_flags/_index.md) named
+  `dependency_management_scheduler_rate_limit`. Disabled by default.
+  [Generally available](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272129) in GitLab 19.7.
+  Feature flag `dependency_management_scheduler_rate_limit` removed.
+  The period [became configurable](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/271226) in GitLab 19.7.
+- [GraphQL participants rate limit](../api/settings.md#available-settings)
+  (`graphql_participant_fields_request_limit`): 100 requests every minute for each
+  authenticated user, or for each IP address for unauthenticated requests. Applies to GraphQL
+  requests that resolve the `participants` and `subscribed` fields of issues, merge requests,
+  epics, and work items more than 20 times in total, for example by listing more than 20 items
+  with one of these fields. Batched queries in one request count together.
+  Requests that resolve these fields 20 times or fewer don't count.
+  Requests over the limit return `429 Too Many Requests`.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/271502) in GitLab 19.7
+  [with a feature flag](../administration/feature_flags/_index.md) named
+  `graphql_participant_fields_rate_limit`. Disabled by default. While the flag is disabled,
+  requests over the limit are logged but not blocked. This setting is in
+  [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice.
+- [REST participants rate limit](../api/settings.md#available-settings)
+  (`participant_walk_seconds_limit`): 120 seconds every minute for each authenticated user, or for
+  each IP address for unauthenticated requests. Counts the time spent finding the participants of
+  issues and work items in REST API requests that return the `subscribed` attribute of a single
+  issue or work item, list the participants of an issue, or subscribe to or unsubscribe from an issue.
+  Finding participants takes longer on issues with many comments. Requests that don't need to find
+  participants don't count toward the limit, for example when the current user is the author or an
+  assignee, or has subscribed or unsubscribed before. After the limit is reached, all of these
+  requests return `429 Too Many Requests`, including the ones that don't count toward it.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/276027) in GitLab 19.7
+  [with a feature flag](../administration/feature_flags/_index.md) named
+  `participant_walk_rate_limit`. Disabled by default. While the flag is disabled,
+  requests over the limit are logged but not blocked. This setting is in
+  [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice.
+- [Repository read rate limits](../api/settings.md#available-settings)
+  (`repository_read_request_limit`, `repository_read_request_limit_unauthenticated`,
+  `repository_read_request_limit_unauthenticated_per_namespace`): no limit by default.
+  Limits authenticated requests every minute for each user, and unauthenticated requests every
+  minute for each IP address and for each top-level namespace.
+  Applies to the file, directory, commit, and compare pages in the UI, including their diffs.
+  Also applies to these GraphQL fields: `blobs`, `tree`, `paginatedTree`, and `lastCommit` on
+  `Repository`, `lastCommit` on `Tree`, and `commitReferences` on `Project`.
+  Each page request and each of these fields in a GraphQL query counts toward the limit.
+  One page view can count several times.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268940) in GitLab 19.7.
+  GitLab rejects requests over the limit only if the `enforce_repository_read_rate_limit`
+  [feature flag](../administration/feature_flags/_index.md) is enabled.
+  Otherwise, requests over the limit are logged but not blocked.
+  For these requests, the `rate_limit_state` field in
+  [`production_json.log`](../administration/logs/_index.md#production_jsonlog)
+  has an entry that ends in `:log`. This setting is in
+  [beta](../policy/development_stages_support.md#beta) and might be changed or removed without notice.
+- [Project value stream analytics rate limit](../api/settings.md#available-settings)
+  (`project_value_stream_analytics_limit`): disabled by default (`0`). When set to a value above
+  `0`, counts requests every minute for each authenticated user and project, or for each IP address
+  and project for unauthenticated requests. On GitLab.com, the limit is `60`. Applies to the
+  requests that load the project [value stream analytics](../user/group/value_stream_analytics/_index.md)
+  summary, time summary, stage events, and the page JSON format.
+  The limit is shared between them.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267823) in GitLab 19.6
+  [with a feature flag](../administration/feature_flags/_index.md) named
+  `project_value_stream_analytics_rate_limit`. Disabled by default. When the flag is disabled,
+  requests over a limit above `0` are logged but not blocked. Configurable in GitLab 19.7.
+- [Value stream stage metrics rate limit](../api/settings.md#available-settings)
+  (`value_stream_stage_metrics_limit`): disabled by default (`0`). When set to a value above `0`,
+  counts stage metrics every minute for each authenticated user, or for each IP address for
+  unauthenticated requests. On GitLab.com, the limit is `150`.
+  Applies to the `metrics` field on value stream stages in GraphQL, which loads stage metrics for
+  [value stream analytics](../user/group/value_stream_analytics/_index.md). Each stage in a request
+  counts once, so a request for a value stream with `6` stages counts as `6`.
+  [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/270350) in GitLab 19.7
+  [with a feature flag](../administration/feature_flags/_index.md) named
+  `vsa_stage_metrics_rate_limit`. Disabled by default. When the flag is disabled, requests over
+  a limit above `0` are logged but not blocked.
 
 You can set this rate limit with the [plan limits API](../api/plan_limits.md) or the
 [Rails console](../administration/operations/rails_console.md#starting-a-rails-console-session):
@@ -287,6 +573,46 @@ You can set these rate limits only in the configuration file for your installati
 `/etc/gitlab/gitlab.rb` in a Linux package installation:
 
 - [GitLab Pages rate limits](../administration/pages/rate-limits.md)
+
+## IPv6 clients
+
+{{< details >}}
+
+- Offering: GitLab.com, GitLab Self-Managed
+- Status: Beta
+
+{{< /details >}}
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268782) as a [beta](../policy/development_stages_support.md#beta) in GitLab 19.6 [with a feature flag](../administration/feature_flags/_index.md) named `rate_limiter_bucket_ipv6_by_prefix`. Disabled by default.
+- Enabled on GitLab.com in GitLab 19.7.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+
+An IPv6 client usually has a whole network of addresses, and can send each request from a different address.
+When the feature flag is enabled, the rate limits for each IP address count an IPv6 client by its network, not by its exact address.
+All addresses in the same network share one counter.
+The rate limits still count IPv4 clients by exact address.
+
+This feature applies to:
+
+- The request rate limits for each IP address that the LabKit rate limiter enforces,
+  for example the user and IP rate limits.
+- The application rate limits that count by IP address.
+- The failed authentication ban for Git and container registry.
+
+To set the size of the network, use the `ipv6_rate_limit_prefix_length` [application setting](../api/settings.md#available-settings).
+The default is `64`.
+To count each IPv6 address separately, set it to `128`.
+
+The logs keep the exact address of the client.
+In [`Rate_Limit_Block` messages](../administration/logs/_index.md#rate_limit_block-messages),
+the `counted_by` field shows the network that the rule counted.
 
 ## Non-configurable limits
 

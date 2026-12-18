@@ -11,7 +11,7 @@ import {
 import Api from '~/api';
 import { createAlert, VARIANT_SUCCESS, VARIANT_WARNING } from '~/alert';
 import { objectToQuery } from '~/lib/utils/url_utility';
-import { s__, __ } from '~/locale';
+import { __ } from '~/locale';
 import TerraformTitle from '~/packages_and_registries/infrastructure_registry/details/components/details_title.vue';
 import TerraformInstallation from '~/packages_and_registries/infrastructure_registry/details/components/terraform_installation.vue';
 import Tracking from '~/tracking';
@@ -175,16 +175,6 @@ export default {
       this.fileToDelete = null;
     },
   },
-  i18n: {
-    deleteModalTitle: s__(`PackageRegistry|Delete Package Version`),
-    deleteModalContent: s__(
-      `PackageRegistry|You are about to delete version %{version} of %{name}. Are you sure?`,
-    ),
-    deleteFileModalTitle: s__(`PackageRegistry|Delete package asset`),
-    deleteFileModalContent: s__(
-      `PackageRegistry|You are about to delete %{filename}. This is a destructive action that may render your package unusable. Are you sure?`,
-    ),
-  },
   modal: {
     packageDeletePrimaryAction: {
       text: __('Delete'),
@@ -291,8 +281,14 @@ export default {
       @primary="confirmPackageDeletion"
       @canceled="track($options.trackingActions.CANCEL_DELETE_PACKAGE)"
     >
-      <template #modal-title>{{ $options.i18n.deleteModalTitle }}</template>
-      <gl-sprintf :message="$options.i18n.deleteModalContent">
+      <template #modal-title>{{ s__('PackageRegistry|Delete Package Version') }}</template>
+      <gl-sprintf
+        :message="
+          s__(
+            'PackageRegistry|You are about to delete version %{version} of %{name}. Are you sure?',
+          )
+        "
+      >
         <template #version>
           <strong>{{ packageEntity.version }}</strong>
         </template>
@@ -312,8 +308,15 @@ export default {
       @primary="confirmFileDelete"
       @canceled="track($options.trackingActions.CANCEL_DELETE_PACKAGE_FILE)"
     >
-      <template #modal-title>{{ $options.i18n.deleteFileModalTitle }}</template>
-      <gl-sprintf v-if="fileToDelete" :message="$options.i18n.deleteFileModalContent">
+      <template #modal-title>{{ s__('PackageRegistry|Delete package asset') }}</template>
+      <gl-sprintf
+        v-if="fileToDelete"
+        :message="
+          s__(
+            'PackageRegistry|You are about to delete %{filename}. This is a destructive action that may render your package unusable. Are you sure?',
+          )
+        "
+      >
         <template #filename>
           <strong>{{ fileToDelete.file_name }}</strong>
         </template>

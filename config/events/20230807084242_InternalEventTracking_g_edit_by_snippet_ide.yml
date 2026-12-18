@@ -7,7 +7,7 @@ identifiers:
 - project
 - user
 - namespace
-product_group: source_code
+product_group: agentic_preview
 product_categories:
 - source_code_management
 milestone: "16.3"

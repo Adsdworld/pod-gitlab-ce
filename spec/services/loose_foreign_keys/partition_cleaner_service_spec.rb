@@ -75,7 +75,10 @@ RSpec.describe LooseForeignKeys::PartitionCleanerService, feature_category: :dat
 
           expect(Sidekiq.logger)
             .to receive(:error)
-            .with("FATAL: foreign key condition is missing from the generated query: wrong query").twice
+            .with(
+              message: "FATAL: foreign key condition is missing from the generated query",
+              query: "wrong query"
+            ).twice
 
           cleaner_service.execute
         end

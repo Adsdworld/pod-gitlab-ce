@@ -26,6 +26,7 @@ class Projects::ArtifactsController < Projects::ApplicationController
 
   def destroy
     notice = if artifact.destroy
+               audit_destroy(artifact)
                _('Artifact was successfully deleted.')
              else
                _('Artifact could not be deleted.')
@@ -113,6 +114,10 @@ class Projects::ArtifactsController < Projects::ApplicationController
     # overridden in EE
   end
 
+  def audit_destroy(artifact)
+    # overridden in EE
+  end
+
   def extract_ref_name_and_path
     ref_name_and_path = permitted_params[:ref_name_and_path]
     return unless ref_name_and_path
@@ -155,7 +160,7 @@ class Projects::ArtifactsController < Projects::ApplicationController
     commit = project.commit(@ref_name)
     return unless commit
 
-    project.latest_successful_build_for_sha(job, commit.id)
+    ::Ci::ProjectPipelines.new(project).build_with_artifacts_in_latest_successful_pipeline(name: job, sha: commit.id)
   end
 
   def build_from_ref
@@ -163,7 +168,7 @@ class Projects::ArtifactsController < Projects::ApplicationController
     return if job.blank?
     return unless @ref_name
 
-    project.latest_successful_build_for_ref(job, @ref_name)
+    ::Ci::ProjectPipelines.new(project).build_with_artifacts_in_latest_successful_pipeline(name: job, ref: @ref_name)
   end
 
   def job_artifact

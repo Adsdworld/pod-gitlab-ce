@@ -124,7 +124,9 @@ module Gitlab
       end
 
       def run_block_with_lock_timeout
-        raise "WithLockRetries should not run inside already open transaction" if connection.transaction_open? && @allow_savepoints.blank?
+        if connection.transaction_open? && @allow_savepoints.blank?
+          raise "WithLockRetries should not run inside already open transaction"
+        end
 
         connection.transaction(requires_new: true) do # rubocop:disable Performance/ActiveRecordSubtransactions
           execute("SET LOCAL lock_timeout TO '#{current_lock_timeout_in_ms}ms'")

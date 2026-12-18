@@ -35,7 +35,7 @@ RSpec.describe GitlabQuality::TestTooling::TestQuarantine::QuarantineFormatter, 
       context 'no pipeline specified' do
         it 'is skipped when set on contexts or descriptions' do
           group = describe_successfully 'Quarantined in staging', quarantine: { only: { subdomain: :staging } } do
-            it('runs in staging') {}
+            it('runs in staging') { nil }
           end
 
           expect(group.examples.first.execution_result.status).to eq(:pending)
@@ -52,7 +52,7 @@ RSpec.describe GitlabQuality::TestTooling::TestQuarantine::QuarantineFormatter, 
 
           it "is skipped in #{project}" do
             group = describe_successfully do
-              it('does not run in specified projects', quarantine: { only: { pipeline: [:staging, :canary, :production] } }) {}
+              it('does not run in specified projects', quarantine: { only: { pipeline: [:staging, :canary, :production] } }) { nil }
             end
 
             expect(group.examples[0].execution_result.status).to eq(:pending)

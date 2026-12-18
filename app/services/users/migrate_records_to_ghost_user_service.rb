@@ -12,6 +12,8 @@ module Users
 
     DestroyError = Class.new(StandardError)
 
+    SAVED_VIEWS_BATCH_SIZE = 50
+
     attr_reader :ghost_user, :user, :initiator_user, :hard_delete
 
     def initialize(user, initiator_user, execution_tracker)
@@ -24,6 +26,7 @@ module Users
     def execute(hard_delete: false)
       @hard_delete = hard_delete
 
+      delete_private_saved_views
       migrate_records
       post_migrate_records
     end
@@ -134,6 +137,17 @@ module Users
     end
 
     # rubocop:disable CodeReuse/ActiveRecord
+    # @note Only the author can access a private saved view, so it would be unreachable
+    #   once the author is the ghost user (or nil on hard delete).
+    def delete_private_saved_views
+      loop do
+        deleted_count = WorkItems::SavedViews::SavedView
+          .private_only.authored_by(user).limit(SAVED_VIEWS_BATCH_SIZE).delete_all
+        break if deleted_count == 0
+        raise Gitlab::Utils::ExecutionTracker::ExecutionTimeOutError if execution_tracker.over_limit?
+      end
+    end
+
     def batched_migrate(base_scope, column, batch_size: 50)
       loop do
         update_count = base_scope.where(column => user.id).limit(batch_size).update_all(column => ghost_user.id)

@@ -627,10 +627,14 @@ describe('list drag clone helpers', () => {
       expect(wrappers[0].querySelector('li')).toBe(clone);
     });
 
-    it('does nothing when no drag clone is present', () => {
-      wrapListDragClone(createTaskList());
+    describe('when no drag clone is present', () => {
+      beforeEach(() => {
+        wrapListDragClone(createTaskList());
+      });
 
-      expect(document.querySelector('.js-drag-clone-wrapper')).toBe(null);
+      it('does nothing', () => {
+        expect(document.querySelector('.js-drag-clone-wrapper')).toBe(null);
+      });
     });
   });
 
@@ -654,8 +658,10 @@ describe('list drag clone helpers', () => {
       expect(document.querySelector('.js-drag-clone-wrapper')).toBe(null);
     });
 
-    it('does nothing when no shell is present', () => {
-      expect(() => removeListDragCloneWrapper()).not.toThrow();
+    describe('when no shell is present', () => {
+      it('does nothing', () => {
+        expect(() => removeListDragCloneWrapper()).not.toThrow();
+      });
     });
   });
 
@@ -687,16 +693,20 @@ describe('list drag clone helpers', () => {
       expect(clone.parentElement.className).toBe('custom-list another-list');
     });
 
-    it.each([
+    describe.each([
       [1, 3, 1],
       [5, 7, 5],
-    ])(
-      'preserves the ordered item number and updates it when the list starts at %i',
-      (start, initialValue, updatedValue) => {
-        const sourceList = document.createElement('ol');
-        sourceList.start = start;
-        const clone = createBodyClone({ isTaskListItem: false });
+    ])('when the list starts at %i', (start, initialValue, updatedValue) => {
+      let sourceList;
+      let clone;
 
+      beforeEach(() => {
+        sourceList = document.createElement('ol');
+        sourceList.start = start;
+        clone = createBodyClone({ isTaskListItem: false });
+      });
+
+      it('preserves the ordered item number and updates it', () => {
         listSortableOptions.onStart({ from: sourceList, oldIndex: 2 });
 
         expect(clone.value).toBe(initialValue);
@@ -704,7 +714,7 @@ describe('list drag clone helpers', () => {
         listSortableOptions.onChange({ from: sourceList, newIndex: 0 });
 
         expect(clone.value).toBe(updatedValue);
-      },
-    );
+      });
+    });
   });
 });

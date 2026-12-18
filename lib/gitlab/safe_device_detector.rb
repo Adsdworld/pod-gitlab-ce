@@ -8,7 +8,7 @@ module Gitlab
     USER_AGENT_MAX_SIZE = 1024
 
     def initialize(agent)
-      super(agent)
+      super
       @user_agent = user_agent && user_agent[0..USER_AGENT_MAX_SIZE]
     end
   end

@@ -1,6 +1,6 @@
 ---
-source_checksum: 5b6b5ee6d4f41fcf
-distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
+source_checksum: ea49969d3881342e
+distilled_at_sha: aaf3967a4fe590e54615cf25852b208757c3a290
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -23,6 +23,7 @@ distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
 - Use a single, top-level `RSpec.describe ClassName` block.
 - Use `.method` to describe class methods and `#method` to describe instance methods.
 - Use `context` to test branching logic (enforced by the `RSpec/AvoidConditionalStatements` RuboCop cop).
+- Match the ordering of tests to the ordering in the class.
 - Prefer table-based tests over multiple `context` blocks that differ only in their `let` values.
 - Follow the Four-Phase Test pattern, using newlines to separate phases.
 - Use `Gitlab.config.gitlab.host` rather than hard-coding `'localhost'`; use `example.com` / `gitlab.example.com` for literal URLs in tests.
@@ -40,7 +41,7 @@ distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
 - Set feature category metadata on every RSpec example (see the feature categorization guide).
 - Verify a new test fails in the expected way before asserting it passes — invert the condition or remove the behavior under test to confirm the failure message is meaningful.
 - Add the `:eager_load` tag when a test depends on all application code being loaded.
-- Build the application CSS once with `yarn build:css` before running controller, request, feature, mailer, or view specs (RSpec stops at startup without it).
+- Before running mailer specs, build the email CSS once with `yarn build:css`. Mailer specs use the asset pipeline to inline email styles.
 - Use `if: Gitlab.ee?` or `unless: Gitlab.ee?` on context/spec blocks to run tests depending on whether `FOSS_ONLY=1` is set.
 
 ### Matching Examples to Scenarios
@@ -86,6 +87,7 @@ distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
 - Place factory definitions in `spec/factories/`, named using the pluralization of their corresponding model
 - Define only one top-level factory per file
 - DO NOT define attributes in a factory that are not required for the record to pass validation
+- DO NOT supply attributes to a factory call that the test does not require.
 - Call `create(...)` / `build(...)` directly instead of `FactoryBot.create(...)`.
 - Use traits to clean up factory definitions and usages
 - Use implicit, explicit, or inline associations instead of `create`/`build` in callbacks for association setup. Exception: when an association must be assigned in a callback, use `evaluator.association(...)` instead of hard-coding `create` / `create_list` (enforced by `RSpec/FactoryBot/StrategyInCallback`).
@@ -93,7 +95,7 @@ distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
 - Use `association(:child, strategy: :build, parent: instance)` for a `has_many` / `has_one` child that references an unsaved parent; keep `after(:create)` (with a comment explaining why) only for association setup that requires a saved parent.
 - Define association defaults as factory attributes so caller-supplied values (existing record, `[]`, `nil`) replace them; DO NOT append to, replace, or modify associations supplied by the caller. Convert a raw foreign key attribute to an association only when the model declares that association.
 - Read the alternate name from `@overrides` in the default (for example `group { @overrides[:namespace] || association(:group) }`) when a model exposes one relation under two names.
-- Pass the parent from the record to a default association (for example `project: package.project`) instead of letting it build an unrelated parent.
+- Pass the existing parent to default factory associations, including defaults defined in traits, so they do not create an unrelated parent.
 - Verify each supported build strategy (`build`, `build_stubbed`, `create`), caller overrides, and persisted relationships after `reload` when changing how a factory sets up associations.
 - Pass `project:` or `group:` when building membership records with `build_stubbed` (for example `build_stubbed(:project_member, project: project, user: user)`) so no additional project or group is built.
 - DO NOT use `skip_callback` in factories
@@ -113,6 +115,9 @@ distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
 - Prefer `build_stubbed` unless the code under test persists the object or relies on real association records; DO NOT assume `build` avoids database writes (`create` in attribute blocks and `after(:build)` callbacks, such as user state traits `:blocked` / `:banned`, can write) — use `build_stubbed(:user, state: 'blocked')` when a test only reads the resulting state.
 - Set attributes and associations in the factory call instead of saving the record again in a hook, and build the object the code receives directly instead of creating a parent only to retrieve a child (suppress unneeded default children, such as `package_files: []`). Exception: keep persisted setup when the test exercises a query, callback, or state transition.
 - Remove unused setup before optimizing it, but check the behavior under test first — a record can be relevant without an explicit reference (for example, when a query must exclude it).
+- Keep every assertion when speeding up a spec: DO NOT weaken a matcher (for example, `eq(expected_list)` to `be_present`), and DO NOT `skip`, `xit`, comment out, or delete examples to save time. Exception: remove an example only when another spec makes the same assertions.
+- DO NOT invent RSpec metadata tags to mark examples — only keys in `spec/support/known_rspec_metadata_keys.yml` are allowed and an unknown tag fails the spec; use a `let` (for example, `let(:isolated_repository) { true }`) to mark contexts inside one file.
+- Run a spec that shares setup (such as `let_it_be`) a few times with `RSPEC_ORDER=random bin/rspec <spec>` before pushing, since files listed in `rspec_order_todo.yml` otherwise run in a fixed order.
 - Pass only the factory traits the test actually exercises (a trait such as `:repository` is an expensive capability).
 - Scope capabilities such as `:sidekiq_inline` to the examples that need them instead of applying them to an entire group.
 - Pass an existing parent explicitly when several factory calls should share the same record (for example `create(:wiki_page, project: project)`), using `let_it_be_with_reload` if the shared record is modified (default `let_it_be` freezes it); keep distinct parents when their differences are part of the scenario.
@@ -124,9 +129,9 @@ distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
 - Profile slow specs with `bundle exec rspec --profile -- path/to/spec.rb` to identify the most expensive examples.
 - DO NOT request capabilities you don't need (`:js`, `:clean_gitlab_redis_cache`, `:request_store`, etc.) — each adds setup overhead.
 - Use `fast_spec_helper` instead of `spec_helper` for classes well-isolated from Rails (skips gem loading, Rails boot, Gitaly/Shell setup); use `rubocop_spec_helper` for RuboCop-related specs.
-- Add `require_dependency '<gem>'` (preferably in the library file that needs it, otherwise in the spec) when a `fast_spec_helper` spec exercises code that depends on a gem not located in `lib/` (for example `re2` via `Gitlab::UntrustedRegexp`).
+- For specs using `fast_spec_helper`, load dependencies outside `lib/` with `require` in the library file that needs them, or in the spec if necessary. DO NOT use `require_dependency`.
 - Profile and optimize a slow shared example as a local spec before extracting it into a shared context; prefer `build_stubbed` or `build` over `create` in shared examples.
-- When remediating a slow-test issue, DO NOT treat splitting a spec file as remediation by itself; report the total runtime before and after across all affected spec files (including siblings and files involved in splits or moves) in the merge request, and list the resulting paths when splitting a file.
+- Split a spec file that still takes more than five minutes after optimization to improve CI job balance. Use one MR per original file, group examples by topic, keep their class and metadata, and verify the example count with `rspec --dry-run`. Update references to the original path and check `[RSpecRunTime]` in CI to aim for files under five minutes.
 
 ### Minimal Test Data
 
@@ -206,20 +211,22 @@ distilled_at_sha: 8f7fe15d45295205c185e1ae695f0c2522f13ac8
 - DO NOT modify global variables, class or module instance variables, or class variables in specs; prefer expectations or dependency injection with stubs, and when unavoidable, restore the value in an `around` block with `ensure`.
 - Use `:permit_dns` to bypass universal DNS stubbing when a test genuinely requires DNS resolution.
 - Mark Elasticsearch specs with `:elastic` or `:elastic_delete_by_query` metadata; use `:elastic_clean` only when the other traits cause issues (it is significantly slower)
-- Add any new Elasticsearch metadata tag to `ES_SERVICE_TAGS` in `ee/spec/support/elastic.rb` — only specs with an Elasticsearch tag run in the `rspec-ee * es9` jobs; untagged specs run against Elasticsearch 7 only.
+- Tag every spec that needs a running Elasticsearch cluster with an Elasticsearch metadata tag (`:elastic`, `:elastic_delete_by_query`, `:elastic_clean`, `:elasticsearch_settings_enabled`, `:elastic_helpers`, `:elasticsearch_adapter`) — the regular `rspec-ee` jobs skip these tags and start no Elasticsearch service, and only the `rspec-ee * es9` jobs run them. Add `:elastic_helpers` to the top-level `describe` when a spec gets the tags only from shared examples (the predictive pipeline can skip it otherwise), and add any new Elasticsearch metadata tag to `Quality::EsServiceTags::ALL` in `tooling/quality/es_service_tags.rb`.
 - Use `stub_ee_application_setting(elasticsearch_search: true, elasticsearch_indexing: true)` to enable Elasticsearch in specs; call `ensure_elasticsearch_index!` after loading data to make it searchable.
 - Add the `:prometheus` tag to RSpec tests that exercise Prometheus metrics to ensure metrics are reset before each example.
 - Use `stub_file_read` / `expect_file_read` helpers to stub `File.read`; DO NOT stub `File.read` globally without also calling the original for other paths.
 - DO NOT specify a `path` override on `:legacy_storage` projects — the default path includes the project ID and avoids repository conflicts between specs.
-- Use `:disable_rate_limit` when a single test triggers rate limiting; use `:clean_gitlab_redis_rate_limiting` when rate limiting is triggered across multiple examples in a feature spec using `:js`.
+- Use `:disable_rate_limiter` when a single test triggers rate limiting; use `:clean_gitlab_redis_rate_limiting` when rate limiting is triggered across multiple examples in a feature spec using `:js`.
 - Tag an example or context with `:verify_workhorse_jwt` only when the test asserts the Workhorse JWT enforcement boundary itself (for example, a `403 Forbidden` response when the header is absent); DO NOT apply it to ordinary tests — auto-injection covers them.
 
 ### Matchers and Assertions
 
+- Place custom matchers under `spec/support/matchers/`; use a subfolder only when the matcher applies to a single type of spec.
 - Use `have_gitlab_http_status` (with named status symbols like `:ok`, `:no_content`) instead of `have_http_status` or `expect(response.status).to` — it shows the response body on mismatch.
 - Use `be_like_time` or `be_within` when comparing timestamps from the database to Ruby `Time` objects (precision differs between OS and PostgreSQL).
 - Use `match_schema` / `match_response_schema` to validate JSON responses against a JSON schema.
 - Use `be_valid_json` to validate that a string parses as JSON; combine with `match_schema` using `.and`.
+- Use `be_one_of(collection)` to assert a value is included in a collection (the inverse of `include`).
 - Use `expect_snowplow_event` to assert legacy Snowplow tracking calls (catches runtime type-check errors); use `expect_no_snowplow_event` with at least a `category` argument to avoid flakiness.
 - Use `match_snowplow_context_schema` to validate Snowplow context against a JSON schema in `spec/fixtures/product_intelligence/`.
 - DO NOT assert N+1 or query counts in feature (`:js`) specs — put `QueryRecorder` and `exceed_query_limit` assertions in request or controller specs; prime the baseline with a warmup request when the first call lazily loads caches.

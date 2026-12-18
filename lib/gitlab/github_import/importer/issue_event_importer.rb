@@ -22,6 +22,7 @@ module Gitlab
           unlabeled
           commented
           reviewed
+          review_dismissed
         ].freeze
 
         EVENT_COUNTER_MAP = {
@@ -77,6 +78,8 @@ module Gitlab
             Gitlab::GithubImport::Importer::Events::Commented
           when 'reviewed'
             Gitlab::GithubImport::Importer::Events::Reviewed
+          when 'review_dismissed'
+            Gitlab::GithubImport::Importer::Events::ReviewDismissed
           end
         end
       end

@@ -24,6 +24,18 @@ export const severityIcon = (severity) => {
   return SEVERITY_ICONS[severity] || SEVERITY_ICONS.warning;
 };
 
+// The cache holds the previous result until the run's job replaces it, so a poll takes only
+// that job's result. A run merged into a queued job has no job ID, so it takes any result but
+// the one cached when it started (previousJobId). A result with no job ID predates job IDs.
+export const isResultOfJob = (data, jobId, previousJobId = null) => {
+  const resultJobId = data?.metadata?.job_id;
+
+  if (!resultJobId) return true;
+  if (jobId) return resultJobId === jobId;
+
+  return resultJobId !== previousJobId;
+};
+
 // pg_ash leaves values empty when it reads a source coarser than a minute.
 const formatOrNotAvailable = (value, options) =>
   value === null ? s__('DatabaseDiagnostics|Not available') : formatNumber(value, options);
@@ -38,11 +50,35 @@ export const formatShareOfLoad = (pct) =>
     maximumFractionDigits: 1,
   });
 
+// Anything but these endpoints' JSON, such as a sign-in page, is an error.
+export const assertJson = (data, key) => {
+  if (typeof data?.[key] !== 'boolean') throw new Error();
+};
+
 // While admin mode is inactive, the endpoints answer 401 with a message that says so,
 // which Retry cannot fix until the admin re-authenticates.
 export const activeSessionHistoryErrorMessage = (error, fallback) =>
   (error?.response?.status === HTTP_STATUS_UNAUTHORIZED && error.response.data?.message) ||
   fallback;
+
+// The consecutive buckets with the most load. Of equally busy runs, the latest
+// one with the most sampled minutes wins.
+export const busiestBuckets = (timeline, count) => {
+  let busiest = null;
+
+  for (let start = 0; start + count <= timeline.length; start += 1) {
+    const buckets = timeline.slice(start, start + count);
+    // In hundredths, as pg_ash rounds to two decimals, so equal loads compare equal.
+    const load = buckets.reduce((sum, { avg_aas: avg }) => sum + Math.round((avg ?? 0) * 100), 0);
+    const sampled = buckets.filter(({ avg_aas: avg }) => avg !== null).length;
+
+    if (!busiest || load > busiest.load || (load === busiest.load && sampled >= busiest.sampled)) {
+      busiest = { start, load, sampled };
+    }
+  }
+
+  return busiest && timeline.slice(busiest.start, busiest.start + count);
+};
 
 // Both active session history tables set these widths on their columns, so their
 // number columns line up.

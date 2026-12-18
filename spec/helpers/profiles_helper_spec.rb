@@ -15,7 +15,7 @@ RSpec.describe ProfilesHelper, feature_category: :user_profile do
       private_email = user.private_commit_email
 
       emails = [
-        [_('Use primary email (%{email})') % { email: user.email }, ''],
+        [format(_('Use primary email (%{email})'), email: user.email), ''],
         [safe_format(s_("Profiles|Use a private email - %{email}"), email: private_email), Gitlab::PrivateCommitEmail::TOKEN],
         user.email,
         confirmed_email1.email,
@@ -168,7 +168,7 @@ RSpec.describe ProfilesHelper, feature_category: :user_profile do
       expect(data[:gravatar_enabled]).to be_a(String)
       expect(Gitlab::Json.parse(data[:gravatar_link])).to match(hash_including('hostname' => Gitlab.config.gravatar.host, 'url' => a_valid_url))
       expect(data[:brand_profile_image_guidelines]).to be_a(String)
-      expect(data[:cropper_css_path]).to eq(ActionController::Base.helpers.stylesheet_path('lazy_bundles/cropper.css'))
+      expect(data[:cropper_css_path]).to eq(helper.universal_path_to_stylesheet('lazy_bundles/cropper'))
       expect(data[:user_path]).to be_a(String)
       expect(data[:current_emoji]).to eq('basketball')
       expect(data[:current_message]).to eq('Some message')

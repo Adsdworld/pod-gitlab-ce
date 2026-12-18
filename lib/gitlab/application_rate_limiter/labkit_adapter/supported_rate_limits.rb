@@ -35,9 +35,28 @@ module Gitlab
 
         StagedRule = Struct.new(:rule, :log_rule, :enforce, keyword_init: true)
 
+        # @note Both sets stay built, so the flag applies on the next check.
+        # @return [Hash{Symbol => Labkit::RateLimit::Limiter}]
         def self.all
-          @all ||= limiters.freeze
+          rules_from_file? ? file_limiters : code_limiters
         end
+
+        def self.code_limiters
+          @code_limiters ||= limiters(nil).freeze
+        end
+        private_class_method :code_limiters
+
+        # @note Not memoized without a document, or a check before the initializer would
+        #   pin the process to the code rules. Overrides resolve at build time, so the
+        #   rule store must rebuild this set.
+        # @return [Hash{Symbol => Labkit::RateLimit::Limiter}]
+        def self.file_limiters
+          document = ::Labkit::RateLimit.config.rule_document
+          return code_limiters if document.nil?
+
+          @file_limiters ||= limiters(document).freeze
+        end
+        private_class_method :file_limiters
 
         def self.rules
           @rules ||= definitions.transform_values { |d| d.is_a?(StagedRule) ? d.rule : d }.freeze
@@ -50,7 +69,7 @@ module Gitlab
         # Test hook: the registry is captured at first build, so specs that add a
         # key must clear every memo.
         def self.reset!
-          @all = @definitions = @rules = @staged_rules = nil
+          @code_limiters = @file_limiters = @definitions = @rules = @staged_rules = nil
         end
 
         def self.definitions
@@ -95,12 +114,21 @@ module Gitlab
           rules.fetch(key)
         end
 
+        # @note The rule the limiter runs: a contract value or an override, not the Ruby rule.
+        #   A contract period is an Integer of seconds, a Ruby period can be a Duration.
+        # @param key [Symbol] key registered in the registry
+        # @return [Labkit::RateLimit::Rule]
+        def self.effective_rule_for(key)
+          code_rule = rule_for(key)
+          limiter_for(key).rules.find { |rule| rule.name == code_rule.name } || code_rule
+        end
+
         def self.limit_for(key, context: nil)
-          resolve_value(rule_for(key).limit, context)
+          resolve_value(effective_rule_for(key).limit, context)
         end
 
         def self.period_for(key, context: nil)
-          resolve_value(rule_for(key).period, context)
+          resolve_value(effective_rule_for(key).period, context)
         end
 
         def self.cost_mode?(key)
@@ -154,10 +182,17 @@ module Gitlab
               period: 1.minute,
               action: :limit
             ),
+            badge_write: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:badge_write_rate_limit, scope[:user]) },
+              name: 'limit_badge_changes_by_user',
+              characteristics: %i[user],
+              limit: 60,
+              period: 1.minute
+            ),
             bitbucket_server_import: ::Labkit::RateLimit::Rule.new(
               name: 'limit_bitbucket_server_imports_by_user',
               characteristics: %i[user],
-              limit: 6,
+              limit: -> { Gitlab::CurrentSettings.current_application_settings.bitbucket_server_import_limit },
               period: 1.minute,
               action: :limit
             ),
@@ -172,6 +207,20 @@ module Gitlab
               name: 'limit_bulk_imports_by_user',
               characteristics: %i[user],
               limit: 6,
+              period: 1.minute,
+              action: :limit
+            ),
+            ci_catalog_bundled_component_fetch: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_ci_catalog_bundled_component_fetches_by_ip',
+              characteristics: %i[ip],
+              limit: 300,
+              period: 1.minute,
+              action: :limit
+            ),
+            ci_catalog_bundled_component_list: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_ci_catalog_bundled_component_lists_by_ip',
+              characteristics: %i[ip],
+              limit: 300,
               period: 1.minute,
               action: :limit
             ),
@@ -204,6 +253,29 @@ module Gitlab
               limit: 200,
               period: 1.minute,
               action: :limit
+            ),
+            # Cost-mode: each ClickHouse select from a web request is charged its usage.
+            # Over budget, the user's selects are rejected with a 429 (ClickHouse::QueryLimiting::UserBudget).
+            click_house_read_bytes_by_user: staged_rule(
+              enforce: ->(_scope) { ::Feature.enabled?(:enforce_click_house_user_query_budget, :instance) },
+              name: 'limit_click_house_read_bytes_by_user',
+              characteristics: %i[user],
+              limit: 300.gigabytes,
+              period: 3.minutes
+            ),
+            click_house_read_rows_by_user: staged_rule(
+              enforce: ->(_scope) { ::Feature.enabled?(:enforce_click_house_user_query_budget, :instance) },
+              name: 'limit_click_house_read_rows_by_user',
+              characteristics: %i[user],
+              limit: 3_000_000_000,
+              period: 3.minutes
+            ),
+            click_house_duration_s_by_user: staged_rule(
+              enforce: ->(_scope) { ::Feature.enabled?(:enforce_click_house_user_query_budget, :instance) },
+              name: 'limit_click_house_duration_s_by_user',
+              characteristics: %i[user],
+              limit: 5.minutes.to_i,
+              period: 3.minutes
             ),
             code_suggestions_api_endpoint: ::Labkit::RateLimit::Rule.new(
               name: 'limit_code_suggestions_by_user',
@@ -240,15 +312,6 @@ module Gitlab
               period: 1.minute,
               action: :limit
             ),
-            contributor_graphs_unauthenticated: staged_rule(
-              enforce: ->(scope) {
-                ::Feature.enabled?(:contributor_graphs_unauthenticated_rate_limit, scope[:project])
-              },
-              name: 'limit_unauthenticated_contributor_graphs_by_project',
-              characteristics: %i[project],
-              limit: 30,
-              period: 1.minute
-            ),
             create_organization_api: ::Labkit::RateLimit::Rule.new(
               name: 'limit_organization_creates_by_user',
               characteristics: %i[user],
@@ -274,7 +337,7 @@ module Gitlab
               enforce: ->(scope) { ::Feature.enabled?(:delete_merged_branches_rate_limit, scope[:user]) },
               name: 'limit_delete_merged_branches_by_user',
               characteristics: %i[user],
-              limit: 60,
+              limit: -> { Gitlab::CurrentSettings.current_application_settings.delete_merged_branches_limit },
               period: 1.minute
             ),
             deployment_delete: ::Labkit::RateLimit::Rule.new(
@@ -328,19 +391,19 @@ module Gitlab
               limit: -> { Gitlab::CurrentSettings.current_application_settings.environment_delete_rows_limit_per_user },
               period: 1.minute
             ),
-            error_tracking_sentry_cache_entries_per_project: staged_rule(
-              enforce: ->(scope) { ::Feature.enabled?(:error_tracking_sentry_cache_entry_limit, scope[:project]) },
+            error_tracking_sentry_cache_entries_per_project: ::Labkit::RateLimit::Rule.new(
               name: 'limit_error_tracking_sentry_cache_entries_by_project',
               characteristics: %i[project],
               limit: 300,
-              period: 1.minute
+              period: 1.minute,
+              action: :limit
             ),
-            error_tracking_sentry_cache_entries_per_user: staged_rule(
-              enforce: ->(scope) { ::Feature.enabled?(:error_tracking_sentry_cache_entry_limit, scope[:project]) },
+            error_tracking_sentry_cache_entries_per_user: ::Labkit::RateLimit::Rule.new(
               name: 'limit_error_tracking_sentry_cache_entries_by_user_project',
               characteristics: %i[user project],
               limit: 60,
-              period: 1.minute
+              period: 1.minute,
+              action: :limit
             ),
             feature_flag_user_list_write_bytes: staged_rule(
               enforce: ->(scope) { ::Feature.enabled?(:rate_limit_feature_flag_user_list_write_bytes, scope[:user]) },
@@ -350,6 +413,13 @@ module Gitlab
                 Gitlab::CurrentSettings.current_application_settings.feature_flag_user_list_write_bytes_limit_per_user
               },
               period: 1.minute
+            ),
+            explore_listing_web: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_explore_listing_web_by_user_or_ip',
+              characteristics: %i[user ip],
+              limit: 200,
+              period: 1.minute,
+              action: :limit
             ),
             feature_library_search: ::Labkit::RateLimit::Rule.new(
               name: 'limit_feature_library_searches_by_user',
@@ -396,7 +466,7 @@ module Gitlab
             gitea_import: ::Labkit::RateLimit::Rule.new(
               name: 'limit_gitea_imports_by_user',
               characteristics: %i[user],
-              limit: 6,
+              limit: -> { Gitlab::CurrentSettings.current_application_settings.gitea_import_limit },
               period: 1.minute,
               action: :limit
             ),
@@ -428,6 +498,15 @@ module Gitlab
               limit: -> { Gitlab::CurrentSettings.current_application_settings.gitlab_shell_operation_per_actor_limit },
               period: 1.minute,
               action: :limit
+            ),
+            # Logged only until the flag is on: a storage first put behind gitway reports every
+            # active repository at once, and the real rate isn't known yet.
+            gitway_repository_uuid: staged_rule(
+              enforce: ->(_scope) { ::Feature.enabled?(:gitway_repository_uuid_rate_limit, :instance) },
+              name: 'limit_gitway_repository_uuids_by_storage',
+              characteristics: %i[storage],
+              limit: 600,
+              period: 1.minute
             ),
             glql: ::Labkit::RateLimit::Rule.new(
               name: 'limit_glql_queries_by_query_sha',
@@ -466,6 +545,18 @@ module Gitlab
               },
               period: 15.minutes,
               action: :limit
+            ),
+            # Anonymous callers have no user to gate the flag on, so they follow the instance-wide state.
+            graphql_participant_fields: staged_rule(
+              enforce: ->(scope) {
+                ::Feature.enabled?(:graphql_participant_fields_rate_limit, scope[:user] || :instance)
+              },
+              name: 'limit_graphql_participant_field_requests_by_user_or_ip',
+              characteristics: %i[user ip],
+              limit: -> {
+                Gitlab::CurrentSettings.current_application_settings.graphql_participant_fields_request_limit
+              },
+              period: 1.minute
             ),
             group_api: ::Labkit::RateLimit::Rule.new(
               name: 'limit_group_api_by_user_or_ip',
@@ -523,6 +614,13 @@ module Gitlab
               period: 1.minute,
               action: :limit
             ),
+            group_link_mutation: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:group_link_rate_limit, scope[:user]) },
+              name: 'limit_group_link_changes_by_user',
+              characteristics: %i[user],
+              limit: 200,
+              period: 1.minute
+            ),
             group_permanent_delete_api: ::Labkit::RateLimit::Rule.new(
               name: 'limit_group_permanent_deletes_api_by_user',
               characteristics: %i[user],
@@ -555,6 +653,20 @@ module Gitlab
               name: 'limit_group_shared_groups_api_by_user_or_ip',
               characteristics: %i[user ip],
               limit: -> { Gitlab::CurrentSettings.current_application_settings.group_shared_groups_api_limit },
+              period: 1.minute,
+              action: :limit
+            ),
+            group_transfer: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:namespace_transfer_rate_limit, scope[:user]) },
+              name: 'limit_group_transfers_by_user',
+              characteristics: %i[user],
+              limit: 5,
+              period: 1.minute
+            ),
+            group_tree_api: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_group_tree_api_by_user_or_ip',
+              characteristics: %i[user ip],
+              limit: 1000,
               period: 1.minute,
               action: :limit
             ),
@@ -648,6 +760,41 @@ module Gitlab
               },
               period: 1.day
             ),
+            member_add_update: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:member_mutation_rate_limit, scope[:user]) },
+              name: 'limit_member_adds_and_updates_by_source_user',
+              characteristics: %i[project group user],
+              limit: 300,
+              period: 1.minute
+            ),
+            member_import: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:member_mutation_rate_limit, scope[:user]) },
+              name: 'limit_member_imports_by_user',
+              characteristics: %i[user],
+              limit: 5,
+              period: 1.minute
+            ),
+            member_list_api: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:member_read_rate_limit, scope[:user]) },
+              name: 'limit_member_list_api_by_user_or_ip',
+              characteristics: %i[user ip],
+              limit: 2000,
+              period: 1.minute
+            ),
+            member_lookup_api: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:member_read_rate_limit, scope[:user]) },
+              name: 'limit_member_lookup_api_by_user_or_ip',
+              characteristics: %i[user ip],
+              limit: 1000,
+              period: 1.minute
+            ),
+            member_notification_email: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:member_mutation_rate_limit, scope[:user]) },
+              name: 'limit_member_notification_emails_by_source_user',
+              characteristics: %i[project group user],
+              limit: 10,
+              period: 1.minute
+            ),
             members_delete: ::Labkit::RateLimit::Rule.new(
               name: 'limit_member_deletes_by_source_user',
               characteristics: %i[project group user],
@@ -655,7 +802,54 @@ module Gitlab
               period: 1.minute,
               action: :limit
             ),
+            merge_request_branches_autocomplete: staged_rule(
+              enforce: ->(scope) {
+                ::Feature.enabled?(:merge_request_branches_autocomplete_rate_limit, scope[:user])
+              },
+              name: 'limit_mr_branch_autocomplete_by_user',
+              characteristics: %i[user],
+              limit: -> {
+                Gitlab::CurrentSettings.current_application_settings.merge_request_branches_autocomplete_request_limit
+              },
+              period: 1.minute
+            ),
             # Anonymous callers have no user to gate the flag on, so they follow the instance-wide state.
+            merge_request_branches_autocomplete_unauthenticated: staged_rule(
+              enforce: ->(_scope) {
+                ::Feature.enabled?(:merge_request_branches_autocomplete_rate_limit, :instance)
+              },
+              name: 'limit_mr_branch_autocomplete_unauth_by_ip',
+              characteristics: %i[ip],
+              limit: -> {
+                Gitlab::CurrentSettings.current_application_settings
+                  .merge_request_branches_autocomplete_unauthenticated_request_limit
+              },
+              period: 1.minute
+            ),
+            # Anonymous callers have no user to gate the flag on, so they follow the instance-wide state.
+            merge_request_closes_issues: staged_rule(
+              enforce: ->(scope) {
+                ::Feature.enabled?(:merge_request_closes_issues_rate_limit, scope[:user] || :instance)
+              },
+              name: 'limit_mr_closes_issues_by_user_or_ip',
+              characteristics: %i[user ip],
+              limit: -> {
+                Gitlab::CurrentSettings.current_application_settings.merge_request_closes_issues_request_limit
+              },
+              period: 1.minute
+            ),
+            # Anonymous callers have no user to gate the flag on, so they follow the instance-wide state.
+            merge_request_diff_download: staged_rule(
+              enforce: ->(scope) {
+                ::Feature.enabled?(:merge_request_diff_download_rate_limit, scope[:user] || :instance)
+              },
+              name: 'limit_mr_diff_downloads_by_user_or_ip',
+              characteristics: %i[user ip],
+              limit: -> {
+                Gitlab::CurrentSettings.current_application_settings.merge_request_diff_download_request_limit
+              },
+              period: 1.minute
+            ),
             merge_request_diffs_page: staged_rule(
               enforce: ->(scope) {
                 ::Feature.enabled?(:merge_request_diffs_page_rate_limit, scope[:user] || :instance)
@@ -677,10 +871,38 @@ module Gitlab
               },
               period: 1.minute
             ),
+            # Anonymous callers have no user to gate the flag on, so they follow the instance-wide state.
+            merge_request_notes_index_unauthenticated: staged_rule(
+              enforce: ->(_scope) {
+                ::Feature.enabled?(:merge_request_notes_index_unauthenticated_rate_limit, :instance)
+              },
+              name: 'limit_unauthenticated_mr_notes_polls_by_ip',
+              characteristics: %i[ip],
+              limit: -> {
+                Gitlab::CurrentSettings.current_application_settings.merge_request_notes_index_unauthenticated_limit
+              },
+              period: 1.minute
+            ),
             merge_requests_create: ::Labkit::RateLimit::Rule.new(
               name: 'limit_merge_requests_created_by_user',
               characteristics: %i[user],
               limit: -> { Gitlab::CurrentSettings.current_application_settings.merge_requests_create_limit },
+              period: 1.minute,
+              action: :limit
+            ),
+            merge_requests_read_diffs: staged_rule(
+              enforce: ->(scope) {
+                ::Feature.enabled?(:merge_requests_read_diffs_rate_limit_enforce, scope[:user] || :instance)
+              },
+              name: 'limit_merge_request_diff_reads_by_user_or_ip',
+              characteristics: %i[user ip],
+              limit: -> { Gitlab::CurrentSettings.current_application_settings.merge_requests_read_diffs_limit },
+              period: 1.minute
+            ),
+            merge_requests_merge_ref: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_merge_request_merge_refs_by_user_or_ip',
+              characteristics: %i[user ip],
+              limit: -> { Gitlab::CurrentSettings.current_application_settings.merge_requests_merge_ref_limit },
               period: 1.minute,
               action: :limit
             ),
@@ -690,6 +912,13 @@ module Gitlab
               limit: -> { Gitlab::CurrentSettings.current_application_settings.merge_requests_rebase_limit },
               period: 1.minute,
               action: :limit
+            ),
+            merge_requests_update: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:merge_requests_update_rate_limit, scope[:user]) },
+              name: 'limit_merge_request_updates_by_user',
+              characteristics: %i[user],
+              limit: -> { Gitlab::CurrentSettings.current_application_settings.merge_requests_update_limit },
+              period: 1.minute
             ),
             metric_definitions_download: staged_rule(
               enforce: ->(_scope) { ::Feature.enabled?(:rate_limit_metric_definitions, :instance) },
@@ -712,10 +941,38 @@ module Gitlab
               period: 1.hour,
               action: :limit
             ),
+            namespace_api: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_namespace_api_by_user_or_ip',
+              characteristics: %i[user ip],
+              limit: 400,
+              period: 1.minute,
+              action: :limit
+            ),
             namespace_exists: ::Labkit::RateLimit::Rule.new(
               name: 'limit_namespace_existence_checks_by_user',
               characteristics: %i[user],
               limit: 20,
+              period: 1.minute,
+              action: :limit
+            ),
+            namespace_relations_api: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_namespace_relations_api_by_user_or_ip',
+              characteristics: %i[user ip],
+              limit: 60,
+              period: 1.minute,
+              action: :limit
+            ),
+            namespace_restore: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_namespace_restores_by_user',
+              characteristics: %i[user],
+              limit: 30,
+              period: 1.minute,
+              action: :limit
+            ),
+            namespace_update: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_namespace_updates_by_user',
+              characteristics: %i[user],
+              limit: 120,
               period: 1.minute,
               action: :limit
             ),
@@ -724,6 +981,13 @@ module Gitlab
               characteristics: %i[namespace],
               limit: 5,
               period: 15.seconds,
+              action: :limit
+            ),
+            namespaces_api: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_namespaces_api_by_user_or_ip',
+              characteristics: %i[user ip],
+              limit: 200,
+              period: 1.minute,
               action: :limit
             ),
             notes_create: ::Labkit::RateLimit::Rule.new(
@@ -743,7 +1007,7 @@ module Gitlab
             notes_update: ::Labkit::RateLimit::Rule.new(
               name: 'limit_note_edits_by_user',
               characteristics: %i[user],
-              limit: 300,
+              limit: -> { Gitlab::CurrentSettings.current_application_settings.notes_update_limit },
               period: 1.minute,
               action: :limit
             ),
@@ -752,6 +1016,20 @@ module Gitlab
               characteristics: %i[project group user],
               limit: 1000,
               period: 1.day,
+              action: :limit
+            ),
+            oauth_client_id_metadata_document_registration: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_oauth_client_id_metadata_document_registrations_by_user',
+              characteristics: %i[user],
+              limit: 10,
+              period: 1.hour,
+              action: :limit
+            ),
+            oauth_client_id_metadata_document_registration_by_ip: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_oauth_client_id_metadata_document_registrations_by_ip',
+              characteristics: %i[ip],
+              limit: 10,
+              period: 1.hour,
               action: :limit
             ),
             oauth_dynamic_registration: ::Labkit::RateLimit::Rule.new(
@@ -788,6 +1066,34 @@ module Gitlab
               limit: 10_000,
               period: Gitlab::Pagination::OffsetPagination::COUNT_CACHE_EXPIRES_IN,
               action: :limit
+            ),
+            organization_confirm: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:organization_rate_limit, scope[:user]) },
+              name: 'limit_organization_confirms_by_user',
+              characteristics: %i[user],
+              limit: 5,
+              period: 1.minute
+            ),
+            organization_delete: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:organization_rate_limit, scope[:user]) },
+              name: 'limit_organization_deletes_by_user',
+              characteristics: %i[user],
+              limit: 5,
+              period: 1.minute
+            ),
+            organization_restore: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:organization_rate_limit, scope[:user]) },
+              name: 'limit_organization_restores_by_user',
+              characteristics: %i[user],
+              limit: 5,
+              period: 1.minute
+            ),
+            organization_update: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:organization_rate_limit, scope[:user]) },
+              name: 'limit_organization_updates_by_user',
+              characteristics: %i[user],
+              limit: 20,
+              period: 1.minute
             ),
             organization_user_create: ::Labkit::RateLimit::Rule.new(
               name: 'limit_organization_user_creates_by_user',
@@ -837,6 +1143,15 @@ module Gitlab
               limit: 20,
               period: 1.minute,
               action: :limit
+            ),
+            # Cost-mode: each REST request that computes participants is charged the seconds it spent doing so.
+            # Anonymous callers have no user to gate the flag on, so they follow the instance-wide state.
+            participant_walk_seconds: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:participant_walk_rate_limit, scope[:user] || :instance) },
+              name: 'limit_participant_walk_seconds_by_user_or_ip',
+              characteristics: %i[user ip],
+              limit: -> { Gitlab::CurrentSettings.current_application_settings.participant_walk_seconds_limit },
+              period: 1.minute
             ),
             permanent_email_failure: ::Labkit::RateLimit::Rule.new(
               name: 'limit_permanent_email_failures_by_email',
@@ -1063,6 +1378,13 @@ module Gitlab
               period: 1.minute,
               action: :limit
             ),
+            project_archive: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_project_archives_by_user',
+              characteristics: %i[user],
+              limit: 60,
+              period: 1.minute,
+              action: :limit
+            ),
             project_delete_api: ::Labkit::RateLimit::Rule.new(
               name: 'limit_project_deletes_api_by_user',
               characteristics: %i[user],
@@ -1084,6 +1406,15 @@ module Gitlab
               period: 1.minute,
               action: :limit
             ),
+            project_export_by_root_namespace: staged_rule(
+              enforce: ->(_scope) { ::Feature.enabled?(:project_export_by_root_namespace_rate_limit, :instance) },
+              name: 'limit_project_exports_by_root_namespace',
+              characteristics: %i[namespace],
+              limit: -> {
+                Gitlab::CurrentSettings.current_application_settings.project_export_limit_per_root_namespace
+              },
+              period: 10.minutes
+            ),
             project_fork_sync: ::Labkit::RateLimit::Rule.new(
               name: 'limit_project_fork_syncs_by_project_user',
               characteristics: %i[project user],
@@ -1095,6 +1426,13 @@ module Gitlab
               name: 'limit_project_export_generations_by_user',
               characteristics: %i[user],
               limit: -> { Gitlab::CurrentSettings.current_application_settings.project_export_limit },
+              period: 1.minute,
+              action: :limit
+            ),
+            project_groups_api: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_project_groups_api_by_user_or_ip',
+              characteristics: %i[user ip],
+              limit: 600,
               period: 1.minute,
               action: :limit
             ),
@@ -1199,6 +1537,23 @@ module Gitlab
               period: 1.minute,
               action: :limit
             ),
+            project_repositories_compare: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_project_repository_compare_by_user',
+              characteristics: %i[user],
+              limit: -> { Gitlab::CurrentSettings.current_application_settings.project_repositories_compare_limit },
+              period: 1.minute,
+              action: :limit
+            ),
+            project_repositories_compare_unauthenticated: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_project_repository_compare_by_ip',
+              characteristics: %i[ip],
+              limit: -> {
+                Gitlab::CurrentSettings.current_application_settings
+                  .project_repositories_compare_unauthenticated_limit
+              },
+              period: 1.minute,
+              action: :limit
+            ),
             project_repositories_changelog: ::Labkit::RateLimit::Rule.new(
               name: 'limit_project_repository_changelogs_by_user_project',
               characteristics: %i[user project],
@@ -1243,6 +1598,13 @@ module Gitlab
               period: 1.minute,
               action: :limit
             ),
+            project_star: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:project_star_rate_limit, scope[:user]) },
+              name: 'limit_project_stars_by_user',
+              characteristics: %i[user],
+              limit: 30,
+              period: 1.minute
+            ),
             project_testing_integration: ::Labkit::RateLimit::Rule.new(
               name: 'limit_integration_tests_by_project_user',
               characteristics: %i[project user],
@@ -1250,11 +1612,18 @@ module Gitlab
               period: 1.minute,
               action: :limit
             ),
+            project_transfer: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:namespace_transfer_rate_limit, scope[:user]) },
+              name: 'limit_project_transfers_by_user',
+              characteristics: %i[user],
+              limit: 10,
+              period: 1.minute
+            ),
             project_value_stream_analytics: staged_rule(
               enforce: ->(scope) { ::Feature.enabled?(:project_value_stream_analytics_rate_limit, scope[:project]) },
               name: 'limit_project_value_stream_analytics_by_project_user_or_ip',
               characteristics: %i[project user ip],
-              limit: 60,
+              limit: -> { Gitlab::CurrentSettings.current_application_settings.project_value_stream_analytics_limit },
               period: 1.minute
             ),
             projects_api: ::Labkit::RateLimit::Rule.new(
@@ -1328,6 +1697,32 @@ module Gitlab
               name: 'limit_release_writes_by_user',
               characteristics: %i[user],
               limit: -> { Gitlab::CurrentSettings.current_application_settings.release_writes_limit_per_user },
+              period: 1.minute
+            ),
+            repository_read: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:enforce_repository_read_rate_limit, scope[:user]) },
+              name: 'limit_repository_reads_by_user',
+              characteristics: %i[user],
+              limit: -> { Gitlab::CurrentSettings.current_application_settings.repository_read_request_limit },
+              period: 1.minute
+            ),
+            repository_read_unauthenticated: staged_rule(
+              enforce: ->(_scope) { ::Feature.enabled?(:enforce_repository_read_rate_limit, :instance) },
+              name: 'limit_repository_reads_by_ip',
+              characteristics: %i[ip],
+              limit: -> {
+                Gitlab::CurrentSettings.current_application_settings.repository_read_request_limit_unauthenticated
+              },
+              period: 1.minute
+            ),
+            repository_read_unauthenticated_namespace: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:enforce_repository_read_rate_limit, scope[:namespace]) },
+              name: 'limit_repository_reads_by_namespace',
+              characteristics: %i[namespace],
+              limit: -> {
+                Gitlab::CurrentSettings.current_application_settings
+                  .repository_read_request_limit_unauthenticated_per_namespace
+              },
               period: 1.minute
             ),
             runner_jobs_api: ::Labkit::RateLimit::Rule.new(
@@ -1487,6 +1882,27 @@ module Gitlab
               period: 1.hour,
               action: :limit
             ),
+            # Counts distinct external participant email digests a root
+            # namespace adds per day. The threshold depends on the plan and
+            # arrives per call, like the outbound email limits above. Admitting
+            # counted values keeps an address added earlier in the day usable on
+            # other tickets after the cap is reached, and never counts a refusal.
+            service_desk_external_participants_per_day: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_service_desk_external_participants_per_day_by_namespace',
+              characteristics: %i[namespace],
+              limit: ->(ctx) { ctx&.dig(:threshold) || 0 },
+              period: 1.day,
+              action: :limit,
+              count_distinct: :email_digest,
+              admit_counted_values: true
+            ),
+            service_desk_external_participant_limit_notice: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_service_desk_participant_limit_notices_by_work_item',
+              characteristics: %i[work_item],
+              limit: 1,
+              period: 1.hour,
+              action: :limit
+            ),
             slack_app_commands: ::Labkit::RateLimit::Rule.new(
               name: 'limit_slack_app_commands_by_slack_workspace',
               characteristics: %i[slack_workspace],
@@ -1578,10 +1994,38 @@ module Gitlab
               period: 1.minute,
               action: :limit
             ),
+            topic_api: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_topic_api_by_user_or_ip',
+              characteristics: %i[user ip],
+              limit: 400,
+              period: 1.minute,
+              action: :limit
+            ),
+            topics_api: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_topics_api_by_user_or_ip',
+              characteristics: %i[user ip],
+              limit: 200,
+              period: 1.minute,
+              action: :limit
+            ),
             track_internal_events: ::Labkit::RateLimit::Rule.new(
               name: 'limit_internal_event_tracking_by_user',
               characteristics: %i[user],
               limit: 200,
+              period: 1.minute,
+              action: :limit
+            ),
+            track_namespace_visits: staged_rule(
+              enforce: ->(scope) { ::Feature.enabled?(:enforce_track_namespace_visits_rate_limit, scope[:user]) },
+              name: 'limit_namespace_visit_tracking_by_user',
+              characteristics: %i[user],
+              limit: -> { Gitlab::CurrentSettings.current_application_settings.track_namespace_visits_limit },
+              period: 1.minute
+            ),
+            transfer_locations_api: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_transfer_locations_api_by_user_or_ip',
+              characteristics: %i[user ip],
+              limit: 60,
               period: 1.minute,
               action: :limit
             ),
@@ -1708,7 +2152,7 @@ module Gitlab
               enforce: ->(scope) { ::Feature.enabled?(:vsa_stage_metrics_rate_limit, scope[:user]) },
               name: 'limit_value_stream_stage_metrics_by_user_or_ip',
               characteristics: %i[user ip],
-              limit: 150,
+              limit: -> { Gitlab::CurrentSettings.current_application_settings.value_stream_stage_metrics_limit },
               period: 1.minute
             ),
             # web_hook_calls{,_low,_mid} carry no static threshold: the limit
@@ -1862,29 +2306,62 @@ module Gitlab
               limit: ->(ctx) { ctx&.dig(:threshold) || 0 },
               period: ->(ctx) { ctx&.dig(:interval) || 0 },
               action: :limit
+            ),
+            pm_db_duration_limit_per_worker: ::Labkit::RateLimit::Rule.new(
+              name: 'limit_pm_db_duration_per_worker',
+              characteristics: %i[worker_name],
+              limit: ->(ctx) { ctx&.dig(:threshold) || 0 },
+              period: ->(ctx) { ctx&.dig(:interval) || 0 },
+              action: :limit
             )
           }
         end
 
-        def self.limiters
-          rules.keys.index_with { |key| build_limiter(key) }
+        # @note With a document, labkit appends contract defaults even without a marker,
+        #   and a rule in both code and contract fails the build in dev and test.
+        # @param document [Labkit::RateLimit::Config::Document, nil]
+        # @return [Hash{Symbol => Labkit::RateLimit::Limiter}]
+        def self.limiters(document)
+          rules.keys.index_with { |key| build_limiter(key, document) }
         end
+        private_class_method :limiters
 
-        def self.build_limiter(key)
+        def self.build_limiter(key, document)
+          code_rules = [rule_for(key), staged_rules[key]&.log_rule].compact
+          file_names = document ? document.default_rules(limiter_name(key)).map(&:name) : []
+          from_file = file_names == code_rules.map(&:name)
+          contract_usable = file_names.empty? || from_file
+
+          # The boot loader drops a rejected rule and keeps the rest, which could
+          # leave a key with its log twin alone.
+          if file_names.any? && !from_file
+            ::Gitlab::AppLogger.error(
+              message: 'rate_limit_contract_rules_mismatch', limiter: limiter_name(key), contract_rules: file_names
+            )
+          end
+
           ::Labkit::RateLimit::Limiter.new(
             name: limiter_name(key),
-            rules: [bypass_rule_for(key), rule_for(key), staged_rules[key]&.log_rule].compact,
+            guard_rules: [bypass_rule_for(key)],
+            rules: from_file ? [::Labkit::RateLimit::Limiter::CONTRACT] : code_rules,
+            document: contract_usable ? document : nil,
             redis: ::Gitlab::Redis::RateLimiting,
             logger: ::Gitlab::AppLogger
           )
         end
         private_class_method :build_limiter
 
-        # A synthetic :skip rule ahead of the real throttle rule: bypass-header
-        # traffic (identifier[:bypass_header] == '1') terminates here before
-        # touching Redis, so it stays visible via rule_evaluations_total{action="skip"}
-        # without back-filling the real rule's rate. Named per key so each
-        # limit's bypass volume is distinguishable in Prometheus/Grafana.
+        def self.rules_from_file?
+          ::Gitlab::SafeRequestStore.fetch(:rate_limit_rules_from_file) do
+            ::Feature.enabled?(:rate_limit_rules_from_file, :instance)
+          end
+        end
+        private_class_method :rules_from_file?
+
+        # @note A guard rule, so no override can replace it. Bypass traffic ends here before
+        #   Redis and counts under rule_evaluations_total{action="skip"}, named per key.
+        # @param key [Symbol]
+        # @return [Labkit::RateLimit::Rule]
         def self.bypass_rule_for(key)
           ::Labkit::RateLimit::Rule.new(
             name: "#{key}_bypass",
@@ -1899,8 +2376,10 @@ module Gitlab
 
         def self.cost_mode_keys
           Set.new([:main_db_duration_limit_per_worker, :ci_db_duration_limit_per_worker,
-            :sec_db_duration_limit_per_worker, :glql_db_seconds_by_query_sha,
-            :glql_db_seconds_by_user, :glql_db_seconds_by_ip, :glql_duo_db_seconds_by_user]).freeze
+            :sec_db_duration_limit_per_worker, :pm_db_duration_limit_per_worker, :glql_db_seconds_by_query_sha,
+            :glql_db_seconds_by_user, :glql_db_seconds_by_ip, :glql_duo_db_seconds_by_user,
+            :click_house_read_bytes_by_user, :click_house_read_rows_by_user,
+            :click_house_duration_s_by_user, :participant_walk_seconds]).freeze
         end
         private_class_method :cost_mode_keys
 

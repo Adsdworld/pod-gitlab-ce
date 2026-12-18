@@ -162,7 +162,7 @@ Defines reusable building blocks:
 - **`.repo-from-artifacts`** -- use cloned repo from artifacts instead of git clone
 - **`.use-docker-in-docker`** -- Docker-in-Docker setup with registry mirror
 - **`.use-pg16`, `.use-pg17`, `.use-pg18`** -- PostgreSQL service configs with auto-explain
-- **`.use-pg17-es7-ee`, `.use-pg17-clickhouse23`, etc.** -- combined service stacks
+- **`.use-pg17-es9-ee`, `.use-pg17-clickhouse25`, etc.** -- combined service stacks
 - **Cache definitions** -- `.ruby-gems-cache`, `.node-modules-cache`, `.assets-cache`, `.rubocop-cache`, etc.
 
 ### `rails/shared.gitlab-ci.yml`
@@ -171,7 +171,7 @@ RSpec-specific foundations:
 
 - **`.rspec-base`** -- base RSpec job (extends retry, before_script, cache; sets stage, needs, script, after_script)
 - **`.rspec-base-pg17`** -- RSpec with PG17 services
-- **`.rspec-ee-base-pg17`** -- EE RSpec with PG17 + Elasticsearch
+- **`.rspec-ee-base-pg17`** -- EE RSpec with PG17, without Elasticsearch specs
 - **Parallel configs** -- `.rspec-unit-parallel: parallel: 44`, `.rspec-system-parallel: parallel: 32`, etc.
 - **DB variants** -- `.single-db`, `.single-db-ci-connection`, `.praefect-with-db`
 
@@ -269,7 +269,6 @@ Add a `.gitlab-ci.yml` at the root of the gem. `gems:dependency_graph` finds eve
 
 The CI config pulls from external sources:
 
-- **Remote template**: `untamper-my-lockfile` (lockfile integrity check)
 - **CI Components**: `danger-review@2.1.0`, `allure-report@11.18.0`
 - **CI Templates**: SAST, Secret Detection, Dependency Scanning
 - **External project includes**: `gitlab-org/quality/pipeline-common`

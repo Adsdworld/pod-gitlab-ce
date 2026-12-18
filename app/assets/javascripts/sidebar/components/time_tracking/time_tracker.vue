@@ -10,7 +10,7 @@ import {
 import { TYPE_ISSUE, TYPE_MERGE_REQUEST } from '~/issues/constants';
 import { BV_SHOW_MODAL } from '~/lib/utils/constants';
 import { localizeTimeTrackingDuration } from '~/lib/utils/datetime_utility';
-import { s__, __ } from '~/locale';
+import { s__ } from '~/locale';
 
 import { timeTrackingQueries } from '../../queries/constants';
 import eventHub from '../../event_hub';
@@ -25,8 +25,6 @@ import SetTimeEstimateForm from './set_time_estimate_form.vue';
 export default {
   name: 'IssuableTimeTracker',
   i18n: {
-    noTimeTrackingText: __('No estimate or time spent'),
-    estimatedOnlyText: s__('TimeTracking|Estimated:'),
     addTimeEntryText: s__('TimeTracking|Add time entry'),
   },
   components: {
@@ -256,14 +254,14 @@ export default {
     </div>
     <div v-if="!isTimeTrackingInfoLoading" class="hide-collapsed">
       <div v-if="showEstimateOnlyState" data-testid="estimateOnlyPane">
-        {{ $options.i18n.estimatedOnlyText }} {{ humanTimeEstimate }}
+        {{ s__('TimeTracking|Estimated:') }} {{ humanTimeEstimate }}
       </div>
       <time-tracking-spent-only-pane
         v-if="showSpentOnlyState"
         :time-spent-human-readable="humanTotalTimeSpent"
       />
       <div v-if="showNoTimeTrackingState" data-testid="noTrackingPane">
-        <span class="gl-text-subtle">{{ $options.i18n.noTimeTrackingText }}</span>
+        <span class="gl-text-subtle">{{ __('No estimate or time spent') }}</span>
       </div>
       <time-tracking-comparison-pane
         v-if="showComparisonState"

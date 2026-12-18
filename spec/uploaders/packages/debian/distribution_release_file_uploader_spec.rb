@@ -4,7 +4,7 @@ require 'spec_helper'
 
 RSpec.describe Packages::Debian::DistributionReleaseFileUploader, feature_category: :package_registry do
   [:project, :group].each do |container_type|
-    context "Packages::Debian::#{container_type.capitalize}Distribution" do
+    context "with Packages::Debian::#{container_type.capitalize}Distribution" do
       let_it_be(:factory) { "debian_#{container_type}_distribution" }
       let_it_be(:distribution) { create(factory, :with_file) }
       let(:uploader) { described_class.new(distribution, :file) }
@@ -19,7 +19,7 @@ RSpec.describe Packages::Debian::DistributionReleaseFileUploader, feature_catego
         cache_dir: %r{/packages/tmp/cache$},
         work_dir: %r{/packages/tmp/work$}
 
-      context 'object store is remote' do
+      context 'when object store is remote' do
         before do
           stub_package_file_object_storage
         end
@@ -52,12 +52,12 @@ RSpec.describe Packages::Debian::DistributionReleaseFileUploader, feature_catego
       end
 
       describe '#filename' do
-        it { expect(subject.filename).to eq('Release') }
+        it { expect(uploader.filename).to eq('Release') }
 
         context 'with signed_file' do
           let(:uploader) { described_class.new(distribution, :signed_file) }
 
-          it { expect(subject.filename).to eq('InRelease') }
+          it { expect(uploader.filename).to eq('InRelease') }
         end
       end
     end

@@ -68,7 +68,7 @@ export default {
   mounted() {
     this.store.setNewLineDiscussionFormAutofocus(this.discussion, false);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     clearDraft(this.autosaveKey);
   },
   methods: {

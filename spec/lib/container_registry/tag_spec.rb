@@ -699,12 +699,9 @@ RSpec.describe ContainerRegistry::Tag, feature_category: :container_registry do
     end
 
     context 'for a Docker manifest list whose body contains image-manifest substrings' do
-      # A manifest list is returned as an unparsed String (its media type is not
-      # JSON-registered in BaseClient), so manifest['layers'] / manifest['config']
-      # are String#[] substring matches, not key lookups. A body that happens to
-      # contain "layers", "fsLayers", or "config" would feed a truthy substring to
-      # #layers and #config_blob and resurrect the issue 603051 500 without the
-      # is_a?(Hash) guards. This pins those guards as load-bearing.
+      # A manifest list is an unparsed String, so manifest['layers'] is a substring
+      # match, not a key lookup. Without the is_a?(Hash) guards, a body containing
+      # "layers", "fsLayers" or "config" would resurrect the issue 603051 500.
       before do
         stub_request(:get, 'http://registry.gitlab/v2/group/test/manifests/tag')
           .with(headers: headers)

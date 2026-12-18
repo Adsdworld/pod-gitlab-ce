@@ -422,7 +422,7 @@ describe('Release edit/new getters', () => {
   });
 
   describe('formattedReleaseNotes', () => {
-    it.each`
+    describe.each`
       description        | includeTagNotes | tagNotes       | included | isNewTag
       ${'release notes'} | ${true}         | ${'tag notes'} | ${true}  | ${false}
       ${'release notes'} | ${true}         | ${''}          | ${false} | ${false}
@@ -431,25 +431,29 @@ describe('Release edit/new getters', () => {
       ${'release notes'} | ${true}         | ${''}          | ${false} | ${true}
       ${'release notes'} | ${false}        | ${'tag notes'} | ${false} | ${true}
     `(
-      'should include tag notes=$included when includeTagNotes=$includeTagNotes and tagNotes=$tagNotes and isNewTag=$isNewTag',
+      'when includeTagNotes=$includeTagNotes and tagNotes=$tagNotes and isNewTag=$isNewTag',
       ({ description, includeTagNotes, tagNotes, included, isNewTag }) => {
         let state;
 
-        if (isNewTag) {
-          state = {
-            release: { description, tagMessage: tagNotes },
-            includeTagNotes,
-          };
-        } else {
-          state = { release: { description }, includeTagNotes, tagNotes };
-        }
+        beforeEach(() => {
+          if (isNewTag) {
+            state = {
+              release: { description, tagMessage: tagNotes },
+              includeTagNotes,
+            };
+          } else {
+            state = { release: { description }, includeTagNotes, tagNotes };
+          }
+        });
 
-        const text = `### ${'Tag message'}\n\n${tagNotes}\n`;
-        if (included) {
-          expect(getters.formattedReleaseNotes(state, { isNewTag })).toContain(text);
-        } else {
-          expect(getters.formattedReleaseNotes(state, { isNewTag })).not.toContain(text);
-        }
+        it(`includes tag notes=${included}`, () => {
+          const text = `### ${'Tag message'}\n\n${tagNotes}\n`;
+          if (included) {
+            expect(getters.formattedReleaseNotes(state, { isNewTag })).toContain(text);
+          } else {
+            expect(getters.formattedReleaseNotes(state, { isNewTag })).not.toContain(text);
+          }
+        });
       },
     );
   });

@@ -126,6 +126,12 @@ RSpec.describe RepositoryCleanupWorker, feature_category: :source_code_managemen
     end
   end
 
+  describe 'sidekiq options' do
+    it 'limits the number of retries after an interruption' do
+      expect(described_class.get_sidekiq_options['max_retries_after_interruption']).to eq(10)
+    end
+  end
+
   describe '.sidekiq_interruptions_exhausted' do
     let(:job) { { 'args' => [project.id, user.id], 'error_message' => 'Stale error from an earlier attempt' } }
 

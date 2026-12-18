@@ -9,6 +9,7 @@ module WikiActions
   include SafeFormatHelper
   extend ActiveSupport::Concern
   include StrongPaginationParams
+  include InternalRedirect
 
   RESCUE_GIT_TIMEOUTS_IN = %w[index show raw edit history diff pages templates].freeze
 
@@ -26,10 +27,16 @@ module WikiActions
     end
 
     before_action { respond_to :html }
+    # Taken before anything can render the layout, which would show the flag as a flash alert.
+    before_action(only: :show) do
+      @page_changed = flash[:wiki_page_changed].present?
+      flash.delete(:wiki_page_changed)
+    end
 
     before_action :authorize_read_wiki!
     before_action :check_unauthenticated_wiki_read_rate_limit!
-    before_action :authorize_create_wiki!, only: [:edit, :create, :destroy]
+    before_action :authorize_create_wiki!, only: [:edit, :create]
+    before_action :authorize_delete_wiki!, only: :destroy
 
     before_action :wiki
     before_action :send_repository_upload, only: :show, if: :repository_upload?
@@ -42,6 +49,10 @@ module WikiActions
 
     before_action only: [:show] do
       push_frontend_feature_flag(:wiki_collaborative_editing, container.root_ancestor)
+    end
+
+    before_action only: [:show, :pages, :templates, :history] do
+      push_frontend_feature_flag(:wiki_vue_pages, container.root_ancestor)
     end
 
     before_action only: [:show, :edit, :update] do
@@ -84,7 +95,8 @@ module WikiActions
       SecureRandom.uuid,
       random_title: true,
       view: 'create',
-      selected_template_slug: selected_template_slug
+      selected_template_slug: selected_template_slug,
+      back_url: redirection_params[:back_url]
     )
   end
 
@@ -97,7 +109,9 @@ module WikiActions
 
   # rubocop:disable Gitlab/ModuleWithInstanceVariables
   def pages
-    @wiki_entries = WikiDirectory.group_pages(pages_list)
+    unless Feature.enabled?(:wiki_vue_pages, container.root_ancestor)
+      @wiki_entries = WikiDirectory.group_pages(pages_list)
+    end
 
     render 'shared/wikis/pages'
   end
@@ -125,8 +139,10 @@ module WikiActions
   end
 
   def templates
-    @wiki_entries_count = templates_list.total_count
-    @wiki_entries = WikiDirectory.group_pages(templates_list, templates: true)
+    unless Feature.enabled?(:wiki_vue_pages, container.root_ancestor)
+      @wiki_entries_count = templates_list.total_count
+      @wiki_entries = WikiDirectory.group_pages(templates_list, templates: true)
+    end
 
     render 'shared/wikis/templates'
   end
@@ -243,17 +259,34 @@ module WikiActions
   def update
     return render('shared/wikis/empty') unless can?(current_user, :create_wiki, container)
 
-    response = WikiPages::UpdateService.new(
-      container: container,
-      current_user: current_user,
-      params: wiki_params
-    ).execute(page)
+    continuation = params.permit(:collaboration_session_id, :collaboration_save_id)
+    collaborative = continuation[:collaboration_session_id].present? && continuation[:collaboration_save_id].present? &&
+      Feature.enabled?(:wiki_collaborative_editing, container.root_ancestor)
+
+    response = if collaborative
+                 Wikis::CollaborativeUpdateService.new(container: container, current_user: current_user,
+                   params: wiki_params).execute(page, session_id: continuation[:collaboration_session_id],
+                     save_id: continuation[:collaboration_save_id])
+               else
+                 WikiPages::UpdateService.new(
+                   container: container,
+                   current_user: current_user,
+                   params: wiki_params
+                 ).execute(page)
+               end
+
     @page = response.payload[:page]
 
     if response.success?
       handle_action_success :updated, @page
     else
-      flash[:error] = response.message
+      # On a conflict the wiki form shows its own alert, so pass a flag instead of the message.
+      if response.reason == :page_changed
+        flash[:wiki_page_changed] = true
+      else
+        flash[:error] = response.message
+      end
+
       redirect_to wiki_page_path(wiki, @page, action: :show, edit: 'true')
     end
   end
@@ -279,11 +312,13 @@ module WikiActions
   # rubocop:disable Gitlab/ModuleWithInstanceVariables
   def history
     if page
-      history = Wikis::PageHistory.new(page)
-      @commits_count = history.count
-      versions = history.versions(page: pagination_params[:page].to_i)
+      unless Feature.enabled?(:wiki_vue_pages, container.root_ancestor)
+        history = Wikis::PageHistory.new(page)
+        @commits_count = history.count
+        versions = history.versions(page: pagination_params[:page].to_i)
 
-      @commits = Kaminari.paginate_array(versions, total_count: @commits_count).page(pagination_params[:page])
+        @commits = Kaminari.paginate_array(versions, total_count: @commits_count).page(pagination_params[:page])
+      end
 
       render 'shared/wikis/history'
     else
@@ -316,7 +351,7 @@ module WikiActions
     if response.success?
       flash[:toast] = _("Wiki page was successfully deleted.")
 
-      redirect_to wiki_path(wiki), status: :found
+      redirect_to wiki_back_path || wiki_path(wiki), status: :found
     else
       flash[:error] = response.message
       redirect_to wiki_page_path(wiki, page, action: :show, edit: 'true'), status: :found
@@ -324,6 +359,16 @@ module WikiActions
   end
 
   private
+
+  def wiki_back_path
+    path = sanitize_redirect(redirection_params[:back_url])
+    return unless path&.start_with?("#{wiki.wiki_base_path}/")
+    return if Gitlab::PathTraversal.path_traversal?(Gitlab::Utils.decode_path(path))
+
+    path
+  rescue Gitlab::Utils::DoubleEncodingError
+    nil
+  end
 
   def wiki_page_params
     params.permit(:id, :version_id)
@@ -338,7 +383,7 @@ module WikiActions
   end
 
   def redirection_params
-    params.permit(:redirect_limit_reached, :no_redirect, :redirected_from)
+    params.permit(:redirect_limit_reached, :no_redirect, :redirected_from, :back_url)
   end
 
   def direction_param

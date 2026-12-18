@@ -52,7 +52,7 @@ export const initHeader = () => {
           canDestroyEnvironment: dataset.canDestroyEnvironment,
           canUpdateEnvironment: dataset.canUpdateEnvironment,
           canStopEnvironment: dataset.canStopEnvironment,
-          canAdminEnvironment: dataset.canAdminEnvironment,
+          canCreateEnvironmentTerminal: dataset.canCreateEnvironmentTerminal,
           cancelAutoStopPath: dataset.environmentCancelAutoStopPath,
           terminalPath: dataset.environmentTerminalPath,
           updatePath: dataset.environmentEditPath,

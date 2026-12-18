@@ -19,8 +19,8 @@ describe('FeedbackBanner', () => {
 
   it('renders a banner with button', () => {
     expect(findBanner().props()).toMatchObject({
-      title: FeedbackBanner.i18n.title,
-      buttonText: FeedbackBanner.i18n.buttonText,
+      title: 'Tell us what you think!',
+      buttonText: 'Give feedback',
       buttonLink: FeedbackBanner.feedbackIssueUrl,
     });
   });

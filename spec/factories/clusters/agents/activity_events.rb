@@ -3,8 +3,8 @@
 FactoryBot.define do
   factory :agent_activity_event, class: 'Clusters::Agents::ActivityEvent' do
     association :agent, factory: :cluster_agent
-    association :agent_token, factory: :cluster_agent_token
-    association :agent_project, factory: :project
+    agent_token { association(:cluster_agent_token, agent: agent) }
+    agent_project { agent.project }
     user
 
     kind { :token_created }

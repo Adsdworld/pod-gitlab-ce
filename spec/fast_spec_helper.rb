@@ -31,6 +31,7 @@ module FastSpecHelper
     require 'gitlab/diff/all'
     require 'gitlab/platform/core/all'
     require 'gitlab/platform/database/all'
+    require 'gitlab_ci_config'
     require_relative 'rails_autoload'
     require_relative '../config/initializers/0_banzai'
     require_relative '../config/initializers/0_gitlab_diff'

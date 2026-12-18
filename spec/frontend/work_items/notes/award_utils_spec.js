@@ -14,7 +14,6 @@ import {
   mockAwardEmojiThumbsUp,
   mockAwardEmojiThumbsDown,
   mockWorkItemNotesResponseWithComments,
-  withNotesFeatures,
 } from 'ee_else_ce_jest/work_items/mock_data';
 
 function getWorkItem(data) {
@@ -66,8 +65,8 @@ describe('Work item note award utils', () => {
 
       apolloProvider.clients.defaultClient.writeQuery({
         query: workItemNotesByIidQuery,
-        variables: { fullPath, iid: workItemIid, useWorkItemFeatures: true },
-        ...withNotesFeatures(mockWorkItemNotesResponseWithComments()),
+        variables: { fullPath, iid: workItemIid },
+        ...mockWorkItemNotesResponseWithComments(),
       });
     });
 
@@ -81,7 +80,7 @@ describe('Work item note award utils', () => {
 
       const updatedResult = apolloProvider.clients.defaultClient.readQuery({
         query: workItemNotesByIidQuery,
-        variables: { fullPath, iid: workItemIid, useWorkItemFeatures: true },
+        variables: { fullPath, iid: workItemIid },
       });
 
       const updatedWorkItem = getWorkItem(updatedResult);
@@ -104,7 +103,7 @@ describe('Work item note award utils', () => {
 
       const updatedResult = apolloProvider.clients.defaultClient.readQuery({
         query: workItemNotesByIidQuery,
-        variables: { fullPath, iid: workItemIid, useWorkItemFeatures: true },
+        variables: { fullPath, iid: workItemIid },
       });
 
       expect(getFirstNote(getWorkItem(updatedResult)).awardEmoji.nodes).toEqual([
@@ -128,7 +127,7 @@ describe('Work item note award utils', () => {
 
       const updatedResult = apolloProvider.clients.defaultClient.readQuery({
         query: workItemNotesByIidQuery,
-        variables: { fullPath, iid: workItemIid, useWorkItemFeatures: true },
+        variables: { fullPath, iid: workItemIid },
       });
 
       const updatedWorkItem = getWorkItem(updatedResult);
@@ -150,7 +149,7 @@ describe('Work item note award utils', () => {
 
       const updatedResult = apolloProvider.clients.defaultClient.readQuery({
         query: workItemNotesByIidQuery,
-        variables: { fullPath, iid: workItemIid, useWorkItemFeatures: true },
+        variables: { fullPath, iid: workItemIid },
       });
 
       const updatedWorkItem = getWorkItem(updatedResult);
@@ -169,7 +168,7 @@ describe('Work item note award utils', () => {
       expect(cacheSpy.updateQuery).toHaveBeenCalledWith(
         {
           query: workItemNotesByIidQuery,
-          variables: { fullPath, iid: workItemIid, useWorkItemFeatures: true },
+          variables: { fullPath, iid: workItemIid },
         },
         expect.any(Function),
       );
@@ -194,10 +193,10 @@ describe('Work item note award utils', () => {
       result = getNewCustomEmojiPath({ cache: mockCache, fullPath, workItemIid });
     });
 
-    it('reads the query with useWorkItemFeatures', () => {
+    it('reads the first page of the award emoji query', () => {
       expect(mockCache.readQuery).toHaveBeenCalledWith({
         query: workItemAwardEmojiQuery,
-        variables: { fullPath, iid: workItemIid, pageSize: 1, useWorkItemFeatures: true },
+        variables: { fullPath, iid: workItemIid, pageSize: 1 },
       });
     });
 

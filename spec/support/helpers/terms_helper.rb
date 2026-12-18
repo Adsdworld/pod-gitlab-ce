@@ -3,7 +3,7 @@
 module TermsHelper
   def enforce_terms
     stub_env('IN_MEMORY_APPLICATION_SETTINGS', 'false')
-    settings = Gitlab::CurrentSettings.current_application_settings
+    settings = Gitlab::CurrentSettings.writable_application_settings
     ApplicationSettings::UpdateService.new(
       settings, nil, terms: 'These are the terms', enforce_terms: true
     ).execute

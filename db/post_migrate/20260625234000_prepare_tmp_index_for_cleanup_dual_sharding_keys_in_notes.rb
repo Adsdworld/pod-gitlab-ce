@@ -7,9 +7,7 @@ class PrepareTmpIndexForCleanupDualShardingKeysInNotes < Gitlab::Database::Migra
   WHERE_CLAUSE = 'namespace_id IS NOT NULL AND project_id IS NOT NULL'
 
   def up
-    # rubocop:disable Migration/PreventIndexCreation -- temp index that accelerates the CleanupDualShardingKeysInNotes BBM scan, requested in database review on https://gitlab.com/gitlab-org/gitlab/-/merge_requests/238033 -- database-team exception: https://gitlab.com/gitlab-org/database-team/team-tasks/-/work_items/652
     prepare_async_index :notes, :id, name: INDEX_NAME, where: WHERE_CLAUSE
-    # rubocop:enable Migration/PreventIndexCreation
   end
 
   def down

@@ -6,6 +6,8 @@ module Types
       graphql_name 'MergeRequestPermissions'
       description 'Check permissions for the current user on a merge request'
 
+      authorize_granular_token parent_authorizes: :read_merge_request
+
       present_using MergeRequestPresenter
 
       PERMISSION_FIELDS = %i[push_to_source_branch

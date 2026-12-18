@@ -32,18 +32,6 @@ export default {
       type: Boolean,
     },
   },
-  i18n: {
-    issue: __('issue'),
-    issueCapitalized: __('Issue'),
-    mergeRequest: __('merge request'),
-    mergeRequestCapitalized: __('Merge request'),
-    lockingMergeRequest: __('Locking discussion'),
-    unlockingMergeRequest: __('Unlocking discussion'),
-    lockMergeRequest: __('Lock discussion'),
-    unlockMergeRequest: __('Unlock discussion'),
-    lockedMessage: __('Discussion locked.'),
-    unlockedMessage: __('Discussion unlocked.'),
-  },
   data() {
     return {
       isLoading: false,
@@ -56,12 +44,10 @@ export default {
       return this.getNoteableData.targetType === TYPE_ISSUE;
     },
     issuableDisplayName() {
-      return this.isIssuable ? this.$options.i18n.issue : this.$options.i18n.mergeRequest;
+      return this.isIssuable ? __('issue') : __('merge request');
     },
     issuableDisplayNameCapitalized() {
-      return this.isIssuable
-        ? this.$options.i18n.issueCapitalized
-        : this.$options.i18n.mergeRequestCapitalized;
+      return this.isIssuable ? __('Issue') : __('Merge request');
     },
     isLocked() {
       return this.getNoteableData.discussion_locked;
@@ -76,32 +62,32 @@ export default {
       return this.isLocked ? 'lock-open' : 'lock';
     },
     lockingMergeRequestText() {
-      return sprintf(this.$options.i18n.lockingMergeRequest, {
+      return sprintf(__('Locking discussion'), {
         issuableDisplayName: this.issuableDisplayName,
       });
     },
     unlockingMergeRequestText() {
-      return sprintf(this.$options.i18n.unlockingMergeRequest, {
+      return sprintf(__('Unlocking discussion'), {
         issuableDisplayName: this.issuableDisplayName,
       });
     },
     lockMergeRequestText() {
-      return sprintf(this.$options.i18n.lockMergeRequest, {
+      return sprintf(__('Lock discussion'), {
         issuableDisplayName: this.issuableDisplayName,
       });
     },
     unlockMergeRequestText() {
-      return sprintf(this.$options.i18n.unlockMergeRequest, {
+      return sprintf(__('Unlock discussion'), {
         issuableDisplayName: this.issuableDisplayName,
       });
     },
     lockedMessageText() {
-      return sprintf(this.$options.i18n.lockedMessage, {
+      return sprintf(__('Discussion locked.'), {
         issuableDisplayName: this.issuableDisplayNameCapitalized,
       });
     },
     unlockedMessageText() {
-      return sprintf(this.$options.i18n.unlockedMessage, {
+      return sprintf(__('Discussion unlocked.'), {
         issuableDisplayName: this.issuableDisplayNameCapitalized,
       });
     },
@@ -111,7 +97,7 @@ export default {
     eventHub.$on('closeLockForm', this.toggleForm);
   },
 
-  beforeDestroy() {
+  beforeUnmount() {
     eventHub.$off('closeLockForm', this.toggleForm);
   },
 
@@ -161,6 +147,7 @@ export default {
           <gl-loading-icon inline size="sm" /> {{ lockToggleInProgressText }}
         </template>
         <template v-else>
+          <gl-icon :name="lockToggleIcon" class="gl-mr-2" />
           {{ lockToggleText }}
         </template>
       </span>

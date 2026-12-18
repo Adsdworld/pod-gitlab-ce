@@ -12,14 +12,6 @@ export default {
   directives: {
     GlTooltip: GlTooltipDirective,
   },
-  i18n: {
-    disabledWhenNoRepository: s__(
-      'ProjectSettings|This feature requires the repository to be enabled.',
-    ),
-    disabledWhenPrivate: s__(
-      'ProjectSettings|Feature visibility cannot be changed while the project is private.',
-    ),
-  },
   model: {
     prop: 'value',
     event: 'change',
@@ -105,11 +97,13 @@ export default {
     // private); a feature that is simply toggled off needs no tooltip.
     disabledReason() {
       if (this.disabledInput) {
-        return this.$options.i18n.disabledWhenNoRepository;
+        return s__('ProjectSettings|This feature requires the repository to be enabled.');
       }
 
       if (this.disabledSelectInput) {
-        return this.$options.i18n.disabledWhenPrivate;
+        return s__(
+          'ProjectSettings|Feature visibility cannot be changed while the project is private.',
+        );
       }
 
       return '';

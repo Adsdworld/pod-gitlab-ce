@@ -134,7 +134,7 @@ module Featurable
     validator = ->(field) do
       level = public_send(field) || ENABLED # rubocop:disable GitlabSecurity/PublicSend
       not_allowed = level > ENABLED
-      self.errors.add(field, "cannot have public visibility level") if not_allowed
+      errors.add(field, "cannot have public visibility level") if not_allowed
     end
 
     (self.class.available_features - feature_validation_exclusion).each { |f| validator.call("#{f}_access_level") }

@@ -135,6 +135,11 @@ export default {
       required: false,
       default: false,
     },
+    readableWidth: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
   },
   emits: ['enable-content-editor', 'handle-suggest-dismissed'],
   data() {
@@ -249,7 +254,7 @@ export default {
 
     markdownEditorEventHub.$emit(MARKDOWN_EDITOR_READY_EVENT);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.glForm) {
       this.glForm.destroy();
     }
@@ -359,6 +364,7 @@ export default {
         data-testid="markdownHeader"
         :restricted-tool-bar-items="restrictedToolBarItems"
         :immersive="immersive"
+        :class="{ 'md-readable-width-inset': readableWidth }"
         @show-preview="showPreview"
         @hide-preview="hidePreview"
         @handle-suggest-dismissed="() => $emit('handle-suggest-dismissed')"
@@ -383,7 +389,7 @@ export default {
       <div class="zen-backdrop">
         <slot name="textarea"></slot>
         <a
-          v-gl-tooltip.placement.left
+          v-gl-tooltip.left
           class="zen-control zen-control-leave js-zen-leave gl-button btn-default-tertiary btn-icon btn-sm"
           href="#"
           :title="__('Exit full screen')"
@@ -417,7 +423,11 @@ export default {
         :help-page-path="helpPagePath"
       />
       <template v-else>
-        <div v-safe-html:[$options.safeHtmlConfig]="markdownPreview" class="md"></div>
+        <div
+          v-safe-html:[$options.safeHtmlConfig]="markdownPreview"
+          class="md"
+          :class="{ 'md-readable-width': readableWidth }"
+        ></div>
       </template>
     </div>
     <div

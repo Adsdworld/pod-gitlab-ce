@@ -100,9 +100,7 @@ module Gitlab
       # Rails 5.1 deprecated the use of string names in the middleware
       # (https://github.com/rails/rails/commit/83b767ce), so we need to
       # pass in the actual class to Devise.
-      if args[:strategy_class].is_a?(String)
-        args[:strategy_class] = args[:strategy_class].constantize
-      end
+      args[:strategy_class] = args[:strategy_class].constantize if args[:strategy_class].is_a?(String)
 
       args
     end
@@ -139,7 +137,7 @@ module Gitlab
     def setup_provider(provider)
       case provider
       when *omniauth_customized_providers
-        require_dependency "omni_auth/strategies/#{provider}"
+        require "omni_auth/strategies/#{provider}"
       end
     end
   end

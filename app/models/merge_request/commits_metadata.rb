@@ -35,6 +35,12 @@ class MergeRequest::CommitsMetadata < ApplicationRecord # rubocop:disable Style/
 
   sha_attribute :sha
 
+  OldestMergeRequestRow = Struct.new(:sha, :merge_request_id, keyword_init: true)
+  OLDEST_MERGE_REQUEST_COMMITS_BATCH_SIZE = 200
+  OLDEST_MERGE_REQUEST_COMMITS_SUB_BATCH_SIZE = 20
+  COMMITS_SLICE_DIFF_ROWS_LIMIT = 10_000
+  MERGE_REQUEST_DIFF_IDS_BATCH_SIZE = 2_000
+
   # Creates a new row, or returns an existing one if a row already exists.
   def self.find_or_create(metadata = {})
     find_or_create_by!(project_id: metadata['project_id'], sha: metadata['sha']) do |record|
@@ -160,6 +166,10 @@ class MergeRequest::CommitsMetadata < ApplicationRecord # rubocop:disable Style/
   end
 
   def self.oldest_merge_requests_commits_from_metadata(project_id, shas)
+    if Feature.enabled?(:oldest_merge_requests_commits_without_cross_join, Project.actor_from_id(project_id))
+      return oldest_merge_requests_commits_without_cross_join(project_id, shas)
+    end
+
     relation = select('sha', 'MIN(merge_requests.id) AS merge_request_id')
       .where(project_id: project_id, sha: shas)
       .joins(:merge_request_diff_commits)
@@ -179,4 +189,83 @@ class MergeRequest::CommitsMetadata < ApplicationRecord # rubocop:disable Style/
 
     relation
   end
+
+  def self.oldest_merge_requests_commits_without_cross_join(project_id, shas)
+    # rubocop:disable Database/AvoidUsingPluckWithoutLimit -- callers pass at most one page of commits
+    sha_by_metadata_id = where(project_id: project_id, sha: shas).pluck(:id, :sha).to_h
+    # rubocop:enable Database/AvoidUsingPluckWithoutLimit
+    merge_request_id_by_metadata_id = {}
+
+    # Slicing by commit bounds each statement by the slice's diff rows. Only a slice over the limit is read twice.
+    sha_by_metadata_id.keys.each_slice(OLDEST_MERGE_REQUEST_COMMITS_BATCH_SIZE) do |metadata_ids|
+      diff_commit_pairs = diff_commit_pairs_for(project_id, metadata_ids, sha_by_metadata_id)
+
+      merge_request_id_by_diff_id = merged_merge_request_ids_by_latest_diff_id(
+        project_id, diff_commit_pairs.map(&:last).uniq
+      )
+
+      diff_commit_pairs.each do |metadata_id, diff_id|
+        merge_request_id = merge_request_id_by_diff_id[diff_id]
+        next unless merge_request_id
+
+        merge_request_id_by_metadata_id[metadata_id] =
+          [merge_request_id_by_metadata_id[metadata_id], merge_request_id].compact.min
+      end
+    end
+
+    merge_request_id_by_metadata_id.map do |metadata_id, merge_request_id|
+      OldestMergeRequestRow.new(sha: sha_by_metadata_id[metadata_id], merge_request_id: merge_request_id)
+    end
+  end
+
+  def self.diff_commit_pairs_for(project_id, metadata_ids, sha_by_metadata_id)
+    pairs = pluck_diff_commit_pairs(project_id, metadata_ids)
+    return pairs if pairs.size <= COMMITS_SLICE_DIFF_ROWS_LIMIT
+
+    metadata_ids.each_slice(OLDEST_MERGE_REQUEST_COMMITS_SUB_BATCH_SIZE).flat_map do |sub_batch_ids|
+      sub_batch_pairs = pluck_diff_commit_pairs(project_id, sub_batch_ids)
+      next sub_batch_pairs if sub_batch_pairs.size <= COMMITS_SLICE_DIFF_ROWS_LIMIT
+
+      Gitlab::AppLogger.info(
+        event: 'oldest_merge_request_commits_skipped',
+        message: 'Skipped commits found in too many merge request diffs',
+        Labkit::Fields::GL_PROJECT_ID.to_sym => project_id,
+        shas: sha_by_metadata_id.values_at(*sub_batch_ids),
+        commits_count: sub_batch_ids.size,
+        diff_rows_limit: COMMITS_SLICE_DIFF_ROWS_LIMIT
+      )
+
+      []
+    end
+  end
+
+  def self.pluck_diff_commit_pairs(project_id, metadata_ids)
+    diff_commits_for(project_id, metadata_ids)
+      .limit(COMMITS_SLICE_DIFF_ROWS_LIMIT + 1)
+      .pluck(:merge_request_commits_metadata_id, :merge_request_diff_id)
+  end
+
+  def self.merged_merge_request_ids_by_latest_diff_id(project_id, diff_ids)
+    diff_ids.each_slice(MERGE_REQUEST_DIFF_IDS_BATCH_SIZE).each_with_object({}) do |diff_ids_slice, result|
+      # rubocop:disable Database/AvoidUsingPluckWithoutLimit -- bounded by the diff ids slice
+      result.merge!(
+        MergeRequest
+          .where(target_project_id: project_id, state_id: MergeRequest.available_states[:merged])
+          .by_latest_merge_request_diffs(diff_ids_slice)
+          .pluck(:latest_merge_request_diff_id, :id)
+          .to_h
+      )
+      # rubocop:enable Database/AvoidUsingPluckWithoutLimit
+    end
+  end
+
+  def self.diff_commits_for(project_id, metadata_ids)
+    diff_commits = MergeRequestDiffCommit.where(merge_request_commits_metadata_id: metadata_ids)
+    return diff_commits unless MergeRequestDiffCommit.read_new_commits_table?(project_id)
+
+    diff_commits.where(project_id: project_id)
+  end
+
+  private_class_method :oldest_merge_requests_commits_without_cross_join, :diff_commit_pairs_for,
+    :pluck_diff_commit_pairs, :merged_merge_request_ids_by_latest_diff_id, :diff_commits_for
 end

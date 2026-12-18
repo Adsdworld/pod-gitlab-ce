@@ -86,6 +86,7 @@ export default {
       axios
         .get(this.customEmailEndpoint)
         .then(({ data }) => {
+          this.dismissAlert();
           this.updateData(data);
         })
         .catch(this.handleRequestError)
@@ -142,6 +143,8 @@ export default {
       this.deleteCustomEmail();
     },
     deleteCustomEmail() {
+      this.dismissAlert();
+
       axios
         .delete(this.customEmailEndpoint)
         .then(({ data }) => {
@@ -154,6 +157,7 @@ export default {
         });
     },
     onToggleCustomEmail(isChecked) {
+      this.dismissAlert();
       this.isEnabled = isChecked;
       this.isSubmitting = true;
 

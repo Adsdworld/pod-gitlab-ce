@@ -182,6 +182,21 @@ describe('LabelsSelectRoot', () => {
         findDropdownValue().vm.$emit('on-collapsed-value-click');
         expect(wrapper.emitted('toggle-collapse')).toEqual([[]]);
       });
+
+      it('passes None to the dropdown value as the empty text', () => {
+        expect(findDropdownValue().text()).toBe('None');
+      });
+    });
+
+    describe('when a default slot is passed', () => {
+      beforeEach(async () => {
+        createComponent({ slots: { default: 'No labels' } });
+        await waitForPromises();
+      });
+
+      it('passes the slot to the dropdown value as the empty text', () => {
+        expect(findDropdownValue().text()).toBe('No labels');
+      });
     });
 
     it('creates alert with error message when query is rejected', async () => {

@@ -5,6 +5,8 @@ module Types
     class TagType < BaseObject
       graphql_name 'Tag'
 
+      edge_type_class TagEdge
+
       authorize :read_code
       authorize_granular_token permissions: :read_repository_tag,
         boundary: :project,

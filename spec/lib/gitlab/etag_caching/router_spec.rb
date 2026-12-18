@@ -5,13 +5,13 @@ require 'spec_helper'
 RSpec.describe Gitlab::EtagCaching::Router do
   describe '.match', :aggregate_failures do
     context 'with RESTful routes' do
-      it 'matches project pipelines endpoint' do
-        result = match_route('/my-group/my-project/-/pipelines.json')
+      it 'matches commit pipelines endpoint' do
+        result = match_route('/my-group/my-project/-/commit/aa8260d253a53f73f6c26c734c72fdd600f6e6d4/pipelines.json')
 
         expect(result).to be_present
-        expect(result.name).to eq 'project_pipelines'
+        expect(result.name).to eq 'commit_pipelines'
         expect(result.router).to eq Gitlab::EtagCaching::Router::Rails
-        expect(result.urgency).to eq Projects::PipelinesController.urgency_for_action(:index)
+        expect(result.urgency).to eq Projects::CommitController.urgency_for_action(:pipelines)
       end
     end
 

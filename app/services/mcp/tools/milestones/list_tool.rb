@@ -14,6 +14,10 @@ module Mcp
           graphql_operation: load_graphql('milestones/list_milestones.query.graphql')
         }
 
+        def governed_containers
+          [resolved_parent[:record]]
+        end
+
         def build_variables
           parent = resolved_parent
 
@@ -26,11 +30,6 @@ module Mcp
             includeDescendants: params[:include_descendants],
             **resolve_pagination_direction
           }.compact
-        end
-
-        # The response field depends on whether the parent is a project or group.
-        def operation_name
-          resolved_parent[:type].to_s
         end
 
         private
@@ -47,7 +46,7 @@ module Mcp
           type, identifier = parent_type_and_identifier(provided.first)
           parent = find_parent_by_id_or_path!(type, identifier)
 
-          { type: type, full_path: parent.full_path }
+          { type: type, full_path: parent.full_path, record: parent }
         end
 
         def parent_type_and_identifier(provided_param)

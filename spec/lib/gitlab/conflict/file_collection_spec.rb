@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe Gitlab::Conflict::FileCollection do
+  include ProjectForksHelper
+
   let(:merge_request) { create(:merge_request, source_branch: 'conflict-resolvable', target_branch: 'conflict-start') }
   let(:allow_tree_conflicts) { false }
   let(:skip_content) { false }
@@ -13,6 +15,18 @@ RSpec.describe Gitlab::Conflict::FileCollection do
       allow_tree_conflicts: allow_tree_conflicts,
       skip_content: skip_content
     )
+  end
+
+  describe '#initialize' do
+    where(missing_head: %i[source_branch_head target_branch_head])
+
+    with_them do
+      it 'raises ConflictSideMissing when the branch head cannot be loaded' do
+        allow(merge_request).to receive(missing_head).and_return(nil)
+
+        expect { file_collection }.to raise_error(Gitlab::Git::Conflict::Resolver::ConflictSideMissing)
+      end
+    end
   end
 
   describe '#files' do
@@ -153,6 +167,53 @@ RSpec.describe Gitlab::Conflict::FileCollection do
       expect(file_collection).not_to receive(:files)
 
       expect(file_collection.can_be_resolved_in_ui?).to be true
+    end
+  end
+
+  describe '#resolve' do
+    let(:user) { merge_request.author }
+
+    def expect_resolve_conflicts_with(sign:)
+      expect(file_collection.resolver).to receive(:resolve_conflicts).with(
+        merge_request.source_project.repository.raw,
+        kind_of(Gitlab::Git::Conflict::Resolution),
+        source_branch: merge_request.source_branch,
+        target_branch: merge_request.target_branch,
+        sign: sign
+      )
+    end
+
+    where(:sign_commits) { [true, false] }
+
+    with_them do
+      it 'signs the commit according to the source repository setting' do
+        allow(merge_request.source_project.repository).to receive(:sign_commits?).and_return(sign_commits)
+
+        expect_resolve_conflicts_with(sign: sign_commits)
+
+        file_collection.resolve(user, 'Resolve conflicts', [])
+      end
+    end
+
+    context 'when the source and target projects differ' do
+      let(:target_project) { create(:project, :repository) }
+
+      let(:merge_request) do
+        create(:merge_request,
+          source_project: fork_project(target_project, nil, repository: true),
+          target_project: target_project,
+          source_branch: 'conflict-resolvable',
+          target_branch: 'conflict-start')
+      end
+
+      it 'uses the source repository setting' do
+        allow(merge_request.target_project.repository).to receive(:sign_commits?).and_return(true)
+        allow(merge_request.source_project.repository).to receive(:sign_commits?).and_return(false)
+
+        expect_resolve_conflicts_with(sign: false)
+
+        file_collection.resolve(user, 'Resolve conflicts', [])
+      end
     end
   end
 

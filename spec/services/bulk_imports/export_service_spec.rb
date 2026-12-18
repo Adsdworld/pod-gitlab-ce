@@ -81,6 +81,16 @@ RSpec.describe BulkImports::ExportService, feature_category: :importers do
       end
     end
 
+    context 'when the offline export is canceled' do
+      let(:offline_export_id) { create(:offline_export, :canceled).id }
+
+      it 'does not schedule relation exports' do
+        expect(BulkImports::RelationExportWorker).not_to receive(:perform_async)
+
+        expect(subject.execute).to be_success
+      end
+    end
+
     context 'when exception occurs' do
       it 'does not schedule RelationExportWorker' do
         service = described_class.new(portable: nil, user: user)

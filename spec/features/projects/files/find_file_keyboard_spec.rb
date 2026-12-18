@@ -19,7 +19,7 @@ RSpec.describe 'Projects > Files > Find file keyboard shortcuts', :js, feature_c
 
     find('#file_find').native.send_keys(:enter)
 
-    expect(page).to have_selector('.blob-content-holder')
+    expect(page).to have_selector('.file-holder')
 
     page.within('.js-file-title') do
       expect(page).to have_content('CHANGELOG')
@@ -32,7 +32,7 @@ RSpec.describe 'Projects > Files > Find file keyboard shortcuts', :js, feature_c
     find('#file_find').native.send_keys(:down)
     find('#file_find').native.send_keys(:enter)
 
-    expect(page).to have_selector('.blob-content-holder')
+    expect(page).to have_selector('.file-holder')
 
     page.within('.js-file-title') do
       expect(page).to have_content('application.js')

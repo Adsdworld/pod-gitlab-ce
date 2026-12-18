@@ -63,18 +63,14 @@
           .merge-request-overview
             %section
               .issuable-discussion.js-vue-notes-event
-                - description_after_widget = Feature.enabled?(:mr_description_after_widget, current_user)
-                - description_and_awards = capture do
-                  - if @merge_request.description.present?
-                    .detail-page-description{ class: description_after_widget ? 'gl-mt-5 gl-rounded-lg gl-border gl-border-section gl-bg-section gl-px-5 gl-pb-4' : 'gl-pb-0' }
-                      = render "projects/merge_requests/description"
-                  = render "projects/merge_requests/awards_block"
-                = description_and_awards unless description_after_widget
+                - if @merge_request.description.present?
+                  .detail-page-description.gl-pb-0
+                    = render "projects/merge_requests/description"
+                = render "projects/merge_requests/awards_block"
                 .js-verification-alert{ data: identity_verification_alert_data(@merge_request) }
                 = render "projects/merge_requests/widget"
-                = description_and_awards if description_after_widget
                 - if mr_action === "show"
-                  - add_page_startup_api_call discussions_path(@merge_request, per_page: 20, notes_filter: 0, persist_filter: false)
+                  - add_page_startup_api_call discussions_path(@merge_request, per_page: 20, notes_filter: 0, persist_filter: false, sort: merge_request_discussions_sort)
                   - add_page_startup_api_call widget_project_json_merge_request_path(@project, @merge_request, format: :json)
                   - add_page_startup_api_call cached_widget_project_json_merge_request_path(@project, @merge_request, format: :json)
                 = render "projects/merge_requests/discussions_root"

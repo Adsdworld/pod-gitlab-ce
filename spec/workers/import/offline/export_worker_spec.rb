@@ -45,6 +45,20 @@ RSpec.describe Import::Offline::ExportWorker, feature_category: :importers do
       expect(offline_export.reload.failed?).to be(true)
     end
 
+    context 'when offline export is canceled' do
+      before do
+        offline_export.cancel!
+      end
+
+      it 'preserves cancellation without sending a failure email' do
+        expect(Notify).not_to receive(:offline_export_failed)
+
+        described_class.sidekiq_retries_exhausted_block.call({ 'args' => job_args }, exception)
+
+        expect(offline_export.reload).to be_canceled
+      end
+    end
+
     context 'when offline export does not exist' do
       let(:job_args) { [non_existing_record_id] }
 

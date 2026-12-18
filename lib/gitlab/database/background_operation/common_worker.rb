@@ -164,6 +164,24 @@ module Gitlab
                 new_state: transition.to_name
               )
             end
+
+            # After commit: an error can't roll the status back, and a rolled-back status doesn't call it.
+            # See {Gitlab::BackgroundOperation::BaseOperationWorker.operation_completed}.
+            after_transition any => [:finished, :failed] do |worker, transition|
+              next if transition.loopback?
+
+              worker.class.current_transaction.after_commit do
+                worker.job_class.operation_completed(worker)
+              rescue StandardError => error
+                Gitlab::ErrorTracking.track_and_raise_for_dev_exception(
+                  error,
+                  worker_id: worker.id,
+                  worker_partition: worker.partition,
+                  job_class_name: worker.job_class_name,
+                  status: transition.to_name
+                )
+              end
+            end
           end
 
           def job_class

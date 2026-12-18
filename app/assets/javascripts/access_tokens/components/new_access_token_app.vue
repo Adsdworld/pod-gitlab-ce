@@ -15,12 +15,6 @@ export default {
   FORM_SELECTOR,
   name: 'NewAccessTokenApp',
   components: { DomElementListener, GlAlert, InputCopyToggleVisibility },
-  i18n: {
-    alertInfoMessage: __('Your new %{accessTokenType} has been created.'),
-    copyButtonTitle: __('Copy %{accessTokenType}'),
-    description: __("Make sure you save it - you won't be able to access it again."),
-    label: __('Your new %{accessTokenType}'),
-  },
   tokenInputId: 'new-access-token',
   inject: ['accessTokenType'],
   data() {
@@ -29,7 +23,7 @@ export default {
   computed: {
     alertInfoMessage() {
       return sprintf(
-        this.$options.i18n.alertInfoMessage,
+        __('Your new %{accessTokenType} has been created.'),
         {
           accessTokenType: this.accessTokenType,
         },
@@ -44,7 +38,7 @@ export default {
       );
     },
     copyButtonTitle() {
-      return sprintf(this.$options.i18n.copyButtonTitle, { accessTokenType: this.accessTokenType });
+      return sprintf(__('Copy %{accessTokenType}'), { accessTokenType: this.accessTokenType });
     },
     formInputGroupProps() {
       return {
@@ -55,7 +49,7 @@ export default {
     },
     label() {
       return sprintf(
-        this.$options.i18n.label,
+        __('Your new %{accessTokenType}'),
         {
           accessTokenType: this.accessTokenType,
         },
@@ -169,7 +163,7 @@ export default {
           class="gl-mb-0"
         >
           <template #description>
-            {{ $options.i18n.description }}
+            {{ __("Make sure you save it - you won't be able to access it again.") }}
           </template>
         </input-copy-toggle-visibility>
       </gl-alert>

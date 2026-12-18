@@ -28,6 +28,10 @@ module Types
       description: "ID of the issue."
     field :iid, GraphQL::Types::String, null: false,
       description: "Internal ID of the issue."
+    field :lock_version, GraphQL::Types::Int, null: false,
+      experiment: { milestone: '19.7' },
+      description: 'Version of the title and description of the issue, incremented when either changes. ' \
+        'Pass it as `lockVersion` when updating the issue to detect concurrent edits.'
     field :state, IssueStateEnum, null: false,
       description: 'State of the issue.'
     field :title, GraphQL::Types::String, null: false,
@@ -81,6 +85,11 @@ module Types
       end
 
     field :relative_position, GraphQL::Types::Int, null: true,
+      deprecated: {
+        reason: 'Returns `null` if the position is outside the `Int` range. ' \
+          'Rely on the order in which issues are returned',
+        milestone: '19.7'
+      },
       description: 'Relative position of the issue (used for positioning in epic tree and issue boards).'
     field :start_date, Types::TimeType, null: true,
       description: 'Start date of the issue.'
@@ -114,10 +123,12 @@ module Types
     field :human_total_time_spent, GraphQL::Types::String, null: true,
       description: 'Human-readable total time reported as spent on the issue.'
     field :participants, Types::UserType.connection_type, null: true, complexity: 5,
-      description: 'List of participants in the issue.',
-      resolver: Resolvers::Users::ParticipantsResolver
+      description: "List of participants in the issue. #{::Gitlab::Graphql::Limit::ParticipantFieldsRateLimit::DESCRIPTION}",
+      resolver: Resolvers::Users::ParticipantsResolver,
+      extensions: [::Gitlab::Graphql::Limit::ParticipantFieldsRateLimit]
     field :subscribed, GraphQL::Types::Boolean, method: :subscribed?, null: false, complexity: 5,
-      description: 'Indicates the currently logged in user is subscribed to the issue.'
+      description: "Indicates the currently logged in user is subscribed to the issue. #{::Gitlab::Graphql::Limit::ParticipantFieldsRateLimit::DESCRIPTION}",
+      extensions: [::Gitlab::Graphql::Limit::ParticipantFieldsRateLimit]
     field :time_estimate, GraphQL::Types::Int, null: false,
       description: 'Time estimate of the issue.'
     field :total_time_spent, GraphQL::Types::Int, null: false,
@@ -205,7 +216,8 @@ module Types
     end
 
     def milestone
-      Gitlab::Graphql::Loaders::BatchModelLoader.new(Milestone, object.milestone_id).find
+      # MilestonePolicy delegates to the milestone's group or project.
+      Gitlab::Graphql::Loaders::BatchModelLoader.new(Milestone, object.milestone_id, [:project, :group]).find
     end
 
     def moved_to
@@ -226,6 +238,12 @@ module Types
 
     def escalation_status
       object.supports_escalation? ? object.escalation_status&.status_name : nil
+    end
+
+    # Positions are bigint in work_item_positions; one outside the 32-bit Int range would fail the whole query.
+    def relative_position
+      position = object.relative_position
+      position if position&.between?(GraphQL::Types::Int::MIN, GraphQL::Types::Int::MAX)
     end
   end
 end

@@ -2,16 +2,17 @@
 
 module Ci
   class PipelineMessage < Ci::ApplicationRecord
-    include Ci::Partitionable
-
     MAX_CONTENT_LENGTH = 10_000
 
-    belongs_to :pipeline
+    belongs_to :pipeline,
+      class_name: 'Ci::Pipeline',
+      foreign_key: [:pipeline_id, :partition_id],
+      primary_key: [:id, :partition_id],
+      inverse_of: :messages
 
+    validates :pipeline, presence: true
     validates :project_id, presence: true
     validates :content, presence: true
-
-    partitionable scope: :pipeline
 
     before_save :truncate_long_content
 

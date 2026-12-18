@@ -104,6 +104,20 @@ RSpec.describe MergeRequests::ReopenService, feature_category: :code_review_work
         .to change { project.open_merge_requests_count }.from(0).to(1)
     end
 
+    %w[unchecked cannot_be_merged_recheck can_be_merged].each do |merge_status|
+      context "when merge_status is #{merge_status}" do
+        before do
+          merge_request.update_column(:merge_status, merge_status)
+        end
+
+        it 'triggers GraphQL subscription mergeRequestMergeStatusUpdated once' do
+          expect(GraphqlTriggers).to receive(:merge_request_merge_status_updated).with(merge_request).once
+
+          described_class.new(project: project, current_user: user).execute(merge_request)
+        end
+      end
+    end
+
     context 'current user is not authorized to reopen merge request' do
       before do
         perform_enqueued_jobs do

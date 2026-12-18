@@ -11,7 +11,7 @@ import {
 import getCurrentUserOrganizations from '~/organizations/shared/graphql/queries/current_user_organizations.query.graphql';
 import { AVATAR_SHAPE_OPTION_RECT } from '~/vue_shared/constants';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
-import { s__, __ } from '~/locale';
+import { s__ } from '~/locale';
 
 export default {
   name: 'OrganizationSwitcher',
@@ -36,7 +36,6 @@ export default {
       ),
       callToAction: s__('Organization|sharing your experience'),
     },
-    projectStatus: __('Experiment'),
   },
   feedbackUrl:
     'https://gitlab.com/gitlab-com/gl-infra/tenant-scale/organizations/organizations-internal-feedback/-/issues/1',
@@ -165,7 +164,7 @@ export default {
     <template #group-label="{ group }">
       {{ group.name }}
       <gl-badge v-if="group.name === $options.i18n.currentOrganization">
-        {{ $options.i18n.projectStatus }}
+        {{ __('Experiment') }}
       </gl-badge>
     </template>
 

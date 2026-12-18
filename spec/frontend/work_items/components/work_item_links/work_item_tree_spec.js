@@ -581,23 +581,26 @@ describe('WorkItemTree', () => {
     });
 
     // A contextual panel puts its own key in `show`, which is not an encoded child reference.
-    describe.each(['work-item-detail', 'workplan', 'decision-log'])(
-      'when the URL requests the %s panel',
-      (panel) => {
-        beforeEach(async () => {
-          setWindowLocation(`?show=${panel}`);
-          await createComponent();
-        });
+    describe.each([
+      'work-item-detail',
+      'workplan',
+      'decision-log',
+      'readiness',
+      'software-factory',
+    ])('when the URL requests the %s panel', (panel) => {
+      beforeEach(async () => {
+        setWindowLocation(`?show=${panel}`);
+        await createComponent();
+      });
 
-        it('does not emit `select-child` event', () => {
-          expect(wrapper.emitted('select-child')).toBeUndefined();
-        });
+      it('does not emit `select-child` event', () => {
+        expect(wrapper.emitted('select-child')).toBeUndefined();
+      });
 
-        it('does not report an error', () => {
-          expect(Sentry.captureException).not.toHaveBeenCalled();
-        });
-      },
-    );
+      it('does not report an error', () => {
+        expect(Sentry.captureException).not.toHaveBeenCalled();
+      });
+    });
 
     describe('when the URL holds neither a panel key nor an encoded child reference', () => {
       beforeEach(async () => {

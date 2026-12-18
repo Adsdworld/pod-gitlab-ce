@@ -106,54 +106,78 @@ describe('FiltersTemplate', () => {
         getterSpies.currentScope = jest.fn(() => scope);
       });
 
-      it('is hidden when no filters are applied', () => {
-        createComponent({ searchType, query: scopeQuery, urlQuery: scopeQuery });
+      describe('when no filters are applied', () => {
+        beforeEach(() => {
+          createComponent({ searchType, query: scopeQuery, urlQuery: scopeQuery });
+        });
 
-        expect(findResetButton().exists()).toBe(false);
+        it('is hidden', () => {
+          expect(findResetButton().exists()).toBe(false);
+        });
       });
 
-      it('is hidden when a filter is selected but not applied', () => {
-        createComponent({ searchType, query: filteredQuery, urlQuery: scopeQuery });
+      describe('when a filter is selected but not applied', () => {
+        beforeEach(() => {
+          createComponent({ searchType, query: filteredQuery, urlQuery: scopeQuery });
+        });
 
-        expect(findResetButton().exists()).toBe(false);
+        it('is hidden', () => {
+          expect(findResetButton().exists()).toBe(false);
+        });
       });
 
-      it('is shown when a filter is applied', () => {
-        createComponent({ searchType, query: filteredQuery, urlQuery: filteredQuery });
+      describe('when a filter is applied', () => {
+        beforeEach(() => {
+          createComponent({ searchType, query: filteredQuery, urlQuery: filteredQuery });
+        });
 
-        expect(findResetButton().exists()).toBe(true);
+        it('is shown', () => {
+          expect(findResetButton().exists()).toBe(true);
+        });
       });
 
-      it('stays shown when an applied filter is cleared but not applied', () => {
-        createComponent({ searchType, query: scopeQuery, urlQuery: filteredQuery });
+      describe('when an applied filter is cleared but not applied', () => {
+        beforeEach(() => {
+          createComponent({ searchType, query: scopeQuery, urlQuery: filteredQuery });
+        });
 
-        expect(findResetButton().exists()).toBe(true);
+        it('stays shown', () => {
+          expect(findResetButton().exists()).toBe(true);
+        });
       });
     });
 
-    it.each`
+    describe.each`
       scope         | searchType | filter
       ${'projects'} | ${'basic'} | ${{ state: 'opened' }}
       ${'issues'}   | ${'basic'} | ${{ label_name: ['bug'] }}
     `(
-      'is hidden in the $scope scope with $searchType search when only $filter is applied, which that scope does not show',
+      'in the $scope scope with $searchType search, when only $filter is applied',
       ({ scope, searchType, filter }) => {
-        const filteredQuery = { ...unfilteredQuery, scope, ...filter };
-        getterSpies.currentScope = jest.fn(() => scope);
+        beforeEach(() => {
+          const filteredQuery = { ...unfilteredQuery, scope, ...filter };
+          getterSpies.currentScope = jest.fn(() => scope);
 
-        createComponent({ searchType, query: filteredQuery, urlQuery: filteredQuery });
+          createComponent({ searchType, query: filteredQuery, urlQuery: filteredQuery });
+        });
 
-        expect(findResetButton().exists()).toBe(false);
+        it('is hidden, because that scope does not show the filter', () => {
+          expect(findResetButton().exists()).toBe(false);
+        });
       },
     );
 
-    it('is hidden on a later results page when the only filter change is not applied', () => {
-      createComponent({
-        query: { ...unfilteredQuery, page: 2, state: 'opened' },
-        urlQuery: { ...unfilteredQuery, page: 2 },
+    describe('when the only filter change is not applied', () => {
+      beforeEach(() => {
+        createComponent({
+          query: { ...unfilteredQuery, page: 2, state: 'opened' },
+          urlQuery: { ...unfilteredQuery, page: 2 },
+        });
       });
 
-      expect(findResetButton().exists()).toBe(false);
+      it('is hidden on a later results page', () => {
+        expect(findResetButton().exists()).toBe(false);
+      });
     });
 
     describe('in the blobs scope with Zoekt search, which applies filters as they change', () => {
@@ -200,10 +224,14 @@ describe('FiltersTemplate', () => {
       });
     };
 
-    it('is shown when the page loads with a filter applied', () => {
-      mountWithSearchStore({ ...unfilteredQuery, state: 'opened' });
+    describe('when the page loads with a filter applied', () => {
+      beforeEach(() => {
+        mountWithSearchStore({ ...unfilteredQuery, state: 'opened' });
+      });
 
-      expect(findResetButton().exists()).toBe(true);
+      it('is shown', () => {
+        expect(findResetButton().exists()).toBe(true);
+      });
     });
 
     it('stays hidden after a filter is selected but not applied', async () => {

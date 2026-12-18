@@ -44,7 +44,7 @@ export default {
     window.addEventListener('resize', this.handleWindowResize);
     this.updatePageContainerClass();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('resize', this.handleWindowResize);
   },
   methods: {

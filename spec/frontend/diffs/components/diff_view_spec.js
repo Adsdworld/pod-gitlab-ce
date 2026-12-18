@@ -36,7 +36,7 @@ describe('DiffView', () => {
     };
 
     const stubs = { DiffExpansionCell, DiffRow, DiffCommentCell };
-    return shallowMount(DiffView, { propsData, pinia, stubs });
+    return shallowMount(DiffView, { propsData, global: { plugins: [pinia] }, stubs });
   };
 
   beforeEach(() => {

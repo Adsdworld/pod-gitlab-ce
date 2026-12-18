@@ -62,7 +62,7 @@ export default {
     },
     dualEmitOptions() {
       return [
-        { value: '', text: this.$options.i18n.dualEmitNone },
+        { value: '', text: s__('AdminSettings|None (disabled)') },
         ...this.availableVersions
           .filter((v) => v > this.schemaVersion)
           .map((v) => ({ value: v, text: this.versionLabel(v) })),
@@ -88,13 +88,21 @@ export default {
     },
     helpHeading() {
       if (this.isDualEmitting) {
-        return sprintf(this.$options.i18n.helpHeadingDualEmit, {
-          target: this.helpTargetVersion,
-        });
+        return sprintf(
+          s__(
+            'AdminSettings|When dual-emitting v%{target}, the following fields will be emitted under both old and new names:',
+          ),
+          {
+            target: this.helpTargetVersion,
+          },
+        );
       }
-      return sprintf(this.$options.i18n.helpHeadingUpgrade, {
-        target: this.helpTargetVersion,
-      });
+      return sprintf(
+        s__('AdminSettings|When upgrading to v%{target}, the following field names will change:'),
+        {
+          target: this.helpTargetVersion,
+        },
+      );
     },
     deprecatedHeader() {
       return this.isDualEmitting
@@ -105,7 +113,7 @@ export default {
       return [
         {
           key: 'standard_field',
-          label: this.$options.i18n.standardHeader,
+          label: s__('AdminSettings|Standard field name'),
           tdClass: 'gl-py-1 gl-pr-4 gl-font-monospace',
         },
         {
@@ -116,8 +124,14 @@ export default {
       ];
     },
     helpNote() {
-      if (this.isDualEmitting) return this.$options.i18n.helpNoteDualEmit;
-      if (this.schemaVersion > 0) return this.$options.i18n.helpNoteUpgrade;
+      if (this.isDualEmitting)
+        return s__(
+          'AdminSettings|During dual-emit, both the standard and deprecated field names appear in every log line. Disable dual-emit to stop emitting deprecated names.',
+        );
+      if (this.schemaVersion > 0)
+        return s__(
+          'AdminSettings|After upgrading, only the standard field names will be emitted. Enable dual-emit first if you need a transition period.',
+        );
       return null;
     },
   },
@@ -129,7 +143,9 @@ export default {
 
       if (newValue === this.latestVersion && oldValue !== this.latestVersion) {
         createAlert({
-          message: this.$options.i18n.latestVersionInfo,
+          message: s__(
+            'AdminSettings|You are on the latest available version. Dual-emit is not available.',
+          ),
           variant: VARIANT_INFO,
           containerSelector: ALERT_CONTAINER_SELECTOR,
         });
@@ -139,43 +155,13 @@ export default {
   methods: {
     versionLabel(version) {
       if (version === this.latestVersion) {
-        return sprintf(this.$options.i18n.versionLabelLatest, { version });
+        return sprintf(s__('AdminSettings|v%{version} (latest)'), { version });
       }
-      return sprintf(this.$options.i18n.versionLabel, { version });
+      return sprintf(s__('AdminSettings|v%{version}'), { version });
     },
     deprecatedFieldsText(fields) {
       return fields.length > 0 ? fields.join(', ') : '—';
     },
-  },
-  i18n: {
-    currentVersion: s__('AdminSettings|Current version'),
-    schemaVersionLabel: s__('AdminSettings|Schema version'),
-    dualEmitLabel: s__('AdminSettings|Dual-emit target version'),
-    dualEmitDescription: s__(
-      'AdminSettings|Emit this version alongside the schema version. Must be strictly greater than the schema version.',
-    ),
-    dualEmitWarning: s__(
-      'AdminSettings|Enabling dual-emit can significantly increase logging costs. Every dual-emitted field is written twice on each request, which roughly doubles log volume for affected fields. Use only as long as needed to validate a schema migration, then disable.',
-    ),
-    dualEmitNone: s__('AdminSettings|None (disabled)'),
-    versionLabel: s__('AdminSettings|v%{version}'),
-    versionLabelLatest: s__('AdminSettings|v%{version} (latest)'),
-    latestVersionInfo: s__(
-      'AdminSettings|You are on the latest available version. Dual-emit is not available.',
-    ),
-    helpHeadingDualEmit: s__(
-      'AdminSettings|When dual-emitting v%{target}, the following fields will be emitted under both old and new names:',
-    ),
-    helpHeadingUpgrade: s__(
-      'AdminSettings|When upgrading to v%{target}, the following field names will change:',
-    ),
-    standardHeader: s__('AdminSettings|Standard field name'),
-    helpNoteDualEmit: s__(
-      'AdminSettings|During dual-emit, both the standard and deprecated field names appear in every log line. Disable dual-emit to stop emitting deprecated names.',
-    ),
-    helpNoteUpgrade: s__(
-      'AdminSettings|After upgrading, only the standard field names will be emitted. Enable dual-emit first if you need a transition period.',
-    ),
   },
 };
 </script>
@@ -183,14 +169,14 @@ export default {
 <template>
   <div>
     <div class="gl-mb-4">
-      <p class="gl-mb-2 gl-font-bold">{{ $options.i18n.currentVersion }}</p>
+      <p class="gl-mb-2 gl-font-bold">{{ s__('AdminSettings|Current version') }}</p>
       <gl-badge variant="info" data-testid="current-version-badge">
         {{ versionLabel(persistedVersion) }}
       </gl-badge>
     </div>
 
     <gl-form-group
-      :label="$options.i18n.schemaVersionLabel"
+      :label="s__('AdminSettings|Schema version')"
       label-for="logging-field-schema-version"
       label-class="label-bold"
     >
@@ -204,8 +190,12 @@ export default {
     </gl-form-group>
 
     <gl-form-group
-      :label="$options.i18n.dualEmitLabel"
-      :description="$options.i18n.dualEmitDescription"
+      :label="s__('AdminSettings|Dual-emit target version')"
+      :description="
+        s__(
+          'AdminSettings|Emit this version alongside the schema version. Must be strictly greater than the schema version.',
+        )
+      "
       label-for="logging-field-dual-emit-target"
       label-class="label-bold"
     >
@@ -215,7 +205,11 @@ export default {
         class="gl-mb-3"
         data-testid="dual-emit-warning"
       >
-        {{ $options.i18n.dualEmitWarning }}
+        {{
+          s__(
+            'AdminSettings|Enabling dual-emit can significantly increase logging costs. Every dual-emitted field is written twice on each request, which roughly doubles log volume for affected fields. Use only as long as needed to validate a schema migration, then disable.',
+          )
+        }}
       </gl-alert>
       <gl-form-select
         id="logging-field-dual-emit-target"

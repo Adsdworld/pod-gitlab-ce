@@ -6,6 +6,8 @@ module Types
   class JiraUserType < BaseObject
     graphql_name 'JiraUser'
 
+    authorize_granular_token parent_authorizes: :read_integration
+
     field :gitlab_id, GraphQL::Types::Int, null: true,
       description: 'ID of the matched GitLab user.'
     field :gitlab_name, GraphQL::Types::String, null: true,

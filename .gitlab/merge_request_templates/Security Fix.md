@@ -42,6 +42,7 @@ See [the general developer security guidelines](https://gitlab.com/gitlab-org/re
 /label ~"Division::Security" ~"Department::Product Security" ~"Application Security Team"
 /label ~"AppSecWorkType::VulnFixVerification"
 /label ~"AppSecPriority::1" <!-- This is always a priority to review for us to ensure the fix is good and the release is done on time -->
+/label ~"automation:prevent-auto-close"
 
 [CHANGELOG entry]: https://docs.gitlab.com/development/changelog/#overview
 [Code Review process]: https://docs.gitlab.com/development/code_review/

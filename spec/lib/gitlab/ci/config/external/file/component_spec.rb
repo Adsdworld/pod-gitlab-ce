@@ -338,6 +338,7 @@ RSpec.describe Gitlab::Ci::Config::External::File::Component, feature_category: 
         content: content,
         path: 'templates/my_component.yml',
         bundle: bundle,
+        full_path: 'components/my_project',
         reference: '1.0.0'
       })
     end
@@ -352,6 +353,7 @@ RSpec.describe Gitlab::Ci::Config::External::File::Component, feature_category: 
           raw: nil,
           component: {
             project: nil,
+            full_path: 'components/my_project',
             sha: 'bundle_sha',
             name: 'my_component',
             version: '1.0.0',

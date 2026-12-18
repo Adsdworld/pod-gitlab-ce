@@ -2,7 +2,6 @@
 import { GlSprintf, GlButton, GlButtonGroup, GlLoadingIcon } from '@gitlab/ui';
 import { mapState, mapActions } from 'pinia';
 import ClipboardButton from '~/vue_shared/components/clipboard_button.vue';
-import { __ } from '~/locale';
 import FileIcon from '~/vue_shared/components/file_icon.vue';
 import DiffFileEditor from './components/diff_file_editor.vue';
 import InlineConflictLines from './components/inline_conflict_lines.vue';
@@ -34,12 +33,6 @@ export default {
     ParallelConflictLines,
   },
   inject: ['mergeRequestPath', 'sourceBranchPath', 'resolveConflictsPath'],
-  i18n: {
-    commitStatSummary: __('Showing %{conflict}'),
-    resolveInfo: __(
-      'Resolve source branch %{source_branch_name} conflicts using interactive mode to select %{use_ours} or %{use_theirs}, or manually using %{edit_inline}.',
-    ),
-  },
   computed: {
     ...mapState(useMergeConflicts, [
       'getConflictsCountText',
@@ -81,7 +74,13 @@ export default {
 <template>
   <div id="conflicts">
     <div data-testid="resolve-info">
-      <gl-sprintf :message="$options.i18n.resolveInfo">
+      <gl-sprintf
+        :message="
+          __(
+            'Resolve source branch %{source_branch_name} conflicts using interactive mode to select %{use_ours} or %{use_theirs}, or manually using %{edit_inline}.',
+          )
+        "
+      >
         <template #source_branch_name>
           <a class="ref-name" :href="sourceBranchPath">{{ conflictsData.sourceBranch }}</a>
         </template>
@@ -118,7 +117,7 @@ export default {
         </div>
         <div class="js-toggle-container">
           <div data-testid="conflicts-count">
-            <gl-sprintf :message="$options.i18n.commitStatSummary">
+            <gl-sprintf :message="__('Showing %{conflict}')">
               <template #conflict>
                 <strong class="gl-text-danger">{{ getConflictsCountText }}</strong>
               </template>

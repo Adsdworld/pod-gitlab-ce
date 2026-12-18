@@ -5,7 +5,7 @@ module ValueStreamsDashboardHelpers
     visit group_analytics_dashboards_path(group)
   end
 
-  def visit_group_value_streams_dashboard(group, vsd_title = 'Value Streams Dashboard')
+  def visit_group_value_streams_dashboard(group, vsd_title = 'Value stream dashboard')
     visit group_analytics_dashboards_path(group)
     click_link(vsd_title)
 
@@ -18,7 +18,7 @@ module ValueStreamsDashboardHelpers
 
   def visit_project_value_streams_dashboard(project)
     visit project_analytics_dashboards_path(project)
-    click_link "Value Streams Dashboard"
+    click_link "Value stream dashboard"
 
     wait_for_requests
   end

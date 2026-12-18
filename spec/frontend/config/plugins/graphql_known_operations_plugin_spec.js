@@ -1,4 +1,13 @@
 import GraphqlKnownOperationsPlugin from '../../../../config/plugins/graphql_known_operations_plugin';
+import { evaluateModuleFromSource } from '../../../../config/helpers/evaluate_module_from_source';
+
+jest.mock('../../../../config/helpers/evaluate_module_from_source', () => ({
+  evaluateModuleFromSource: jest.fn(),
+}));
+
+const { evaluateModuleFromSource: actualEvaluateModuleFromSource } = jest.requireActual(
+  '../../../../config/helpers/evaluate_module_from_source',
+);
 
 const getTappedCallback = (mockFn) => mockFn.mock.calls[0][1];
 
@@ -7,6 +16,8 @@ describe('GraphqlKnownOperationsPlugin - Directive Extraction', () => {
   let emitCallback;
 
   beforeEach(() => {
+    evaluateModuleFromSource.mockImplementation(actualEvaluateModuleFromSource);
+
     const plugin = new GraphqlKnownOperationsPlugin({ filename: 'test-operations.yml' });
 
     mockCompilation = {
@@ -170,7 +181,7 @@ module.exports = doc;
   });
 
   describe('extracting both @feature_category and @urgency directives', () => {
-    it('extracts both directives when present', () => {
+    it('extracts both directives from consecutive comment lines', () => {
       const comments = `# @feature_category: code_review
 # @urgency: high`;
       const module = createModule({ comments, operationName: 'GetMergeRequest' });
@@ -332,19 +343,23 @@ module.exports = doc;
       expect(getEmittedYaml()).toBe('{}\n');
     });
 
-    it('does not error when a module has no originalSource', () => {
-      const module = createModule({
-        resource: '/path/to/some_plain_name.graphql',
-        originalSource: null,
+    describe('when a module has no originalSource', () => {
+      beforeEach(() => {
+        emitModule(
+          createModule({
+            resource: '/path/to/some_plain_name.graphql',
+            originalSource: null,
+          }),
+        );
       });
 
-      emitModule(module);
-
-      expect(getPluginErrors()).toHaveLength(0);
-      expect(getEmittedYaml()).toBe('{}\n');
+      it('does not error', () => {
+        expect(getPluginErrors()).toHaveLength(0);
+        expect(getEmittedYaml()).toBe('{}\n');
+      });
     });
 
-    it('errors when a .graphql file contains no GraphQL definitions at all', () => {
+    it('errors for a .graphql file with no GraphQL definitions at all', () => {
       const module = createModule({ resource: '/path/to/unexpected.graphql', definitions: [] });
 
       expect(() => emitModule(module)).not.toThrow();
@@ -352,6 +367,44 @@ module.exports = doc;
       expect(getPluginErrors()).toHaveLength(1);
       expect(getPluginErrors()[0].message).toContain('/path/to/unexpected.graphql');
       expect(getEmittedYaml()).toBe('{}\n');
+    });
+  });
+
+  describe('across rebuilds', () => {
+    const rebuild = () => {
+      mockCompilation.errors = [];
+      mockCompilation.emitAsset.mockClear();
+      emitCallback(mockCompilation);
+    };
+
+    it('reuses the metadata of a module whose source has not changed', () => {
+      emitModule(createModule({ operationName: 'GetMergeRequest' }));
+      rebuild();
+
+      expect(evaluateModuleFromSource).toHaveBeenCalledTimes(1);
+      expect(getEmittedYaml()).toContain('GetMergeRequest:');
+    });
+
+    describe('when the source of a module changes', () => {
+      beforeEach(() => {
+        emitModule(createModule({ operationName: 'GetMergeRequest' }));
+        mockCompilation.modules.clear();
+        mockCompilation.modules.add(createModule({ operationName: 'GetMergeRequestDiffs' }));
+        rebuild();
+      });
+
+      it('evaluates the module again', () => {
+        expect(evaluateModuleFromSource).toHaveBeenCalledTimes(2);
+        expect(getEmittedYaml()).toContain('GetMergeRequestDiffs:');
+        expect(getEmittedYaml()).not.toContain('GetMergeRequest:');
+      });
+    });
+
+    it('reports a module without definitions on every rebuild', () => {
+      emitModule(createModule({ resource: '/path/to/unexpected.graphql', definitions: [] }));
+      rebuild();
+
+      expect(getPluginErrors()).toHaveLength(1);
     });
   });
 });

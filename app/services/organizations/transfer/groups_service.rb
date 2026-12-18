@@ -10,6 +10,19 @@ module Organizations
       BATCH_SIZE = 50
       SLACK_SCOPE_BATCH_LIMIT = 1_000
 
+      # lock_timeout applies to each row lock, and one batch UPDATE can wait on up to
+      # BATCH_SIZE rows, so the cap stays at 1s to keep an attempt well below the
+      # statement timeout. A statement timeout (QueryCanceled) is not retried.
+      LOCK_RETRY_TIMING = [
+        [0.5.seconds, 2.seconds],
+        [0.5.seconds, 2.seconds],
+        [1.second, 5.seconds],
+        [1.second, 5.seconds],
+        [1.second, 10.seconds],
+        [1.second, 15.seconds],
+        [1.second, 30.seconds]
+      ].freeze
+
       # force: re-run a converged transfer to catch up newly-supported tables.
       def initialize(group:, new_organization:, current_user:, force: false)
         @group = group
@@ -104,6 +117,7 @@ module Organizations
 
       def perform_transfer
         transfer_namespaces_and_projects
+        transfer_placeholder_users
         transfer_topics
         transfer_slack_api_scopes
         transfer_infrastructure
@@ -136,9 +150,50 @@ module Organizations
         bots = bots_in_organization(user_ids)
         return unless bots.exists?
 
+        transfer_owned_users(bots)
+      end
+
+      # Placeholder details are keyed to the root namespace, and only root groups transfer, so
+      # one lookup by group.id covers them. The detail row follows its user via migratable_models.
+      # Plucked like the bot ids: each_batch's ORDER BY id plans a primary key scan here.
+      def transfer_placeholder_users
+        return unless Feature.enabled?(:organization_transfer_placeholder_users, group)
+
+        group_placeholder_user_ids.each_slice(BATCH_SIZE) do |user_ids|
+          placeholders = User.with_user_types(:placeholder).in_organization(old_organization).id_in(user_ids)
+          next unless placeholders.exists?
+
+          transfer_owned_users(placeholders)
+        end
+
+        transfer_import_user
+      end
+
+      # A root namespace only has 1 import user
+      def transfer_import_user
+        import_user_id = group.namespace_import_user&.user_id
+        return unless import_user_id
+
+        import_user = User.with_user_types(:import_user).in_organization(old_organization).id_in(import_user_id)
+        return unless import_user.exists?
+
+        transfer_owned_users(import_user, import_user_namespace: group)
+      end
+
+      # rubocop:disable CodeReuse/ActiveRecord -- used only in this service
+      # rubocop:disable Database/AvoidUsingPluckWithoutLimit -- transfer_placeholder_users slices the result by BATCH_SIZE
+      def group_placeholder_user_ids
+        Import::PlaceholderUserDetail.where(namespace_id: group.id).pluck(:placeholder_user_id)
+      end
+      # rubocop:enable Database/AvoidUsingPluckWithoutLimit
+      # rubocop:enable CodeReuse/ActiveRecord
+
+      def transfer_owned_users(users, import_user_namespace: nil)
         service = Organizations::Transfer::UsersService.new(
-          users: bots,
-          new_organization: new_organization
+          users: users,
+          new_organization: new_organization,
+          with_security_policy_bots: true,
+          import_user_namespace: import_user_namespace
         )
         service.prepare_bots
         result = service.execute
@@ -181,17 +236,11 @@ module Organizations
         target_hash_ids_by_source_id = transfer_stage_event_hashes(descendant_ids)
 
         descendant_ids.in_groups_of(BATCH_SIZE, false) do |batch_ids|
-          Namespace.id_in(batch_ids).update_all(
-            organization_id: new_organization.id,
-            visibility_level: Arel.sql('LEAST(?, visibility_level)', new_organization.visibility_level)
-          )
+          move_to_new_organization(Namespace.id_in(batch_ids))
           project_relation = Project.in_namespace(batch_ids)
           project_relation.each_batch(of: BATCH_SIZE) do |batch|
             collect_pool_repository_disconnections(batch)
-            batch.update_all(
-              organization_id: new_organization.id,
-              visibility_level: Arel.sql('LEAST(?, visibility_level)', new_organization.visibility_level)
-            )
+            move_to_new_organization(batch)
             transfer_bots(project_owned_bot_ids(batch.ids)) # rubocop:disable CodeReuse/ActiveRecord -- .ids bounded by each_batch
           end
 
@@ -212,6 +261,22 @@ module Organizations
           repoint_stages(stages, source_hash_id, target_hash_id)
         end
       end
+
+      # rubocop:disable CodeReuse/ActiveRecord -- used only in this service
+      def move_to_new_organization(relation)
+        Gitlab::Database::WithLockRetries.new(
+          connection: relation.connection,
+          logger: Gitlab::AppLogger,
+          timing_configuration: LOCK_RETRY_TIMING,
+          klass: self.class
+        ).run(raise_on_exhaustion: true) do
+          relation.where.not(organization_id: new_organization.id).update_all(
+            organization_id: new_organization.id,
+            visibility_level: Arel.sql('LEAST(?, visibility_level)', new_organization.visibility_level)
+          )
+        end
+      end
+      # rubocop:enable CodeReuse/ActiveRecord
 
       # rubocop:disable CodeReuse/ActiveRecord -- used only in this service
       def transfer_oauth_application_granular_scopes(namespace_ids)

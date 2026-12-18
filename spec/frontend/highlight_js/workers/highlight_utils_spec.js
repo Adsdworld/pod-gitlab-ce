@@ -1,8 +1,10 @@
 import { ROUGE_TO_HLJS_LANGUAGE_MAP } from '~/highlight_js/constants';
 import { highlight, splitIntoChunks } from '~/highlight_js/workers/highlight_utils';
 import { highlightContent } from '~/highlight_js';
+import { highlightPlugins } from '~/highlight_js/plugins';
 
 jest.mock('~/highlight_js');
+jest.mock('~/highlight_js/plugins', () => ({ highlightPlugins: jest.fn(() => []) }));
 
 describe('highlight', () => {
   const fileType = 'javascript';
@@ -34,6 +36,12 @@ describe('highlight', () => {
 
     expect(highlightContent).toHaveBeenCalledWith(lang, rawContent, expect.any(Array));
     expect(result).toEqual(expectedChunks);
+  });
+
+  it('passes the BiDi tooltip to the plugins', async () => {
+    await highlight(fileType, rawContent, lang, 'Translated tooltip');
+
+    expect(highlightPlugins).toHaveBeenCalledWith(fileType, rawContent, true, 'Translated tooltip');
   });
 
   it('should return undefined for an unknown language', async () => {

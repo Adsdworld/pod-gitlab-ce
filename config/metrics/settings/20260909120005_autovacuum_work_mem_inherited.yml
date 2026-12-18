@@ -1,7 +1,7 @@
 ---
 key_path: settings.database.autovacuum_work_mem_inherited
 description: Whether autovacuum_work_mem is set to -1, inheriting the maintenance_work_mem value instead of explicit configuration.
-product_group: database_health
+product_group: self_managed_database
 product_categories:
 - database
 value_type: boolean

@@ -48,6 +48,7 @@ An AI catalog item.
 - [`AiCatalogAgent`](objects.md#aicatalogagent)
 - [`AiCatalogFlow`](objects.md#aicatalogflow)
 - [`AiCatalogSkill`](objects.md#aicatalogskill)
+- [`AiCatalogSoftwareFactory`](objects.md#aicatalogsoftwarefactory)
 - [`AiCatalogThirdPartyFlow`](objects.md#aicatalogthirdpartyflow)
 
 ### `AiCatalogItem` fields {.no_toc}
@@ -59,10 +60,10 @@ An AI catalog item.
 | `createdAt` | [`Time!`](scalars.md#time) | Timestamp of when the item was created. |
 | `description` | [`String!`](scalars.md#string) | Description of the item. |
 | `descriptionHtml` | [`String`](scalars.md#string) | GitLab Flavored Markdown rendering of `description`. |
-| `effectiveVersion` | [`AiCatalogItemVersion`](#aicatalogitemversion) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.3.<br/><br/>Version of the item in effect for the given namespace, falling back to the latest version when none is in effect. In a project namespace, resolves to the project configuration pinned version when enabled, otherwise the latest version. In a group namespace, resolves to the group configuration pinned version when enabled, otherwise the latest version. In the global namespace, always resolves to the latest version. <br><br> <strong>Arguments for `effectiveVersion`:</strong> <dl><dt>`groupId` ([`GroupID`](scalars.md#groupid))</dt><dd>Global ID of the group to return the effective version for.</dd><dt>`projectId` ([`ProjectID`](scalars.md#projectid))</dt><dd>Global ID of the project to return the effective version for.</dd></dl> |
+| `effectiveVersion` | [`AiCatalogItemVersion`](#aicatalogitemversion) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.3.<br/><br/>Version of the item in effect for the given namespace, falling back to the latest version when none is in effect. In a project namespace, resolves to the pinned version of the project configuration. A project with no configuration of its own resolves to the pinned version of the configuration inherited from the project's top-level group. Otherwise, resolves to the latest version. When the `ai_catalog_group_inherited_consumers` feature flag is disabled, a project with no configuration of its own resolves to the latest version. In a group namespace, resolves to the group configuration pinned version when enabled, otherwise the latest version. In the global namespace, always resolves to the latest version. <br><br> <strong>Arguments for `effectiveVersion`:</strong> <dl><dt>`groupId` ([`GroupID`](scalars.md#groupid))</dt><dd>Global ID of the group to return the effective version for.</dd><dt>`projectId` ([`ProjectID`](scalars.md#projectid))</dt><dd>Global ID of the project to return the effective version for.</dd></dl> |
 | `foundational` | [`Boolean!`](scalars.md#boolean) | Whether the item is a foundational item. |
 | `foundationalFlowReference` | [`String`](scalars.md#string) | Foundational flow reference. |
-| `hasDirectProjectConfigurationsInGroup` | [`Boolean`](scalars.md#boolean) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.6.<br/><br/>Whether any project in the group has its own configuration of the item. Returns `null` when the user cannot enable items for the group, or the group is not a top-level group. This field can only be resolved for one AiCatalogItem in any single request. <br><br> <strong>Arguments for `hasDirectProjectConfigurationsInGroup`:</strong> <dl><dt>`groupId` ([`GroupID!`](scalars.md#groupid))</dt><dd>Global ID of the group.</dd></dl> |
+| `hasDirectProjectConfigurationsInGroup` | [`Boolean`](scalars.md#boolean) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.6.<br/><br/>Whether any project in the group has its own configuration of the item. Returns `null` when the user cannot read the group's item configurations, or the group is not a top-level group. <br><br> <strong>Arguments for `hasDirectProjectConfigurationsInGroup`:</strong> <dl><dt>`groupId` ([`GroupID!`](scalars.md#groupid))</dt><dd>Global ID of the group.</dd></dl> |
 | `id` | [`ID!`](scalars.md#id) | ID of the item. |
 | `isEnabledInManagedByProject` | [`Boolean!`](scalars.md#boolean) | Whether the item is enabled in the project it is managed by. This field can only be resolved for one AiCatalogItem in any single request. |
 | `itemType` | [`AiCatalogItemType!`](enums.md#aicatalogitemtype) | Type of the item. |
@@ -80,7 +81,7 @@ An AI catalog item.
 | `verificationLevel` | [`AiCatalogItemVerificationLevel!`](enums.md#aicatalogitemverificationlevel) | Verification level of the item. |
 | `versions` | [`AiCatalogItemVersionConnection`](objects.md#aicatalogitemversionconnection) | Versions of the item. This field can only be resolved for one AiCatalogItem in any single request. This field is a [connection](objects.md#connections-and-pagination) and accepts the four standard pagination arguments: `before`, `after`, `first`, `last`. |
 | `visibility` | [`AiCatalogItemVisibility!`](enums.md#aicatalogitemvisibility) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.2.<br/><br/>Visibility of the item in the catalog. |
-| `webPath` | [`String`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.4.<br/><br/>Web path of the item in the AI catalog. |
+| `webPath` | [`String`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.4.<br/><br/>Web path of the item in the AI catalog. Returns `null` for item types that have no catalog page, such as software factories. |
 
 ## `AiCatalogItemVersion`
 
@@ -91,6 +92,7 @@ An AI catalog item version.
 - [`AiCatalogAgentVersion`](objects.md#aicatalogagentversion)
 - [`AiCatalogFlowVersion`](objects.md#aicatalogflowversion)
 - [`AiCatalogSkillVersion`](objects.md#aicatalogskillversion)
+- [`AiCatalogSoftwareFactoryVersion`](objects.md#aicatalogsoftwarefactoryversion)
 - [`AiCatalogThirdPartyFlowVersion`](objects.md#aicatalogthirdpartyflowversion)
 
 ### `AiCatalogItemVersion` fields {.no_toc}

@@ -6,7 +6,7 @@ module Gitlab
       module Sample
         class RelationTreeRestorer < ImportExport::Project::RelationTreeRestorer
           def initialize(...)
-            super(...)
+            super
 
             @date_calculator = Gitlab::ImportExport::Project::Sample::DateCalculator.new(dates)
           end

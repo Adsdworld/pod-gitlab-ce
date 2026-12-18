@@ -71,6 +71,7 @@ GitLab skips auto-assignment when:
 - [Changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/257235) in GitLab 19.5 to recommend reviewers in the merge request sidebar instead of assigning them.
 - Requesting recommendations for existing merge requests [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/260988) in GitLab 19.5.
 - [Generally available](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/261192) in GitLab 19.5.
+- [Changed](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/271061) in GitLab 19.7 to bill the user instead of the namespace when the author creates a merge request or marks it ready, or when a user selects {{< ui text="SuggestedReviewers|Generate" >}} or {{< ui text="Refresh" >}}.
 
 {{< /history >}}
 
@@ -91,7 +92,7 @@ Prerequisites:
 - The Owner role for the top-level group, and the Maintainer or Owner role for the
   project.
 - The [prerequisites for the GitLab Duo Agent Platform](../../../duo_agent_platform/_index.md#prerequisites).
-- **Allow flow execution**, **Allow foundational flows**, and **Recommend Reviewers** on
+- {{< ui text="DuoAgentPlatform|Flow execution" >}} turned on and {{< ui text="FoundationalFlow|Recommend Reviewers" >}} selected under {{< ui text="DuoAgentPlatform|Foundational flows" >}}
   [for the top-level group](../../../duo_agent_platform/flows/foundational_flows/_index.md#turn-foundational-flows-on-or-off).
 
 For a click-through demo, see [Recommend Reviewers Flow](https://click-through-demo-generator-v-2-d63870.gitlab.io/demos/recommended-reviewer-flow/).
@@ -105,10 +106,17 @@ merge requests created as drafts and merge requests created in a ready state. Fo
 request, the flow recommends reviewers when the merge request is created, not when it is marked
 as ready.
 
+Usage is billed to the merge request author when the author creates the merge request or marks it ready.
+If someone else marks it ready, usage is billed to the namespace.
+If you select {{< ui text="SuggestedReviewers|Generate" >}} or {{< ui text="Refresh" >}}, usage is billed to you.
+For more information, see [billing subjects for credit usage](../../../../subscriptions/gitlab_credits.md#billing-subjects-for-credit-usage).
+
 This automation appears on the **AI** > **Automations** page of the project, where you can turn it off.
 
-To run the flow when a draft merge request is marked as ready instead, turn off this automation,
-then create an automation:
+#### Run the flow when a merge request is marked ready
+
+To run the flow when a draft merge request is marked as ready instead of when it's created,
+turn off the default automation, then create an automation:
 
 1. In the top bar, select **Search or go to** and find your project.
 1. In the left sidebar, select **AI** > **Automations**.
@@ -116,7 +124,7 @@ then create an automation:
 1. In **Name**, enter a name for the automation.
 1. From the **Runs with** dropdown list, select **Recommend Reviewers**.
 1. Under **Runs when**, if a schedule is open, select **Cancel**.
-1. Select **Add trigger** > **On an event**, then:
+1. Select **Add condition** > **On an event**, then:
    1. From the **Select an event** dropdown list, select **Merge request**.
    1. From the **Run when** dropdown list, select **Marked ready**.
    1. Select **Add event**.

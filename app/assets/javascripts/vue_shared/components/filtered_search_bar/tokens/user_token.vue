@@ -4,7 +4,7 @@ import { compact } from 'lodash-es';
 import { createAlert } from '~/alert';
 import { __ } from '~/locale';
 
-import { NAMESPACE_GROUP, NAMESPACE_PROJECT } from '~/issues/constants';
+import { NAMESPACE_GROUP, NAMESPACE_PROJECT } from '~/vue_shared/constants';
 import usersAutocompleteQuery from '~/graphql_shared/queries/users_autocomplete.query.graphql';
 import { glListenersMixin } from '~/lib/utils/vue3compat/gl_listeners_mixin';
 import { OPTIONS_NONE_ANY } from '../constants';

@@ -59,11 +59,13 @@ module MergeRequests
     attr_reader :review_workflow_id, :fall_back_to_reviewed
 
     def review_state_permission_error(merge_request, state)
-      return error("Invalid permissions") unless can?(current_user, :create_merge_request_review, merge_request)
+      unless Ability.allowed?(current_user, :create_merge_request_review, merge_request)
+        return error("Invalid permissions")
+      end
 
       # Approving and requesting changes decide whether the MR can merge, so both need approval rights.
       return if %w[approved requested_changes].exclude?(state)
-      return if can?(current_user, :approve_merge_request, merge_request)
+      return if Ability.allowed?(current_user, :approve_merge_request, merge_request)
 
       error(_('You must be able to approve this merge request to request changes.'))
     end

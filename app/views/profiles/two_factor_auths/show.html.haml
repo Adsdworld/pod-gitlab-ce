@@ -51,7 +51,7 @@
       %div
         = s_('ProfilesAuthentication|Connect a service for sign-in.')
     - c.with_body do
-      = render 'providers', providers: button_based_providers, group_saml_identities: local_assigns[:group_saml_identities]
+      = render 'providers', providers: profile_button_based_providers, group_saml_identities: local_assigns[:group_saml_identities]
 
 = render ::Layouts::SettingsSectionComponent.new(s_('ProfilesAuthentication|Two-factor authentication (2FA)')) do |c|
   - c.with_description do

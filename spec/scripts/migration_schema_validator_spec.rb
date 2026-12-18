@@ -391,4 +391,276 @@ RSpec.describe MigrationSchemaValidator, feature_category: :database do
       end
     end
   end
+
+  describe '#validate_schema_on_rollback!' do
+    subject(:validate_schema_on_rollback!) { validator.send(:validate_schema_on_rollback!) }
+
+    let(:original_schema) do
+      <<~SQL
+        CREATE TABLE user_preferences (
+            id bigint NOT NULL,
+            use_work_items_view boolean DEFAULT false NOT NULL,
+            text_editor_type smallint DEFAULT 2 NOT NULL,
+            CONSTRAINT check_user_preferences_id CHECK ((id > 0))
+        );
+
+        CREATE INDEX index_user_preferences_on_id ON user_preferences USING btree (id);
+      SQL
+    end
+
+    let(:rolled_back_schema) { original_schema }
+    let(:rollback_diff) { 'diff --git a/db/structure.sql b/db/structure.sql' }
+
+    before do
+      allow(validator).to receive_messages(committed_migrations: ['db/post_migrate/20240101000000_remove_column.rb'],
+        diff_target: 'master')
+      allow(validator).to receive(:clear_schema_cache!)
+      allow(validator).to receive(:run).with('scripts/db_tasks db:migrate:down VERSION=20240101000000')
+      allow(validator).to receive(:run).with('scripts/db_tasks db:schema:dump')
+      allow(validator).to receive(:run).with('git diff master -- db/structure.sql').and_return(rollback_diff)
+      allow(Open3).to receive(:capture3).with('git', 'show', 'master:db/structure.sql')
+        .and_return([original_schema, '', instance_double(Process::Status, success?: true)])
+      allow(File).to receive(:read).and_call_original
+      allow(File).to receive(:read).with('db/structure.sql').and_return(rolled_back_schema)
+    end
+
+    context 'when the rollback produces no schema diff' do
+      let(:rollback_diff) { '' }
+
+      it 'does not read the original schema' do
+        validate_schema_on_rollback!
+
+        expect(Open3).not_to have_received(:capture3)
+      end
+    end
+
+    context 'when the original schema cannot be read' do
+      before do
+        allow(Open3).to receive(:capture3).with('git', 'show', 'master:db/structure.sql')
+          .and_return(['', 'fatal: bad revision', instance_double(Process::Status, success?: false)])
+      end
+
+      it 'rejects the rollback' do
+        expect { validate_schema_on_rollback! }
+          .to raise_error(SystemExit).and output(%r{could not read db/structure\.sql from master}).to_stdout
+      end
+    end
+
+    context 'when the only difference is a column moved to the end' do
+      let(:rolled_back_schema) do
+        original_schema.sub(
+          "    use_work_items_view boolean DEFAULT false NOT NULL,\n    text_editor_type smallint DEFAULT 2 NOT NULL,",
+          "    text_editor_type smallint DEFAULT 2 NOT NULL,\n    use_work_items_view boolean DEFAULT false NOT NULL,")
+      end
+
+      it 'accepts the rollback' do
+        expect { validate_schema_on_rollback! }.not_to raise_error
+      end
+    end
+
+    context 'when a column is missing' do
+      let(:rolled_back_schema) do
+        original_schema.sub("    use_work_items_view boolean DEFAULT false NOT NULL,\n", '')
+      end
+
+      it 'rejects the rollback' do
+        expect { validate_schema_on_rollback! }.to raise_error(SystemExit)
+      end
+    end
+
+    context 'when a column definition changes' do
+      let(:rolled_back_schema) { original_schema.sub('DEFAULT false NOT NULL', 'DEFAULT true NOT NULL') }
+
+      it 'rejects the rollback' do
+        expect { validate_schema_on_rollback! }.to raise_error(SystemExit)
+      end
+    end
+
+    context 'when a constraint changes' do
+      let(:rolled_back_schema) { original_schema.sub('id > 0', 'id > 1') }
+
+      it 'rejects the rollback' do
+        expect { validate_schema_on_rollback! }.to raise_error(SystemExit)
+      end
+    end
+
+    context 'when table constraints are reordered' do
+      let(:original_schema) do
+        <<~SQL
+          CREATE TABLE user_preferences (
+              id bigint NOT NULL,
+              use_work_items_view boolean DEFAULT false NOT NULL,
+              CONSTRAINT check_id CHECK ((id > 0)),
+              CONSTRAINT check_view CHECK ((id < 100))
+          );
+        SQL
+      end
+
+      let(:rolled_back_schema) do
+        original_schema.sub(
+          "    CONSTRAINT check_id CHECK ((id > 0)),\n    CONSTRAINT check_view CHECK ((id < 100))",
+          "    CONSTRAINT check_view CHECK ((id < 100)),\n    CONSTRAINT check_id CHECK ((id > 0))")
+      end
+
+      it 'accepts the reordered constraints' do
+        expect { validate_schema_on_rollback! }.not_to raise_error
+      end
+    end
+
+    context 'when columns and table constraints are reordered together' do
+      let(:original_schema) do
+        <<~SQL
+          CREATE TABLE user_preferences (
+              id bigint NOT NULL,
+              use_work_items_view boolean DEFAULT false NOT NULL,
+              CONSTRAINT check_id CHECK ((id > 0)),
+              CONSTRAINT check_view CHECK ((use_work_items_view IS NOT NULL))
+          );
+        SQL
+      end
+
+      let(:rolled_back_schema) do
+        <<~SQL
+          CREATE TABLE user_preferences (
+              use_work_items_view boolean DEFAULT false NOT NULL,
+              id bigint NOT NULL,
+              CONSTRAINT check_view CHECK ((use_work_items_view IS NOT NULL)),
+              CONSTRAINT check_id CHECK ((id > 0))
+          );
+        SQL
+      end
+
+      it 'accepts the rollback' do
+        expect { validate_schema_on_rollback! }.not_to raise_error
+      end
+    end
+
+    context 'when a reordered constraint has a different definition' do
+      let(:original_schema) do
+        <<~SQL
+          CREATE TABLE user_preferences (
+              id bigint NOT NULL,
+              CONSTRAINT check_a CHECK ((id > 0)),
+              CONSTRAINT check_b CHECK ((id < 100))
+          );
+        SQL
+      end
+
+      let(:rolled_back_schema) do
+        original_schema.sub("    CONSTRAINT check_a CHECK ((id > 0)),\n    CONSTRAINT check_b CHECK ((id < 100))",
+          "    CONSTRAINT check_b CHECK ((id < 100)),\n    CONSTRAINT check_a CHECK ((id > 1))")
+      end
+
+      it 'rejects the rollback' do
+        expect { validate_schema_on_rollback! }.to raise_error(SystemExit)
+      end
+    end
+
+    context 'when a table constraint is missing' do
+      let(:rolled_back_schema) do
+        original_schema.sub(",\n    CONSTRAINT check_user_preferences_id CHECK ((id > 0))", '')
+      end
+
+      it 'rejects the rollback' do
+        expect { validate_schema_on_rollback! }.to raise_error(SystemExit)
+      end
+    end
+
+    context 'when unnamed table constraints are reordered' do
+      let(:original_schema) do
+        <<~SQL
+          CREATE TABLE user_preferences (
+              id bigint NOT NULL,
+              use_work_items_view boolean DEFAULT false NOT NULL,
+              PRIMARY KEY (id),
+              UNIQUE (use_work_items_view)
+          );
+        SQL
+      end
+
+      let(:rolled_back_schema) do
+        original_schema.sub("    PRIMARY KEY (id),\n    UNIQUE (use_work_items_view)",
+          "    UNIQUE (use_work_items_view),\n    PRIMARY KEY (id)")
+      end
+
+      it 'accepts the reordered constraints' do
+        expect { validate_schema_on_rollback! }.not_to raise_error
+      end
+    end
+
+    context 'when an index changes' do
+      let(:rolled_back_schema) { original_schema.sub('USING btree', 'USING hash') }
+
+      it 'rejects the rollback' do
+        expect { validate_schema_on_rollback! }.to raise_error(SystemExit)
+      end
+    end
+
+    context 'when a table has no constraints' do
+      let(:original_schema) do
+        <<~SQL
+          CREATE TABLE user_preferences (
+              id bigint NOT NULL,
+              use_work_items_view boolean DEFAULT false NOT NULL,
+              text_editor_type smallint DEFAULT 2 NOT NULL
+          );
+        SQL
+      end
+
+      let(:rolled_back_schema) do
+        original_schema.sub(
+          "    use_work_items_view boolean DEFAULT false NOT NULL,\n    text_editor_type smallint DEFAULT 2 NOT NULL",
+          "    text_editor_type smallint DEFAULT 2 NOT NULL,\n    use_work_items_view boolean DEFAULT false NOT NULL")
+      end
+
+      it 'accepts the restored column at the end without a trailing comma', :aggregate_failures do
+        expect(rolled_back_schema).to include("    use_work_items_view boolean DEFAULT false NOT NULL\n);")
+
+        expect { validate_schema_on_rollback! }.not_to raise_error
+      end
+    end
+
+    context 'when a partitioned table has reordered columns' do
+      let(:original_schema) do
+        <<~SQL
+          CREATE TABLE events (
+              id bigint NOT NULL,
+              event_date date NOT NULL
+          )
+          PARTITION BY RANGE (event_date);
+        SQL
+      end
+
+      let(:rolled_back_schema) do
+        original_schema.sub("    id bigint NOT NULL,\n    event_date date NOT NULL",
+          "    event_date date NOT NULL,\n    id bigint NOT NULL")
+      end
+
+      it 'accepts the rollback' do
+        expect { validate_schema_on_rollback! }.not_to raise_error
+      end
+    end
+
+    context 'when a column definition spans multiple lines' do
+      let(:original_schema) do
+        <<~SQL
+          CREATE TABLE personal_access_tokens (
+              id bigint NOT NULL,
+              scopes character varying DEFAULT '--- []
+          '::character varying NOT NULL,
+              user_id bigint NOT NULL
+          );
+        SQL
+      end
+
+      let(:rolled_back_schema) do
+        original_schema.sub("    id bigint NOT NULL,\n", '')
+          .sub("    user_id bigint NOT NULL\n", "    user_id bigint NOT NULL,\n    id bigint NOT NULL\n")
+      end
+
+      it 'rejects the rollback rather than normalizing an unsupported definition' do
+        expect { validate_schema_on_rollback! }.to raise_error(SystemExit)
+      end
+    end
+  end
 end

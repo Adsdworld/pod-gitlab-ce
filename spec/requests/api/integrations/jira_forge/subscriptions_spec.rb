@@ -402,6 +402,9 @@ RSpec.describe API::Integrations::JiraForge::Subscriptions, :with_current_organi
 
       expect(response).to have_gitlab_http_status(:ok)
       expect(json_response['subscriptions'].size).to eq(1)
+      expect(json_response['subscriptions'].first.keys).to match_array(%w[created_at unlink_path group])
+      expect(json_response['subscriptions'].first['group'].keys)
+        .to match_array(%w[name avatar_url full_name description])
     end
 
     it 'rejects a request authenticated only by the cloud-id header' do

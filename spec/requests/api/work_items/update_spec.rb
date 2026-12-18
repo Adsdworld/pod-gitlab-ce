@@ -218,7 +218,7 @@ RSpec.describe API::WorkItems::Update, feature_category: :portfolio_management d
 
     context 'with hierarchy feature' do
       it 'sets the parent work item' do
-        # Default 100 -> 104: resolve_project_access_from_memberships looks up memberships and shares (!263762).
+        # Default 100 -> 104: resolving project access looks up memberships and shares (!263762).
         allow(Gitlab::QueryLimiting::Transaction).to receive(:threshold).and_return(104)
 
         patch api(api_request_path, user), params: {
@@ -363,6 +363,177 @@ RSpec.describe API::WorkItems::Update, feature_category: :portfolio_management d
       end
     end
 
+    context 'with a work item type change' do
+      let(:provider) { ::WorkItems::TypesFramework::Provider.new(project) }
+      let_it_be_with_reload(:convertible) { create(:work_item, :task, project: project, labels: [label]) }
+      let(:path) { "#{base_path}/#{convertible.iid}" }
+
+      it 'changes the type by name, case-insensitively, and keeps the labels', :aggregate_failures do
+        patch api(path, user), params: { work_item_type_name: 'ISSUE', fields: 'work_item_type' }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response.dig('work_item_type', 'name')).to eq('Issue')
+        expect(convertible.reload.work_item_type.base_type).to eq('issue')
+        expect(convertible.labels).to contain_exactly(label)
+      end
+
+      it 'changes the type by ID' do
+        patch api(path, user), params: { work_item_type_id: provider.find_by_base_type(:issue).id }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(convertible.reload.work_item_type.base_type).to eq('issue')
+      end
+
+      it 'returns 200 without a change when the work item already has the type' do
+        patch api(path, user), params: { work_item_type_name: 'Task' }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(convertible.reload.work_item_type.base_type).to eq('task')
+      end
+
+      it 'returns 404 for an unknown name' do
+        patch api(path, user), params: { work_item_type_name: 'Unknown' }
+
+        expect(response).to have_gitlab_http_status(:not_found)
+        expect(json_response['message']).to eq('404 Work item type Not Found')
+      end
+
+      it 'returns 404 for an unknown ID' do
+        patch api(path, user), params: { work_item_type_id: non_existing_record_id }
+
+        expect(response).to have_gitlab_http_status(:not_found)
+      end
+
+      it 'returns 400 when both a name and an ID are given' do
+        patch api(path, user), params: { work_item_type_name: 'Issue', work_item_type_id: 1 }
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+        expect(convertible.reload.work_item_type.base_type).to eq('task')
+      end
+
+      it 'returns 400 for a blank name' do
+        patch api(path, user), params: { work_item_type_name: '' }
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+      end
+
+      it 'returns 400 for a null ID', :aggregate_failures do
+        patch api(path, user), params: { work_item_type_id: nil }, as: :json
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+        expect(json_response['error']).to eq('work_item_type_id is empty')
+        expect(convertible.reload.work_item_type.base_type).to eq('task')
+      end
+
+      it 'returns 400 for an empty ID', :aggregate_failures do
+        patch api(path, user), params: { work_item_type_id: '' }
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+        expect(json_response['error']).to eq('work_item_type_id is empty')
+      end
+
+      it 'returns 400 when combined with other changes', :aggregate_failures do
+        patch api(path, user), params: { work_item_type_name: 'Issue', title: 'New title',
+                                         features: { labels: { remove_label_ids: [label.id] } } }
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+        expect(json_response['message'])
+          .to eq('400 Bad request - work_item_type_name and work_item_type_id cannot be used with title, features')
+        expect(convertible.reload.work_item_type.base_type).to eq('task')
+        expect(convertible.title).not_to eq('New title')
+        expect(convertible.labels).to contain_exactly(label)
+      end
+
+      it 'returns 400 when combined with confidential or state_event', :aggregate_failures do
+        { confidential: true, state_event: 'close' }.each do |key, value|
+          patch api(path, user), params: { work_item_type_name: 'Issue', key => value }
+
+          expect(response).to have_gitlab_http_status(:bad_request)
+          expect(json_response['message']).to end_with("cannot be used with #{key}")
+        end
+
+        expect(convertible.reload.work_item_type.base_type).to eq('task')
+        expect(convertible).to be_open
+        expect(convertible).not_to be_confidential
+      end
+
+      it 'returns 400 for a name longer than 255 characters' do
+        patch api(path, user), params: { work_item_type_name: 'a' * 256 }
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+      end
+
+      it 'returns 422 for a type that is not a conversion target and keeps the labels', :aggregate_failures do
+        patch api(path, user), params: { work_item_type_name: 'Ticket' }
+
+        expect(response).to have_gitlab_http_status(:unprocessable_entity)
+        expect(json_response['message']).to eq('Work items cannot be converted to Ticket.')
+        expect(convertible.reload.work_item_type.base_type).to eq('task')
+        expect(convertible.labels).to contain_exactly(label)
+      end
+
+      it 'returns 422 when the new type breaks the hierarchy', :aggregate_failures do
+        create(:parent_link, work_item: convertible, work_item_parent: parent_work_item)
+
+        patch api(path, user), params: { work_item_type_name: 'Issue' }
+
+        expect(response).to have_gitlab_http_status(:unprocessable_entity)
+        expect(json_response['message'])
+          .to eq('Work item type cannot be changed to issue when linked to a parent issue.')
+        expect(convertible.reload.work_item_type.base_type).to eq('task')
+      end
+
+      context 'when the user cannot create the target type' do
+        let_it_be(:guest) { create(:user, guest_of: project) }
+        let(:convertible) { create(:work_item, :issue, project: project, author: guest) }
+
+        before do
+          stub_feature_flags(work_item_rest_api: guest)
+        end
+
+        it 'returns 403' do
+          patch api(path, guest), params: { work_item_type_name: 'Incident' }
+
+          expect(response).to have_gitlab_http_status(:forbidden)
+          expect(json_response['message']).to eq('You are not allowed to change the Work Item type to Incident.')
+          expect(convertible.reload.work_item_type.base_type).to eq('issue')
+        end
+      end
+
+      it 'returns 403 for a token with only the ai_workflows scope', :aggregate_failures do
+        oauth_token = create(:oauth_access_token, user: user, scopes: [:ai_workflows])
+
+        patch api(path, oauth_access_token: oauth_token), params: { work_item_type_name: 'Issue' }
+
+        expect(response).to have_gitlab_http_status(:forbidden)
+        expect(json_response['message']).to eq('403 Forbidden - Changing the work item type requires the api scope')
+        expect(convertible.reload.work_item_type.base_type).to eq('task')
+      end
+
+      it 'changes the type for a token with the api and ai_workflows scopes' do
+        oauth_token = create(:oauth_access_token, user: user, scopes: [:api, :ai_workflows])
+
+        patch api(path, oauth_access_token: oauth_token), params: { work_item_type_name: 'Issue' }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(convertible.reload.work_item_type.base_type).to eq('issue')
+      end
+
+      it 'changes the type with a session' do
+        login_as(user)
+
+        patch api(path), params: { work_item_type_name: 'Issue' }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(convertible.reload.work_item_type.base_type).to eq('issue')
+      end
+
+      it_behaves_like 'authorizing granular token permissions', :update_work_item do
+        let(:boundary_object) { project }
+        let(:request) { patch api(path, personal_access_token: pat), params: { work_item_type_name: 'Issue' } }
+      end
+    end
+
     context 'when feature flag is disabled' do
       before do
         stub_feature_flags(work_item_rest_api: false)
@@ -423,6 +594,81 @@ RSpec.describe API::WorkItems::Update, feature_category: :portfolio_management d
         patch api(api_request_path, user), params: { state_event: 'invalid' }
 
         expect(response).to have_gitlab_http_status(:bad_request)
+      end
+    end
+
+    context 'with lock_version' do
+      let(:description_params) { { features: { description: { description: 'new description' } } } }
+      let(:read_lock_version) { work_item.reload.lock_version }
+
+      def concurrent_edit
+        WorkItem.find(work_item.id).update!(description: 'concurrent edit')
+      end
+
+      it 'updates the work item when lock_version is omitted, even after a concurrent edit', :aggregate_failures do
+        concurrent_edit
+
+        patch api(api_request_path, user), params: description_params
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(work_item.reload.description).to eq('new description')
+      end
+
+      it 'updates the work item when lock_version matches', :aggregate_failures do
+        patch api(api_request_path, user),
+          params: description_params.merge(lock_version: read_lock_version, fields: 'lock_version')
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response['lock_version']).to eq(read_lock_version + 1)
+        expect(work_item.reload.description).to eq('new description')
+      end
+
+      it 'returns 409 and keeps the concurrent edit when lock_version is stale', :aggregate_failures do
+        stale_lock_version = read_lock_version
+        concurrent_edit
+
+        patch api(api_request_path, user), params: description_params.merge(lock_version: stale_lock_version)
+
+        expect(response).to have_gitlab_http_status(:conflict)
+        expect(work_item.reload.description).to eq('concurrent edit')
+      end
+
+      it 'applies a labels-only update without rolling back lock_version when it is stale', :aggregate_failures do
+        stale_lock_version = read_lock_version
+        concurrent_edit
+        current_lock_version = work_item.reload.lock_version
+
+        patch api(api_request_path, user),
+          params: { features: { labels: { add_label_ids: [label.id] } }, lock_version: stale_lock_version }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(work_item.reload.label_ids).to include(label.id)
+        expect(work_item.lock_version).to eq(current_lock_version)
+      end
+
+      it 'returns 409 when closing and changing the description with a stale lock_version', :aggregate_failures do
+        stale_lock_version = read_lock_version
+        concurrent_edit
+
+        patch api(api_request_path, user),
+          params: description_params.merge(state_event: 'close', lock_version: stale_lock_version)
+
+        expect(response).to have_gitlab_http_status(:conflict)
+        expect(work_item.reload.description).to eq('concurrent edit')
+      end
+
+      it 'returns 400 when lock_version is out of range for the column' do
+        patch api(api_request_path, user),
+          params: description_params.merge(lock_version: Gitlab::Database::MAX_INT_VALUE + 1)
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+      end
+
+      it 'returns 400 when lock_version is null', :aggregate_failures do
+        patch api(api_request_path, user), params: description_params.merge(lock_version: nil), as: :json
+
+        expect(response).to have_gitlab_http_status(:bad_request)
+        expect(work_item.reload.description).not_to eq('new description')
       end
     end
   end
@@ -491,13 +737,14 @@ RSpec.describe API::WorkItems::Update, feature_category: :portfolio_management d
       expect(response).to have_gitlab_http_status(:ok)
     end
 
-    context 'when authenticated with a token that has the ai_workflows scope' do
-      let(:oauth_token) { create(:oauth_access_token, user: user, scopes: [:ai_workflows]) }
-
-      it 'updates the work item and returns 200' do
+    it_behaves_like 'allows access with the ai_workflows scope' do
+      let(:api_request) do
         patch api(api_request_path, oauth_access_token: oauth_token), params: { title: 'Updated title' }
+      end
 
-        expect(response).to have_gitlab_http_status(:ok)
+      it 'updates the work item' do
+        api_request
+
         expect(work_item.reload.title).to eq('Updated title')
       end
     end

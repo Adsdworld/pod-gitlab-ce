@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Operations::FeatureFlags::UserList do
+RSpec.describe Operations::FeatureFlags::UserList, feature_category: :feature_flags do
   subject { create(:operations_feature_flag_user_list) }
 
   describe 'validations' do
@@ -88,6 +88,7 @@ RSpec.describe Operations::FeatureFlags::UserList do
 
       user_list.destroy # rubocop:disable Rails/SaveBang
 
+      expect(user_list.errors[:base]).to include(described_class::IN_USE_BY_STRATEGY_MESSAGE)
       expect(described_class.count).to eq(1)
       expect(::Operations::FeatureFlags::StrategyUserList.count).to eq(1)
       expect(strategy.reload.user_list).to eq(user_list)

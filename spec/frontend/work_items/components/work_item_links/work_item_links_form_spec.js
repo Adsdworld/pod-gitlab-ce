@@ -215,18 +215,6 @@ describe('WorkItemLinksForm', () => {
         expect(wrapper.emitted('update-in-progress')[1]).toEqual([false]);
       });
 
-      it('passes useWorkItemFeatures to the create mutation', async () => {
-        await createComponent();
-
-        submitForm({ title: 'Create task test' });
-
-        await waitForPromises();
-
-        expect(createMutationResolver).toHaveBeenCalledWith(
-          expect.objectContaining({ useWorkItemFeatures: true }),
-        );
-      });
-
       it('creates child task in confidential parent', async () => {
         await createComponent({ parentConfidential: true });
 
@@ -480,8 +468,8 @@ describe('WorkItemLinksForm', () => {
       expect(addMutationResolver).toHaveBeenCalled();
     });
 
-    it('shows the error returned by the mutation and keeps the selected items', async () => {
-      const errorMessage = "#4 cannot be added: it's not allowed to add this type of parent item";
+    it('shows a mutation error on the token input until the selected items change', async () => {
+      const errorMessage = '#4 cannot be added: Task items cannot have Task items as children';
       await createComponent({
         formType: FORM_TYPES.add,
         addMutation: jest.fn().mockResolvedValue({
@@ -497,10 +485,47 @@ describe('WorkItemLinksForm', () => {
       });
       await waitForPromises();
 
-      expect(findErrorMessageElement().text()).toBe(errorMessage);
+      expect(findErrorMessageElement().exists()).toBe(false);
+      expect(findWorkItemTokenInput().props('selectionError')).toBe(errorMessage);
       expect(findWorkItemTokenInput().props('value')).toEqual(
         availableWorkItemsResponse.data.namespace.workItems.nodes,
       );
+
+      await selectAvailableWorkItemTokens(
+        availableWorkItemsResponse.data.namespace.workItems.nodes.slice(0, 2),
+      );
+
+      expect(findWorkItemTokenInput().props('selectionError')).toBeNull();
+    });
+
+    it('ignores a stale mutation error after the selected items change', async () => {
+      let resolveMutation;
+      const mutationPromise = new Promise((resolve) => {
+        resolveMutation = resolve;
+      });
+      const addMutation = jest.fn().mockReturnValue(mutationPromise);
+      await createComponent({ formType: FORM_TYPES.add, addMutation });
+      const selectedItems = availableWorkItemsResponse.data.namespace.workItems.nodes;
+      await selectAvailableWorkItemTokens(selectedItems);
+
+      findForm().vm.$emit('submit', {
+        preventDefault: jest.fn(),
+      });
+
+      expect(addMutation).toHaveBeenCalled();
+
+      await selectAvailableWorkItemTokens(selectedItems.slice(0, 2));
+      resolveMutation({
+        data: {
+          workItemHierarchyAddChildrenItems: {
+            addedChildren: [],
+            errors: ['Cannot add selected item'],
+          },
+        },
+      });
+      await waitForPromises();
+
+      expect(findWorkItemTokenInput().props('selectionError')).toBeNull();
     });
 
     it('shows validation error when non-confidential child items are being added to confidential parent', async () => {
@@ -538,6 +563,7 @@ describe('WorkItemLinksForm', () => {
 
       // Assert if error was shown
       expect(findErrorMessageElement().exists()).toBe(true);
+      expect(findWorkItemTokenInput().props('selectionError')).toBeNull();
 
       // Trigger Token input update, causing error to clear
       await selectAvailableWorkItemTokens(

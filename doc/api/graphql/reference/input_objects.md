@@ -50,6 +50,7 @@ information, see the [GraphQL input types documentation](https://graphql.org/lea
 | ---- | ---- | ----------- |
 | `groupFullPaths` | [`[ID!]`](scalars.md#id) | Full paths of groups to aggregate data for. Combined with `projectFullPaths`, at most 20 sources can be requested. |
 | `projectFullPaths` | [`[ID!]`](scalars.md#id) | Full paths of projects to aggregate data for. Combined with `groupFullPaths`, at most 20 sources can be requested. |
+| `workforceUnitIds` | [`[WorkforceUnitID!]`](scalars.md#workforceunitid) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Workforce units to aggregate data for (maximum is 1000). Narrows the data to the members of the units and of their descendant units, at most 1000 users. Applies on top of `groupFullPaths` and `projectFullPaths`. Units are not accessible unless the workforce unit filter is enabled for the user or the tenant. A granular personal access token also needs the `read_workforce_hierarchy` permission on the tenant group of every unit. |
 
 ## `AiAdditionalContextInput`
 
@@ -73,6 +74,20 @@ information, see the [GraphQL input types documentation](https://graphql.org/lea
 | `currentFile` | [`AiCurrentFileInput`](#aicurrentfileinput) | Information about currently selected text which can be passed for additional context. |
 | `namespaceId` | [`NamespaceID`](scalars.md#namespaceid) | Global ID of the namespace the user is acting on. |
 | `resourceId` | [`AiModelID!`](scalars.md#aimodelid) | Global ID of the resource to mutate. |
+
+## `AiCatalogItemConsumerVariableInput`
+
+Attributes for a variable of an AI catalog item configuration.
+
+### `AiCatalogItemConsumerVariableInput` arguments {.no_toc}
+
+| Name | Type | Description |
+| ---- | ---- | ----------- |
+| `destroy` | [`Boolean`](scalars.md#boolean) | Set to true to delete the variable. |
+| `id` | [`AiCatalogItemConsumerVariableID`](scalars.md#aicatalogitemconsumervariableid) | ID of the variable to update or destroy. Omit to create one. |
+| `key` | [`String`](scalars.md#string) | Name of the variable. Maximum 255 characters. |
+| `masked` | [`Boolean`](scalars.md#boolean) | Masks the value in job logs. Default is true for new variables. |
+| `value` | [`String`](scalars.md#string) | Value of the variable. Omit to keep the current value. |
 
 ## `AiCatalogTriggerConditionsGroupInput`
 
@@ -176,9 +191,21 @@ Negated filter arguments for AI governance sessions.
 
 | Name | Type | Description |
 | ---- | ---- | ----------- |
-| `flowType` | [`String`](scalars.md#string) | Exclude sessions with the flow type. |
+| `flowType` | [`String`](scalars.md#string) | Exclude sessions with the flow type. A flow type without a version, such as `code_review`, also excludes its versions, such as `code_review/v1`. |
 | `projectPath` | [`String`](scalars.md#string) | Exclude sessions belonging to the project full path. |
+| `triggerEventType` | [`AiGovernanceSessionTriggerEventType`](enums.md#aigovernancesessiontriggereventtype) | Exclude sessions started by the trigger event type. `NONE` excludes sessions with no recorded trigger event. |
 | `triggeredByUserId` | [`UserID`](scalars.md#userid) | Exclude sessions triggered by the user with the given global ID. |
+
+## `AiModelBoundaryBlockedModelInput`
+
+Base model to block, with the reason.
+
+### `AiModelBoundaryBlockedModelInput` arguments {.no_toc}
+
+| Name | Type | Description |
+| ---- | ---- | ----------- |
+| `baseModel` | [`String!`](scalars.md#string) | Base model to block. Blocks every provider variant of the model. |
+| `reason` | [`AiModelBoundaryBlockReason!`](enums.md#aimodelboundaryblockreason) | Why the model is blocked. |
 
 ## `AiResolveVulnerabilityInput`
 
@@ -234,11 +261,22 @@ Input type for filtering projects by analyzer type and status.
 | `analyzerType` | [`AnalyzerTypeEnum!`](enums.md#analyzertypeenum) | Type of analyzer to filter by. |
 | `status` | [`AnalyzerStatusEnum!`](enums.md#analyzerstatusenum) | Status of the analyzer to filter by. |
 
-## `ArtifactRegistryRemoteCredentialsInput`
+## `ArtifactCentralDebianSettingsInput`
 
-Upstream credentials for a remote Artifact Registry repository. Write-only: no field returns them.
+Writable signing keys of a Debian Artifact Registry repository.
 
-### `ArtifactRegistryRemoteCredentialsInput` arguments {.no_toc}
+### `ArtifactCentralDebianSettingsInput` arguments {.no_toc}
+
+| Name | Type | Description |
+| ---- | ---- | ----------- |
+| `secondarySigningKeyId` | [`ID`](scalars.md#id) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>ID of the second key that signs the repository during a key rotation, in Artifact Registry. Not a GitLab global ID. Rejected on a create. On an update, null clears it. |
+| `signingKeyId` | [`ID`](scalars.md#id) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>ID of the signing key that signs the repository, in Artifact Registry. Not a GitLab global ID. Omit `debianSettings` on a create to select the namespace default key. |
+
+## `ArtifactCentralRemoteCredentialsInput`
+
+Upstream credentials for a remote Artifact Central repository. Write-only: no field returns them.
+
+### `ArtifactCentralRemoteCredentialsInput` arguments {.no_toc}
 
 | Name | Type | Description |
 | ---- | ---- | ----------- |
@@ -246,42 +284,53 @@ Upstream credentials for a remote Artifact Registry repository. Write-only: no f
 | `password` | [`String`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.4.<br/><br/>Password for the upstream. Maven and the container formats only; pair it with a username. |
 | `username` | [`String`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.4.<br/><br/>Username for the upstream. Maven and the container formats only; pair it with a password. |
 
-## `ArtifactRegistryRemoteSettingsInput`
+## `ArtifactCentralRemoteSettingsInput`
 
-Writable upstream configuration of a remote Artifact Registry repository.
+Writable upstream configuration of a remote Artifact Central repository.
 
-### `ArtifactRegistryRemoteSettingsInput` arguments {.no_toc}
+### `ArtifactCentralRemoteSettingsInput` arguments {.no_toc}
 
 | Name | Type | Description |
 | ---- | ---- | ----------- |
 | `cacheValidityHours` | [`Int`](scalars.md#int) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.4.<br/><br/>Revalidation window for cached artifacts, in hours. Between 0 and 32767, where 0 means cached artifacts never revalidate. |
-| `credentials` | [`ArtifactRegistryRemoteCredentialsInput`](#artifactregistryremotecredentialsinput) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.4.<br/><br/>Upstream credentials. Omit to leave the stored ones unchanged, supply an object to replace them, or, on an update, supply null to clear them. |
+| `credentials` | [`ArtifactCentralRemoteCredentialsInput`](#artifactcentralremotecredentialsinput) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.4.<br/><br/>Upstream credentials. Omit to leave the stored ones unchanged, supply an object to replace them, or, on an update, supply null to clear them. |
 | `metadataCacheValidityHours` | [`Int`](scalars.md#int) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.4.<br/><br/>Revalidation window for cached metadata, in hours. Between 1 and 32767, so metadata always revalidates on a schedule. Maven and npm only; other formats reject it. |
 | `snapshotMetadataAlwaysRevalidate` | [`Boolean`](scalars.md#boolean) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.4.<br/><br/>Whether snapshot metadata revalidates on every read instead of on the metadata window. Maven only; other formats reject it. |
 | `url` | [`String`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.4.<br/><br/>Base URL of the upstream registry, at most 1024 characters. Changing it resets the health fields, evicts the cached artifacts, and clears the stored credentials unless the same request supplies new ones. |
 
-## `ArtifactRegistryRoleAssignmentInput`
+## `ArtifactCentralRoleAssignmentInput`
 
-Single Artifact Registry role assignment.
+Single Artifact Central role assignment.
 
-### `ArtifactRegistryRoleAssignmentInput` arguments {.no_toc}
+### `ArtifactCentralRoleAssignmentInput` arguments {.no_toc}
 
 | Name | Type | Description |
 | ---- | ---- | ----------- |
 | `assigneeId` | [`UserID!`](scalars.md#userid) | Global ID of the user to grant the role to. |
-| `resourceId` | [`String!`](scalars.md#string) | UUID of the Artifact Registry resource (repository or namespace) the role applies to. |
-| `role` | [`ArtifactRegistryRole!`](enums.md#artifactregistryrole) | Artifact Registry role to grant. |
+| `resourceId` | [`String!`](scalars.md#string) | UUID of the Artifact Central resource (repository or namespace) the role applies to. |
+| `role` | [`ArtifactCentralRole!`](enums.md#artifactcentralrole) | Artifact Central role to grant. |
 
-## `ArtifactRegistryRoleRevocationInput`
+## `ArtifactCentralRoleRevocationInput`
 
-Single Artifact Registry role revocation. Names no role: a user holds one role per resource, and revoking removes it.
+Single Artifact Central role revocation. Names no role: a user holds one role per resource, and revoking removes it.
 
-### `ArtifactRegistryRoleRevocationInput` arguments {.no_toc}
+### `ArtifactCentralRoleRevocationInput` arguments {.no_toc}
 
 | Name | Type | Description |
 | ---- | ---- | ----------- |
 | `assigneeId` | [`UserID!`](scalars.md#userid) | Global ID of the user to revoke the role from. |
-| `resourceId` | [`String!`](scalars.md#string) | UUID of the Artifact Registry resource (repository or namespace) the role is assigned on. |
+| `resourceId` | [`String!`](scalars.md#string) | UUID of the Artifact Central resource (repository or namespace) the role is assigned on. |
+
+## `ArtifactCentralRpmSettingsInput`
+
+Writable signing keys of an RPM Artifact Registry repository.
+
+### `ArtifactCentralRpmSettingsInput` arguments {.no_toc}
+
+| Name | Type | Description |
+| ---- | ---- | ----------- |
+| `secondarySigningKeyId` | [`ID`](scalars.md#id) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>ID of the second key the repository serves during a key rotation, in Artifact Registry. Not a GitLab global ID. Rejected on a create. On an update, null clears it. |
+| `signingKeyId` | [`ID`](scalars.md#id) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>ID of the signing key that signs the repository, in Artifact Registry. Not a GitLab global ID. Omit `rpmSettings` on a create to select the namespace default key. |
 
 ## `AscpSecurityGuidelineInput`
 
@@ -368,12 +417,14 @@ Input for a per-user budget cap override.
 
 ### `BudgetCapUserOverrideInput` arguments {.no_toc}
 
-| Name | Type | Description |
-| ---- | ---- | ----------- |
-| `cap` | [`Float!`](scalars.md#float) | Budget cap amount for the user. |
-| `enabled` | [`Boolean!`](scalars.md#boolean) | Whether the budget cap is enabled for the user. |
-| `userId` | [`UserID`](scalars.md#userid) | Global ID of the user. Exactly one of `userId` or `username` must be provided. |
-| `username` | [`String`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.5.<br/><br/>Username of the user. Exactly one of `userId` or `username` must be provided. |
+| Name | Type | Description | Default |
+| ---- | ---- | ----------- | ------- |
+| `cap` | [`Float`](scalars.md#float) | Budget cap amount for the user. At least one of `cap` or `dailyCap` must be provided. When omitted, the user's existing cap is left unchanged. |  |
+| `dailyCap` | [`Float`](scalars.md#float) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Budget cap amount for the user per UTC calendar day. When omitted, the user's existing daily cap is left unchanged. |  |
+| `dailyEnabled` | [`Boolean`](scalars.md#boolean) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Indicates whether the daily budget cap is enabled for the user. Applies only together with `dailyCap`. | `true` |
+| `enabled` | [`Boolean`](scalars.md#boolean) | Whether the budget cap is enabled for the user. Applies only together with `cap`. | `true` |
+| `userId` | [`UserID`](scalars.md#userid) | Global ID of the user. Exactly one of `userId` or `username` must be provided. |  |
+| `username` | [`String`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.5.<br/><br/>Username of the user. Exactly one of `userId` or `username` must be provided. |  |
 
 ## `BulkToolRuleInput`
 
@@ -384,6 +435,7 @@ Input for a single tool rule update within a bulk operation.
 | Name | Type | Description |
 | ---- | ---- | ----------- |
 | `backgroundAccess` | [`AiBackgroundToolPermission`](enums.md#aibackgroundtoolpermission) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.3.<br/><br/>Permission mode for the background-flow surface. Omitting the field sets it to null, clearing any existing value. |
+| `externalSurfaceAccess` | [`AiToolPermission`](enums.md#aitoolpermission) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Permission mode for External surfaces for GitLab Duo, such as GitLab Duo in Slack. Omitting the field sets it to null, clearing any existing value. When the `duo_tool_governance_messaging_surface` feature flag is disabled, the value must match the stored value. |
 | `localAccess` | [`AiToolPermission`](enums.md#aitoolpermission) | Permission mode for local or IDE surface. Omitting the field sets it to null, clearing any existing value. |
 | `toolId` | [`String!`](scalars.md#string) | Tool name string identifying the tool to update. For example, "create_issue". |
 | `webAccess` | [`AiToolPermission`](enums.md#aitoolpermission) | Permission mode for web surface. Omitting the field sets it to null, clearing any existing value. |
@@ -447,6 +499,18 @@ Attributes for defining a CI/CD variable.
 | `value` | [`String!`](scalars.md#string) | Value of the variable. |
 | `variableType` | [`CiVariableType`](enums.md#civariabletype) | Type of variable. |
 
+## `CiVariablesSecretsMigrationVariableInput`
+
+CI/CD variable to migrate to a secret.
+
+### `CiVariablesSecretsMigrationVariableInput` arguments {.no_toc}
+
+| Name | Type | Description |
+| ---- | ---- | ----------- |
+| `branch` | [`String`](scalars.md#string) | Branch the secret is limited to: `*` for all branches, or one of `branchOptions`. Defaults to the `defaultBranch` of the variable. |
+| `secretName` | [`String!`](scalars.md#string) | Name of the secret. Can contain only letters, digits, and underscores, up to 255 characters. Must differ from the other secret names in the migration and from the names of existing secrets. |
+| `variableId` | [`CiVariableID!`](scalars.md#civariableid) | Global ID of the project CI/CD variable. |
+
 ## `CommitAction`
 
 ### `CommitAction` arguments {.no_toc}
@@ -454,8 +518,9 @@ Attributes for defining a CI/CD variable.
 | Name | Type | Description |
 | ---- | ---- | ----------- |
 | `action` | [`CommitActionMode!`](enums.md#commitactionmode) | Action to perform: create, delete, move, update, or chmod. |
-| `content` | [`String`](scalars.md#string) | Content of the file. |
-| `encoding` | [`CommitEncoding`](enums.md#commitencoding) | Encoding of the file. Default is text. |
+| `content` | [`String`](scalars.md#string) | Deprecated in GitLab 19.7. Use `contentFile`. |
+| `contentFile` | [`Upload`](scalars.md#upload) | Content of the file, provided as a file upload. See [GraphQL file uploads documentation](https://docs.gitlab.com/api/graphql/getting_started/#file-uploads). |
+| `encoding` | [`CommitEncoding`](enums.md#commitencoding) | Deprecated in GitLab 19.7. Use `contentFile`. |
 | `executeFilemode` | [`Boolean`](scalars.md#boolean) | Enables/disables the execute flag on the file. |
 | `filePath` | [`String!`](scalars.md#string) | Full path to the file. |
 | `lastCommitId` | [`String`](scalars.md#string) | Last known file commit ID. |
@@ -536,27 +601,6 @@ Attributes for defining a CI/CD variable.
 | ---- | ---- | ----------- |
 | `checkName` | [`ComplianceStandardsAdherenceCheckName`](enums.md#compliancestandardsadherencecheckname) | Name of the check for the compliance standard. |
 | `standard` | [`ComplianceStandardsAdherenceStandard`](enums.md#compliancestandardsadherencestandard) | Name of the compliance standard. |
-
-## `ComplianceViolationInput`
-
-### `ComplianceViolationInput` arguments {.no_toc}
-
-| Name | Type | Description |
-| ---- | ---- | ----------- |
-| `mergedAfter` | [`Date`](scalars.md#date) | Merge requests merged after the date (inclusive). |
-| `mergedBefore` | [`Date`](scalars.md#date) | Merge requests merged before the date (inclusive). |
-| `projectIds` | [`[ProjectID!]`](scalars.md#projectid) | Filter compliance violations by project. |
-| `targetBranch` | [`String`](scalars.md#string) | Filter compliance violations by target branch. |
-
-## `ComplianceViolationProjectInput`
-
-### `ComplianceViolationProjectInput` arguments {.no_toc}
-
-| Name | Type | Description |
-| ---- | ---- | ----------- |
-| `mergedAfter` | [`Date`](scalars.md#date) | Merge requests merged after the date (inclusive). |
-| `mergedBefore` | [`Date`](scalars.md#date) | Merge requests merged before the date (inclusive). |
-| `targetBranch` | [`String`](scalars.md#string) | Filter compliance violations by target branch. |
 
 ## `CreateValueStreamStageInput`
 
@@ -745,6 +789,15 @@ Represents an escalation rule.
 | `oncallScheduleIid` | [`ID`](scalars.md#id) | On-call schedule to notify. |
 | `status` | [`EscalationRuleStatus!`](enums.md#escalationrulestatus) | Status required to prevent the rule from activating. |
 | `username` | [`String`](scalars.md#string) | Username of the user to notify. |
+
+## `FindingCustomRiskScoresSetInput`
+
+### `FindingCustomRiskScoresSetInput` arguments {.no_toc}
+
+| Name | Type | Description |
+| ---- | ---- | ----------- |
+| `findingUuid` | [`String!`](scalars.md#string) | UUID of the vulnerability finding. |
+| `riskScore` | [`Float`](scalars.md#float) | Custom risk score for the finding, from 0.0 to 100.0. Rounded to one decimal place. Pass null to remove. |
 
 ## `FindingDueDatesSetInput`
 
@@ -1114,6 +1167,15 @@ Representation of who is provided access to. For eg: User/Role/MemberRole.
 | `id` | [`Int!`](scalars.md#int) | ID of the principal. |
 | `type` | [`PrincipalType!`](enums.md#principaltype) | Type of the principal. |
 
+## `ProgressFilterInput`
+
+### `ProgressFilterInput` arguments {.no_toc}
+
+| Name | Type | Description |
+| ---- | ---- | ----------- |
+| `greaterThanOrEqualTo` | [`Int`](scalars.md#int) | Minimum progress of the work item, inclusive. Must be between 0 and 100. |
+| `lessThanOrEqualTo` | [`Int`](scalars.md#int) | Maximum progress of the work item, inclusive. Must be between 0 and 100. |
+
 ## `ProjectComplianceControlStatusInput`
 
 ### `ProjectComplianceControlStatusInput` arguments {.no_toc}
@@ -1318,6 +1380,7 @@ Configuration for a dependency scanning scan profile.
 | `pipManifestFileNamePattern` | [`String`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.5.<br/><br/>Custom pip manifest file name pattern to use for dependency resolution and manifest scanning. The pattern matches file names only, not directory paths. |
 | `pipcompileLockfileFileNamePattern` | [`String`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.5.<br/><br/>Custom pipcompile lockfile file name pattern to use when analyzing. The pattern matches file names only, not directory paths. |
 | `pythonResolutionImage` | [`String`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.5.<br/><br/>Image used by the Python dependency resolution job. |
+| `runnerTags` | [`[String!]`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Runner tags to set on the jobs the profile injects. Maximum of 20 tags, up to 255 characters each. Commas and CI/CD variable references are not allowed. |
 | `searchIgnoreHiddenDirs` | [`Boolean`](scalars.md#boolean) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.5.<br/><br/>Ignore hidden directories when searching for supported files. |
 | `secureAnalyzersPrefix` | [`String`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.5.<br/><br/>Prefix for the container registry from which the analyzer image is pulled. |
 | `secureLogLevel` | [`SecurityScanProfileSecureLogLevel`](enums.md#securityscanprofilesecureloglevel) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.5.<br/><br/>Logging level used by the analyzer. |
@@ -1347,6 +1410,7 @@ Configuration for a SAST scan profile.
 | `excludedPaths` | [`[String!]`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.4.<br/><br/>Glob paths excluded from the scan. |
 | `gitlabAdvSastIncrScan` | [`Boolean`](scalars.md#boolean) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.4.<br/><br/>Whether GitLab Advanced SAST incremental scanning is enabled. |
 | `imageSuffix` | [`SecurityScanProfileImageSuffix`](enums.md#securityscanprofileimagesuffix) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.4.<br/><br/>Suffix appended to the analyzer image name. |
+| `runnerTags` | [`[String!]`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Runner tags to set on the jobs the profile injects. Maximum of 20 tags, up to 255 characters each. Commas and CI/CD variable references are not allowed. |
 | `secureAnalyzersPrefix` | [`String`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.4.<br/><br/>Prefix for the container registry from which the analyzer image is pulled. |
 
 ## `SecurityScanProfileSastFalsePositiveInput`
@@ -1388,6 +1452,7 @@ Configuration for a secret detection scan profile.
 | `imageSuffix` | [`SecurityScanProfileImageSuffix`](enums.md#securityscanprofileimagesuffix) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.3.<br/><br/>Suffix appended to the analyzer image name. |
 | `logOptions` | [`String`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.3.<br/><br/>Options passed to git log to control the commit range scanned. |
 | `rulesetGitReference` | [`String`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.3.<br/><br/>Git reference of the remote ruleset configuration to use. |
+| `runnerTags` | [`[String!]`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.7.<br/><br/>Runner tags to set on the jobs the profile injects. Maximum of 20 tags, up to 255 characters each. Commas and CI/CD variable references are not allowed. |
 | `secureAnalyzersPrefix` | [`String`](scalars.md#string) | Introduced as an [experiment](../../../policy/development_stages_support.md#experiment) in GitLab 19.3.<br/><br/>Prefix for the container registry from which the analyzer image is pulled. |
 
 ## `SecurityScanProfileSecretDetectionFalsePositiveInput`
@@ -1446,7 +1511,8 @@ Represents an action to perform over a snippet file.
 | Name | Type | Description |
 | ---- | ---- | ----------- |
 | `action` | [`SnippetBlobActionEnum!`](enums.md#snippetblobactionenum) | Type of input action. |
-| `content` | [`String`](scalars.md#string) | Snippet file content. |
+| `content` | [`String`](scalars.md#string) | Deprecated in GitLab 19.7. Use `contentFile`. |
+| `contentFile` | [`Upload`](scalars.md#upload) | Snippet file content, provided as a UTF-8 encoded file upload. See [GraphQL file uploads documentation](https://docs.gitlab.com/api/graphql/getting_started/#file-uploads). |
 | `filePath` | [`String!`](scalars.md#string) | Path of the snippet file. |
 | `previousPath` | [`String`](scalars.md#string) | Previous path of the snippet file. |
 
@@ -1945,6 +2011,14 @@ Date relative to today, in the instance time zone.
 | ---- | ---- | ----------- |
 | `linkType` | [`MergeRequestWorkItemLinkType`](enums.md#mergerequestworkitemlinktype) | Type of link. Defaults to `RELATED`. |
 | `mergeRequestIds` | [`[MergeRequestID!]!`](scalars.md#mergerequestid) | Global IDs of the merge requests to link. Maximum number of IDs you can provide: 100. |
+
+## `WorkItemWidgetEscalationStatusInput`
+
+### `WorkItemWidgetEscalationStatusInput` arguments {.no_toc}
+
+| Name | Type | Description |
+| ---- | ---- | ----------- |
+| `escalationStatus` | [`IssueEscalationStatus!`](enums.md#issueescalationstatus) | Escalation status of the work item. |
 
 ## `WorkItemWidgetHealthStatusInput`
 

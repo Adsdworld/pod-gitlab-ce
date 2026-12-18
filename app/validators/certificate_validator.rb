@@ -10,9 +10,7 @@
 #
 class CertificateValidator < ActiveModel::EachValidator
   def validate_each(record, attribute, value)
-    unless valid_certificate_pem?(value)
-      record.errors.add(attribute, "must be a valid PEM certificate")
-    end
+    record.errors.add(attribute, "must be a valid PEM certificate") unless valid_certificate_pem?(value)
   end
 
   private

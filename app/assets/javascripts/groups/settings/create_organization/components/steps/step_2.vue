@@ -56,7 +56,7 @@ export default {
       );
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     document.body.classList.remove(DRAGGING_CSS_CLASS);
 
     // There is a bug in SortableJS where the fallback element is not removed when the instance is destroyed.

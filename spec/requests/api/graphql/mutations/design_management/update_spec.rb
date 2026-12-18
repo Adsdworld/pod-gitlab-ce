@@ -35,7 +35,7 @@ RSpec.describe "updating designs", feature_category: :design_management do
     enable_design_management
   end
 
-  it_behaves_like 'authorizing granular token permissions for GraphQL', :update_design do
+  it_behaves_like 'authorizing granular token permissions for GraphQL', [:update_design, :read_design] do
     let(:user) { developer }
     let(:boundary_object) { issue.project }
     let(:request) do
@@ -45,7 +45,7 @@ RSpec.describe "updating designs", feature_category: :design_management do
       }
 
       post_graphql_mutation(
-        graphql_mutation(:design_management_update, input, 'errors'),
+        graphql_mutation(:design_management_update, input, 'design { id } errors'),
         token: { personal_access_token: pat }
       )
     end
@@ -62,6 +62,17 @@ RSpec.describe "updating designs", feature_category: :design_management do
         'descriptionHtml' => "<p data-sourcepos=\"1:1-1:15\" dir=\"auto\">#{description}</p>"
       }
     )
+  end
+
+  context 'when description is omitted' do
+    let(:description) { nil }
+
+    it 'keeps the existing description' do
+      update_design
+
+      expect(graphql_errors).not_to be_present
+      expect(mutation_response.dig('design', 'description')).to eq('old description')
+    end
   end
 
   context 'when the user is not allowed to update designs' do

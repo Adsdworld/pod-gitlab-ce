@@ -143,23 +143,22 @@ export default {
       return value === KEY_CUSTOM && this.dailyLimit;
     },
   },
-  i18n: {
-    learnCronSyntax: s__('PipelineScheduleIntervalPattern|Set a custom interval with Cron syntax.'),
-    cronSyntaxLink: s__('PipelineScheduleIntervalPattern|What is Cron syntax?'),
-    pipelineScheduleWorkerExplanation: s__(
-      'PipelineScheduleIntervalPattern|Pipelines cannot run more frequently than the pipeline schedule worker cron setting (%{workerCronExpression}) allows.',
-    ),
-    pipelineScheduleWorkerLink: s__('PipelineScheduleIntervalPattern|Learn more.'),
-  },
 };
 </script>
 
 <template>
   <div>
     <p class="gl-mb-3 gl-mt-0 gl-text-subtle" data-testid="worker-cron-expression-hint">
-      {{ sprintf($options.i18n.pipelineScheduleWorkerExplanation, { workerCronExpression }) }}
+      {{
+        sprintf(
+          s__(
+            'PipelineScheduleIntervalPattern|Pipelines cannot run more frequently than the pipeline schedule worker cron setting (%{workerCronExpression}) allows.',
+          ),
+          { workerCronExpression },
+        )
+      }}
       <gl-link :href="pipelineScheduleWorkerUrl" target="_blank" variant="inline">
-        {{ $options.i18n.pipelineScheduleWorkerLink }}
+        {{ s__('PipelineScheduleIntervalPattern|Learn more.') }}
       </gl-link>
     </p>
     <gl-form-radio-group v-model="radioValue" :name="inputNameAttribute">
@@ -191,9 +190,9 @@ export default {
       @input="onCustomInput"
     />
     <p class="gl-mb-0 gl-mt-1 gl-text-subtle">
-      {{ $options.i18n.learnCronSyntax }}
+      {{ s__('PipelineScheduleIntervalPattern|Set a custom interval with Cron syntax.') }}
       <gl-link :href="cronSyntaxUrl" target="_blank" variant="inline">
-        {{ $options.i18n.cronSyntaxLink }}
+        {{ s__('PipelineScheduleIntervalPattern|What is Cron syntax?') }}
       </gl-link>
     </p>
   </div>

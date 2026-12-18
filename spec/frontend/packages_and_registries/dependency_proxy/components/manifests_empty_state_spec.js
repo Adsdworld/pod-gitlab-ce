@@ -36,23 +36,23 @@ describe('manifests empty state', () => {
   it('shows the empty state message', () => {
     expect(findEmptyState().props()).toMatchObject({
       svgPath: provideDefaults.noManifestsIllustration,
-      title: ManifestsEmptyState.i18n.noManifestTitle,
+      title: 'There are no images in the cache',
     });
   });
 
   it('renders correct description', () => {
     expect(findEmptyTextDescription().attributes('message')).toBe(
-      ManifestsEmptyState.i18n.emptyText,
+      'To store docker images in Dependency Proxy cache, pull an image by tag in your %{codeStart}.gitlab-ci.yml%{codeEnd} file. In this example, the image is %{codeStart}alpine:latest%{codeEnd}',
     );
     expect(findDocumentationTextDescription().attributes('message')).toBe(
-      ManifestsEmptyState.i18n.documentationText,
+      '%{docLinkStart}See the documentation%{docLinkEnd} for other ways to store Docker images in Dependency Proxy cache.',
     );
   });
 
   it('renders a form group with a label', () => {
-    expect(findFormGroup().attributes('label')).toBe(ManifestsEmptyState.i18n.codeExampleLabel);
-    expect(findFormGroup().attributes('label-sr-only')).toBeDefined();
-    expect(findFormGroup().attributes('label-for')).toBe('code-example');
+    expect(findFormGroup().attributes('label')).toBe('Pull image by digest example');
+    expect(findFormGroup().props('labelSrOnly')).toBe(true);
+    expect(findFormGroup().props('labelFor')).toBe('code-example');
   });
 
   it('renders a form input group', () => {
@@ -69,7 +69,7 @@ describe('manifests empty state', () => {
     expect(findClipBoardButton().exists()).toBe(true);
     expect(findClipBoardButton().props()).toMatchObject({
       text: ManifestsEmptyState.codeExample,
-      title: ManifestsEmptyState.i18n.copyExample,
+      title: 'Copy example',
     });
   });
 

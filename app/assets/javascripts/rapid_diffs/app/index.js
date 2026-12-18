@@ -1,3 +1,4 @@
+import axios from '~/lib/utils/axios_utils';
 import { pinia } from '~/pinia/instance';
 import { initViewSettings } from '~/rapid_diffs/app/view_settings';
 import { DiffFile } from '~/rapid_diffs/web_components/diff_file';
@@ -45,18 +46,25 @@ export class RapidDiffsFacade {
     this.#populateLegacyFileFragment();
     this.#delegateEvents();
     this.#registerCustomElements();
-    this.#initHeader();
-    this.initSidebar()
+    const metadata = this.#fetchDiffsMetadata();
+    this.#initHeader(metadata.then(({ stats }) => stats)).catch((error) => {
+      createAlert({
+        message: __('Failed to load additional diffs information. Try reloading the page.'),
+        error,
+      });
+    });
+    this.initSidebar({ diffFiles: metadata.then(({ diffFiles }) => diffFiles) })
       .then(() => {
         if (useDiffsView(pinia).singleFileMode) {
-          if (this.#initialFile) {
-            useDiffsView(pinia).resolveInitialFileIndex({ file: this.#initialFile });
-          } else {
-            useDiffsView(pinia).loadCurrentFile();
-          }
+          this.loadInitialFile();
         }
       })
-      .catch(() => {});
+      .catch((error) => {
+        createAlert({
+          message: __('Failed to load file browser. Try reloading the page.'),
+          error,
+        });
+      });
     this.#initDiffsList();
     if (!useDiffsView(pinia).singleFileMode) {
       if (this.#lazy) {
@@ -75,9 +83,23 @@ export class RapidDiffsFacade {
     this.intersectionObserver.unobserve(instance);
   }
 
+  loadInitialFile() {
+    if (this.#initialFile) {
+      const { old_path: oldPath, new_path: newPath } = this.#initialFile;
+      useDiffsView(pinia).setRenderedFile({ oldPath, newPath });
+    } else {
+      useDiffsView(pinia).loadCurrentFile();
+    }
+  }
+
   // eslint-disable-next-line class-methods-use-this
-  setCurrentFile(fileHash) {
-    useDiffsView(pinia).setCurrentFile(fileHash);
+  goToFile(fileHash) {
+    const view = useDiffsView(pinia);
+    if (view.singleFileMode) {
+      view.goToFileByHash(fileHash);
+      return;
+    }
+    DiffFile.findByFileHash(fileHash)?.selectFile();
   }
 
   // eslint-disable-next-line class-methods-use-this
@@ -133,36 +155,30 @@ export class RapidDiffsFacade {
     window.customElements.define('streaming-error', StreamingError);
   }
 
-  #initHeader() {
-    useDiffsView(pinia).diffsStatsEndpoint = this.appData.diffsStatsEndpoint;
+  async #fetchDiffsMetadata() {
+    const {
+      data: { diff_files: diffFiles, ...stats },
+    } = await axios.get(this.appData.diffFilesEndpoint);
+    return { diffFiles, stats };
+  }
+
+  async #initHeader(stats) {
     useDiffsView(pinia).streamUrl = this.appData.reloadStreamUrl;
     useDiffsView(pinia).diffFileEndpoint = this.appData.diffFileEndpoint;
-    useDiffsView(pinia)
-      .loadDiffsStats()
-      .catch((error) => {
-        createAlert({
-          message: __('Failed to load additional diffs information. Try reloading the page.'),
-          error,
-        });
-      });
     initViewSettings({
       pinia,
       target: this.root.querySelector('[data-view-settings]'),
       appData: this.appData,
     });
+    useDiffsView(pinia).setDiffsStats(await stats);
   }
 
-  initSidebar(options) {
-    return initFileBrowser({
+  async initSidebar(options) {
+    await initFileBrowser({
       toggleTarget: this.root.querySelector('[data-file-browser-toggle]'),
       browserTarget: this.root.querySelector('[data-file-browser]'),
       appData: this.appData,
       ...options,
-    }).catch((error) => {
-      createAlert({
-        message: __('Failed to load file browser. Try reloading the page.'),
-        error,
-      });
     });
   }
 

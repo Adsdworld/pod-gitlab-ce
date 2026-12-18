@@ -29,6 +29,33 @@ RSpec.describe 'user_settings/profiles/show', feature_category: :user_profile do
       expect(rendered.include?(expected_link_html)).to be(true)
     end
 
+    it 'renders labels for social account fields', :aggregate_failures do
+      render
+
+      expect(rendered).to have_css('label[for="user_linkedin"]', exact_text: s_('Profiles|LinkedIn'))
+      expect(rendered).to have_css('label[for="user_discord"]', exact_text: s_('Profiles|Discord'))
+      expect(rendered).to have_css('label[for="user_bluesky"]', exact_text: s_('Profiles|Bluesky'))
+      expect(rendered).to have_css('label[for="user_mastodon"]', exact_text: s_('Profiles|Mastodon'))
+    end
+
+    it 'renders the agent contributions setting' do
+      render
+
+      expect(rendered).to have_field('user_include_agent_contributions', type: :checkbox)
+    end
+
+    context 'when the personal_agents feature flag is disabled' do
+      before do
+        stub_feature_flags(personal_agents: false)
+      end
+
+      it 'does not render the agent contributions setting' do
+        render
+
+        expect(rendered).to have_no_field('user_include_agent_contributions')
+      end
+    end
+
     it 'renders required hidden inputs for set status form' do
       render
 

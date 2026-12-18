@@ -18,7 +18,8 @@ module API
 
     resource :projects, requirements: ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS do
       desc 'List all freeze periods' do
-        detail 'Lists all freeze periods for a specified project.'
+        detail 'Lists all freeze periods for a specified project, sorted by `created_at` in ascending order. You ' \
+          'must have the Reporter, Developer, Maintainer, or Owner role for the project.'
         success Entities::FreezePeriod
         failure [
           { code: 401, message: 'Unauthorized' },

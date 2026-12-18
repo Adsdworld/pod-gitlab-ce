@@ -516,20 +516,24 @@ RSpec.shared_examples 'process nuget search request' do |user_type, status, add_
   end
 end
 
-RSpec.shared_examples 'rejects nuget access with invalid target id' do |not_found_response: :unauthorized|
+RSpec.shared_examples 'rejects nuget access with invalid target id' \
+  do |not_found_response: :unauthorized, allow_full_path: false|
   context 'with a target id with invalid integers' do
     using RSpec::Parameterized::TableSyntax
 
     let(:target) { instance_double(Group, id:) }
 
+    # Traversal ids are rejected by middleware before routing, so they stay 400.
+    path_status = allow_full_path ? not_found_response : :bad_request
+
     where(:id, :status) do
       '/../'       | :bad_request
       ''           | :not_found
-      '%20'        | :bad_request
+      '%20'        | path_status
       '%2e%2e%2f'  | :bad_request
-      'NaN'        | :bad_request
+      'NaN'        | path_status
       0o0002345    | not_found_response
-      'anything25' | :bad_request
+      'anything25' | path_status
     end
 
     with_them do

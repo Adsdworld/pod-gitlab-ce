@@ -19,9 +19,7 @@ module Packages
           artifact.destroy!
         end
       rescue StandardError => exception
-        unless artifact&.destroyed?
-          artifact&.update_column(:status, :error)
-        end
+        artifact&.update_column(:status, :error) unless artifact&.destroyed?
 
         Gitlab::ErrorTracking.log_exception(
           exception,

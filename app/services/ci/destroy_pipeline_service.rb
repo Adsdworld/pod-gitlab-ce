@@ -11,7 +11,7 @@ module Ci
     def execute(pipeline)
       throttled_response = check_rate_limit(pipeline)
 
-      raise Gitlab::Access::AccessDeniedError unless can?(current_user, :destroy_pipeline, pipeline)
+      raise Gitlab::Access::AccessDeniedError unless Ability.allowed?(current_user, :delete_pipeline, pipeline)
 
       return throttled_response if throttled_response
 

@@ -13,6 +13,7 @@ import {
 } from '@gitlab/ui';
 import UserMenuUpgradeSubscription from 'ee_component/super_sidebar/components/user_menu_upgrade_subscription.vue';
 import UserMenuExplorePremium from 'ee_component/super_sidebar/components/user_menu_explore_premium.vue';
+import UserMenuMemoryItem from 'ee_component/ai/user_memory/components/user_menu_memory_item.vue';
 import { s__, __, sprintf } from '~/locale';
 import Tracking from '~/tracking';
 import { SET_STATUS_MODAL_ID } from '~/set_status_modal/constants';
@@ -43,18 +44,7 @@ export default {
   // "GitLab Next" is a proper noun, so it is intentionally not translated
   GITLAB_NEXT_LABEL: 'GitLab Next',
   i18n: {
-    setStatus: s__('SetStatusModal|Set status'),
-    editStatus: s__('SetStatusModal|Edit status'),
-    editProfile: s__('CurrentUser|Edit profile'),
-    preferences: s__('CurrentUser|Preferences'),
-    buyPipelineMinutes: s__('CurrentUser|Buy compute minutes'),
-    oneOfGroupsRunningOutOfPipelineMinutes: s__('CurrentUser|One of your groups is running out'),
-
-    adminArea: s__('Navigation|Admin'),
-    enterAdminMode: s__('CurrentUser|Enter Admin Mode'),
-    leaveAdminMode: s__('CurrentUser|Leave Admin Mode'),
     stopImpersonating: __('Stop impersonating'),
-    signOut: __('Sign out'),
   },
   components: {
     GlAvatar,
@@ -68,6 +58,7 @@ export default {
     UserMenuProfileItem,
     UserMenuUpgradeSubscription,
     UserMenuExplorePremium,
+    UserMenuMemoryItem,
     WhatsNewForYouMenuItem,
     SetStatusModal: defineAsyncComponent(
       () =>
@@ -106,13 +97,15 @@ export default {
     },
     adminLinkItem() {
       return {
-        text: this.$options.i18n.adminArea,
+        text: s__('Navigation|Admin'),
         href: adminRootPath({ organizationPath: null }),
       };
     },
     statusLabel() {
       const { busy, customized } = this.data.status;
-      return busy || customized ? this.$options.i18n.editStatus : this.$options.i18n.setStatus;
+      return busy || customized
+        ? s__('SetStatusModal|Edit status')
+        : s__('SetStatusModal|Set status');
     },
     statusItem() {
       return {
@@ -126,7 +119,7 @@ export default {
 
     editProfileItem() {
       return {
-        text: this.$options.i18n.editProfile,
+        text: s__('CurrentUser|Edit profile'),
         href: userSettingsProfilePath({ organizationPath: null }),
         extraAttrs: {
           'data-testid': 'edit-profile-link',
@@ -137,7 +130,7 @@ export default {
     },
     preferencesItem() {
       return {
-        text: this.$options.i18n.preferences,
+        text: s__('CurrentUser|Preferences'),
         href: profilePreferencesPath({ organizationPath: null }),
         extraAttrs: {
           ...USER_MENU_TRACKING_DEFAULTS,
@@ -150,8 +143,8 @@ export default {
     },
     buyPipelineMinutesItem() {
       return {
-        text: this.$options.i18n.buyPipelineMinutes,
-        warningText: this.$options.i18n.oneOfGroupsRunningOutOfPipelineMinutes,
+        text: s__('CurrentUser|Buy compute minutes'),
+        warningText: s__('CurrentUser|One of your groups is running out'),
         href: this.data.pipeline_minutes?.buy_pipeline_minutes_path,
         extraAttrs: {
           ...USER_MENU_TRACKING_DEFAULTS,
@@ -174,7 +167,7 @@ export default {
     },
     enterAdminModeItem() {
       return {
-        text: this.$options.i18n.enterAdminMode,
+        text: s__('CurrentUser|Enter Admin Mode'),
         href: newAdminSessionPath(),
         extraAttrs: {
           ...USER_MENU_TRACKING_DEFAULTS,
@@ -184,7 +177,7 @@ export default {
     },
     leaveAdminModeItem() {
       return {
-        text: this.$options.i18n.leaveAdminMode,
+        text: s__('CurrentUser|Leave Admin Mode'),
         href: destroyAdminSessionPath(),
         extraAttrs: {
           ...USER_MENU_TRACKING_DEFAULTS,
@@ -195,7 +188,7 @@ export default {
     },
     signOutItem() {
       return {
-        text: this.$options.i18n.signOut,
+        text: __('Sign out'),
         href: destroyUserSessionPath({ organizationPath: null }),
         extraAttrs: {
           'data-method': 'post',
@@ -259,7 +252,7 @@ export default {
   methods: {
     adminImpersonationPath,
     userPath(username) {
-      return userPath(username, { organizationPath: null });
+      return userPath(username);
     },
     updateAvatar(event) {
       this.updatedAvatarUrl = event.detail?.url;
@@ -413,6 +406,8 @@ export default {
           icon="preferences"
           data-testid="preferences-item"
         />
+
+        <user-menu-memory-item v-if="data.show_user_memory_item" />
 
         <gl-disclosure-dropdown-item
           v-if="showAdminButton"

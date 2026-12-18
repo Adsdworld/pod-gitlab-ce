@@ -64,19 +64,24 @@ module Gitlab
           )
         end
 
+        # Rate limited requests, raised or returned by a field, are the limit working, not a server error.
+        # The REST SLI doesn't count a `429` either.
         def error_type(query:, exception:)
+          return :ignored if exception.is_a?(::RateLimitedService::RateLimitedError)
           return :error if exception || !query.executed?
 
-          errors = result_errors(query)&.pluck('message')
+          errors = result_errors(query)
 
           return if errors.blank?
           return :ignored if client_error?(query, errors)
 
-          if (errors - IGNORED_ERRORS).present?
-            :error
-          else
-            :ignored
-          end
+          errors.any? { |error| server_error?(error) } ? :error : :ignored
+        end
+
+        def server_error?(error)
+          return false if IGNORED_ERRORS.include?(error['message'])
+
+          error.dig('extensions', 'error_type') != ::Gitlab::Graphql::Errors::RateLimitedError::ERROR_TYPE
         end
 
         # A query that fails parsing, static validation, variable coercion, or analysis
@@ -84,7 +89,7 @@ module Gitlab
         # SLI, the client sent a request the server cannot execute, so it does not count
         # as a server error. https://gitlab.com/gitlab-org/gitlab/-/work_items/631498
         def client_error?(query, errors)
-          !query.valid? && errors.exclude?(VALIDATION_TIMEOUT_MESSAGE)
+          !query.valid? && errors.none? { |error| error['message'] == VALIDATION_TIMEOUT_MESSAGE }
         end
 
         def log_execute_query(query: nil, duration_s: 0, exception: nil)

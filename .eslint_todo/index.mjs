@@ -1,7 +1,3 @@
-export { default as gitlabNoHardcodedUrls } from './gitlab-no-hardcoded-urls.mjs';
-
-export { default as gitlabVueNoHardcodedUrls } from './gitlab-vue-no-hardcoded-urls.mjs';
-
 export { default as localRulesGraphqlRequireFeatureCategory } from './local-rules-graphql-require-feature-category.mjs';
 
 export { default as localRulesNoWebUrl } from './local-rules-no-web-url.mjs';
@@ -20,6 +16,9 @@ export { default as unicornNoArrayCallbackReference } from './unicorn-no-array-c
 
 export { default as vueHtmlSelfClosing } from './vue-html-self-closing.mjs';
 
-export { default as localRulesVueNoSingleUseI18NKeys } from './local-rules-vue-no-single-use-i-18-n-keys.mjs';
-
 export { default as localRulesVue3InitVueApp } from './local-rules-vue-3-init-vue-app.mjs';
+
+export { default as localRulesMfeNoHostGlobals } from './local-rules-mfe-no-host-globals.mjs';
+export { default as localRulesNoWhenInTestTitle } from './local-rules-no-when-in-test-title.mjs';
+
+export { default as localRulesMfePreferFrontendUtils } from './local-rules-mfe-prefer-frontend-utils.mjs';

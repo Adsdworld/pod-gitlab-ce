@@ -7,10 +7,10 @@ RSpec.describe 'Git LFS File Locking API', feature_category: :source_code_manage
   include WorkhorseHelpers
 
   let_it_be(:project) { create(:project) }
-  let_it_be(:maintainer) { create(:user) }
-  let_it_be(:developer) { create(:user) }
-  let_it_be(:reporter) { create(:user) }
-  let_it_be(:guest) { create(:user) }
+  let_it_be(:maintainer) { create(:user, maintainer_of: project) }
+  let_it_be(:developer) { create(:user, developer_of: project) }
+  let_it_be(:reporter) { create(:user, reporter_of: project) }
+  let_it_be(:guest) { create(:user, guest_of: project) }
   let_it_be(:path) { 'README.md' }
 
   let(:user) { developer }
@@ -44,11 +44,6 @@ RSpec.describe 'Git LFS File Locking API', feature_category: :source_code_manage
 
   before do
     allow(Gitlab.config.lfs).to receive(:enabled).and_return(true)
-
-    project.add_maintainer(maintainer)
-    project.add_developer(developer)
-    project.add_reporter(reporter)
-    project.add_guest(guest)
   end
 
   describe 'Create File Lock endpoint' do
@@ -173,7 +168,6 @@ RSpec.describe 'Git LFS File Locking API', feature_category: :source_code_manage
         let(:user) { maintainer }
 
         it 'deletes the lock' do
-          project.add_maintainer(maintainer)
           post_lfs_json url, { force: true }, headers
 
           expect(response).to have_gitlab_http_status(:ok)

@@ -7,8 +7,9 @@ module API
       class ListTools
         include ::Gitlab::InternalEventsTracking
 
-        def initialize(manager)
+        def initialize(manager, container: nil)
           @manager = manager
+          @container = container
         end
 
         # allowed_tools: optional array of tool name strings. When present, only
@@ -23,17 +24,19 @@ module API
         #   returned too.
         def invoke(
           current_user, context: nil, allowed_tools: nil, allowed_toolsets: nil, tool_name_prefix: nil,
-          include_named_unlisted: false, toolset_selection: nil)
+          include_named_unlisted: false, toolset_selection: nil, read_only: false)
           @context = context
           tools_hash = manager.list_tools(context: context, toolsets: allowed_toolsets)
 
-          selection_properties = toolset_selection_properties(toolset_selection, allowed_tools)
+          selection_properties = toolset_selection_properties(toolset_selection,
+            allowed_tools).merge(read_only: read_only ? 'true' : 'false')
           allowed_tools = resolve_aliases(allowed_tools)
           warn_unknown_tools(allowed_tools, tools_hash)
           included = resolve_included(tools_hash, allowed_tools: allowed_tools, allowed_toolsets: allowed_toolsets)
 
           tools = tools_hash.filter_map do |name, tool|
             next nil if included && included.exclude?(name)
+            next nil if read_only && !::Mcp::Tools::ReadOnly.permitted?(tool)
             next nil unless tool.available?(current_user)
             next nil if tool.unlisted? && !(include_named_unlisted && Array(allowed_tools).include?(name))
 
@@ -120,7 +123,7 @@ module API
           @logger ||= ::Gitlab::Mcp::Logger.build
         end
 
-        attr_reader :manager, :context
+        attr_reader :manager, :context, :container
       end
     end
   end

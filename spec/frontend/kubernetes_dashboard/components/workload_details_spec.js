@@ -172,19 +172,25 @@ describe('Workload details component', () => {
           'aria-label': action.text,
         });
       });
+    });
 
-      it.each(['delete-pod', 'flux-reconcile', 'flux-resume', 'flux-suspend'])(
-        'emits `%s` with the item when the matching action button is clicked',
-        async (name) => {
-          const item = { ...mockPodsTableItems[0], actions: [{ name }] };
+    describe.each(['delete-pod', 'flux-reconcile', 'flux-resume', 'flux-suspend'])(
+      'when the matching action button for `%s` is clicked',
+      (name) => {
+        let item;
+
+        beforeEach(async () => {
+          item = { ...mockPodsTableItems[0], actions: [{ name }] };
           createWrapper({ item });
 
           await findButton(0).vm.$emit('click');
+        });
 
+        it(`emits \`${name}\` with the item`, () => {
           expect(wrapper.emitted(name)).toEqual([[item]]);
-        },
-      );
-    });
+        });
+      },
+    );
 
     describe('when containers are provided', () => {
       const mockTableItemsWithContainers = {
@@ -283,22 +289,29 @@ describe('Workload details component', () => {
           expect(findLoadingIcon().exists()).toBe(false);
         });
 
-        it('shows empty state message when no events are found', async () => {
-          getK8sEventsQuery = jest.fn().mockResolvedValue([]);
-          createWrapperWithApollo();
-          await waitForPromises();
+        describe('when no events are found', () => {
+          beforeEach(async () => {
+            await waitForPromises();
+          });
 
-          expect(findWorkloadDetailsItem(6).text()).toBe('No events available');
+          it('shows empty state message', () => {
+            expect(findWorkloadDetailsItem(6).text()).toBe('No events available');
+          });
         });
       });
 
-      it('renders error alert when the request errored', async () => {
+      describe('when the request errored', () => {
         const error = new Error('Error from the cluster_client API');
-        getK8sEventsQuery = jest.fn().mockRejectedValue(error);
-        createWrapperWithApollo();
-        await waitForPromises();
 
-        expect(findAlert().text()).toBe(error.message);
+        beforeEach(async () => {
+          getK8sEventsQuery = jest.fn().mockRejectedValue(error);
+          createWrapperWithApollo();
+          await waitForPromises();
+        });
+
+        it('renders error alert', () => {
+          expect(findAlert().text()).toBe(error.message);
+        });
       });
 
       it("renders a list of k8s-event-item's for each event", async () => {
@@ -309,26 +322,30 @@ describe('Workload details component', () => {
         expect(findAllK8sEventItems()).toHaveLength(k8sEventsMock.length);
       });
 
-      it.each`
+      describe.each`
         lastTimestamp             | eventTime                 | timestamp
         ${'2023-05-01T12:00:00Z'} | ${''}                     | ${'2023-05-01T12:00:00Z'}
         ${''}                     | ${'2023-07-02T12:00:00Z'} | ${'2023-07-02T12:00:00Z'}
         ${'2023-05-01T12:00:00Z'} | ${'2023-07-02T12:00:00Z'} | ${'2023-05-01T12:00:00Z'}
         ${''}                     | ${''}                     | ${''}
       `(
-        'renders timestamp as "$timestamp" when lastTimestamp is "$lastTimestamp" and eventTime is "$eventTime"',
-        async ({ lastTimestamp, eventTime, timestamp }) => {
-          const eventMock = {
-            ...k8sEventsMock[0],
-            lastTimestamp,
-            eventTime,
-          };
+        'when lastTimestamp is "$lastTimestamp" and eventTime is "$eventTime"',
+        ({ lastTimestamp, eventTime, timestamp }) => {
+          beforeEach(async () => {
+            const eventMock = {
+              ...k8sEventsMock[0],
+              lastTimestamp,
+              eventTime,
+            };
 
-          getK8sEventsQuery = jest.fn().mockResolvedValue([eventMock]);
-          createWrapperWithApollo();
-          await waitForPromises();
+            getK8sEventsQuery = jest.fn().mockResolvedValue([eventMock]);
+            createWrapperWithApollo();
+            await waitForPromises();
+          });
 
-          expect(findK8sEventItem(0).props('event').timestamp).toBe(timestamp);
+          it(`renders timestamp as "${timestamp}"`, () => {
+            expect(findK8sEventItem(0).props('event').timestamp).toBe(timestamp);
+          });
         },
       );
     });

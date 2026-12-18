@@ -56,17 +56,25 @@ describe('MirrorTable', () => {
       expect(findTableRows()).toHaveLength(2);
     });
 
-    it('shows empty state when no mirrors', () => {
-      createComponent({ mirrors: [] });
+    describe('when there are no mirrors', () => {
+      beforeEach(() => {
+        createComponent({ mirrors: [] });
+      });
 
-      expect(findEmptyState().exists()).toBe(true);
-      expect(findEmptyState().text()).toBe('There are currently no mirrored repositories.');
+      it('shows empty state', () => {
+        expect(findEmptyState().exists()).toBe(true);
+        expect(findEmptyState().text()).toBe('There are currently no mirrored repositories.');
+      });
     });
 
-    it('does not show empty state when mirrors exist', () => {
-      createComponent();
+    describe('when mirrors exist', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findEmptyState().exists()).toBe(false);
+      it('does not show empty state', () => {
+        expect(findEmptyState().exists()).toBe(false);
+      });
     });
 
     it('does not show alert by default', () => {
@@ -97,23 +105,35 @@ describe('MirrorTable', () => {
       expect(findLastUpdateAtContent().findComponent(TimeAgoTooltip).exists()).toBe(true);
     });
 
-    it('exposes the last update at content as "Never" when there is no update', () => {
-      createComponent({ mirrors: [createMirror({ lastUpdateAt: null })] });
+    describe('when there is no update', () => {
+      beforeEach(() => {
+        createComponent({ mirrors: [createMirror({ lastUpdateAt: null })] });
+      });
 
-      expect(findLastUpdateAtContent().text()).toBe('Never');
+      it('exposes the last update at content as "Never"', () => {
+        expect(findLastUpdateAtContent().text()).toBe('Never');
+      });
     });
 
-    it('exposes the error badge testid when lastError is present', () => {
-      createComponent({ mirrors: [createMirror({ lastError: 'Connection refused' })] });
+    describe('when lastError is present', () => {
+      beforeEach(() => {
+        createComponent({ mirrors: [createMirror({ lastError: 'Connection refused' })] });
+      });
 
-      expect(findErrorBadge().exists()).toBe(true);
-      expect(findErrorBadge().text()).toBe('Error');
+      it('exposes the error badge testid', () => {
+        expect(findErrorBadge().exists()).toBe(true);
+        expect(findErrorBadge().text()).toBe('Error');
+      });
     });
 
-    it('does not expose the error badge testid when there is no error', () => {
-      createComponent({ mirrors: [createMirror()] });
+    describe('when there is no error', () => {
+      beforeEach(() => {
+        createComponent({ mirrors: [createMirror()] });
+      });
 
-      expect(findErrorBadge().exists()).toBe(false);
+      it('does not expose the error badge testid', () => {
+        expect(findErrorBadge().exists()).toBe(false);
+      });
     });
   });
 
@@ -127,112 +147,146 @@ describe('MirrorTable', () => {
   });
 
   describe('disabled badge', () => {
-    it('shows disabled badge in the status column when mirror.enabled is false', () => {
-      createComponent({ mirrors: [createMirror({ enabled: false })] });
+    describe('when mirror.enabled is false', () => {
+      beforeEach(() => {
+        createComponent({ mirrors: [createMirror({ enabled: false })] });
+      });
 
-      const statusCell = findTableRows().at(0).findAll('td').at(4);
-      const badge = statusCell
-        .findAllComponents(GlBadge)
-        .wrappers.find((w) => w.props('variant') === 'warning');
-      expect(badge).toBeDefined();
-      expect(badge.text()).toBe('Disabled');
+      it('shows disabled badge in the status column', () => {
+        const statusCell = findTableRows().at(0).findAll('td').at(4);
+        const badge = statusCell
+          .findAllComponents(GlBadge)
+          .wrappers.find((w) => w.props('variant') === 'warning');
+        expect(badge).toBeDefined();
+        expect(badge.text()).toBe('Disabled');
+      });
+
+      it('does not show disabled badge in the URL column', () => {
+        const urlCell = findTableRows().at(0).findAll('td').at(0);
+        const badge = urlCell
+          .findAllComponents(GlBadge)
+          .wrappers.find((w) => w.props('variant') === 'warning');
+        expect(badge).toBeUndefined();
+      });
     });
 
-    it('does not show disabled badge in the URL column', () => {
-      createComponent({ mirrors: [createMirror({ enabled: false })] });
+    describe('when mirror.enabled is true', () => {
+      beforeEach(() => {
+        createComponent({ mirrors: [createMirror()] });
+      });
 
-      const urlCell = findTableRows().at(0).findAll('td').at(0);
-      const badge = urlCell
-        .findAllComponents(GlBadge)
-        .wrappers.find((w) => w.props('variant') === 'warning');
-      expect(badge).toBeUndefined();
-    });
-
-    it('does not show disabled badge when mirror.enabled is true', () => {
-      createComponent({ mirrors: [createMirror()] });
-
-      const badge = wrapper
-        .findAllComponents(GlBadge)
-        .wrappers.find((w) => w.props('variant') === 'warning');
-      expect(badge).toBeUndefined();
+      it('does not show disabled badge', () => {
+        const badge = wrapper
+          .findAllComponents(GlBadge)
+          .wrappers.find((w) => w.props('variant') === 'warning');
+        expect(badge).toBeUndefined();
+      });
     });
   });
 
   describe('error badge', () => {
-    it('shows error badge with tooltip when mirror.lastError is present', () => {
-      createComponent({ mirrors: [createMirror({ lastError: 'Connection refused' })] });
+    describe('when mirror.lastError is present', () => {
+      beforeEach(() => {
+        createComponent({ mirrors: [createMirror({ lastError: 'Connection refused' })] });
+      });
 
-      const badge = wrapper
-        .findAllComponents(GlBadge)
-        .wrappers.find((w) => w.props('variant') === 'danger');
-      expect(badge).toBeDefined();
-      expect(badge.text()).toBe('Error');
-      expect(badge.attributes('title')).toBe('Connection refused');
+      it('shows error badge with tooltip', () => {
+        const badge = wrapper
+          .findAllComponents(GlBadge)
+          .wrappers.find((w) => w.props('variant') === 'danger');
+        expect(badge).toBeDefined();
+        expect(badge.text()).toBe('Error');
+        expect(badge.attributes('title')).toBe('Connection refused');
+      });
     });
 
-    it('does not show error badge when no error', () => {
-      createComponent({ mirrors: [createMirror()] });
+    describe('when there is no error', () => {
+      beforeEach(() => {
+        createComponent({ mirrors: [createMirror()] });
+      });
 
-      const badge = wrapper
-        .findAllComponents(GlBadge)
-        .wrappers.find((w) => w.props('variant') === 'danger');
-      expect(badge).toBeUndefined();
+      it('does not show error badge', () => {
+        const badge = wrapper
+          .findAllComponents(GlBadge)
+          .wrappers.find((w) => w.props('variant') === 'danger');
+        expect(badge).toBeUndefined();
+      });
     });
   });
 
   describe('mirror branches setting badge', () => {
-    it('shows "All branches" badge when mirrorBranchesSetting is "all"', () => {
-      createComponent({
-        mirrors: [createMirror({ mirrorBranchesSetting: 'all' })],
-        repositoryMirrorsAvailable: true,
+    describe('when mirrorBranchesSetting is "all"', () => {
+      beforeEach(() => {
+        createComponent({
+          mirrors: [createMirror({ mirrorBranchesSetting: 'all' })],
+          repositoryMirrorsAvailable: true,
+        });
       });
 
-      const badge = findBranchSettingBadge();
-      expect(badge.exists()).toBe(true);
-      expect(badge.text()).toBe('All branches');
+      it('shows "All branches" badge', () => {
+        const badge = findBranchSettingBadge();
+        expect(badge.exists()).toBe(true);
+        expect(badge.text()).toBe('All branches');
+      });
     });
 
-    it('shows "All protected branches" badge when mirrorBranchesSetting is "protected"', () => {
-      createComponent({
-        mirrors: [createMirror({ mirrorBranchesSetting: 'protected' })],
-        repositoryMirrorsAvailable: true,
+    describe('when mirrorBranchesSetting is "protected"', () => {
+      beforeEach(() => {
+        createComponent({
+          mirrors: [createMirror({ mirrorBranchesSetting: 'protected' })],
+          repositoryMirrorsAvailable: true,
+        });
       });
 
-      const badge = findBranchSettingBadge();
-      expect(badge.exists()).toBe(true);
-      expect(badge.text()).toBe('All protected branches');
+      it('shows "All protected branches" badge', () => {
+        const badge = findBranchSettingBadge();
+        expect(badge.exists()).toBe(true);
+        expect(badge.text()).toBe('All protected branches');
+      });
     });
 
-    it('shows "Specific branches" badge with regex tooltip when mirrorBranchesSetting is "regex"', () => {
-      createComponent({
-        mirrors: [
-          createMirror({ mirrorBranchesSetting: 'regex', mirrorBranchRegex: 'main|release.*' }),
-        ],
-        repositoryMirrorsAvailable: true,
+    describe('when mirrorBranchesSetting is "regex"', () => {
+      beforeEach(() => {
+        createComponent({
+          mirrors: [
+            createMirror({ mirrorBranchesSetting: 'regex', mirrorBranchRegex: 'main|release.*' }),
+          ],
+          repositoryMirrorsAvailable: true,
+        });
       });
 
-      const badge = findBranchSettingBadge();
-      expect(badge.exists()).toBe(true);
-      expect(badge.text()).toBe('Specific branches');
-      expect(badge.attributes('title')).toBe('main|release.*');
+      it('shows "Specific branches" badge with regex tooltip', () => {
+        const badge = findBranchSettingBadge();
+        expect(badge.exists()).toBe(true);
+        expect(badge.text()).toBe('Specific branches');
+        expect(badge.attributes('title')).toBe('main|release.*');
+      });
     });
 
-    it('does not show badge when repositoryMirrorsAvailable is false', () => {
-      createComponent({
-        mirrors: [createMirror({ mirrorBranchesSetting: 'all' })],
-        repositoryMirrorsAvailable: false,
+    describe('when repositoryMirrorsAvailable is false', () => {
+      beforeEach(() => {
+        createComponent({
+          mirrors: [createMirror({ mirrorBranchesSetting: 'all' })],
+          repositoryMirrorsAvailable: false,
+        });
       });
 
-      expect(findBranchSettingBadge().exists()).toBe(false);
+      it('does not show badge', () => {
+        expect(findBranchSettingBadge().exists()).toBe(false);
+      });
     });
 
-    it('does not show badge when mirrorBranchesSetting is not present', () => {
-      createComponent({
-        mirrors: [createMirror()],
-        repositoryMirrorsAvailable: true,
+    describe('when mirrorBranchesSetting is not present', () => {
+      beforeEach(() => {
+        createComponent({
+          mirrors: [createMirror()],
+          repositoryMirrorsAvailable: true,
+        });
       });
 
-      expect(findBranchSettingBadge().exists()).toBe(false);
+      it('does not show badge', () => {
+        expect(findBranchSettingBadge().exists()).toBe(false);
+      });
     });
   });
 
@@ -246,13 +300,17 @@ describe('MirrorTable', () => {
       expect(tooltips.at(1).props('time')).toBe('2024-01-01T00:00:00Z');
     });
 
-    it('shows "Never" when lastUpdateAt and lastUpdateStartedAt are null', () => {
-      createComponent({
-        mirrors: [createMirror({ lastUpdateAt: null, lastUpdateStartedAt: null })],
+    describe('when lastUpdateAt and lastUpdateStartedAt are null', () => {
+      beforeEach(() => {
+        createComponent({
+          mirrors: [createMirror({ lastUpdateAt: null, lastUpdateStartedAt: null })],
+        });
       });
 
-      expect(wrapper.findAllComponents(TimeAgoTooltip)).toHaveLength(0);
-      expect(wrapper.text()).toContain('Never');
+      it('shows "Never"', () => {
+        expect(wrapper.findAllComponents(TimeAgoTooltip)).toHaveLength(0);
+        expect(wrapper.text()).toContain('Never');
+      });
     });
   });
 
@@ -388,19 +446,29 @@ describe('MirrorTable', () => {
   });
 
   describe('alert dismissal', () => {
-    it('hides alert when dismiss is clicked', async () => {
-      deleteRemoteMirror.mockRejectedValue(new Error('fail'));
-      createComponent();
+    describe('when an alert is shown', () => {
+      beforeEach(async () => {
+        deleteRemoteMirror.mockRejectedValue(new Error('fail'));
+        createComponent();
 
-      findDeleteButtons().at(0).trigger('click');
-      await waitForPromises();
+        findDeleteButtons().at(0).trigger('click');
+        await waitForPromises();
+      });
 
-      expect(findAlert().exists()).toBe(true);
+      it('shows the alert', () => {
+        expect(findAlert().exists()).toBe(true);
+      });
 
-      findAlert().vm.$emit('dismiss');
-      await nextTick();
+      describe('when the alert is dismissed', () => {
+        beforeEach(async () => {
+          findAlert().vm.$emit('dismiss');
+          await nextTick();
+        });
 
-      expect(findAlert().exists()).toBe(false);
+        it('hides the alert', () => {
+          expect(findAlert().exists()).toBe(false);
+        });
+      });
     });
 
     it('replaces previous alert message with new one on subsequent failure', async () => {

@@ -48,6 +48,10 @@ class ProjectsController < Projects::ApplicationController
   # Project Export Rate Limit
   before_action :check_export_rate_limit!, only: [:export, :download_export, :generate_new_export]
   before_action :check_create_rate_limit!, only: [:create]
+  before_action :check_update_rate_limit!, only: [:update]
+  before_action :check_archive_rate_limit!, only: [:archive, :unarchive]
+  before_action :check_delete_rate_limit!, only: [:destroy]
+  before_action :check_star_rate_limit!, only: [:toggle_star]
 
   before_action do
     push_frontend_feature_flag(:remove_monitor_metrics, @project)
@@ -136,6 +140,9 @@ class ProjectsController < Projects::ApplicationController
   def transfer
     return access_denied! unless can?(current_user, :change_namespace, @project)
 
+    check_transfer_rate_limit!
+    return if performed?
+
     namespace = Namespace.find_by(id: namespace_params[:new_namespace_id])
 
     unless namespace
@@ -221,6 +228,9 @@ class ProjectsController < Projects::ApplicationController
 
   def restore
     return access_denied! unless can?(current_user, :remove_project, @project)
+
+    check_restore_rate_limit!
+    return if performed?
 
     result = ::Projects::RestoreService.new(@project, current_user, {}).execute
 
@@ -676,16 +686,59 @@ class ProjectsController < Projects::ApplicationController
 
   def check_export_rate_limit!
     prefixed_action = :"project_#{action_name}"
+    download_export = action_name == 'download_export'
 
-    project_scope = action_name == 'download_export' ? @project : nil
+    project_scope = download_export ? @project : nil
 
     check_rate_limit!(prefixed_action, scope: { user: current_user, project: project_scope }.compact)
+    return if performed? || download_export
+
+    root_namespace_id = @project.namespace.traversal_ids.first || @project.namespace_id
+    check_rate_limit!(:project_export_by_root_namespace, scope: { namespace: root_namespace_id })
   end
 
   def check_create_rate_limit!
     return unless Feature.enabled?(:namespace_create_rate_limit, current_user)
 
     check_rate_limit!(:projects_create, scope: { user: current_user })
+  end
+
+  def check_update_rate_limit!
+    return unless Feature.enabled?(:namespace_update_rate_limit, current_user)
+
+    check_rate_limit!(:namespace_update, scope: { user: current_user })
+  end
+
+  def check_archive_rate_limit!
+    return unless Feature.enabled?(:namespace_update_rate_limit, current_user)
+
+    check_rate_limit!(:project_archive, scope: { user: current_user })
+  end
+
+  def check_restore_rate_limit!
+    return unless Feature.enabled?(:namespace_update_rate_limit, current_user)
+
+    check_rate_limit!(:namespace_restore, scope: { user: current_user })
+  end
+
+  def check_delete_rate_limit!
+    return unless Feature.enabled?(:group_and_project_delete_rate_limit, current_user)
+
+    # Shared with the REST API so the same action has one limit. Permanent removal only
+    # applies to a project that is already scheduled for deletion.
+    permanent = @project.self_deletion_scheduled? &&
+      ::Gitlab::Utils.to_boolean(params.permit(:permanently_delete)[:permanently_delete])
+    key = permanent ? :project_permanent_delete_api : :project_delete_api
+
+    check_rate_limit!(key, scope: { user: current_user })
+  end
+
+  def check_star_rate_limit!
+    check_rate_limit!(:project_star, scope: { user: current_user })
+  end
+
+  def check_transfer_rate_limit!
+    check_rate_limit!(:project_transfer, scope: { user: current_user })
   end
 
   def render_edit

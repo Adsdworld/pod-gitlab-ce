@@ -78,7 +78,9 @@ module Spam
     def override_via_allow_possible_spam?(verdict:)
       # If the verdict is already going to allow (because current verdict's priority value is greater
       # than the override verdict's priority value), then we don't need to override it.
-      return false if SUPPORTED_VERDICTS[verdict][:priority] > SUPPORTED_VERDICTS[OVERRIDE_VIA_ALLOW_POSSIBLE_SPAM][:priority]
+      if SUPPORTED_VERDICTS[verdict][:priority] > SUPPORTED_VERDICTS[OVERRIDE_VIA_ALLOW_POSSIBLE_SPAM][:priority]
+        return false
+      end
 
       allow_possible_spam?
     end

@@ -10,17 +10,111 @@ RSpec.describe Route do
     subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::NAMESPACE,
     subject_key: :namespace_id,
     source_type: Cells::Claimable::CLAIMS_SOURCE_TYPE::RAILS_TABLE_ROUTES,
-    claiming_attributes: [:path]
+    claiming_attributes: [:path],
+    organization_key: Proc
 
   describe '.cells_claims_scope' do
     let_it_be(:top_level_route) { create(:group, path: 'top-level').route }
     let_it_be(:sub_route) { create(:group, parent: create(:group), path: 'child').route }
+    let_it_be(:prefixed_top_level_route) { create(:group, path: 'prefixed-top-level').route }
+    let_it_be(:prefixed_sub_route) { create(:group, parent: create(:group), path: 'prefixed-child').route }
 
-    it 'returns only top-level routes without a slash in the path' do
+    before_all do
+      # The organization prefix is written by Group, so set the stored path directly rather
+      # than enabling the flag, which would make this spec depend on that rollout.
+      described_class.where(id: prefixed_top_level_route).update_all(path: 'o/my-org/prefixed-top-level')
+      described_class.where(id: prefixed_sub_route).update_all(path: 'o/my-org/parent/prefixed-child')
+    end
+
+    it 'returns root routes, with or without an organization prefix' do
+      scope = described_class.cells_claims_scope
+
+      expect(scope).to include(top_level_route, prefixed_top_level_route)
+      expect(scope).not_to include(sub_route, prefixed_sub_route)
+    end
+
+    it 'uses the predicate of the partial index, so that the index can serve the scope' do
+      index = described_class.connection.indexes(:routes).find { |i| i.name == 'index_routes_on_id_for_root_paths' }
+      # PostgreSQL stores the predicate with added casts and parentheses.
+      predicate = index.where.gsub('::text', '').sub('(path)', 'path').delete_prefix('(').delete_suffix(')')
+
+      expect(described_class.cells_claims_scope.to_sql).to include("WHERE (#{predicate})")
+    end
+
+    it 'preloads the namespace association to avoid N+1s when resolving organization_id' do
       scope = described_class.cells_claims_scope
 
       expect(scope).to include(top_level_route)
-      expect(scope).not_to include(sub_route)
+
+      route = scope.first
+      expect { route.send(:cells_claims_organization_id) }.not_to exceed_query_limit(0)
+    end
+
+    context 'when the cells_claims_organization_id_in_begin_update feature flag is disabled' do
+      before do
+        stub_feature_flags(cells_claims_organization_id_in_begin_update: false)
+      end
+
+      it 'does not preload the namespace association and narrows the SELECT' do
+        scope = described_class.cells_claims_scope
+
+        expect(scope.includes_values).to be_empty
+        expect(scope.select_values.map(&:to_s)).to contain_exactly('id', 'updated_at', 'path', 'namespace_id')
+      end
+    end
+  end
+
+  describe 'claimed path' do
+    let(:config) { described_class.cells_claims_attributes[:path] }
+
+    describe 'value:' do
+      using RSpec::Parameterized::TableSyntax
+
+      where(:path, :claimed) do
+        'my-group'                     | 'my-group'
+        'o/my-org/my-group'            | 'my-group'
+        'my-group/my-project'          | 'my-group/my-project'
+        'o/my-org/my-group/my-project' | 'my-group/my-project'
+      end
+
+      with_them do
+        it 'claims the path without its organization prefix' do
+          expect(config[:value].call(path)).to eq(claimed)
+        end
+      end
+    end
+
+    describe 'if:' do
+      using RSpec::Parameterized::TableSyntax
+
+      where(:path, :claimable) do
+        'my-group'                     | true
+        'o/my-org/my-group'            | true
+        'my-group/my-project'          | false
+        'o/my-org/my-group/my-project' | false
+      end
+
+      with_them do
+        it 'claims root paths only' do
+          expect(config[:if].call(described_class.new(path: path))).to eq(claimable)
+        end
+      end
+    end
+  end
+
+  describe '#cells_claims_organization_id' do
+    it 'returns the namespace organization_id' do
+      expect(route.send(:cells_claims_organization_id)).to eq(group.organization_id)
+    end
+
+    it 'reports an error and returns nil when the namespace is missing' do
+      expect(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+        .with(
+          an_instance_of(Cells::Claimable::MissingOrganizationError),
+          model: described_class.name, record_id: nil, feature_category: :cell
+        )
+
+      expect(described_class.new.send(:cells_claims_organization_id)).to be_nil
     end
   end
 

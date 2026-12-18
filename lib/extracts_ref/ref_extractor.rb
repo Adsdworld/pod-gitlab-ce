@@ -167,7 +167,7 @@ module ExtractsRef
 
     def extract_id_from_params
       id = [params[:id] || params[:ref]]
-      id << ("/#{params[:path]}") unless params[:path].blank?
+      id << "/#{params[:path]}" unless params[:path].blank?
       id.join
     end
 

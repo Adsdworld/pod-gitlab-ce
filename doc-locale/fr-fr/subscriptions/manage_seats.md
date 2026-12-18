@@ -205,7 +205,7 @@ Après avoir activé l'accès restreint, il détermine si une invitation en atte
 
 - Sur GitLab.com, lorsqu'il ne reste plus de sièges d'abonnement, un utilisateur ne peut pas accepter une invitation en attente qui lui accorde un rôle facturable. L'invitation reste en attente jusqu'à ce qu'un Owner de groupe libère un siège, soit en achetant davantage de sièges, soit en supprimant des membres facturables.
 - Sur GitLab Self-Managed :
-  - Avec l'édition GItLab Ultimate, le même comportement s'applique. L'invitation reste en attente jusqu'à ce qu'un administrateur libère un siège, soit en achetant davantage de sièges, soit en supprimant des membres facturables.
+  - Avec l'édition GitLab Ultimate, le même comportement s'applique. L'invitation reste en attente jusqu'à ce qu'un administrateur libère un siège, soit en achetant davantage de sièges, soit en supprimant des membres facturables.
   - Avec l'édition GitLab Premium, l'accès restreint applique la limite de sièges lors de la création du compte, plutôt que lors de l'acceptation de l'invitation. GitLab notifie l'utilisateur lors de son inscription que son compte n'a pas pu être créé et qu'il doit contacter un administrateur GitLab.
 
 ### Passage du plafond d'utilisateurs à l'accès restreint {#changing-from-user-cap-to-restricted-access}
@@ -439,6 +439,6 @@ Activités régulières :
 
 Planification stratégique :
 
-- Utiliser les sièges Enterprise Agile Planning pour les membres de l'équipe non-ingénieurs plutôt que des sièges GItLab Ultimate complets.
+- Utiliser les sièges Enterprise Agile Planning pour les membres de l'équipe non-ingénieurs plutôt que des sièges GitLab Ultimate complets.
 - Anticiper la croissance en achetant des sièges lorsque vous approchez de votre limite.
 - Exporter et analyser l'historique d'utilisation de vos sièges pour prévoir les besoins futurs.

@@ -22,19 +22,13 @@ export default {
       required: false,
       default: () => __('Clear'),
     },
-    tooltipContainer: {
-      required: false,
-      default: false,
-      validator: (value) =>
-        value === false || typeof value === 'string' || value instanceof HTMLElement,
-    },
   },
 };
 </script>
 
 <template>
   <gl-button
-    v-gl-tooltip.hover="{ container: tooltipContainer }"
+    v-gl-tooltip.hover
     variant="default"
     category="tertiary"
     class="gl-clear-icon-button"

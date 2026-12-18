@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::Database::SimilarityScore do
+RSpec.describe Gitlab::Database::SimilarityScore, feature_category: :database do
   let(:search) { '' }
   let(:query_result) { ActiveRecord::Base.connection.execute(query).to_a }
 

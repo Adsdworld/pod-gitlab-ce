@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-# Documents the cases where the MR widget is stuck on "Checking pipeline status.":
+# The MR widget gets stuck on "Checking pipeline status." when
 # widget.json has `has_ci: true` but cached_widget.json has no `pipeline`.
 # See https://gitlab.com/gitlab-org/gitlab/-/work_items/598423
 RSpec.describe 'MR widget pipeline status', :sidekiq_inline, :aggregate_failures, feature_category: :pipeline_composition do
@@ -69,10 +69,11 @@ RSpec.describe 'MR widget pipeline status', :sidekiq_inline, :aggregate_failures
     json_response
   end
 
-  shared_examples 'stuck on checking pipeline status' do
-    it 'reports CI but no pipeline for the latest commit' do
+  shared_examples 'no pipeline for the latest commit' do
+    it "explains the state with reason 'missing'" do
       expect(merge_request.reload.diff_head_pipeline).to be_nil
       expect(widget_json['has_ci']).to be(true)
+      expect(widget_json['pipeline_unavailable_reason']).to eq('missing')
       expect(cached_widget_json).not_to have_key('pipeline')
     end
   end
@@ -86,7 +87,24 @@ RSpec.describe 'MR widget pipeline status', :sidekiq_inline, :aggregate_failures
     it 'shows the new pipeline' do
       expect(merge_request.reload.diff_head_pipeline).to be_present
       expect(widget_json['has_ci']).to be(true)
+      expect(widget_json['pipeline_unavailable_reason']).to be_nil
       expect(cached_widget_json['pipeline']).to be_present
+    end
+  end
+
+  context 'when a pipeline is still being created for the new commit', :clean_gitlab_redis_shared_state do
+    let(:refresh_params) { { gitaly_context: { 'glBuildId' => '123' } } }
+
+    before do
+      create_initial_mr_pipeline
+      push_new_commit
+      Ci::PipelineCreation::Requests.start_for_merge_request(merge_request)
+    end
+
+    it 'keeps the checking pipeline status state' do
+      expect(widget_json['has_ci']).to be(true)
+      expect(widget_json['pipeline_unavailable_reason']).to be_nil
+      expect(cached_widget_json).not_to have_key('pipeline')
     end
   end
 
@@ -103,7 +121,19 @@ RSpec.describe 'MR widget pipeline status', :sidekiq_inline, :aggregate_failures
       push_new_commit
     end
 
-    it_behaves_like 'stuck on checking pipeline status'
+    it_behaves_like 'no pipeline for the latest commit'
+
+    context 'when show_missing_mr_pipeline_state is disabled' do
+      before do
+        stub_feature_flags(show_missing_mr_pipeline_state: false)
+      end
+
+      it 'is stuck on checking pipeline status' do
+        expect(widget_json['has_ci']).to be(true)
+        expect(widget_json).not_to have_key('pipeline_unavailable_reason')
+        expect(cached_widget_json).not_to have_key('pipeline')
+      end
+    end
   end
 
   context 'when pipelines only run manually' do
@@ -116,7 +146,7 @@ RSpec.describe 'MR widget pipeline status', :sidekiq_inline, :aggregate_failures
       push_new_commit
     end
 
-    it_behaves_like 'stuck on checking pipeline status'
+    it_behaves_like 'no pipeline for the latest commit'
   end
 
   context 'when the new commit is pushed with a CI job token' do
@@ -127,7 +157,7 @@ RSpec.describe 'MR widget pipeline status', :sidekiq_inline, :aggregate_failures
       push_new_commit
     end
 
-    it_behaves_like 'stuck on checking pipeline status'
+    it_behaves_like 'no pipeline for the latest commit'
   end
 
   context 'when the new commit is pushed with ci.skip and there is no CI config' do
@@ -139,7 +169,7 @@ RSpec.describe 'MR widget pipeline status', :sidekiq_inline, :aggregate_failures
       push_new_commit
     end
 
-    it_behaves_like 'stuck on checking pipeline status'
+    it_behaves_like 'no pipeline for the latest commit'
   end
 
   context 'when skip branch pipelines for MRs is enabled and only an external pipeline exists' do
@@ -154,24 +184,102 @@ RSpec.describe 'MR widget pipeline status', :sidekiq_inline, :aggregate_failures
       create_external_pipeline(sha: sha, ref: merge_request.source_branch)
     end
 
-    it_behaves_like 'stuck on checking pipeline status'
+    it_behaves_like 'no pipeline for the latest commit'
   end
 
-  context 'when the project has a CI integration and no pipelines' do
+  context 'when the merge request has no pipeline that counts for mergeability' do
+    shared_examples 'no pipeline that counts' do
+      it 'has no reason to show' do
+        expect(widget_json['has_ci']).to be(false)
+        expect(widget_json['pipeline_unavailable_reason']).to be_nil
+        expect(cached_widget_json).not_to have_key('pipeline')
+      end
+
+      context 'when pipelines must succeed' do
+        before do
+          project.update!(only_allow_merge_if_pipeline_succeeds: true)
+        end
+
+        it "explains the state with reason 'missing'" do
+          expect(widget_json['has_ci']).to be(false)
+          expect(widget_json['pipeline_unavailable_reason']).to eq('missing')
+          expect(cached_widget_json).not_to have_key('pipeline')
+        end
+
+        context 'when the merge request was just created and Sidekiq has not prepared it yet' do
+          let(:merge_request) do
+            Sidekiq::Testing.fake! do
+              MergeRequests::CreateService.new(
+                project: project, current_user: user,
+                params: { source_branch: 'feature', target_branch: 'master', title: 'New MR' }
+              ).execute
+            end
+          end
+
+          it 'keeps the checking pipeline status state' do
+            # Sidekiq creates the diff, then starts the pipeline creation.
+            expect(merge_request).to be_has_no_commits
+            expect(widget_json['has_ci']).to be(false)
+            expect(widget_json['pipeline_unavailable_reason']).to be_nil
+          end
+        end
+      end
+    end
+
+    context 'when there are no pipelines' do
+      let(:ci_config) { nil }
+
+      it_behaves_like 'no pipeline that counts'
+    end
+
+    context 'when skip branch pipelines for MRs is enabled and only a branch pipeline exists' do
+      before do
+        project.ci_cd_settings.update!(skip_branch_pipelines_for_mrs: true)
+        create(:ci_pipeline, :success, project: project, source: :push,
+          ref: merge_request.source_branch, sha: merge_request.diff_head_sha)
+        merge_request.update_head_pipeline
+      end
+
+      it_behaves_like 'no pipeline that counts'
+    end
+  end
+
+  context 'when the project has a CI integration' do
     let(:ci_config) { nil }
 
     before do
       create(:jenkins_integration, project: project)
     end
 
-    it_behaves_like 'stuck on checking pipeline status'
+    shared_examples 'waiting for the external CI status' do
+      it 'keeps the checking pipeline status state' do
+        expect(merge_request.reload.diff_head_pipeline).to be_nil
+        expect(widget_json['has_ci']).to be(true)
+        expect(widget_json['pipeline_unavailable_reason']).to be_nil
+        expect(cached_widget_json).not_to have_key('pipeline')
+      end
+    end
+
+    context 'when there are no pipelines' do
+      it_behaves_like 'waiting for the external CI status'
+    end
 
     context 'when the external status is posted on another ref' do
       before do
         create_external_pipeline(sha: merge_request.diff_head_sha, ref: merge_request.target_branch)
       end
 
-      it_behaves_like 'stuck on checking pipeline status'
+      it_behaves_like 'waiting for the external CI status'
+    end
+
+    context 'when a new commit is pushed after an external status' do
+      before do
+        create_external_pipeline(sha: merge_request.diff_head_sha, ref: merge_request.source_branch)
+        merge_request.update_head_pipeline
+        push_new_commit
+      end
+
+      it_behaves_like 'waiting for the external CI status'
     end
   end
 
@@ -183,9 +291,10 @@ RSpec.describe 'MR widget pipeline status', :sidekiq_inline, :aggregate_failures
       sign_out(user)
     end
 
-    it 'reports CI but no pipeline' do
+    it 'is still stuck on checking pipeline status' do
       expect(merge_request.reload.diff_head_pipeline).to be_present
       expect(widget_json['has_ci']).to be(true)
+      expect(widget_json['pipeline_unavailable_reason']).to be_nil
       expect(cached_widget_json).not_to have_key('pipeline')
     end
   end

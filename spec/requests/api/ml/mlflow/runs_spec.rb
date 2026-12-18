@@ -111,6 +111,10 @@ RSpec.describe API::Ml::Mlflow::Runs, feature_category: :mlops do
         })
     end
 
+    it_behaves_like 'MLflow|an endpoint that validates tags' do
+      let(:created_tags) { experiment.candidates.order(:id).last.metadata.pluck(:name, :value) }
+    end
+
     describe 'tags limit' do
       let(:params) do
         { experiment_id: experiment.iid.to_s, tags: Array.new(tags_count) { |i| { key: "tag#{i}", value: 'v' } } }
@@ -238,6 +242,18 @@ RSpec.describe API::Ml::Mlflow::Runs, feature_category: :mlops do
       end
     end
 
+    context 'when read_ml_candidate_latest_metrics is enabled' do
+      let_it_be(:stored_metric) { create(:ml_candidate_latest_metrics, metric: candidate.metrics.first) }
+
+      include_context 'with the latest ML run metrics read from their table'
+
+      it 'returns the stored latest metrics' do
+        expect(json_response.dig('run', 'data', 'metrics')).to contain_exactly(
+          hash_including('key' => stored_metric.name, 'value' => stored_metric.value)
+        )
+      end
+    end
+
     describe 'Error States' do
       it_behaves_like 'MLflow|run_id param error cases'
       it_behaves_like 'MLflow|shared error cases'
@@ -277,35 +293,74 @@ RSpec.describe API::Ml::Mlflow::Runs, feature_category: :mlops do
 
     let(:request) { post api(route), params: params, headers: headers }
 
+    context 'when read_ml_candidate_latest_metrics is enabled' do
+      using RSpec::Parameterized::TableSyntax
+
+      let_it_be(:candidate_without_metric) { create(:ml_candidates, experiment: search_experiment, user: nil) }
+      let_it_be(:stored_metrics) do
+        [first_candidate, second_candidate, third_candidate].each do |run|
+          create(:ml_candidate_latest_metrics, metric: run.metrics.first)
+        end
+      end
+
+      let(:params) { default_params.merge('max_results' => 10) }
+      let(:run_ids) { json_response['runs'].map { |run| run.dig('info', 'run_id') } }
+
+      include_context 'with the latest ML run metrics read from their table'
+
+      where(:order_by, :expected_order) do
+        'metrics.metric1 DESC' | %i[third_candidate first_candidate second_candidate candidate_without_metric]
+        'metrics.metric1 ASC'  | %i[second_candidate first_candidate third_candidate candidate_without_metric]
+      end
+
+      with_them do
+        it 'orders by the stored value and returns the runs without the metric last' do
+          expect(run_ids).to eq(expected_order.map { |name| public_send(name).eid })
+        end
+      end
+    end
+
     it 'searches runs for a project', :aggregate_failures do
       is_expected.to have_gitlab_http_status(:ok)
       is_expected.to match_response_schema('ml/search_runs')
     end
 
-    it_behaves_like 'MLflow|a request with constant queries' do
-      let_it_be(:runs_experiment) { create(:ml_experiments, project: project) }
+    shared_examples 'a runs search with constant queries' do
+      it_behaves_like 'MLflow|a request with constant queries' do
+        let_it_be(:runs_experiment) { create(:ml_experiments, project: project) }
 
-      def create_run
-        create(:ml_candidates, :with_metrics_and_params, :with_metadata,
-          experiment: runs_experiment, project: project, user: developer)
-      end
+        def create_run
+          create(:ml_candidates, :with_metrics_and_params, :with_metadata,
+            experiment: runs_experiment, project: project, user: developer).tap do |run|
+            run.metrics.each { |metric| create(:ml_candidate_latest_metrics, metric: metric) }
+          end
+        end
 
-      def perform_request
-        post api(route), params: { experiment_ids: [runs_experiment.iid], max_results: 1000 }, headers: headers
-      end
+        def perform_request
+          post api(route), params: { experiment_ids: [runs_experiment.iid], max_results: 1000 }, headers: headers
+        end
 
-      def add_records
-        create_run
-        create_run
-      end
+        def add_records
+          create_run
+          create_run
+        end
 
-      def rendered_count
-        Gitlab::Json.parse(response.body)['runs'].size
-      end
+        def rendered_count
+          Gitlab::Json.parse(response.body)['runs'].size
+        end
 
-      before do
-        create_run
+        before do
+          create_run
+        end
       end
+    end
+
+    it_behaves_like 'a runs search with constant queries'
+
+    context 'when read_ml_candidate_latest_metrics is enabled for the run search' do
+      include_context 'with the latest ML run metrics read from their table'
+
+      it_behaves_like 'a runs search with constant queries'
     end
 
     it_behaves_like 'MLflow|tracks the internal event', 'search_mlflow_runs', { label: 'column' }
@@ -947,6 +1002,39 @@ RSpec.describe API::Ml::Mlflow::Runs, feature_category: :mlops do
         end
 
         it_behaves_like 'rejects malformed tags by parameter validation'
+      end
+
+      context 'when an item is not an object or has an empty key' do
+        let(:request) { post api(route), params: params, headers: headers, as: :json }
+        let(:params) { default_params.merge(param => items) }
+
+        where(:param, :items, :message) do
+          [
+            [:metrics, [nil], 'metrics[0] is not an object'],
+            [:params, [[{ key: 'p', value: 'v' }]], 'params[0] is not an object'],
+            [:tags, [false], 'tags[0] is not an object'],
+            [:metrics, [{ key: '', value: 1.0, timestamp: 1 }], 'metrics[0][key] is empty'],
+            [:params, [{ key: nil, value: 'v' }], 'params[0][key] is empty'],
+            [:tags, [{ key: '', value: 'v' }], 'tags[0][key] is empty']
+          ]
+        end
+
+        with_them do
+          it 'rejects the batch without logging it', :aggregate_failures do
+            is_expected.to have_gitlab_http_status(:bad_request)
+            expect(json_response).to eq('error_code' => 'INVALID_PARAMETER_VALUE', 'message' => message)
+            expect(candidate2.metrics.count + candidate2.params.count + candidate2.metadata.count).to eq(0)
+          end
+        end
+      end
+
+      context 'when a key is whitespace only' do
+        let(:params) { default_params.merge(tags: [{ key: ' ', value: 'v' }]) }
+
+        it 'logs the item', :aggregate_failures do
+          is_expected.to have_gitlab_http_status(:ok)
+          expect(candidate2.metadata.reload.pluck(:name)).to eq([' '])
+        end
       end
 
       it_behaves_like 'MLflow|shared error cases'

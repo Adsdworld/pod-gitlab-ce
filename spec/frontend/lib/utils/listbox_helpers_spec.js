@@ -1,7 +1,7 @@
 import { getSelectedOptionsText } from '~/lib/utils/listbox_helpers';
 
 describe('getSelectedOptionsText', () => {
-  it('returns an empty string per default when no options are selected', () => {
+  it('returns an empty string per default for no selected options', () => {
     const options = [
       { id: 1, text: 'first' },
       { id: 2, text: 'second' },
@@ -11,7 +11,7 @@ describe('getSelectedOptionsText', () => {
     expect(getSelectedOptionsText({ options, selected })).toBe('');
   });
 
-  it('returns the provided placeholder when no options are selected', () => {
+  it('returns the provided placeholder for no selected options', () => {
     const options = [
       { id: 1, text: 'first' },
       { id: 2, text: 'second' },
@@ -23,7 +23,7 @@ describe('getSelectedOptionsText', () => {
   });
 
   describe('maxOptionsShown is not provided', () => {
-    it('returns the text of the first selected option when only one option is selected', () => {
+    it('returns the text of the first selected option for a single selected option', () => {
       const options = [{ id: 1, text: 'first' }];
       const selected = [options[0].id];
 
@@ -41,14 +41,11 @@ describe('getSelectedOptionsText', () => {
       options                                                                            | expectedText
       ${[{ id: 1, text: 'first' }, { id: 2, text: 'second' }]}                           | ${'first +1 more'}
       ${[{ id: 1, text: 'first' }, { id: 2, text: 'second' }, { id: 3, text: 'third' }]} | ${'first +2 more'}
-    `(
-      'returns "$expectedText" when more than one option is selected',
-      ({ options, expectedText }) => {
-        const selected = options.map(({ id }) => id);
+    `('returns "$expectedText" for more than one selected option', ({ options, expectedText }) => {
+      const selected = options.map(({ id }) => id);
 
-        expect(getSelectedOptionsText({ options, selected })).toBe(expectedText);
-      },
-    );
+      expect(getSelectedOptionsText({ options, selected })).toBe(expectedText);
+    });
   });
 
   describe('maxOptionsShown > 1', () => {
@@ -69,7 +66,7 @@ describe('getSelectedOptionsText', () => {
       ${[1, 2, 3, 4]}    | ${3}            | ${'first, second, third +1 more'}
       ${[1, 2, 3, 4, 5]} | ${3}            | ${'first, second, third +2 more'}
     `(
-      'returns "$expectedText" when "$selected.length" options are selected and maxOptionsShown is "$maxOptionsShown"',
+      'returns "$expectedText" for "$selected.length" selected options and maxOptionsShown "$maxOptionsShown"',
       ({ selected, maxOptionsShown, expectedText }) => {
         expect(getSelectedOptionsText({ options, selected, maxOptionsShown })).toBe(expectedText);
       },

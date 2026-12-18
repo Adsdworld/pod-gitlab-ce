@@ -5,6 +5,7 @@ import { mount } from '@vue/test-utils';
 import AddToTree from '~/repository/components/header_area/add_to_tree.vue';
 import UploadBlobModal from '~/repository/components/upload_blob_modal.vue';
 import NewDirectoryModal from '~/repository/components/new_directory_modal.vue';
+import ForkSuggestionModal from '~/repository/components/header_area/fork_suggestion_modal.vue';
 import waitForPromises from 'helpers/wait_for_promises';
 
 import permissionsQuery from 'shared_queries/repository/permissions.query.graphql';
@@ -102,6 +103,7 @@ describe('Add to tree dropdown and modal components', () => {
   const findDropdownGroup = () => wrapper.findComponent(GlDisclosureDropdownGroup);
   const findUploadBlobModal = () => wrapper.findComponent(UploadBlobModal);
   const findNewDirectoryModal = () => wrapper.findComponent(NewDirectoryModal);
+  const findForkSuggestionModal = () => wrapper.findComponent(ForkSuggestionModal);
 
   beforeEach(() => {
     permissionsQuerySpy = jest.fn().mockResolvedValue(createPermissionsQueryResponse());
@@ -110,7 +112,6 @@ describe('Add to tree dropdown and modal components', () => {
   });
 
   afterEach(() => {
-    wrapper?.destroy();
     jest.resetAllMocks();
   });
 
@@ -307,6 +308,70 @@ describe('Add to tree dropdown and modal components', () => {
 
         expect(trackingSpy).toHaveBeenCalledWith(NEW_TAG_CLICK);
         expect(visitUrlSpy).toHaveBeenCalled();
+      });
+    });
+  });
+  describe('when the user cannot edit the tree but can fork', () => {
+    const forkPaths = {
+      forkNewBlobPath: '/fork/new/blob',
+      forkUploadBlobPath: '/fork/upload/blob',
+      forkNewDirectoryPath: '/fork/new/directory',
+    };
+
+    const createForkableComponent = async ({ pushCode }) => {
+      permissionsQuerySpy.mockResolvedValue(
+        createPermissionsQueryResponse({ pushCode, forkProject: true, createMergeRequestIn: true }),
+      );
+      factory({
+        currentPath: '/',
+        extraProps: { canCollaborate: false, canEditTree: false, ...forkPaths },
+      });
+      await waitForPromises();
+    };
+
+    describe('and cannot push code', () => {
+      beforeEach(() => createForkableComponent({ pushCode: false }));
+
+      it('renders the fork suggestion modal hidden', () => {
+        expect(findForkSuggestionModal().props('visible')).toBe(false);
+      });
+
+      it.each`
+        testId                       | forkPath
+        ${'new-file-menu-item'}      | ${forkPaths.forkNewBlobPath}
+        ${'upload-file-menu-item'}   | ${forkPaths.forkUploadBlobPath}
+        ${'new-directory-menu-item'} | ${forkPaths.forkNewDirectoryPath}
+      `('$testId opens the fork suggestion modal for $forkPath', async ({ testId, forkPath }) => {
+        const item = wrapper.find(`[data-testid="${testId}"]`);
+
+        expect(item.find('a').exists()).toBe(false);
+
+        await item.trigger('click');
+
+        expect(findForkSuggestionModal().props()).toMatchObject({ visible: true, forkPath });
+      });
+
+      it('hides the modal when it emits hide', async () => {
+        await wrapper.find('[data-testid="new-file-menu-item"]').trigger('click');
+        await findForkSuggestionModal().vm.$emit('hide');
+
+        expect(findForkSuggestionModal().props('visible')).toBe(false);
+      });
+
+      it('focuses the add to tree toggle when the modal is hidden', async () => {
+        const focusToggle = jest.spyOn(findDropdown().vm, 'focusToggle');
+
+        await findForkSuggestionModal().vm.$emit('hidden');
+
+        expect(focusToggle).toHaveBeenCalled();
+      });
+    });
+
+    describe('and can push code', () => {
+      beforeEach(() => createForkableComponent({ pushCode: true }));
+
+      it('does not render the fork suggestion modal', () => {
+        expect(findForkSuggestionModal().exists()).toBe(false);
       });
     });
   });

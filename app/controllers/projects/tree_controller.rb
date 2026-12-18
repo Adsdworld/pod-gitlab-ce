@@ -8,14 +8,16 @@ class Projects::TreeController < Projects::ApplicationController
   include RedirectsForMissingPathOnTree
   include SourcegraphDecorator
   include HandlesGitalyErrors
+  include CheckRepositoryReadRateLimit
 
   around_action :allow_gitaly_ref_name_caching, only: [:show]
 
   before_action :require_non_empty_project, except: [:new, :create]
+  before_action :authorize_read_code!
+  before_action -> { check_repository_read_rate_limit!(project) }, only: [:show]
   before_action :assign_ref_vars
   before_action :set_is_ambiguous_ref, only: [:show]
   before_action :assign_dir_vars, only: [:create_dir]
-  before_action :authorize_read_code!
   before_action :authorize_edit_tree!, only: [:create_dir]
 
   before_action do
@@ -36,10 +38,10 @@ class Projects::TreeController < Projects::ApplicationController
     end
 
     if tree.entries.empty?
-      if @repository.blob_at(@commit.id, @path)
+      if @repository.blob_exists_at?(@commit.id, @path)
         redirect_to project_blob_path(@project, File.join(@ref, @path), ref_type: @ref_type)
       elsif path_present?
-        redirect_to_tree_root_for_missing_path(@project, @ref, @path)
+        redirect_to_tree_root_for_missing_path(@project, @ref, @path, ref_type: @ref_type)
       end
     end
   end
@@ -63,7 +65,7 @@ class Projects::TreeController < Projects::ApplicationController
   end
 
   def tree
-    @tree ||= @repo.tree(@commit.id, @path)
+    @tree ||= @repo.tree(@commit.id, @path, pagination_params: { limit: 1 })
   end
 
   def redirect_renamed_default_branch?

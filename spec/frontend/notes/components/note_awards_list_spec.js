@@ -51,7 +51,7 @@ describe('Note Awards List', () => {
 
   const createComponent = (props = defaultProps) => {
     wrapper = mountExtended(awardsNote, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         ...props,
       },

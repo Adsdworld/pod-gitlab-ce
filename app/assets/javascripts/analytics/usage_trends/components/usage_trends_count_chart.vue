@@ -3,14 +3,10 @@ import { GlAlert } from '@gitlab/ui';
 import { GlLineChart } from '@gitlab/ui/src/charts';
 import { some, every } from 'lodash-es';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
-import {
-  differenceInMonths,
-  formatDateAsMonth,
-  getDayDifference,
-} from '~/lib/utils/datetime_utility';
+import { differenceInMonths, formatDateAsMonth } from '~/lib/utils/datetime_utility';
 import ChartSkeletonLoader from '~/vue_shared/components/resizable_chart/skeleton_loader.vue';
 import { TODAY, START_DATE } from '../constants';
-import { getAverageByMonth, getEarliestDate, generateDataKeys } from '../utils';
+import { getAverageByMonth, generateDataKeys } from '../utils';
 
 const QUERY_DATA_KEY = 'usageTrendsMeasurements';
 
@@ -78,9 +74,6 @@ export default {
     hasEmptyDataSet() {
       return this.chartData.every(({ data }) => data.length === 0);
     },
-    totalDaysToShow() {
-      return getDayDifference(this.$options.startDate, this.$options.endDate);
-    },
     chartData() {
       const options = { shouldRound: true };
       return this.queries.map(({ identifier, title }) => ({
@@ -128,7 +121,8 @@ export default {
         variables() {
           return {
             identifier,
-            first: this.totalDaysToShow,
+            recordedAfter: this.$options.startDate.toISOString(),
+            recordedBefore: this.$options.endDate.toISOString(),
             after: null,
           };
         },
@@ -140,8 +134,8 @@ export default {
           };
         },
         result() {
-          const { pageInfo, nodes } = this[identifier];
-          if (pageInfo?.hasNextPage && this.calculateDaysToFetch(getEarliestDate(nodes)) > 0) {
+          const { pageInfo } = this[identifier];
+          if (pageInfo?.hasNextPage) {
             this.fetchNextPage({
               query: this.$apollo.queries[identifier],
               errorMessage: loadError,
@@ -163,11 +157,6 @@ export default {
     });
   },
   methods: {
-    calculateDaysToFetch(firstDataPointDate = null) {
-      return firstDataPointDate
-        ? Math.max(0, getDayDifference(this.$options.startDate, new Date(firstDataPointDate)))
-        : 0;
-    },
     handleError({ identifier, error, message }) {
       this.loadingStates[identifier] = false;
       this.errors = { ...this.errors, [identifier]: message };
@@ -178,7 +167,8 @@ export default {
         .fetchMore({
           variables: {
             identifier,
-            first: this.calculateDaysToFetch(getEarliestDate(this[identifier].nodes)),
+            recordedAfter: this.$options.startDate.toISOString(),
+            recordedBefore: this.$options.endDate.toISOString(),
             after: pageInfo.endCursor,
           },
           updateQuery: (previousResult, { fetchMoreResult }) => {

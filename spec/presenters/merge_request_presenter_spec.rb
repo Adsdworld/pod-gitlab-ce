@@ -83,6 +83,83 @@ RSpec.describe MergeRequestPresenter do
     end
   end
 
+  describe '#pipeline_unavailable_reason' do
+    subject { described_class.new(resource, current_user: user).pipeline_unavailable_reason }
+
+    let(:pipeline) { build_stubbed(:ci_pipeline, project: project) }
+    let(:has_ci) { true }
+    let(:diff_head_pipeline) { nil }
+    let(:pipeline_creating) { false }
+    let(:ci_integration) { nil }
+    let(:pipeline_must_succeed) { false }
+    let(:has_no_commits) { false }
+
+    before do
+      allow(resource).to receive_messages(
+        has_ci?: has_ci,
+        diff_head_pipeline: diff_head_pipeline,
+        pipeline_creating?: pipeline_creating,
+        only_allow_merge_if_pipeline_succeeds?: pipeline_must_succeed,
+        has_no_commits?: has_no_commits
+      )
+      allow(project).to receive(:ci_integration).and_return(ci_integration)
+    end
+
+    context 'when the merge request has no CI' do
+      let(:has_ci) { false }
+
+      it { is_expected.to be_nil }
+
+      context 'when pipelines must succeed' do
+        let(:pipeline_must_succeed) { true }
+
+        it { is_expected.to eq('missing') }
+
+        context 'when a pipeline is being created' do
+          let(:pipeline_creating) { true }
+
+          it { is_expected.to be_nil }
+        end
+
+        context 'when the merge request has no commits' do
+          let(:has_no_commits) { true }
+
+          it { is_expected.to be_nil }
+        end
+      end
+    end
+
+    context 'when there is a pipeline for the diff head' do
+      let(:diff_head_pipeline) { pipeline }
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'when there is no pipeline for the diff head' do
+      it { is_expected.to eq('missing') }
+
+      context 'when a pipeline is being created' do
+        let(:pipeline_creating) { true }
+
+        it { is_expected.to be_nil }
+      end
+
+      context 'when the project has an active CI integration' do
+        let(:ci_integration) { build_stubbed(:jenkins_integration, project: project) }
+
+        it { is_expected.to be_nil }
+      end
+
+      context 'when the source project is deleted' do
+        before do
+          allow(resource).to receive(:source_project).and_return(nil)
+        end
+
+        it { is_expected.to eq('missing') }
+      end
+    end
+  end
+
   describe '#conflict_resolution_path' do
     let(:presenter) { described_class.new(resource, current_user: user) }
     let(:path) { presenter.conflict_resolution_path }
@@ -372,6 +449,98 @@ RSpec.describe MergeRequestPresenter do
         allow(resource).to receive(:target_branch_exists?).and_return(false)
 
         is_expected.to be_nil
+      end
+    end
+  end
+
+  describe '#diverged_commits_compare_path' do
+    subject do
+      described_class.new(resource, current_user: user).diverged_commits_compare_path
+    end
+
+    let(:compare_path) do
+      "/#{project.full_path}/-/compare/#{resource.source_branch}...#{resource.target_branch}"
+    end
+
+    context 'when both branches exist' do
+      before do
+        allow(resource).to receive_messages(source_branch_exists?: true, target_branch_exists?: true)
+      end
+
+      it 'links to the comparison of source into target' do
+        is_expected.to eq(compare_path)
+      end
+
+      context 'when the merge request comes from a fork of the target project' do
+        before do
+          allow(resource).to receive(:source_project).and_return(fork_project)
+        end
+
+        context 'when the viewer can read the fork' do
+          let_it_be(:fork_project) { create(:project, :public) }
+
+          it 'names the source project' do
+            is_expected.to eq("#{compare_path}?from_project_id=#{fork_project.id}")
+          end
+        end
+
+        context 'when the viewer cannot read the fork' do
+          let_it_be(:fork_project) { create(:project, :private) }
+
+          it 'falls back to the commit log link' do
+            is_expected.to be_nil
+          end
+        end
+
+        context 'when the fork is archived' do
+          let_it_be(:fork_project) { create(:project, :public, :archived) }
+
+          it 'falls back to the commit log link' do
+            is_expected.to be_nil
+          end
+        end
+
+        context 'when the fork is in an archived group' do
+          let_it_be(:fork_project) { create(:project, :public, group: create(:group, :public, :archived)) }
+
+          it 'falls back to the commit log link' do
+            is_expected.to be_nil
+          end
+        end
+      end
+
+      context 'when the merge request stays inside a fork that defaults to its upstream project' do
+        let_it_be(:upstream_project) { create(:project, :public) }
+
+        before_all do
+          project.add_developer(user)
+        end
+
+        before do
+          allow(project).to receive(:default_merge_request_target).and_return(upstream_project)
+        end
+
+        it 'names the source project, which is also the URL project' do
+          is_expected.to eq("#{compare_path}?from_project_id=#{project.id}")
+        end
+      end
+    end
+
+    context 'when a branch does not exist' do
+      using RSpec::Parameterized::TableSyntax
+
+      where(:source_exists, :target_exists) do
+        true  | false
+        false | true
+        false | false
+      end
+
+      with_them do
+        it 'returns nil' do
+          allow(resource).to receive_messages(source_branch_exists?: source_exists, target_branch_exists?: target_exists)
+
+          is_expected.to be_nil
+        end
       end
     end
   end
@@ -687,29 +856,6 @@ RSpec.describe MergeRequestPresenter do
 
       it 'returns nil' do
         expect(subject).to be_nil
-      end
-    end
-  end
-
-  describe '#jenkins_integration_active' do
-    subject do
-      described_class.new(resource, current_user: user)
-        .jenkins_integration_active
-    end
-
-    context 'when Jenkins integration is active' do
-      it 'returns true' do
-        allow(resource.source_project).to receive(:jenkins_integration_active?).and_return(true)
-
-        is_expected.to be(true)
-      end
-    end
-
-    context 'when Jenkins integration is not active' do
-      it 'returns false' do
-        allow(resource.source_project).to receive(:jenkins_integration_active?).and_return(false)
-
-        is_expected.to be(false)
       end
     end
   end

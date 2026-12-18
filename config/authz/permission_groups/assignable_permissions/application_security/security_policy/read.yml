@@ -1,6 +1,7 @@
 ---
 name: read_security_policy
-description: Grants the ability to read security policies
+description: Grants the ability to read security policies, their schedule pipelines, and policy
+  schedule test runs
 boundaries:
   - project
   - group
@@ -8,3 +9,5 @@ available_for:
   - granular_access_token
 permissions:
   - read_security_policy
+  - read_policy_schedule_pipeline
+  - read_policy_schedule_test_run

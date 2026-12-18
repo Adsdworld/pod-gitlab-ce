@@ -32,7 +32,7 @@ RSpec.describe API::Ml::MlflowArtifacts::Artifacts, feature_category: :mlops do
   let(:default_params) { {} }
   let(:params) { default_params }
   let(:request) { get api(route), params: params, headers: headers }
-  let(:json_response) { Gitlab::Json.parse(api_response.body) }
+  let(:json_response) { Gitlab::Json::SafeParser.parse(api_response.body) }
 
   subject(:api_response) do
     request
@@ -99,6 +99,16 @@ RSpec.describe API::Ml::MlflowArtifacts::Artifacts, feature_category: :mlops do
       end
     end
 
+    context 'when the model is marked for deletion' do
+      before do
+        Ml::Model.id_in(model.id).update_all(deleted_on: Time.current)
+      end
+
+      it 'returns not found' do
+        is_expected.to have_gitlab_http_status(:not_found)
+      end
+    end
+
     context 'when the path is missing' do
       let(:route) { "/projects/#{project_id}/ml/mlflow/api/2.0/mlflow-artifacts/artifacts" }
 
@@ -142,7 +152,7 @@ RSpec.describe API::Ml::MlflowArtifacts::Artifacts, feature_category: :mlops do
           create_list(:package_file, 2, :ml_model, package: owner.package)
 
           expect { list_artifacts }.not_to exceed_all_query_limit(control)
-          expect(Gitlab::Json.parse(response.body)['files'].size).to eq(3)
+          expect(Gitlab::Json::SafeParser.parse(response.body)['files'].size).to eq(3)
         end
       end
     end
@@ -190,6 +200,16 @@ RSpec.describe API::Ml::MlflowArtifacts::Artifacts, feature_category: :mlops do
 
     context 'when the file does not exist' do
       let(:file_path) { 'non_existent_file.txt' }
+
+      it 'returns not found' do
+        is_expected.to have_gitlab_http_status(:not_found)
+      end
+    end
+
+    context 'when the model is marked for deletion' do
+      before do
+        Ml::Model.id_in(model.id).update_all(deleted_on: Time.current)
+      end
 
       it 'returns not found' do
         is_expected.to have_gitlab_http_status(:not_found)

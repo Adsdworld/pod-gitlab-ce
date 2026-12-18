@@ -28,20 +28,31 @@ RSpec.describe ProjectAuthorizations::Changes, feature_category: :groups_and_pro
     end
 
     shared_examples_for 'publishes AuthorizationsRemovedEvent' do
-      it 'publishes a AuthorizationsRemovedEvent event with project id' do
+      it 'publishes one AuthorizationsRemovedEvent for all projects that lose the same users' do
         allow(::Gitlab::EventStore).to receive(:publish_group)
-        project_events = project_ids.map do |project_id|
-          project_data = { project_id: project_id, user_ids: user_ids }
-          project_event = instance_double(::ProjectAuthorizations::AuthorizationsRemovedEvent, data: project_data)
-
-          allow(::ProjectAuthorizations::AuthorizationsRemovedEvent).to receive(:new)
-                                                                          .with(data: project_data)
-                                                                          .and_return(project_event)
-          project_event
-        end
-        expect(::Gitlab::EventStore).to receive(:publish_group).with(project_events)
+        expect(::Gitlab::EventStore).to receive(:publish_group).with([
+          an_object_having_attributes(class: ::ProjectAuthorizations::AuthorizationsRemovedEvent,
+            data: { project_ids: project_ids, user_ids: user_ids })
+        ])
 
         apply_project_authorization_changes
+      end
+
+      context 'when authz_removed_event_project_ids is disabled' do
+        before do
+          stub_feature_flags(authz_removed_event_project_ids: false)
+        end
+
+        it 'publishes a AuthorizationsRemovedEvent event per project' do
+          allow(::Gitlab::EventStore).to receive(:publish_group)
+          project_events = project_ids.map do |project_id|
+            an_object_having_attributes(class: ::ProjectAuthorizations::AuthorizationsRemovedEvent,
+              data: { project_id: project_id, user_ids: user_ids })
+          end
+          expect(::Gitlab::EventStore).to receive(:publish_group).with(project_events)
+
+          apply_project_authorization_changes
+        end
       end
     end
 
@@ -543,6 +554,44 @@ RSpec.describe ProjectAuthorizations::Changes, feature_category: :groups_and_pro
     end
   end
 
+  describe 'removed event batching' do
+    let_it_be(:user) { create(:user) }
+    let_it_be(:other_user) { create(:user) }
+    let_it_be(:projects) { create_list(:project, 3) }
+
+    def removed_event_data(changes)
+      published = []
+      allow(::Gitlab::EventStore).to receive(:publish_group) { |events| published.concat(events) }
+
+      changes.publish_written!
+
+      published.grep(::ProjectAuthorizations::AuthorizationsRemovedEvent).map(&:data)
+    end
+
+    it 'publishes separate events for projects that lose different users' do
+      changes = described_class.new do |c|
+        c.add([{ user_id: other_user.id, project_id: projects[0].id, access_level: Gitlab::Access::DEVELOPER }])
+        c.remove_users_in_project(projects[0], [user.id, other_user.id])
+        c.remove_projects_for_user(user, projects.map(&:id))
+      end
+
+      expect(removed_event_data(changes)).to contain_exactly(
+        { project_ids: [projects[0].id], user_ids: [user.id] },
+        { project_ids: [projects[1].id, projects[2].id], user_ids: [user.id, other_user.id] }
+      )
+    end
+
+    it 'splits projects into batches of EVENTS_BATCH_SIZE' do
+      stub_const("#{described_class}::EVENTS_BATCH_SIZE", 2)
+      changes = described_class.new { |c| c.remove_projects_for_user(user, projects.map(&:id)) }
+
+      expect(removed_event_data(changes)).to eq([
+        { 'project_ids' => [projects[0].id, projects[1].id], 'user_ids' => [user.id] },
+        { 'project_ids' => [projects[2].id], 'user_ids' => [user.id] }
+      ])
+    end
+  end
+
   describe '#publish_written!' do
     let_it_be(:user) { create(:user) }
     let_it_be(:other_user) { create(:user) }
@@ -557,7 +606,7 @@ RSpec.describe ProjectAuthorizations::Changes, feature_category: :groups_and_pro
 
       expect(::Gitlab::EventStore).to receive(:publish_group).with([
         an_object_having_attributes(class: ::ProjectAuthorizations::AuthorizationsRemovedEvent,
-          data: { project_id: other_project.id, user_ids: [user.id] })
+          data: { project_ids: [other_project.id], user_ids: [user.id] })
       ])
       expect(::Gitlab::EventStore).to receive(:publish_group).with([
         an_object_having_attributes(class: ::ProjectAuthorizations::AuthorizationsAddedEvent,
@@ -572,7 +621,7 @@ RSpec.describe ProjectAuthorizations::Changes, feature_category: :groups_and_pro
 
       expect(::Gitlab::EventStore).to receive(:publish_group).with([
         an_object_having_attributes(class: ::ProjectAuthorizations::AuthorizationsRemovedEvent,
-          data: { project_id: project.id, user_ids: [other_user.id] })
+          data: { project_ids: [project.id], user_ids: [other_user.id] })
       ])
 
       changes.publish_written!

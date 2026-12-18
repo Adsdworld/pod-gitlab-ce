@@ -188,11 +188,6 @@ LoadOnClick.args = {
   glFeatures: { glqlLoadOnClick: true },
   resolverChange: null,
 };
-// The dimmed query behind the load button fails the contrast check, which is a
-// facade.vue issue rather than a story one.
-LoadOnClick.parameters = {
-  a11y: { config: { rules: [{ id: 'color-contrast', enabled: false }] } },
-};
 
 export const ViewSourceModalOpen = Template.bind({});
 ViewSourceModalOpen.args = {

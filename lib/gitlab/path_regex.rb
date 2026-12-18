@@ -242,7 +242,7 @@ module Gitlab
     end
 
     def repository_git_lfs_route_regex
-      @repository_git_lfs_route_regex ||= %r{#{repository_git_route_regex}\/(info\/lfs|gitlab-lfs)\/}
+      @repository_git_lfs_route_regex ||= %r{#{repository_git_route_regex}/(info/lfs|gitlab-lfs)/}
     end
 
     def repository_git_lfs_object_route_regex
@@ -266,7 +266,7 @@ module Gitlab
     end
 
     def full_project_git_path_regex
-      @full_project_git_path_regex ||= %r{\A\/?(?<namespace_path>#{full_namespace_route_regex})\/(?<project_path>#{project_route_regex})\.git\z}
+      @full_project_git_path_regex ||= %r{\A/?(?<namespace_path>#{full_namespace_route_regex})/(?<project_path>#{project_route_regex})\.git\z}
     end
 
     def organization_format_regex
@@ -307,11 +307,11 @@ module Gitlab
       @git_reference_regex ||= single_line_regexp %r{
         (?!
            (?# doesn't begins with)
-           \/|                    (?# rule #6)
+           /|                     (?# rule #6)
            (?# doesn't contain)
            .*(?:
-              [\/.]\.|            (?# rule #1,3)
-              \/\/|               (?# rule #6)
+              [/.]\.|             (?# rule #1,3)
+              //|                 (?# rule #6)
               @\{|                (?# rule #8)
               \\                  (?# rule #9)
            )
@@ -319,16 +319,17 @@ module Gitlab
         [^\000-\040\177~^:?*\[]+  (?# rule #4-5)
         (?# doesn't end with)
         (?<!\.lock)               (?# rule #1)
-        (?<![\/.])                (?# rule #6-7)
+        (?<![/.])                 (?# rule #6-7)
       }x
     end
 
     def full_snippets_repository_path_regex
-      %r{\A(#{personal_snippet_repository_path_regex}|#{project_snippet_repository_path_regex})\z}
+      @full_snippets_repository_path_regex ||=
+        %r{\A(#{personal_snippet_repository_path_regex}|#{project_snippet_repository_path_regex})\z}
     end
 
     def container_image_regex
-      @container_image_regex ||= %r{([\w\.-]+\/){0,4}[\w\.-]+}
+      @container_image_regex ||= %r{([\w.-]+/){0,4}[\w.-]+}
     end
 
     def container_image_blob_sha_regex

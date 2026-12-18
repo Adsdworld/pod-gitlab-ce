@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::Ci::Reports::CodequalityReports do
+RSpec.describe Gitlab::Ci::Reports::CodequalityReports, feature_category: :code_quality do
   let(:codequality_report) { described_class.new }
   let(:degradation_major) { build(:codequality_degradation, :major) }
   let(:degradation_minor) { build(:codequality_degradation, :minor) }

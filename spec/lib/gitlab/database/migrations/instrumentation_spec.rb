@@ -30,7 +30,7 @@ RSpec.describe Gitlab::Database::Migrations::Instrumentation, feature_category: 
     end
 
     context 'behavior with observers' do
-      subject { described_class.new(observer_classes: [Gitlab::Database::Migrations::Observers::MigrationObserver], result_dir: result_dir).observe(version: migration_version, name: migration_name, connection: connection) {} }
+      subject { described_class.new(observer_classes: [Gitlab::Database::Migrations::Observers::MigrationObserver], result_dir: result_dir).observe(version: migration_version, name: migration_name, connection: connection) { nil } }
 
       let(:observer) do
         instance_double(
@@ -88,7 +88,7 @@ RSpec.describe Gitlab::Database::Migrations::Instrumentation, feature_category: 
           name: migration_name,
           connection: connection,
           meta: migration_meta
-        ) {}
+        ) { nil }
       end
 
       it 'records a valid observation', :aggregate_failures do
@@ -150,7 +150,7 @@ RSpec.describe Gitlab::Database::Migrations::Instrumentation, feature_category: 
       let(:migration_version_2) { '98765' }
 
       it 'records observations for all migrations' do
-        instrumentation.observe(version: migration_version, name: migration_name, connection: connection) {}
+        instrumentation.observe(version: migration_version, name: migration_name, connection: connection) { nil }
         begin
           instrumentation.observe(version: migration_version_2, name: migration_name_2, connection: connection) { raise 'something went wrong' }
         rescue StandardError

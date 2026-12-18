@@ -14,7 +14,7 @@ RSpec.describe ::MergeRequests::AddTodoWhenBuildFailsService, feature_category: 
   let(:todo_service) { spy('todo service') }
 
   let(:merge_request) do
-    create(:merge_request, :with_detached_merge_request_pipeline, :opened, merge_user: user)
+    create(:merge_request, :skip_diff_creation, :with_detached_merge_request_pipeline, :opened, merge_user: user)
   end
 
   let(:pipeline) do
@@ -36,7 +36,7 @@ RSpec.describe ::MergeRequests::AddTodoWhenBuildFailsService, feature_category: 
       end
 
       it 'notifies the todo service' do
-        expect(todo_service).to receive(:merge_request_build_failed).with(merge_request)
+        expect(todo_service).to receive(:merge_request_build_failed).with(merge_request, pipeline: pipeline)
         service.execute(commit_status)
       end
     end
@@ -85,7 +85,7 @@ RSpec.describe ::MergeRequests::AddTodoWhenBuildFailsService, feature_category: 
       let(:commit_status) { create(:ci_build, ref: merge_request.merge_ref_path, pipeline: pipeline) }
 
       it 'notifies the todo service' do
-        expect(todo_service).to receive(:merge_request_build_failed).with(merge_request)
+        expect(todo_service).to receive(:merge_request_build_failed).with(merge_request, pipeline: pipeline)
         service.execute(commit_status)
       end
     end

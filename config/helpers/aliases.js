@@ -3,7 +3,6 @@ const path = require('path');
 const resolve = require('resolve');
 const { IS_EE, IS_JH, ROOT_PATH } = require('../webpack.constants');
 const { CONTEXT_ALIASES } = require('../vue3migration/aliases');
-const { USE_VUE3 } = require('../vue3migration/version');
 
 const aliases = {
   // Map Apollo client to apollo/client/core to prevent react related imports from being loaded
@@ -97,8 +96,6 @@ if (IS_JH) {
   });
 }
 
-if (USE_VUE3) {
-  Object.assign(aliases, CONTEXT_ALIASES);
-}
+Object.assign(aliases, CONTEXT_ALIASES);
 
 module.exports = { aliases };

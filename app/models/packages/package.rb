@@ -154,7 +154,9 @@ module Packages
       )
     end
 
-    def self.inheritance_column = 'package_type'
+    def self.inheritance_column
+      'package_type'
+    end
 
     def self.inheritance_column_to_class_map
       {

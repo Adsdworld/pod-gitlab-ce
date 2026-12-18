@@ -106,7 +106,7 @@ export default {
   created() {
     this.debouncedSearch = debounce(this.handleSearch, SEARCH_DEBOUNCE);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.debouncedSearch?.cancel();
   },
   methods: {

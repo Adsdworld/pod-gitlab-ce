@@ -40,13 +40,13 @@ export default {
 </script>
 
 <template>
-  <gl-disclosure-dropdown-item
+  <li
     v-if="ideItem.items"
     :data-testid="ideItem.testId"
-    class="gl-mb-3 gl-flex gl-w-full gl-items-center gl-justify-between gl-px-4 gl-py-2"
+    class="gl-mb-3 gl-mt-1 gl-flex gl-w-full gl-items-center gl-justify-between gl-px-4 gl-py-2 first:gl-mt-0 last:gl-mb-0"
   >
     <span class="gl-min-w-0">{{ ideItem.text }}</span>
-    <gl-button-group>
+    <gl-button-group :aria-label="ideItem.text">
       <gl-button
         v-for="(ideOption, ideOptionIndex) in ideItem.items"
         :key="ideOptionIndex"
@@ -60,7 +60,7 @@ export default {
         {{ ideOption.text }}
       </gl-button>
     </gl-button-group>
-  </gl-disclosure-dropdown-item>
+  </li>
   <gl-disclosure-dropdown-item
     v-else-if="ideItem.href"
     :item="ideItem"

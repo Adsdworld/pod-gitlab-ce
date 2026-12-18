@@ -179,6 +179,45 @@ RSpec.describe Ci::CreatePipelineService, feature_category: :pipeline_compositio
       it_behaves_like 'testing invalid and valid cases'
     end
 
+    context 'when a rule reads an input declared after it' do
+      let(:content) do
+        <<~YAML
+          spec:
+            inputs:
+              region:
+                rules:
+                  - if: $[[ inputs.env ]] == "prod"
+                    options: [us-east-1]
+                    default: us-east-1
+                  - options: [eu-west-1]
+                    default: eu-west-1
+              env:
+                default: prod
+          ---
+          deploy:
+            script: echo "Deploying to $[[ inputs.region ]]"
+        YAML
+      end
+
+      it 'evaluates the rule against the default of the later input' do
+        response = execute
+
+        expect(response).to be_success
+        expect(response.payload.builds.first.options[:script]).to eq(['echo "Deploying to us-east-1"'])
+      end
+
+      context 'when passing the later input' do
+        let(:inputs) { { env: 'staging' } }
+
+        it 'evaluates the rule against the passed value' do
+          response = execute
+
+          expect(response).to be_success
+          expect(response.payload.builds.first.options[:script]).to eq(['echo "Deploying to eu-west-1"'])
+        end
+      end
+    end
+
     context 'when the CI config does not have spec:inputs' do
       let(:content) do
         <<~YAML

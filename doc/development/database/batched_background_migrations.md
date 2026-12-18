@@ -1556,7 +1556,7 @@ for more details.
    # bad
    def perform
      each_sub_batch do |sub_batch|
-       sub_batch.each |fork_network|
+       sub_batch.each do |fork_network|
          fork_network.update!(organization_id: fork_network.root_project.organization_id)
        end
      end
@@ -1665,15 +1665,15 @@ background migration.
    ```
 
    ```yaml
-    # db/docs/batched_background_migrations/backfill_route_namespace_id.yml
-    ---
-    migration_job_name: BackfillRouteNamespaceId
-    description: Copies source_id values from routes to namespace_id
-    feature_category: source_code_management
-    introduced_by_url: "https://mr_url"
-    milestone: 16.6
-    queued_migration_version: 20231113120650
-    finalized_by: # version of the migration that ensured this bbm
+   # db/docs/batched_background_migrations/backfill_route_namespace_id.yml
+   ---
+   migration_job_name: BackfillRouteNamespaceId
+   description: Copies source_id values from routes to namespace_id
+   feature_category: source_code_management
+   introduced_by_url: "https://mr_url"
+   milestone: '16.6'
+   queued_migration_version: 20231113120650
+   finalized_by: # version of the migration that ensured this bbm
    ```
 
    > [!note]
@@ -1714,15 +1714,15 @@ background migration.
    ```
 
    ```yaml
-    # db/docs/batched_background_migrations/backfill_route_namespace_id.yml
-    ---
-    migration_job_name: BackfillRouteNamespaceId
-    description: Copies source_id values from routes to namespace_id
-    feature_category: source_code_management
-    introduced_by_url: "https://mr_url"
-    milestone: 16.6
-    queued_migration_version: 20231113120650
-    finalized_by: 20231115120912
+   # db/docs/batched_background_migrations/backfill_route_namespace_id.yml
+   ---
+   migration_job_name: BackfillRouteNamespaceId
+   description: Copies source_id values from routes to namespace_id
+   feature_category: source_code_management
+   introduced_by_url: "https://mr_url"
+   milestone: '16.6'
+   queued_migration_version: 20231113120650
+   finalized_by: 20231115120912
    ```
 
    > [!note]

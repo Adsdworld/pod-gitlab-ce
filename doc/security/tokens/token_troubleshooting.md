@@ -57,7 +57,7 @@ Valid tokens can fail in a tool for the following reasons:
 |-------|------------|
 | The token requires different scopes. | Compare the [tool's required scopes](../../user/profile/personal_access_tokens.md#use-third-party-tools-and-ide-extensions) with the [scopes](access_token_scopes.md) added to the token. Create a token with the required scopes. Rotation keeps the original scopes and cannot add missing scopes. |
 | The tool is not using the correct token. | Check which token the tool authenticates with, then update or remove the incorrect token. The GitLab for VS Code extension can add an account from the `GITLAB_WORKFLOW_TOKEN`, `GITLAB_WORKFLOW_TOKEN_FILE`, or `GITLAB_TOKEN` [environment variables](../../editor_extensions/visual_studio_code/setup.md#configure-with-environment-variables). These variables persist after you delete your VS Code storage. To stop using the account, unset the variables and restart VS Code. If you unset `GITLAB_WORKFLOW_TOKEN`, also unset `GITLAB_WORKFLOW_TOKEN_FILE`, because the extension reads the file when `GITLAB_WORKFLOW_TOKEN` is not set. The extension ignores `GITLAB_TOKEN` after you add any account in the extension. |
-| The tool cannot connect to GitLab. | If the token has the required scopes and the tool is using it, verify the tool can reach GitLab over your network. For the GitLab for VS Code extension, see [authentication troubleshooting](../../editor_extensions/visual_studio_code/troubleshooting.md#authentication). |
+| The tool cannot connect to GitLab. | If the token has the required scopes and the tool is using it, verify the tool can reach GitLab over your network. For the GitLab for VS Code extension, see [network and connectivity troubleshooting](../../editor_extensions/visual_studio_code/troubleshooting.md#network-and-connectivity). |
 
 ## Requests fail after a token expires
 
@@ -93,7 +93,7 @@ expired access tokens, use the following fields in the `api_json.log` file:
 
 | Field name                        | Description |
 |-----------------------------------|-------------|
-| `meta.auth_fail_reason`           | The reason the request was rejected. Possible values: `token_expired`, `token_revoked`, `insufficient_scope`, and `impersonation_disabled`. |
+| `meta.auth_fail_reason`           | The reason the request was rejected. Possible values: `token_expired`, `token_revoked`, `insufficient_scope`, `impersonation_disabled`, and the [personal agent reasons](#personal-agent-token-refusals). |
 | `meta.auth_fail_token_id`         | A string describing the type and ID of the attempted token. |
 | `meta.auth_fail_requested_scopes` | The OAuth scopes the request required, space-separated. |
 | `meta.auth_fail_token_type`       | The type of token used. Possible values: `PersonalAccessToken`, `CiJobToken`, and `unknown`. |
@@ -155,7 +155,20 @@ To replace the token:
      or [group access tokens API](../../api/group_access_tokens.md#create-a-group-access-token).
 1. Replace the old access token with the new access token. This process varies
    depending on how you use the token, for example if configured as a secret or
-   embedded in an application. Requests that use the new token no longer return `401` responses.
+   embedded in an application. Requests that use the new token authenticate successfully.
+
+## Personal agent token refusals
+
+A personal agent's token is refused when the agent can't act for its owner.
+The `meta.auth_fail_reason` log field shows why:
+
+| Reason | Cause |
+|--------|-------|
+| `personal_agent_personal_agents_disabled` | Personal agents are not enabled for the owner of the agent. |
+| `personal_agent_legacy_token` | The token is a legacy personal access token. Personal agents can use only fine-grained tokens. |
+| `personal_agent_agent_inactive` | The agent account is not active. For example, it is blocked or deactivated. |
+| `personal_agent_owner_inactive` | The owner of the agent is not active. For example, their account is blocked or deactivated. |
+| `personal_agent_identity_link_failed` | GitLab couldn't link the agent to its owner. |
 
 ## Restore a personal, project, or group access token
 

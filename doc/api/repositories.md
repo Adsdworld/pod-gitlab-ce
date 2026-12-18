@@ -373,13 +373,14 @@ curl --header "PRIVATE-TOKEN: <your_access_token>" \
 
 - `collapsed` and `too_large` response attributes [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/199633) in GitLab 18.4.
 - Limit of 100 commits for unauthenticated requests [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268855) in GitLab 19.6 [with a feature flag](../administration/feature_flags/_index.md) named `compare_api_anonymous_commits_limit`. Disabled by default.
-- `503 Service Unavailable` response after a comparison times out [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/635884) in GitLab 19.6 [with a feature flag](../administration/feature_flags/_index.md) named `compare_api_diff_timeout_cache`. Disabled by default.
+- `503 Service Unavailable` response after a comparison times out [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268448) in GitLab 19.6 [with a feature flag](../administration/feature_flags/_index.md) named `compare_api_diff_timeout_cache`. Disabled by default.
+- Rate limits [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/268459) in GitLab 19.7 [with a feature flag](../administration/feature_flags/_index.md) named `compare_api_rate_limit`. Disabled by default.
 
 {{< /history >}}
 
 > [!flag]
-> The limit on commits for unauthenticated requests is controlled by a feature flag.
-> The `503 Service Unavailable` response after a timeout is controlled by a feature flag.
+> The limit on commits for unauthenticated requests, the `503 Service Unavailable` response after a
+> timeout, and the rate limits are controlled by feature flags.
 > For more information, see the history.
 
 Retrieves the differences between two branches, tags, or commits in a specified project.
@@ -401,6 +402,11 @@ If computing the diff times out in Gitaly, the endpoint returns
 [`503 Service Unavailable`](rest/troubleshooting.md#status-codes) with a `Retry-After`
 header. Requests for the same comparison return `503` without recomputing the diff
 until the `Retry-After` period has passed.
+
+This endpoint is [rate limited](../rate_limits/api/projects.md#configure-rate-limits-on-comparing-repository-refs).
+On GitLab.com, each user can make 2,000 requests every minute.
+Unauthenticated requests are limited to 100 requests every minute for each IP address.
+On GitLab Self-Managed and GitLab Dedicated, the limits are off by default.
 
 ```plaintext
 GET /projects/:id/repository/compare
@@ -439,6 +445,7 @@ response attributes:
 | `diffs[].collapsed`      | boolean      | If `true`, file diffs are excluded but can be fetched on request. |
 | `diffs[].deleted_file`   | boolean      | If `true`, file has been removed. |
 | `diffs[].diff`           | string       | Diff content showing changes made to the file. |
+| `diffs[].generated_file` | boolean      | Always `null`. This endpoint does not check whether files are [marked as generated](../user/project/merge_requests/changes.md#collapse-generated-files). |
 | `diffs[].new_file`       | boolean      | If `true`, file has been added. |
 | `diffs[].new_path`       | string       | New path of the file. |
 | `diffs[].old_path`       | string       | Old path of the file. |
@@ -484,7 +491,8 @@ Example response:
     "too_large": false,
     "new_file": false,
     "renamed_file": false,
-    "deleted_file": false
+    "deleted_file": false,
+    "generated_file": null
   }],
   "compare_timeout": false,
   "compare_same_ref": false,
@@ -886,7 +894,7 @@ Supported attributes:
 | `date`            | datetime | No       | Date and time of the release. Uses ISO 8601 format. Example: `2016-03-11T03:45:40Z`. Defaults to the current time. |
 | `from`            | string   | No       | Start of the range of commits (as a SHA) to use for generating the changelog. This commit itself isn't included in the list. |
 | `to`              | string   | No       | End of the range of commits (as a SHA) to use for the changelog. This commit is included in the list. Defaults to the HEAD of the default project branch. |
-| `trailer`         | string   | No       | Git trailer to use for including commits. Defaults to `Changelog`. |
+| `trailer`         | string   | No       | Git trailer to use for including commits. Defaults to `Changelog`. Case-sensitive: `Example` does not match `example` or `eXaMpLE`. Maximum 255 characters. Limit [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272986) in GitLab 19.7. |
 {.sortable}
 
 If successful, returns [`200 OK`](rest/troubleshooting.md#status-codes) and the following
@@ -975,7 +983,7 @@ Changelogs support the following attributes:
 | `from`[^unspecified-automatically-finds]    | string   | No       | SHA of the commit that marks the beginning of the range of commits to include in the changelog. This commit isn't included in the changelog. |
 | `message`              | string   | No       | Commit message to use when committing the changes. Defaults to `Add changelog for version X`, where `X` is the value of the `version` argument. |
 | `to`                   | string   | No       | SHA of the commit that marks the end of the range of commits to include in the changelog. This commit is included in the changelog. Defaults to the branch specified in the `branch` attribute. Limited to 15000 commits. |
-| `trailer`              | string   | No       | Git trailer to use for including commits. Defaults to `Changelog`. Case-sensitive: `Example` does not match `example` or `eXaMpLE`. |
+| `trailer`              | string   | No       | Git trailer to use for including commits. Defaults to `Changelog`. Case-sensitive: `Example` does not match `example` or `eXaMpLE`. Maximum 255 characters. Limit [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272986) in GitLab 19.7. |
 {.sortable}
 
 [^version-attribute-include]: The `version` attribute can include or omit the `v` prefix. Both `1.0.0` and `v1.0.0` produce identical results.
@@ -1070,6 +1078,7 @@ However, until that issue has been completed, the expected version header format
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/182220) in GitLab 17.10. Guarded behind the
   [`project_repositories_health`](https://gitlab.com/gitlab-org/gitlab/-/issues/521115) feature flag.
 - New fields [added](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/191263) in GitLab 18.1.
+- [Generally available](https://gitlab.com/gitlab-org/gitlab/-/work_items/521115) in GitLab 18.7. Feature flag `project_repositories_health` removed.
 
 {{< /history >}}
 

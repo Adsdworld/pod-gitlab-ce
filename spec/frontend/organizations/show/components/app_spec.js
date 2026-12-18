@@ -1,4 +1,4 @@
-import { GlDisclosureDropdown, GlEmptyState } from '@gitlab/ui';
+import { GlDisclosureDropdown, GlEmptyState, GlExperimentBadge } from '@gitlab/ui';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
 import App from '~/organizations/show/components/app.vue';
 import LeaveOrganizationModal from '~/organizations/show/components/leave_organization_modal.vue';
@@ -28,8 +28,11 @@ describe('OrganizationShowApp', () => {
 
   const findEmptyState = () => wrapper.findComponent(GlEmptyState);
   const findActionsDropdown = () => wrapper.findComponent(GlDisclosureDropdown);
+  const findHeading = () => wrapper.find('h1');
+  const findBetaBadge = () => wrapper.findComponent(GlExperimentBadge);
   const findLeaveAction = () => wrapper.findByTestId('leave-organization-action');
   const findLeaveModal = () => wrapper.findComponent(LeaveOrganizationModal);
+  const findManageButton = () => wrapper.findByTestId('manage-organization-button');
 
   const itRendersEmptyStateWithCorrectDescription = (description) => {
     it('renders empty state with correct description', () => {
@@ -44,6 +47,33 @@ describe('OrganizationShowApp', () => {
       );
     });
   };
+
+  it('renders a single page heading', () => {
+    createComponent();
+
+    expect(wrapper.findAll('h1')).toHaveLength(1);
+    expect(findHeading().text()).toContain('Organization overview');
+  });
+
+  describe('beta badge', () => {
+    it('renders on GitLab.com', () => {
+      window.gon.dot_com = true;
+      createComponent();
+
+      expect(findHeading().findComponent(GlExperimentBadge).props('type')).toBe('beta');
+    });
+
+    describe('when not on GitLab.com', () => {
+      beforeEach(() => {
+        window.gon.dot_com = false;
+        createComponent();
+      });
+
+      it('does not render', () => {
+        expect(findBetaBadge().exists()).toBe(false);
+      });
+    });
+  });
 
   it('renders empty state with correct svg', () => {
     createComponent();
@@ -113,12 +143,14 @@ describe('OrganizationShowApp', () => {
         });
       });
 
-      it('shows the modal when the leave action is clicked', async () => {
-        expect(findLeaveModal().props('visible')).toBe(false);
+      describe('when the leave action is clicked', () => {
+        it('shows the modal', async () => {
+          expect(findLeaveModal().props('visible')).toBe(false);
 
-        await findLeaveAction().trigger('click');
+          await findLeaveAction().trigger('click');
 
-        expect(findLeaveModal().props('visible')).toBe(true);
+          expect(findLeaveModal().props('visible')).toBe(true);
+        });
       });
     });
 
@@ -153,6 +185,33 @@ describe('OrganizationShowApp', () => {
 
       it('does not render actions dropdown', () => {
         expect(findActionsDropdown().exists()).toBe(false);
+      });
+    });
+  });
+
+  describe('manage organization button', () => {
+    describe('when user can access the organization admin area', () => {
+      beforeEach(() => {
+        createComponent({
+          propsData: {
+            canAccessOrganizationAdminArea: true,
+          },
+        });
+      });
+
+      it('renders a button linking to the organization admin area', () => {
+        expect(findManageButton().text()).toBe('Manage organization');
+        expect(findManageButton().attributes('href')).toBe('/o/gitlab/admin');
+      });
+    });
+
+    describe('when user cannot access the organization admin area', () => {
+      beforeEach(() => {
+        createComponent();
+      });
+
+      it('does not render the button', () => {
+        expect(findManageButton().exists()).toBe(false);
       });
     });
   });

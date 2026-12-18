@@ -150,8 +150,8 @@ RSpec.describe Gitlab::Utils, feature_category: :shared do
     end
 
     it 'accepts a default value, and returns it when an invalid value is given' do
-      expect(to_boolean('fals', default: true)).to eq(true)
-      expect(to_boolean('yeah', default: false)).to eq(false)
+      expect(to_boolean('fals', default: true)).to be(true)
+      expect(to_boolean('yeah', default: false)).to be(false)
       expect(to_boolean('', default: 'any value')).to eq('any value')
       expect(to_boolean(nil, default: 42)).to eq(42)
     end
@@ -346,7 +346,7 @@ RSpec.describe Gitlab::Utils, feature_category: :shared do
       it 'returns the size in megabytes' do
         size = described_class.try_megabytes_to_bytes(1)
 
-        expect(size).to eq(1.megabytes)
+        expect(size).to eq(1.megabyte)
       end
     end
 
@@ -361,12 +361,12 @@ RSpec.describe Gitlab::Utils, feature_category: :shared do
 
   describe '.string_to_ip_object' do
     it 'returns nil when string is nil' do
-      expect(described_class.string_to_ip_object(nil)).to eq(nil)
+      expect(described_class.string_to_ip_object(nil)).to be_nil
     end
 
     it 'returns nil when string is invalid IP' do
-      expect(described_class.string_to_ip_object('invalid ip')).to eq(nil)
-      expect(described_class.string_to_ip_object('')).to eq(nil)
+      expect(described_class.string_to_ip_object('invalid ip')).to be_nil
+      expect(described_class.string_to_ip_object('')).to be_nil
     end
 
     it 'returns IP object when string is valid IP' do
@@ -399,11 +399,11 @@ RSpec.describe Gitlab::Utils, feature_category: :shared do
     end
 
     it 'returns nil when URI cannot be parsed' do
-      expect(described_class.parse_url('://gitlab.com')).to be nil
+      expect(described_class.parse_url('://gitlab.com')).to be_nil
     end
 
     it 'returns nil with invalid parameter' do
-      expect(described_class.parse_url(1)).to be nil
+      expect(described_class.parse_url(1)).to be_nil
     end
   end
 
@@ -430,11 +430,11 @@ RSpec.describe Gitlab::Utils, feature_category: :shared do
     end
 
     it 'returns nil when URI cannot be parsed' do
-      expect(described_class.removes_sensitive_data_from_url('://gitlab.com')).to be nil
+      expect(described_class.removes_sensitive_data_from_url('://gitlab.com')).to be_nil
     end
 
     it 'returns nil with invalid parameter' do
-      expect(described_class.removes_sensitive_data_from_url(1)).to be nil
+      expect(described_class.removes_sensitive_data_from_url(1)).to be_nil
     end
 
     it 'returns string with filtered access_token param' do
@@ -848,8 +848,8 @@ RSpec.describe Gitlab::Utils, feature_category: :shared do
     def current_uuid7_time(extra_timestamp_bits: 0)
       denominator = (1 << extra_timestamp_bits).to_r
       Process.clock_gettime(Process::CLOCK_REALTIME, :nanosecond)
-        .then { |ns| ((ns / 1_000_000r) * denominator).floor / denominator }
-        .then { |ms| Time.at(ms / 1000r, in: "+00:00") }
+        .then { |ns| ((ns/1_000_000r) * denominator).floor / denominator }
+        .then { |ms| Time.at(ms/1000r, in: "+00:00") }
     end
 
     # Helper method to extract timestamp from UUID v7

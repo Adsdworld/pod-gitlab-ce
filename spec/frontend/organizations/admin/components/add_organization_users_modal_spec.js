@@ -1,17 +1,20 @@
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
 import { GlModal, GlAlert, GlFormSelect, GlSprintf } from '@gitlab/ui';
+import { refreshCurrentPageWithAlerts } from '@gitlab/frontend-utils';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
-import { refreshCurrentPageWithAlerts } from '~/lib/utils/url_utility';
 import AddOrganizationUsersModal from '~/organizations/admin/components/add_organization_users_modal.vue';
 import OrganizationUsersTokenSelect from '~/organizations/admin/components/organization_users_token_select.vue';
 import organizationUserCreateMutation from '~/organizations/admin/graphql/mutations/organization_user_create.mutation.graphql';
 
 jest.mock('~/sentry/sentry_browser_wrapper');
-jest.mock('~/lib/utils/url_utility');
+jest.mock('@gitlab/frontend-utils', () => ({
+  ...jest.requireActual('@gitlab/frontend-utils'),
+  refreshCurrentPageWithAlerts: jest.fn(),
+}));
 
 Vue.use(VueApollo);
 
@@ -137,23 +140,27 @@ describe('AddOrganizationUsersModal', () => {
       ]);
     });
 
-    it('reloads with a plural info alert when multiple users are added', async () => {
-      const mutationHandler = jest.fn().mockResolvedValue(successResponse);
-      createComponent({ mutationHandler });
+    describe('when multiple users are added', () => {
+      beforeEach(async () => {
+        const mutationHandler = jest.fn().mockResolvedValue(successResponse);
+        createComponent({ mutationHandler });
 
-      selectTokens([
-        { id: 1, username: 'user1' },
-        { id: 2, username: 'user2' },
-      ]);
-      submit();
-      await waitForPromises();
+        selectTokens([
+          { id: 1, username: 'user1' },
+          { id: 2, username: 'user2' },
+        ]);
+        submit();
+        await waitForPromises();
+      });
 
-      expect(refreshCurrentPageWithAlerts).toHaveBeenCalledWith([
-        expect.objectContaining({
-          message: 'Users were successfully added to the organization.',
-          variant: 'info',
-        }),
-      ]);
+      it('reloads with a plural info alert', () => {
+        expect(refreshCurrentPageWithAlerts).toHaveBeenCalledWith([
+          expect.objectContaining({
+            message: 'Users were successfully added to the organization.',
+            variant: 'info',
+          }),
+        ]);
+      });
     });
   });
 
@@ -189,23 +196,27 @@ describe('AddOrganizationUsersModal', () => {
       expect(alertText).not.toContain('user1');
     });
 
-    it('shows a partial-success warning alert and keeps the modal open when some invites succeed', async () => {
-      const mutationHandler = jest
-        .fn()
-        .mockResolvedValueOnce(successResponse)
-        .mockResolvedValueOnce(errorResponse);
-      createComponent({ mutationHandler });
+    describe('when some invites succeed', () => {
+      beforeEach(async () => {
+        const mutationHandler = jest
+          .fn()
+          .mockResolvedValueOnce(successResponse)
+          .mockResolvedValueOnce(errorResponse);
+        createComponent({ mutationHandler });
 
-      selectTokens([
-        { id: 1, username: 'user1' },
-        { id: 2, username: 'user2' },
-      ]);
-      submit();
-      await waitForPromises();
+        selectTokens([
+          { id: 1, username: 'user1' },
+          { id: 2, username: 'user2' },
+        ]);
+        submit();
+        await waitForPromises();
+      });
 
-      expect(findAlert().props('variant')).toBe('warning');
-      expect(findAlert().props('title')).toBe('1 of 2 users invited.');
-      expect(wrapper.emitted('change')).toBeUndefined();
+      it('shows a partial-success warning alert and keeps the modal open', () => {
+        expect(findAlert().props('variant')).toBe('warning');
+        expect(findAlert().props('title')).toBe('1 of 2 users invited.');
+        expect(wrapper.emitted('change')).toBeUndefined();
+      });
     });
 
     it('keeps only the failed tokens selected after a partial failure', async () => {
@@ -223,16 +234,20 @@ describe('AddOrganizationUsersModal', () => {
       expect(findTokenSelect().props('selectedTokens')).toEqual([failedToken]);
     });
 
-    it('shows a danger alert with a failure title when every invite fails', async () => {
-      const mutationHandler = jest.fn().mockResolvedValue(errorResponse);
-      createComponent({ mutationHandler });
+    describe('when every invite fails', () => {
+      beforeEach(async () => {
+        const mutationHandler = jest.fn().mockResolvedValue(errorResponse);
+        createComponent({ mutationHandler });
 
-      selectTokens([{ id: 1, username: 'user1' }]);
-      submit();
-      await waitForPromises();
+        selectTokens([{ id: 1, username: 'user1' }]);
+        submit();
+        await waitForPromises();
+      });
 
-      expect(findAlert().props('variant')).toBe('danger');
-      expect(findAlert().props('title')).toBe('The following users could not be invited:');
+      it('shows a danger alert with a failure title', () => {
+        expect(findAlert().props('variant')).toBe('danger');
+        expect(findAlert().props('title')).toBe('The following users could not be invited:');
+      });
     });
 
     it('shows a separate error for each failing user', async () => {
@@ -291,13 +306,17 @@ describe('AddOrganizationUsersModal', () => {
     expect(wrapper.emitted('change')).toContainEqual([false]);
   });
 
-  it('resets state when the modal is closed via the change event', async () => {
-    createComponent();
+  describe('when the modal is closed via the change event', () => {
+    beforeEach(async () => {
+      createComponent();
 
-    selectTokens([{ id: 1, username: 'user1' }]);
-    findModal().vm.$emit('change', false);
-    await nextTick();
+      selectTokens([{ id: 1, username: 'user1' }]);
+      findModal().vm.$emit('change', false);
+      await nextTick();
+    });
 
-    expect(findTokenSelect().props('selectedTokens')).toEqual([]);
+    it('resets state', () => {
+      expect(findTokenSelect().props('selectedTokens')).toEqual([]);
+    });
   });
 });

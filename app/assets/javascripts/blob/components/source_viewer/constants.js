@@ -17,6 +17,8 @@ export const BLAME_AGE_COLORS = {
   'blame-commit-age-9': 'var(--gl-color-data-blue-50)',
 };
 
+export const MAX_CONCURRENT_BLAME_REQUESTS = 4;
+
 export const BLAME_COLUMN_DEFAULT_WIDTH = 400;
 
 export const BLAME_COLUMN_MAX_WIDTH = 600;

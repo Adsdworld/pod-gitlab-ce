@@ -90,8 +90,8 @@ RSpec.describe Ci::BuildDependencies, feature_category: :continuous_integration 
     end
 
     describe 'jobs from specified dependencies' do
-      let(:dependencies) {}
-      let(:needs) {}
+      let(:dependencies) { nil }
+      let(:needs) { nil }
 
       let!(:job) do
         scheduling_type = needs.present? ? :dag : :stage
@@ -189,6 +189,23 @@ RSpec.describe Ci::BuildDependencies, feature_category: :continuous_integration 
     let(:cross_pipeline_deps) { subject.all }
 
     subject { described_class.new(job) }
+
+    context 'when the pipeline is not persisted yet' do
+      let(:pipeline) { FactoryBot.build(:ci_pipeline, project: project) }
+      let(:job) do
+        FactoryBot.build(:ci_build,
+          pipeline: pipeline,
+          name: 'build_with_pipeline_dependency',
+          options: { cross_dependencies: [{ pipeline: '123', job: 'upstream', artifacts: true }] })
+      end
+
+      it 'does not raise and finds no dependencies' do
+        expect { cross_pipeline_deps }.not_to raise_error
+        expect(cross_pipeline_deps).to be_empty
+      end
+
+      it { is_expected.not_to be_valid }
+    end
 
     context 'when dependency specifications are valid' do
       context 'when pipeline exists in the hierarchy' do

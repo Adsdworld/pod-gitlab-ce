@@ -40,7 +40,7 @@ describe('error tracking settings app', () => {
 
     wrapper = extendedWrapper(
       shallowMount(ErrorTrackingSettings, {
-        pinia,
+        global: { plugins: [pinia] },
         propsData: { ...props },
         provide: {
           glFeatures,

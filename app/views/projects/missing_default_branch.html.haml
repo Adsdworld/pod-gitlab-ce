@@ -9,5 +9,5 @@
     = s_('ProjectPage|The default branch was not able to be found. Please contact your administrator.')
 
 = render ::Layouts::DetailLayout.new do |c|
-  - c.with_heading do
+  - c.with_heading_wrapper do
     = render 'home_panel'

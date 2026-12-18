@@ -224,6 +224,17 @@ RSpec.describe API::Ml::Mlflow::RegisteredModels, feature_category: :mlops do
       expect(json_response).to include('registered_model')
     end
 
+    context 'when the model with the name is marked for deletion' do
+      before do
+        create(:ml_models, name: 'my-model-name', project: project).mark_for_deletion
+      end
+
+      it 'creates the model', :aggregate_failures do
+        is_expected.to have_gitlab_http_status(:ok)
+        expect(json_response.dig('registered_model', 'name')).to eq('my-model-name')
+      end
+    end
+
     context 'with several tags' do
       def create_model(tags_count)
         tags = Array.new(tags_count) { |i| { key: "tag#{i}", value: 'v' } }
@@ -239,6 +250,10 @@ RSpec.describe API::Ml::Mlflow::RegisteredModels, feature_category: :mlops do
         expect(response).to have_gitlab_http_status(:ok)
         expect(Gitlab::Json.parse(response.body)['registered_model']['tags'].size).to eq(5)
       end
+    end
+
+    it_behaves_like 'MLflow|an endpoint that validates tags' do
+      let(:created_tags) { Ml::Model.find_by(project: project, name: 'my-model-name').metadata.pluck(:name, :value) }
     end
 
     describe 'tags limit' do
@@ -338,14 +353,13 @@ RSpec.describe API::Ml::Mlflow::RegisteredModels, feature_category: :mlops do
         end
       end
 
-      # TODO: Ensure consisted error responses https://gitlab.com/gitlab-org/gitlab/-/issues/429731
       context 'when an empty tag name is supplied' do
         let(:params) do
           { name: 'my-model-name', tags: [{ key: '', value: 'value1' }, { key: 'key1', value: 'value2' }] }
         end
 
-        it "creates the model with only the second tag", :aggregate_failures do
-          expect(json_response).to include({ 'error_code' => 'RESOURCE_ALREADY_EXISTS' })
+        it "returns an invalid parameter error" do
+          expect(json_response).to include({ 'error_code' => 'INVALID_PARAMETER_VALUE' })
         end
       end
 
@@ -486,6 +500,10 @@ RSpec.describe API::Ml::Mlflow::RegisteredModels, feature_category: :mlops do
     let(:route) { "/projects/#{project_id}/ml/mlflow/api/2.0/mlflow/registered-models/delete" }
     let(:request) { delete api(route), params: params, headers: headers }
 
+    before do
+      stub_feature_flags(ml_delete_models_in_batches: false)
+    end
+
     it 'deletes the model and hides its experiment', :aggregate_failures do
       expect(Ml::DestroyExperimentWorker).not_to receive(:perform_async)
 
@@ -500,6 +518,23 @@ RSpec.describe API::Ml::Mlflow::RegisteredModels, feature_category: :mlops do
       Ml::DestroyExperimentWorker.new.perform_work
 
       expect(Ml::Experiment.find_by(id: model.default_experiment.id)).to be_nil
+    end
+
+    context 'when ml_delete_models_in_batches is enabled' do
+      before do
+        stub_feature_flags(ml_delete_models_in_batches: true)
+        stub_const('Ml::DeleteMarkedModelService::BATCH_PAUSE', 0)
+      end
+
+      it 'hides the model and deletes it in the background', :aggregate_failures do
+        is_expected.to have_gitlab_http_status(:ok)
+        expect(Ml::Model.by_project_id_and_name(project.id, model_name)).to be_nil
+        expect(Ml::Model.find_by(id: model.id)).to be_present
+
+        Ml::DestroyModelWorker.new.perform_work
+
+        expect(Ml::Model.find_by(id: model.id)).to be_nil
+      end
     end
 
     context 'when ml_delete_experiments_in_batches is disabled' do

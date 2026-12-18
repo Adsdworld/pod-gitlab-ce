@@ -43,15 +43,11 @@ function getPseudoRandomNumberGenerator(...seeds) {
 }
 
 function randomValuesForUuid(prng) {
-  const randomValues = [];
+  const randomValues = new Uint8Array(16);
+  const view = new DataView(randomValues.buffer);
 
-  for (let i = 0; i <= 3; i += 1) {
-    const buffer = new ArrayBuffer(4);
-    const view = new DataView(buffer);
-
-    view.setUint32(0, prng.randomNumber());
-
-    randomValues.push(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3));
+  for (let i = 0; i < 4; i += 1) {
+    view.setUint32(i * 4, prng.randomNumber());
   }
 
   return randomValues;

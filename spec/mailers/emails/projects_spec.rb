@@ -303,6 +303,14 @@ RSpec.describe Emails::Projects do
       is_expected.to have_body_text(deletion_adjourned_period.to_s)
       is_expected.to have_body_text(deletion_date)
     end
+
+    context 'when the project is removed in 1 day' do
+      let(:deletion_adjourned_period) { 1 }
+
+      it 'uses the singular form' do
+        is_expected.to have_body_text('has been marked for deletion and will be removed in 1 day.')
+      end
+    end
   end
 
   describe '#pipeline_variables_migration_complete_email' do

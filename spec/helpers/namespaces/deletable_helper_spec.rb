@@ -111,9 +111,9 @@ RSpec.describe Namespaces::DeletableHelper, feature_category: :groups_and_projec
 
     # rubocop:disable Layout/LineLength -- We cannot wrap lines when using RSpec::Parameterized::TableSyntax
     where(:namespace_type, :self_deletion_in_progress, :self_deletion_scheduled, :expected_message) do
-      :group             | false | false | 'The parent group is pending deletion. This group will be <strong>permanently deleted</strong> on <strong>2025-01-22</strong>.'
-      :project           | false | false | 'The parent group is pending deletion. This project will be <strong>permanently deleted</strong> on <strong>2025-01-22</strong>.'
-      :project_namespace | false | false | 'The parent group is pending deletion. This project will be <strong>permanently deleted</strong> on <strong>2025-01-22</strong>.'
+      :group             | false | false | 'The Acme group is pending deletion. This group will be <strong>permanently deleted</strong> on <strong>2025-01-22</strong>.'
+      :project           | false | false | 'The Acme group is pending deletion. This project will be <strong>permanently deleted</strong> on <strong>2025-01-22</strong>.'
+      :project_namespace | false | false | 'The Acme group is pending deletion. This project will be <strong>permanently deleted</strong> on <strong>2025-01-22</strong>.'
       :group             | false | true  | 'This group and all its data will be <strong>permanently deleted</strong> on <strong>2025-02-09</strong>.'
       :project           | false | true  | 'This project and all its data will be <strong>permanently deleted</strong> on <strong>2025-02-09</strong>.'
       :project_namespace | false | true  | 'This project and all its data will be <strong>permanently deleted</strong> on <strong>2025-02-09</strong>.'
@@ -125,7 +125,7 @@ RSpec.describe Namespaces::DeletableHelper, feature_category: :groups_and_projec
 
     with_them do
       let(:namespace) { build_stubbed(namespace_type) }
-      let(:ancestor_namespace) { build_stubbed(:namespace) }
+      let(:ancestor_namespace) { build_stubbed(:namespace, name: 'Acme') }
 
       before do
         stub_application_setting(deletion_adjourned_period: 7)
@@ -145,6 +145,92 @@ RSpec.describe Namespaces::DeletableHelper, feature_category: :groups_and_projec
       specify do
         expect(message).to eq(expected_message)
       end
+    end
+
+    context 'when scheduling renamed the pending group' do
+      let(:namespace) { build_stubbed(:project) }
+
+      where(:scheduled_name) { %w[Acme-deletion_scheduled-65 Acme-deleted-65] }
+
+      with_them do
+        before do
+          ancestor_namespace = build_stubbed(:namespace, name: scheduled_name)
+          allow(namespace).to receive_messages(
+            self_deletion_in_progress?: false,
+            self_deletion_scheduled?: false,
+            first_scheduled_for_deletion_in_hierarchy_chain: ancestor_namespace
+          )
+          allow(ancestor_namespace)
+            .to receive(:self_deletion_scheduled_deletion_created_on)
+            .and_return(Date.parse('2025-01-15'))
+        end
+
+        it 'names the group without the suffix' do
+          expect(message).to start_with('The Acme group is pending deletion.')
+        end
+      end
+    end
+  end
+
+  describe '#deletion_scheduled_banner_action' do
+    using RSpec::Parameterized::TableSyntax
+
+    let_it_be(:user) { build_stubbed(:user) }
+    let_it_be(:group) { build_stubbed(:group) }
+    let_it_be(:project) { build_stubbed(:project) }
+
+    subject(:action) { helper.deletion_scheduled_banner_action(namespace) }
+
+    where(:namespace_type, :scheduled_type, :in_progress, :own_schedule, :can_act, :expected_text) do
+      :project | :project | false | true  | true  | 'Restore project'
+      :project | :group   | false | true  | true  | 'Restore group'
+      :group   | :group   | false | true  | true  | 'Restore group'
+      :project | :group   | false | false | true  | nil
+      :project | :project | false | true  | false | nil
+      :project | :group   | false | true  | false | nil
+      :project | :project | true  | true  | true  | nil
+    end
+
+    with_them do
+      let(:namespace) { namespace_type == :group ? group : project }
+      let(:scheduled) { scheduled_type == :group ? group : project }
+      let(:ability) { scheduled_type == :group ? :remove_group : :remove_project }
+      let(:expected_path) do
+        if scheduled_type == :group
+          edit_group_path(group, anchor: 'restore-settings')
+        else
+          edit_project_path(project, anchor: 'restore-settings')
+        end
+      end
+
+      before do
+        allow(helper).to receive(:current_user).and_return(user)
+        allow(helper).to receive(:can?).with(user, ability, scheduled).and_return(can_act)
+        allow(namespace).to receive_messages(
+          self_deletion_in_progress?: in_progress, first_scheduled_for_deletion_in_hierarchy_chain: scheduled
+        )
+        allow(scheduled).to receive(:self_deletion_scheduled?).and_return(own_schedule)
+      end
+
+      it 'links people who can restore to the restore card' do
+        if expected_text
+          expect(action).to eq(text: expected_text, path: expected_path)
+        else
+          expect(action).to be_nil
+        end
+      end
+    end
+
+    context 'when nothing in the hierarchy is scheduled for deletion' do
+      let(:namespace) { project }
+
+      before do
+        allow(project).to receive_messages(
+          self_deletion_in_progress?: false, first_scheduled_for_deletion_in_hierarchy_chain: nil
+        )
+      end
+
+      it { is_expected.to be_nil }
     end
   end
 

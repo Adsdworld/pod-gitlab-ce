@@ -82,12 +82,6 @@ The chosen `sharding_key` must be non-nullable.
 We must be able to consistently attribute each row to an organization,
 and not lose data after migrating an organization to another cell.
 
-Additionally, to set up row filtering for Org Mover, we require a
-[`REPLICA IDENTITY`](https://www.postgresql.org/docs/current/logical-replication-row-filter.html#LOGICAL-REPLICATION-ROW-FILTER-RESTRICTIONS)
-that includes the sharding key column.
-This `REPLICA IDENTITY` must include only columns that are
-[not null](https://www.postgresql.org/docs/current/sql-altertable.html#SQL-ALTERTABLE-REPLICA-IDENTITY).
-
 ### Multiple sharding key columns
 
 In rare cases where a table can belong to multiple different parent entities (for example, both a project and a namespace),
@@ -198,34 +192,119 @@ following the
 In that case the `namespace_id` would need to be the ID of the
 `ProjectNamespace` and not the group that the namespace belongs to.
 
-### Using `organization_id` as sharding key
+### Choose a sharding key for organization data
 
-Usually, `project_id` or `namespace_id` are the most common sharding keys.
-However, there are cases where a table does not belong to a project or a namespace.
+Only sharding roots and organization configuration tables can link directly to an organization.
+A sharding root is a table that other tables reference as their sharding key, such as
+`namespaces`, `projects`, and `users`. Every other table must reference a sharding root,
+and the sharding root references the organization.
+[Some tables](#add-a-table-that-belongs-to-existing-tables-with-organization_id)
+break this rule and are being updated.
 
-In such cases, `organization_id` is an option for the sharding key, provided the below guidelines are followed:
+Linking through a sharding root keeps organization transfers and merges efficient.
+When a group or user transfers to another organization, or two organizations merge,
+the transfer updates only the `organization_id` of the sharding root rows.
+The rows that reference the sharding root keep their sharding key, which
+[must be immutable](#the-sharding-key-must-be-immutable).
+A table with its own `organization_id` column adds rows that every transfer must rewrite,
+and an organization can have hundreds of thousands of such rows, with no upper limit.
 
-- The `sharding_key` column still needs to be [immutable](#the-sharding-key-must-be-immutable).
-- Only add `organization_id` for root level models (for example, `namespaces`), and not leaf-level models (for example,
-  `issues`).
-- Ensure such tables do not contain data related to groups or projects (or records that belong to groups or projects).
-  Instead, use `project_id`, or `namespace_id`.
-- Tables with lots of rows are not good candidates because we would need to re-write every row if we move the entity to
-  a different organization which can be expensive.
-- When there are other tables referencing this table, the application should continue to work if the referencing table
-  records are moved to a different organization.
+To choose a sharding key for a table that belongs to an organization:
 
-If you believe that the `organization_id` is the best option for the sharding key, seek approval from the Tenant Scale
-group.
-This is crucial because it has implications for data migration and may require reconsideration of the choice of sharding
-key.
+1. If the table holds configuration for the organization itself, such as `organization_settings`,
+   use `organization_id` as the sharding key and skip the remaining steps. The table must meet all
+   of these conditions:
 
-As an example, see [this issue](https://gitlab.com/gitlab-org/gitlab/-/issues/462758), which added `organization_id` as
-a sharding key to an existing table.
+   - `organization_id` is the primary key, or has a unique index on that column alone.
+   - `organization_id` is `NOT NULL` and has a foreign key or loose foreign key to `organizations`.
+   - The table has no other foreign keys or loose foreign keys.
+   - The table has no other columns that end in `_id`.
+1. Identify the sharding root that owns each row, such as a project, a namespace, or a user.
+   If none does, [introduce a new sharding root](#introduce-a-new-sharding-root).
+1. Define the column that references the sharding root as the `sharding_key` in the `db/docs/`
+   file for the table. If the table has no such column, add one.
+   If the row belongs to a row in another table,
+   [copy the value from the parent table](#when-the-sharding-key-value-comes-from-a-parent-table).
+   For example:
+
+   ```yaml
+   sharding_key:
+     project_id: projects
+   ```
+
+`spec/lib/gitlab/organizations/sharding_key_spec.rb` fails when a new table references
+`organizations`, unless it is a sharding root or an organization configuration table.
+
+For more information, see the
+[sharding roots proposal](https://gitlab.com/gitlab-org/gitlab/-/work_items/638998).
+
+#### Add a table that belongs to existing tables with `organization_id`
+
+Some tables have an `organization_id` column from before this rule. The spec lists
+them in `allowed_to_have_organization_id_column`. They are not a precedent: a new
+table in the same feature still follows the steps above.
+
+- If the new table references an allowlisted table, do not copy its `organization_id`,
+  even when the table has a `desired_sharding_key.backfill_via.parent`. The allowlisted table is
+  not a sharding root, so it cannot be the sharding key either. Use the project,
+  namespace, or user that owns the parent row. If the parent is owned only by the
+  organization, [make the parent a new sharding root](#introduce-a-new-sharding-root),
+  then remove the parent from the list.
+- If every table in the feature has `organization_id`, find the table that owns the
+  rest of the feature, such as `cd_applications` for the `cd_*` tables. That table is
+  the candidate sharding root.
+
+#### Introduce a new sharding root
+
+A table is a candidate for a new sharding root when it owns other organization data but does not belong to
+a project, a namespace, or a user. For example, an OAuth application owns its access tokens and grants.
+The sharding root is the only table in the hierarchy that has an `organization_id` column. Its child tables
+reference the sharding root as their sharding key.
+
+A new sharding root takes merge requests in two projects. Merge them in this order:
+
+1. GitLab merge request: register the sharding root.
+   - Add an `organization_id` column to the sharding root that is `NOT NULL`, has no default,
+     and has a foreign key to `organizations`. If the table already has this column, remove the
+     table from `allowed_to_have_organization_id_column` in
+     `spec/lib/gitlab/organizations/sharding_key_spec.rb`.
+   - Add the table to `sharding_root_tables` in the `db/gitlab_schemas/` file of each schema
+     that has child tables of the sharding root.
+   - Add the table to `SHARDING_KEYS` in `lib/gitlab/org_mover/manifest.rb` with the value
+     `SHARDING_KEY_<TABLE>`, such as `SHARDING_KEY_ADMIN_ROLES`. The Org Mover merge request
+     must use the same name.
+   - Add a case for the table to `current_sharding_key_value` in
+     `config/initializers/gitlab_database_data_isolation.rb` that returns the IDs of the sharding
+     root in the current organization. Without it, organization data isolation does not scope
+     the child tables of the sharding root.
+   - Add a `has_many` association for the table to `Organizations::Organization`.
+     Without it, finding the organization of a record in a child table raises an error.
+1. [Org Mover](https://gitlab.com/gitlab-org/cells/org-mover/org-mover) merge request: add the
+   value from `SHARDING_KEYS` to the `ShardingKey` enum, and resolve the rows of an organization
+   through the sharding root. Merge this merge request after the first GitLab merge request is
+   deployed, so the sharding root table exists on the cells.
+1. Release the Org Mover change and deploy it to every cell. Do not merge the next merge request
+   until this step is complete.
+1. GitLab merge request: move the child tables to the sharding root.
+   - In each child table, add a `NOT NULL` column that references the sharding root, and define
+     that column as the `sharding_key` in the `db/docs/` file for the child table.
+     The column must be immutable.
+   - Child tables must reference the sharding root directly, not through another table, so the
+     Org Mover can find the sharding root of every row without additional lookups.
+
+The Org Mover manifest names the new `ShardingKey` value only after a child table uses the
+sharding root as its sharding key. Each cell rejects a manifest that names a value its Org Mover
+does not know, so if a child table uses the sharding root before every cell runs the Org Mover
+release, every organization move fails, not only the moves of the new tables. No check enforces
+this order yet. For more information, see
+[issue 99](https://gitlab.com/gitlab-com/gl-infra/tenant-scale/transport/team/-/work_items/99).
 
 ## Sharding tables by `organization_id`
 
-When you add a new table or modify an existing table to be sharded by `organization_id`, you must:
+Only sharding roots and organization configuration tables can be sharded by `organization_id`. See
+[Choose a sharding key for organization data](#choose-a-sharding-key-for-organization-data).
+
+When you add a sharding root or modify an existing table that is sharded by `organization_id`, you must:
 
 1. Add transfer service support. Update records' `organization_id` when a group or users transfer to a new organization.
 1. Use common organization in factories. Ensure RSpec factories automatically associate with the common organization. See the after build block in the Namespaces factory.
@@ -742,8 +821,9 @@ When you omit a foreign key for this reason, add the column to `allowed_to_be_mi
 
 ### Add transfer service support
 
-1. When a table is sharded by `organization_id`, you must also register its transfer support status
-   in `config/organizations/transfer_support.yml`. This file tracks whether each table is handled
+1. When a table has an `organization_id` column, whether as its sharding key or denormalized next to
+   another sharding key, you must register its transfer support status in
+   `config/organizations/transfer_support.yml`. This file tracks whether each table is handled
    during organization transfers (when users or groups move between organizations).
    - Set to `supported` if you've implemented the transfer logic in one of the transfer services
      at `{,ee/}app/services/**/organizations/transfer/*_service.rb`.

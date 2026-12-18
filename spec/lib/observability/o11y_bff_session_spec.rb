@@ -27,8 +27,34 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
   end
 
   let(:success_response) { instance_double(HTTParty::Response, code: 200, body: success_body) }
+  let(:mint_counter) { instance_double(Prometheus::Client::Counter, increment: nil) }
 
-  subject(:service) { described_class.new(o11y_settings: o11y_settings, user: owner, access_resource: group) }
+  let(:user) { owner }
+  let(:access_resource) { group }
+
+  subject(:service) do
+    described_class.new(o11y_settings: o11y_settings, user: user, access_resource: access_resource)
+  end
+
+  shared_examples 'a recorded mint' do |outcome:, role:, upstream_status: nil|
+    it "logs and counts the #{outcome} outcome", :aggregate_failures do
+      service.generate_tokens
+
+      expect(Gitlab::AuthLogger).to have_received(:info).once.with({
+        message: 'Observability BFF session mint',
+        Labkit::Fields::CLASS_NAME => described_class.name,
+        Labkit::Fields::GL_USER_ID => user.id,
+        Labkit::Fields::GL_NAMESPACE_ID => group.id,
+        Labkit::Fields::HTTP_STATUS_CODE => upstream_status,
+        access_resource_type: access_resource.class.name,
+        access_resource_id: access_resource.id,
+        o11y_host: 'o11y.example.com',
+        o11y_role: role,
+        outcome: outcome
+      }.compact)
+      expect(mint_counter).to have_received(:increment).once.with({ outcome: outcome, role: role || 'none' })
+    end
+  end
 
   before_all do
     group.add_owner(owner)
@@ -38,6 +64,11 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
 
   before do
     allow(Gitlab::CurrentSettings).to receive(:o11y_oauth_application).and_return(o11y_application)
+    allow(Gitlab::Metrics).to receive(:counter).and_call_original
+    allow(Gitlab::Metrics).to receive(:counter)
+      .with(:gitlab_observability_bff_session_mints_total, anything)
+      .and_return(mint_counter)
+    allow(Gitlab::AuthLogger).to receive(:info)
 
     # Isolate the Doorkeeper/OIDC minting seam.
     allow(service).to receive(:mint_gitlab_assertion).and_return(assertion)
@@ -87,6 +118,16 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
       it 'returns the per-user tokens' do
         expect(service.generate_tokens).to eq(accessJwt: 'access_jwt_1', refreshJwt: 'refresh_jwt_1')
       end
+
+      it_behaves_like 'a recorded mint', outcome: 'success', role: 'ADMIN', upstream_status: 200
+
+      it 'never logs the id_token or the returned session tokens' do
+        service.generate_tokens
+
+        expect(Gitlab::AuthLogger).to have_received(:info) do |payload|
+          expect(Gitlab::Json.dump(payload)).not_to include(assertion[:id_token], 'access_jwt_1', 'refresh_jwt_1')
+        end
+      end
     end
 
     context 'when mapping access levels to SigNoz roles' do
@@ -101,7 +142,7 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
       end
 
       with_them do
-        subject(:service) { described_class.new(o11y_settings: o11y_settings, user: member, access_resource: group) }
+        let(:user) { member }
 
         it 'passes the expected role into mint_gitlab_assertion, to be signed into the id_token' do
           # role is signed into the id_token by mint_gitlab_assertion (see
@@ -118,9 +159,8 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
       context 'when the user has access through an ancestor group membership' do
         let_it_be(:subgroup) { create(:group, parent: group) }
 
-        subject(:service) do
-          described_class.new(o11y_settings: o11y_settings, user: maintainer, access_resource: subgroup)
-        end
+        let(:user) { maintainer }
+        let(:access_resource) { subgroup }
 
         it 'resolves the role through the inherited membership' do
           expect(service).to receive(:mint_gitlab_assertion).with('EDITOR').and_return(assertion)
@@ -133,9 +173,7 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
         let_it_be(:invited_group) { create(:group) }
         let_it_be(:shared_user) { create(:user) }
 
-        subject(:service) do
-          described_class.new(o11y_settings: o11y_settings, user: shared_user, access_resource: group)
-        end
+        let(:user) { shared_user }
 
         before_all do
           invited_group.add_maintainer(shared_user)
@@ -152,21 +190,22 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
       context 'when access_resource is a project' do
         let_it_be(:project) { create(:project, group: group) }
 
-        subject(:service) do
-          described_class.new(o11y_settings: o11y_settings, user: maintainer, access_resource: project)
-        end
+        let(:user) { maintainer }
+        let(:access_resource) { project }
 
         it 'resolves the role through the project team' do
           expect(service).to receive(:mint_gitlab_assertion).with('EDITOR').and_return(assertion)
 
           service.generate_tokens
         end
+
+        it_behaves_like 'a recorded mint', outcome: 'success', role: 'EDITOR', upstream_status: 200
       end
 
       context 'when the user has less than Developer access' do
         let_it_be(:reporter) { create(:user) }
 
-        subject(:service) { described_class.new(o11y_settings: o11y_settings, user: reporter, access_resource: group) }
+        let(:user) { reporter }
 
         before_all do
           group.add_reporter(reporter)
@@ -185,6 +224,8 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
 
           service.generate_tokens
         end
+
+        it_behaves_like 'a recorded mint', outcome: 'unexpected_role', role: nil
       end
     end
 
@@ -198,6 +239,8 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
       it 'returns an empty hash' do
         expect(service.generate_tokens).to eq({})
       end
+
+      it_behaves_like 'a recorded mint', outcome: 'upstream_rejected', role: 'ADMIN', upstream_status: 403
     end
 
     context 'when the SigNoz response is missing tokens' do
@@ -212,18 +255,11 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
       it 'returns an empty hash' do
         expect(service.generate_tokens).to eq({})
       end
+
+      it_behaves_like 'a recorded mint', outcome: 'authentication_error', role: 'ADMIN', upstream_status: 200
     end
 
     context 'when the SigNoz response body is malformed JSON' do
-      # Gitlab::Json::SafeParser.parse raises JSON::ParserError on genuinely
-      # malformed input (it only returns nil for an empty string or the
-      # literal "null") -- confirmed via
-      #   Gitlab::Json::SafeParser.parse('not json')      # => raises
-      #   Gitlab::Json::SafeParser.parse('')               # => nil
-      #   Gitlab::Json::SafeParser.parse('null')           # => nil
-      # so #parse_response's rescue JSON::ParserError clause below is
-      # reachable and this covers it -- e.g. a proxy error page or a
-      # truncated write returned with a 200 status.
       let(:malformed_response) do
         instance_double(HTTParty::Response, code: 200, body: '{"data": {"accessToken": }')
       end
@@ -238,6 +274,27 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
 
         expect(service.generate_tokens).to eq({})
       end
+
+      it_behaves_like 'a recorded mint', outcome: 'authentication_error', role: 'ADMIN', upstream_status: 200
+    end
+
+    context 'when the SigNoz response body is JSON but not an object' do
+      where(:body) { ['[]', '"ok"'] }
+
+      with_them do
+        before do
+          allow(Gitlab::HTTP).to receive(:post).and_return(instance_double(HTTParty::Response, code: 200, body: body))
+        end
+
+        it 'records an unexpected_error mint and re-raises', :aggregate_failures do
+          expect { service.generate_tokens }.to raise_error(StandardError)
+
+          expect(Gitlab::AuthLogger).to have_received(:info).once.with(
+            hash_including(outcome: 'unexpected_error', o11y_role: 'ADMIN', Labkit::Fields::HTTP_STATUS_CODE => 200)
+          )
+          expect(mint_counter).to have_received(:increment).once.with({ outcome: 'unexpected_error', role: 'ADMIN' })
+        end
+      end
     end
 
     context 'when the HTTP call raises' do
@@ -251,6 +308,8 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
 
         expect(service.generate_tokens).to eq({})
       end
+
+      it_behaves_like 'a recorded mint', outcome: 'network_error', role: 'ADMIN'
     end
 
     context 'when configuration is incomplete' do
@@ -271,12 +330,15 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
         allow(Gitlab::CurrentSettings).to receive(:o11y_oauth_application).and_return(nil)
       end
 
-      it 'logs and returns an empty hash' do
+      it 'logs and returns an empty hash without calling SigNoz' do
         expect(Gitlab::ErrorTracking).to receive(:log_exception)
           .with(instance_of(described_class::ConfigurationError))
+        expect(Gitlab::HTTP).not_to receive(:post)
 
         expect(service.generate_tokens).to eq({})
       end
+
+      it_behaves_like 'a recorded mint', outcome: 'configuration_error', role: nil
     end
 
     context 'when o11y_service_url is not a valid HTTPS URL' do
@@ -302,6 +364,54 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
 
           service.generate_tokens
         end
+      end
+    end
+
+    context 'when a required input is missing' do
+      shared_examples 'a configuration_error mint without' do |*omitted_fields|
+        it 'records the mint without the missing fields', :aggregate_failures do
+          expect(service.generate_tokens).to eq({})
+
+          expect(Gitlab::AuthLogger).to have_received(:info).once do |payload|
+            expect(payload).to include(outcome: 'configuration_error')
+            expect(payload.keys).not_to include(*omitted_fields)
+          end
+          expect(mint_counter).to have_received(:increment).once.with({ outcome: 'configuration_error', role: 'none' })
+        end
+      end
+
+      context 'when o11y_settings is nil' do
+        let(:o11y_settings) { nil }
+
+        it_behaves_like 'a configuration_error mint without', Labkit::Fields::GL_NAMESPACE_ID, :o11y_host
+      end
+
+      context 'when user is nil' do
+        let(:user) { nil }
+
+        it_behaves_like 'a configuration_error mint without', Labkit::Fields::GL_USER_ID
+      end
+
+      context 'when the setting has no group' do
+        before do
+          allow(o11y_settings).to receive(:group).and_return(nil)
+        end
+
+        it_behaves_like 'a configuration_error mint without', Labkit::Fields::GL_NAMESPACE_ID
+      end
+
+      context 'when access_resource is nil' do
+        let(:access_resource) { nil }
+
+        it_behaves_like 'a configuration_error mint without', :access_resource_type, :access_resource_id
+      end
+
+      context 'when o11y_service_url cannot be parsed' do
+        before do
+          allow(o11y_settings).to receive(:o11y_service_url).and_return('https://o11y exa mple.com')
+        end
+
+        it_behaves_like 'a configuration_error mint without', :o11y_host
       end
     end
 
@@ -394,54 +504,61 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
     context 'when handling the mTLS client certificate' do
       let(:cert_path) { Tempfile.new('bff-cert').path }
       let(:key_path) { Tempfile.new('bff-key').path }
-      let(:dedicated_url) { 'https://bff.o11y.example.com:8443/api/v1/complete/gitlab/bff' }
-      let(:fallback_url) { 'https://o11y.example.com/api/v1/complete/gitlab/bff' }
+      let(:cert_pem) { File.read(Rails.root.join('spec/fixtures/x509_certificate.crt')) }
+      let(:key_pem) { File.read(Rails.root.join('spec/fixtures/x509_certificate_pk.key')) }
 
       after do
         FileUtils.rm_f(cert_path)
         FileUtils.rm_f(key_path)
       end
 
-      def stub_mtls_config(enabled:, listener:, cert:)
+      def stub_mtls_config(enabled:, port:, cert:)
         stub_config(observability: {
           bff_mtls: {
             enabled: enabled,
             certificate_file: cert ? cert_path : nil,
             private_key_file: cert ? key_path : nil,
-            listener_host: listener ? 'bff.o11y.example.com' : nil,
-            listener_port: listener ? 8443 : nil
+            listener_port: port ? 8443 : nil
           }
         })
       end
 
       before do
-        File.write(cert_path, "cert-content\n")
-        File.write(key_path, "key-content\n")
+        File.write(cert_path, cert_pem)
+        File.write(key_path, key_pem)
         allow(Gitlab::HTTP).to receive(:post).and_return(success_response)
       end
 
       context 'when mTLS is enabled and fully configured' do
-        before do
-          stub_mtls_config(enabled: true, listener: true, cert: true)
+        where(:service_url, :expected_url) do
+          'https://o11y.example.com'       | 'https://o11y.example.com:8443/api/v1/complete/gitlab/bff'
+          'https://other.o11y.example.com' | 'https://other.o11y.example.com:8443/api/v1/complete/gitlab/bff'
         end
 
-        it 'targets the dedicated listener and presents the client cert' do
-          expect(Gitlab::HTTP).to receive(:post)
-            .with(dedicated_url, hash_including(pem: "cert-content\n\nkey-content\n"))
-            .and_return(success_response)
+        with_them do
+          before do
+            stub_mtls_config(enabled: true, port: true, cert: true)
+            allow(o11y_settings).to receive(:o11y_service_url).and_return(service_url)
+          end
 
-          service.generate_tokens
+          it 'targets the listener port on the tenant host and presents the client cert' do
+            expect(Gitlab::HTTP).to receive(:post)
+              .with(expected_url, hash_including(pem: "#{cert_pem}\n#{key_pem}"))
+              .and_return(success_response)
+
+            service.generate_tokens
+          end
         end
       end
 
       context 'when mTLS is disabled' do
         before do
-          stub_mtls_config(enabled: false, listener: false, cert: false)
+          stub_mtls_config(enabled: false, port: false, cert: false)
         end
 
         it 'falls back to o11y_service_url with no client cert' do
           expect(Gitlab::HTTP).to receive(:post)
-            .with(fallback_url, hash_not_including(:pem))
+            .with('https://o11y.example.com/api/v1/complete/gitlab/bff', hash_not_including(:pem))
             .and_return(success_response)
 
           service.generate_tokens
@@ -449,10 +566,7 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
       end
 
       context 'when mTLS is enabled but incompletely configured' do
-        # Fail closed: an enabled-but-broken mTLS configuration (config
-        # drift, cert rotation failure) must not silently revert the
-        # exchange to the unprotected fallback channel.
-        where(:listener, :cert) do
+        where(:port, :cert) do
           true  | false
           false | true
           false | false
@@ -460,10 +574,10 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
 
         with_them do
           before do
-            stub_mtls_config(enabled: true, listener: listener, cert: cert)
+            stub_mtls_config(enabled: true, port: port, cert: cert)
           end
 
-          it 'logs a ConfigurationError and returns an empty hash without calling SigNoz' do
+          it 'fails closed: logs a ConfigurationError and returns an empty hash without calling SigNoz' do
             expect(Gitlab::ErrorTracking).to receive(:log_exception)
               .with(instance_of(described_class::ConfigurationError))
             expect(Gitlab::HTTP).not_to receive(:post)
@@ -475,7 +589,7 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
 
       context 'when a cert file disappears between the existence check and the read' do
         before do
-          stub_mtls_config(enabled: true, listener: true, cert: true)
+          stub_mtls_config(enabled: true, port: true, cert: true)
           allow(File).to receive(:read).and_call_original
           allow(File).to receive(:read).with(cert_path).and_raise(Errno::ENOENT, cert_path)
         end
@@ -485,6 +599,32 @@ RSpec.describe Observability::O11yBffSession, feature_category: :observability d
             .with(instance_of(described_class::ConfigurationError))
 
           expect(service.generate_tokens).to eq({})
+        end
+      end
+
+      context 'when the client cert files are unusable' do
+        where(:bad_path, :content) do
+          :cert_path | "not-a-pem\n"
+          :key_path  | "not-a-pem\n"
+          :key_path  | lazy { OpenSSL::PKey::RSA.new(2048).to_pem }
+          :key_path  | lazy { OpenSSL::X509::Certificate.new(cert_pem).public_key.to_pem }
+        end
+
+        with_them do
+          before do
+            stub_mtls_config(enabled: true, port: true, cert: true)
+            File.write(public_send(bad_path), content)
+          end
+
+          it 'logs a ConfigurationError without calling SigNoz' do
+            expect(Gitlab::ErrorTracking).to receive(:log_exception)
+              .with(instance_of(described_class::ConfigurationError))
+            expect(Gitlab::HTTP).not_to receive(:post)
+
+            expect(service.generate_tokens).to eq({})
+          end
+
+          it_behaves_like 'a recorded mint', outcome: 'configuration_error', role: 'ADMIN'
         end
       end
     end

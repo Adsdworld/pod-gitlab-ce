@@ -14,18 +14,20 @@ title: Markdown API
 
 {{< history >}}
 
-- Introduced [required authentication](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/93727) in GitLab 15.3 [with a feature flag](../administration/feature_flags/_index.md) named `authenticate_markdown_api`. Enabled by default.
+- Required authentication [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/93727) in GitLab 15.3 [with a feature flag](../administration/feature_flags/_index.md) named `authenticate_markdown_api`. Enabled by default.
 
 {{< /history >}}
+
+> [!flag]
+> The availability of required authentication is controlled by a feature flag.
+> For more information, see the history.
 
 Use this API to render [Markdown](../user/markdown.md) content as HTML.
 
 All requests to this API must be [authenticated](rest/authentication.md).
-
-> [!flag]
-> The availability of this feature is controlled by a feature flag.
-> For more information, see the history.
-> This feature is available for testing, but not ready for production use.
+If you use an access token, it must have the `api` or `read_api` scope.
+If you use a [fine-grained personal access token](../auth/tokens/fine_grained_access_tokens_rest.md#markdown),
+it must have the **Render** permission for the **Markdown** resource.
 
 ## Render Markdown content
 

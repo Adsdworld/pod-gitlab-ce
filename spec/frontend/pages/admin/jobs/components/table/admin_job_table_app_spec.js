@@ -99,7 +99,7 @@ describe('Job table app', () => {
   };
 
   describe('loading state', () => {
-    it('should display skeleton loader when loading', () => {
+    it('should display skeleton loader while loading', () => {
       createComponent();
 
       expect(findSkeletonLoader().exists()).toBe(true);
@@ -107,7 +107,7 @@ describe('Job table app', () => {
       expect(findLoadingSpinner().exists()).toBe(false);
     });
 
-    it('when switching tabs only the skeleton loader should show', () => {
+    it('only shows the skeleton loader after switching tabs', () => {
       createComponent();
 
       findTabs().vm.$emit('fetch-jobs-by-status', null);
@@ -138,15 +138,17 @@ describe('Job table app', () => {
       expect(successHandler).toHaveBeenCalledTimes(2);
     });
 
-    it('avoids refetch jobs query when scope has not changed', async () => {
-      expect(successHandler).toHaveBeenCalledTimes(1);
+    describe('when scope has not changed', () => {
+      beforeEach(async () => {
+        await findTabs().vm.$emit('fetch-jobs-by-status', null);
+      });
 
-      await findTabs().vm.$emit('fetch-jobs-by-status', null);
-
-      expect(successHandler).toHaveBeenCalledTimes(1);
+      it('avoids refetch jobs query', () => {
+        expect(successHandler).toHaveBeenCalledTimes(1);
+      });
     });
 
-    it('should refetch jobs count query when the amount jobs and count do not match', async () => {
+    it('should refetch jobs count query after the filter and the tabs change', async () => {
       expect(countSuccessHandler).toHaveBeenCalledTimes(1);
 
       // after applying filter a new count is fetched
@@ -367,7 +369,7 @@ describe('Job table app', () => {
       });
     });
 
-    it('shows raw text warning when user inputs raw text', async () => {
+    it('shows raw text warning after the user inputs raw text', async () => {
       const expectedWarning = {
         message: RAW_TEXT_WARNING_ADMIN,
         type: 'warning',
@@ -385,15 +387,19 @@ describe('Job table app', () => {
       expect(countSuccessHandler).toHaveBeenCalledTimes(1);
     });
 
-    it('updates URL query string when filtering jobs by status', async () => {
-      createComponent();
+    describe('when the status filter is applied', () => {
+      beforeEach(async () => {
+        createComponent();
 
-      jest.spyOn(urlUtils, 'updateHistory');
+        jest.spyOn(urlUtils, 'updateHistory');
 
-      await findFilteredSearch().vm.$emit('filter-jobs-by-search', [mockFailedSearchToken]);
+        await findFilteredSearch().vm.$emit('filter-jobs-by-search', [mockFailedSearchToken]);
+      });
 
-      expect(urlUtils.updateHistory).toHaveBeenCalledWith({
-        url: `${TEST_HOST}/?statuses=FAILED`,
+      it('updates URL query string', () => {
+        expect(urlUtils.updateHistory).toHaveBeenCalledWith({
+          url: `${TEST_HOST}/?statuses=FAILED`,
+        });
       });
     });
 

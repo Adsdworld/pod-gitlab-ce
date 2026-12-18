@@ -2,10 +2,11 @@
 import { GlButton, GlDrawer, GlIcon } from '@gitlab/ui';
 import { __, s__ } from '~/locale';
 import { DRAWER_Z_INDEX } from '~/lib/utils/constants';
-import { groupingStrategyFor } from '~/work_items/board/grouping';
+import { DEFAULT_GROUP_BY, groupingStrategyFor } from '~/work_items/board/grouping';
 import {
   DISPLAY_SETTINGS_PAGE_GROUP_BY,
   DISPLAY_SETTINGS_PAGE_ROOT,
+  GROUP_BY_NONE,
   VIEW_MODE_LIST,
   VIEW_MODE_BOARD,
 } from '../../constants';
@@ -28,19 +29,12 @@ export default {
     WorkItemDisplaySettingsEmptyGroups,
   },
   i18n: {
-    title: s__('WorkItems|Display options'),
     groupBy: s__('WorkItems|Group by'),
-    goBack: __('Go back'),
   },
   props: {
     open: {
       type: Boolean,
       required: true,
-    },
-    headerHeight: {
-      type: String,
-      required: false,
-      default: '',
     },
     fullPath: {
       type: String,
@@ -99,8 +93,25 @@ export default {
       required: false,
       default: DISPLAY_SETTINGS_PAGE_ROOT,
     },
+    canGroupList: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+    listGroupBy: {
+      type: String,
+      required: false,
+      default: GROUP_BY_NONE,
+    },
   },
-  emits: ['close', 'sort', 'update-settings', 'update-common-settings', 'page-change'],
+  emits: [
+    'close',
+    'sort',
+    'update-settings',
+    'update-common-settings',
+    'page-change',
+    'group-by-change',
+  ],
   computed: {
     hasSortOptions() {
       return this.viewMode !== VIEW_MODE_BOARD && this.sortOptions.length > 0;
@@ -111,8 +122,22 @@ export default {
     isBoardMode() {
       return this.isBoardEnabled && this.viewMode === VIEW_MODE_BOARD;
     },
+    isListGrouped() {
+      return this.canGroupList && this.listGroupBy !== GROUP_BY_NONE;
+    },
+    showGroupBy() {
+      return this.isBoardMode || this.canGroupList;
+    },
+    showEmptyGroupsSetting() {
+      return this.isBoardMode || this.isListGrouped;
+    },
     groupByLabel() {
-      return groupingStrategyFor('status')?.label ?? '';
+      if (this.canGroupList) {
+        return this.isListGrouped
+          ? (groupingStrategyFor(this.listGroupBy)?.label ?? '')
+          : __('None');
+      }
+      return groupingStrategyFor(DEFAULT_GROUP_BY.property)?.label ?? '';
     },
   },
   methods: {
@@ -139,8 +164,6 @@ export default {
 <template>
   <gl-drawer
     :open="open"
-    :header-height="headerHeight"
-    :style="{ '--drawer-top-offset': headerHeight || '0px' }"
     header-sticky
     :z-index="$options.DRAWER_Z_INDEX"
     class="work-item-display-settings-drawer gl-duration-fast"
@@ -153,31 +176,29 @@ export default {
           category="tertiary"
           icon="chevron-lg-left"
           size="small"
-          :aria-label="$options.i18n.goBack"
+          :aria-label="__('Go back')"
           data-testid="group-by-back-button"
           @click="backToRoot"
         />
         <h2 class="gl-my-0 gl-text-size-h2 gl-leading-24">{{ $options.i18n.groupBy }}</h2>
       </div>
-      <h2 v-else class="gl-my-0 gl-text-size-h2 gl-leading-24">{{ $options.i18n.title }}</h2>
+      <h2 v-else class="gl-my-0 gl-text-size-h2 gl-leading-24">
+        {{ s__('WorkItems|Display options') }}
+      </h2>
     </template>
     <template #default>
       <work-item-display-settings-group-by
         v-if="isGroupByPage"
         :full-path="fullPath"
         :namespace-preferences="namespacePreferences"
+        :can-select-none="canGroupList"
+        :selected-group-by="canGroupList ? listGroupBy : undefined"
         @update-settings="onSettingsUpdate"
+        @group-by-change="$emit('group-by-change', $event)"
       />
       <div v-else class="gl-flex gl-h-full gl-flex-col !gl-p-0">
-        <work-item-display-settings-sort
-          v-if="hasSortOptions"
-          :sort-options="sortOptions"
-          :sort-key="sortKey"
-          class="gl-px-5 gl-pb-4 gl-pt-5"
-          @sort="onSort"
-        />
         <button
-          v-if="isBoardMode"
+          v-if="showGroupBy"
           type="button"
           data-testid="group-by-row"
           class="gl-flex gl-w-full gl-items-center gl-justify-between gl-border-none gl-bg-transparent gl-px-5 gl-pb-4 gl-pt-5"
@@ -190,10 +211,18 @@ export default {
           </span>
         </button>
         <work-item-display-settings-empty-groups
-          v-if="isBoardMode"
+          v-if="showEmptyGroupsSetting"
           class="gl-pb-3"
           :namespace-preferences="namespacePreferences"
           @update-settings="onSettingsUpdate"
+        />
+        <work-item-display-settings-sort
+          v-if="hasSortOptions"
+          :sort-options="sortOptions"
+          :sort-key="sortKey"
+          :class="showGroupBy ? 'gl-pt-2' : 'gl-pt-5'"
+          class="gl-px-5 gl-pb-4"
+          @sort="onSort"
         />
         <div class="gl-border-t gl-p-2 gl-pt-5">
           <work-item-display-settings-metadata

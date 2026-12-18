@@ -9,8 +9,8 @@ RSpec.describe 'Contributions Calendar', :js, feature_category: :user_profile do
   let(:contributed_project) { create(:project, :public, :repository) }
   let(:issue_note) { create(:note, project: contributed_project) }
 
-  # Ex/ Sunday Jan 1, 2016
-  date_format = '%A %b %-d, %Y'
+  # Ex/ Sunday, January 1, 2016
+  date_format = '%A, %B %-d, %Y'
 
   issue_title = 'Bug in old browser'
   issue_params = { title: issue_title }
@@ -30,7 +30,7 @@ RSpec.describe 'Contributions Calendar', :js, feature_category: :user_profile do
         0
       end
 
-    ".user-contrib-cell:not(.contrib-legend)[data-level='#{activity_level_index}']"
+    "button[data-testid='user-contrib-cell'].user-contribution-graph-cell-#{activity_level_index}"
   end
 
   def get_cell_date_selector(contributions, date)
@@ -41,15 +41,13 @@ RSpec.describe 'Contributions Calendar', :js, feature_category: :user_profile do
         "#{contributions} #{'contribution'.pluralize(contributions)}"
       end
 
-    "#{get_cell_level_selector(contributions)}[title='#{contribution_text}<br /><span class=\"gl-text-neutral-300\">#{date}</span>']"
+    "#{get_cell_level_selector(contributions)}[aria-label='#{contribution_text} on #{date}']"
   end
 
   def get_days_of_week
-    page.all('[data-testid="user-contrib-cell-group"]')[1]
-      .all('[data-testid="user-contrib-cell"]')
-      .map do |node|
-        node[:title].match(/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)/)[0]
-      end
+    (0..6).map do |day_index|
+      find("#calendar-cell-1-#{day_index}")['aria-label'][/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)/]
+    end
   end
 
   def push_code_contribution
@@ -76,12 +74,8 @@ RSpec.describe 'Contributions Calendar', :js, feature_category: :user_profile do
     Event.create!(note_comment_params)
   end
 
-  def selected_day_activities(visible: true)
-    find('#js-legacy-tabs-container .user-calendar-activities', visible: visible).text
-  end
-
-  def recent_activities(visible: true)
-    find_by_testid('user-activity-content', visible: visible)
+  def calendar_activities
+    find_by_testid('calendar-activities')
   end
 
   shared_context 'when user page is visited' do
@@ -91,172 +85,169 @@ RSpec.describe 'Contributions Calendar', :js, feature_category: :user_profile do
     end
   end
 
-  context 'with the legacy profile tabs' do
+  before do
+    sign_in user
+  end
+
+  describe 'calendar day selection' do
+    let(:today) { Date.today.strftime(date_format) }
+
     before do
-      stub_feature_flags(vue_profile_activity_calendar: false)
-      sign_in user
+      push_code_contribution
     end
 
-    describe 'calendar day selection' do
+    include_context 'when user page is visited'
+
+    it 'displays calendar' do
+      expect(page).to have_css('[data-testid="contrib-calendar"]')
+    end
+
+    it 'displays recent activities' do
+      expect(calendar_activities).to have_text('1 Contribution in the last 12 months')
+    end
+
+    describe 'select calendar day' do
+      before do
+        find(get_cell_date_selector(1, today)).click
+        wait_for_requests
+      end
+
+      it 'displays calendar day activities' do
+        expect(calendar_activities).to have_text("1 Contribution for #{today}")
+        expect(calendar_activities).to have_css('[data-testid="contribution-event"]', count: 1)
+      end
+
+      describe 'select another calendar day' do
+        let(:four_weeks_ago) { 4.weeks.ago.to_date.strftime(date_format) }
+
+        before do
+          find(get_cell_date_selector(0, four_weeks_ago)).click
+        end
+
+        it 'displays different calendar day activities' do
+          expect(calendar_activities).to have_text("0 Contributions for #{four_weeks_ago}")
+          expect(calendar_activities).to have_text('No contributions were found.')
+        end
+      end
+
+      describe 'deselect calendar day' do
+        before do
+          find(get_cell_date_selector(1, today)).click
+        end
+
+        it 'displays recent activities' do
+          expect(calendar_activities).to have_text('1 Contribution in the last 12 months')
+        end
+      end
+    end
+  end
+
+  describe 'calendar daily activities' do
+    shared_examples 'a day with activity' do |contribution_count:|
       include_context 'when user page is visited'
 
-      it 'displays calendar' do
-        expect(find('#js-legacy-tabs-container')).to have_css('.js-contrib-calendar')
+      it 'displays calendar activity square for 1 contribution', :sidekiq_inline do
+        expect(page).to have_selector(get_cell_level_selector(contribution_count), count: 1)
+
+        today = Date.today.strftime(date_format)
+        expect(page).to have_selector(get_cell_date_selector(contribution_count, today), count: 1)
+      end
+    end
+
+    describe '1 issue and 1 work item creation calendar activity' do
+      before do
+        Issues::CreateService.new(
+          container: contributed_project,
+          current_user: user,
+          params: issue_params
+        ).execute
+        WorkItems::CreateService.new(
+          container: contributed_project,
+          current_user: user,
+          params: { title: 'new task' }
+        ).execute
       end
 
-      describe 'select calendar day' do
-        let(:cells) { page.all('#js-legacy-tabs-container .user-contrib-cell') }
+      it_behaves_like 'a day with activity', contribution_count: 2
 
-        before do
-          cells[0].click
-          wait_for_requests
-        end
+      describe 'issues are shown in the activity log' do
+        include_context 'when user page is visited'
 
-        it 'displays calendar day activities' do
-          expect(selected_day_activities).not_to be_empty
-        end
-
-        it 'hides recent activities' do
-          expect(recent_activities(visible: false)).not_to be_visible
-        end
-
-        describe 'select another calendar day' do
-          it 'displays different calendar day activities' do
-            first_day_activities = selected_day_activities
-
-            cells[1].click
-            wait_for_requests
-
-            expect(selected_day_activities).not_to eq(first_day_activities)
-          end
-        end
-
-        describe 'deselect calendar day' do
-          before do
-            cells[0].click
-          end
-
-          it 'hides calendar day activities' do
-            expect(selected_day_activities(visible: false)).to be_empty
-          end
-
-          it 'shows recent activities' do
-            expect(recent_activities).to be_visible
-          end
+        it 'displays calendar activity log', :sidekiq_inline do
+          expect(calendar_activities).to have_css('[data-testid="contribution-event"]', text: 'Opened issue', count: 2)
         end
       end
     end
 
-    describe 'calendar daily activities' do
-      shared_examples 'a day with activity' do |contribution_count:|
-        include_context 'when user page is visited'
-
-        it 'displays calendar activity square for 1 contribution', :sidekiq_inline do
-          expect(find('#js-legacy-tabs-container')).to have_selector(get_cell_level_selector(contribution_count), count: 1)
-
-          today = Date.today.strftime(date_format)
-          expect(find('#js-legacy-tabs-container')).to have_selector(get_cell_date_selector(contribution_count, today), count: 1)
-        end
+    describe '1 comment calendar activity' do
+      before do
+        note_comment_contribution
       end
 
-      describe '1 issue and 1 work item creation calendar activity' do
-        before do
+      it_behaves_like 'a day with activity', contribution_count: 1
+    end
+
+    describe '10 calendar activities' do
+      before do
+        10.times { push_code_contribution }
+      end
+
+      it_behaves_like 'a day with activity', contribution_count: 10
+    end
+
+    describe 'calendar activity on two days' do
+      before do
+        push_code_contribution
+
+        travel_to(Date.yesterday) do
           Issues::CreateService.new(
             container: contributed_project,
             current_user: user,
             params: issue_params
           ).execute
-          WorkItems::CreateService.new(
-            container: contributed_project,
-            current_user: user,
-            params: { title: 'new task' }
-          ).execute
-        end
-
-        it_behaves_like 'a day with activity', contribution_count: 2
-
-        describe 'issue title is shown on activity page' do
-          include_context 'when user page is visited'
-
-          it 'displays calendar activity log', :sidekiq_inline do
-            expect(all('#js-legacy-tabs-container .overview-content-list .event-target-title').map(&:text)).to contain_exactly(
-              match(/#{issue_title}/),
-              match(/new task/)
-            )
-          end
         end
       end
 
-      describe '1 comment calendar activity' do
-        before do
-          note_comment_contribution
-        end
+      include_context 'when user page is visited'
 
-        it_behaves_like 'a day with activity', contribution_count: 1
+      it 'displays calendar activity squares for both days', :sidekiq_inline do
+        expect(page).to have_selector(get_cell_level_selector(1), count: 2)
       end
 
-      describe '10 calendar activities' do
-        before do
-          10.times { push_code_contribution }
-        end
-
-        it_behaves_like 'a day with activity', contribution_count: 10
+      it 'displays calendar activity square for yesterday', :sidekiq_inline do
+        yesterday = Date.yesterday.strftime(date_format)
+        expect(page).to have_selector(get_cell_date_selector(1, yesterday), count: 1)
       end
 
-      describe 'calendar activity on two days' do
-        before do
-          push_code_contribution
+      it 'displays calendar activity square for today' do
+        today = Date.today.strftime(date_format)
+        expect(page).to have_selector(get_cell_date_selector(1, today), count: 1)
+      end
+    end
+  end
 
-          travel_to(Date.yesterday) do
-            Issues::CreateService.new(
-              container: contributed_project,
-              current_user: user,
-              params: issue_params
-            ).execute
-          end
-        end
+  describe 'first_day_of_week setting' do
+    context 'when first day of the week is set to Monday' do
+      before do
+        stub_application_setting(first_day_of_week: 1)
+      end
 
-        include_context 'when user page is visited'
+      include_context 'when user page is visited'
 
-        it 'displays calendar activity squares for both days', :sidekiq_inline do
-          expect(find('#js-legacy-tabs-container')).to have_selector(get_cell_level_selector(1), count: 2)
-        end
-
-        it 'displays calendar activity square for yesterday', :sidekiq_inline do
-          yesterday = Date.yesterday.strftime(date_format)
-          expect(find('#js-legacy-tabs-container')).to have_selector(get_cell_date_selector(1, yesterday), count: 1)
-        end
-
-        it 'displays calendar activity square for today' do
-          today = Date.today.strftime(date_format)
-          expect(find('#js-legacy-tabs-container')).to have_selector(get_cell_date_selector(1, today), count: 1)
-        end
+      it 'shows calendar with Monday as the first day of the week' do
+        expect(get_days_of_week).to eq(%w[Monday Tuesday Wednesday Thursday Friday Saturday Sunday])
       end
     end
 
-    describe 'first_day_of_week setting' do
-      context 'when first day of the week is set to Monday' do
-        before do
-          stub_application_setting(first_day_of_week: 1)
-        end
-
-        include_context 'when user page is visited'
-
-        it 'shows calendar with Monday as the first day of the week' do
-          expect(get_days_of_week).to eq(%w[Monday Tuesday Wednesday Thursday Friday Saturday Sunday])
-        end
+    context 'when first day of the week is set to Sunday' do
+      before do
+        stub_application_setting(first_day_of_week: 0)
       end
 
-      context 'when first day of the week is set to Sunday' do
-        before do
-          stub_application_setting(first_day_of_week: 0)
-        end
+      include_context 'when user page is visited'
 
-        include_context 'when user page is visited'
-
-        it 'shows calendar with Sunday as the first day of the week' do
-          expect(get_days_of_week).to eq(%w[Sunday Monday Tuesday Wednesday Thursday Friday Saturday])
-        end
+      it 'shows calendar with Sunday as the first day of the week' do
+        expect(get_days_of_week).to eq(%w[Sunday Monday Tuesday Wednesday Thursday Friday Saturday])
       end
     end
   end

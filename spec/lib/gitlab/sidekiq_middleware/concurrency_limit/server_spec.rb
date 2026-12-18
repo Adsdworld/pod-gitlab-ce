@@ -133,6 +133,39 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::Server, feature_cate
       end
     end
 
+    context 'when the worker is below its limit with no jobs deferred', :clean_gitlab_redis_queues_metadata do
+      before do
+        allow(Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitService)
+          .to receive(:has_jobs_in_queue?).and_return(false)
+      end
+
+      # @note The spec Redis recorder sees single calls only, not pipelines.
+      def standalone_limit_and_count_reads
+        recorder = RedisCommands::Recorder.new(pattern: "{#{worker_class.name.underscore}}") do
+          worker_class.perform_async('foo')
+        end
+
+        recorder.log.map { |command| command.first.to_s.downcase } & %w[mget hlen]
+      end
+
+      it 'runs the job without reading the limit or the count on their own', :aggregate_failures do
+        expect(worker_class).to receive(:work)
+
+        expect(standalone_limit_and_count_reads).to be_empty
+      end
+
+      it 'defers the job at the limit, so the pipelined count is read' do
+        Gitlab::Redis::QueuesMetadata.with do |redis|
+          key = "sidekiq:concurrency_limit:{#{worker_class.name.underscore}}:executing"
+          5.times { |index| redis.hset(key, "process:#{index}", Time.now.to_i) }
+        end
+        expect(worker_class).not_to receive(:work)
+        expect(Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitService).to receive(:add_to_queue!)
+
+        worker_class.perform_async('foo')
+      end
+    end
+
     context 'when sidekiq_concurrency_limit_middleware feature flag is disabled' do
       before do
         stub_feature_flags(sidekiq_concurrency_limit_middleware: false)
@@ -263,7 +296,10 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::Server, feature_cate
       let(:service) { Gitlab::SidekiqMiddleware::ConcurrencyLimit::ConcurrencyLimitService }
       let(:scope_metric) { instance_double(Prometheus::Client::Counter, increment: nil) }
 
+      let(:scope_type) { :root_namespace }
       let(:worker_class_with_scope) do
+        type = scope_type
+
         Class.new do
           def self.name
             'TestScopedConcurrencyLimitWorker'
@@ -272,7 +308,7 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::Server, feature_cate
           include ApplicationWorker
 
           concurrency_limit -> { 5 }
-          concurrency_limit_scope(:root_namespace, enabled: -> { true }, max_percentage: 0.4)
+          concurrency_limit_scope(type, enabled: -> { true }, max_percentage: 0.4)
 
           def perform(*)
             self.class.work
@@ -335,7 +371,9 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::Server, feature_cate
         it 'defers the job with its scope key and counts the deferral', :aggregate_failures do
           expect(worker_klass).not_to receive(:work)
           expect(Gitlab::SidekiqLogging::ConcurrencyLimitLogger.instance).to receive(:deferred_log)
-            .with(hash_including('concurrency_limit_scope' => scope_a)).and_call_original
+            .with(hash_including('concurrency_limit_scope' => scope_a),
+              have_attributes(reason: :scope, limit: 5, scope_limit: 2))
+            .and_call_original
           expect(scope_metric).to receive(:increment)
             .with({ worker: worker_klass.name, scope: 'root_namespace' })
 
@@ -387,11 +425,53 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::Server, feature_cate
 
         it 'defers the job without counting a scope deferral' do
           expect(worker_klass).not_to receive(:work)
+          expect(Gitlab::SidekiqLogging::ConcurrencyLimitLogger.instance).to receive(:deferred_log)
+            .with(anything, have_attributes(reason: :limit, limit: 5, scope_limit: 2)).and_call_original
           expect(service).to receive(:add_to_queue!).with(hash_including('concurrency_limit_scope' => scope_a),
             anything)
           expect(scope_metric).not_to receive(:increment)
 
           perform_async_for(project_a)
+        end
+      end
+
+      context 'when the worker is scoped by project' do
+        let_it_be(:sibling_project) { create(:project, group: project_a.group) }
+
+        let(:scope_type) { :project }
+        let(:project_scope_a) { "project:#{project_a.full_path}" }
+
+        before do
+          executing(project_scope_a, project_scope_a)
+        end
+
+        it 'defers the job of a project at its share, counting the deferral', :aggregate_failures do
+          expect(worker_klass).not_to receive(:work)
+          expect(scope_metric).to receive(:increment).with({ worker: worker_klass.name, scope: 'project' })
+          expect(service).to receive(:add_to_queue!)
+            .with(hash_including('concurrency_limit_scope' => project_scope_a), anything).and_call_original
+
+          perform_async_for(project_a)
+
+          queue_key = Gitlab::SidekiqMiddleware::ConcurrencyLimit::QueueManager
+            .new(worker_name: worker_klass.name, prefix: service::REDIS_KEY_PREFIX).redis_key
+          Gitlab::Redis::ConcurrencyLimit.with do |c|
+            deferred = Gitlab::Json::SafeParser.parse(c.lpop("#{queue_key}:scope:#{project_scope_a}"))
+            expect(deferred).to include('args' => [project_a.id], 'concurrency_limit_scope' => project_scope_a)
+          end
+        end
+
+        it 'runs the jobs of other projects, even in the same top-level group', :aggregate_failures do
+          expect(worker_klass).to receive(:work).twice
+          expect(service).to receive(:track_scoped_execution_start)
+            .with(worker_klass.name, anything, "project:#{sibling_project.full_path}", reserved_jid: nil)
+            .and_call_original
+          expect(service).to receive(:track_scoped_execution_start)
+            .with(worker_klass.name, anything, "project:#{project_b.full_path}", reserved_jid: nil)
+            .and_call_original
+
+          perform_async_for(sibling_project)
+          perform_async_for(project_b)
         end
       end
 
@@ -564,15 +644,130 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::Server, feature_cate
           'concurrency_limit_resume' => true, 'concurrency_limit_reserved' => reserved)
       end
 
-      it 'runs the job below the limit despite queued jobs, and tracks it', :aggregate_failures do
+      it 'runs the job below the limit despite queued jobs, without tracking it again', :aggregate_failures do
         defer_job(worker_klass.name)
         fill_executing_slots(worker_klass.name, 4)
 
         expect(worker_klass).to receive(:work)
         expect(service).not_to receive(:add_to_queue!)
-        expect(service).to receive(:track_execution_start).with(worker_klass.name, nil, reserved_jid: nil)
+        expect(service).to receive(:track_free_slot_execution_start).and_call_original
+        expect(service).not_to receive(:track_execution_start)
 
         worker_klass.perform_async('foo')
+      end
+
+      it 'tracks a job admitted in a Sidekiq thread while it runs', :aggregate_failures do
+        allow(Gitlab::SidekiqProcess).to receive_messages(pid: 'pid-1', tid: 'tid-1')
+        executing_key = "#{service::REDIS_KEY_PREFIX}:{#{worker_klass.name.underscore}}:executing"
+        executing_fields = -> { Gitlab::Redis::QueuesMetadata.with { |r| r.hkeys(executing_key) } }
+
+        expect(worker_klass).to receive(:work) { expect(executing_fields.call).to eq(%w[pid-1:tid:tid-1]) }
+
+        worker_klass.perform_async('foo')
+
+        expect(executing_fields.call).to be_empty
+      end
+
+      context 'when a job admitted in a Sidekiq thread is tracked' do
+        let(:executing_key) { "#{service::REDIS_KEY_PREFIX}:{#{worker_klass.name.underscore}}:executing" }
+
+        before do
+          allow(Gitlab::SidekiqProcess).to receive_messages(pid: 'pid-1', tid: 'tid-1')
+
+          # A cold script cache would add an EVAL after the EVALSHA to the recorded writes.
+          tracker = Gitlab::SidekiqMiddleware::ConcurrencyLimit::WorkerExecutionTracker
+          Gitlab::Redis::QueuesMetadata.with do |redis|
+            [tracker::TRACK_SCOPED_EXECUTION_START_SCRIPT, tracker::TRACK_EXECUTION_START_SCRIPT].each do |script|
+              redis.script(:load, script.body)
+            end
+          end
+        end
+
+        def executing_fields
+          Gitlab::Redis::QueuesMetadata.with { |r| r.hkeys(executing_key) }
+        end
+
+        def writes_before_work(during: nil, &perform)
+          writes = nil
+          recorder = RedisCommands::Recorder.new(pattern: executing_key)
+          allow(worker_klass).to receive(:work) do
+            writes = recorder.log.map { |c| c.first.to_s.downcase }
+            during&.call
+          end
+
+          recorder.record(&perform)
+          writes
+        end
+
+        it 'writes its executing entry once, in the admission script' do
+          expect(writes_before_work { worker_klass.perform_async('foo') }).to eq(%w[evalsha])
+        end
+
+        it 'writes a reserved resumed job once, replacing its reservation', :aggregate_failures do
+          service.reserve_resumed_jobs(worker_klass.name, %w[resumed-jid], nil, nil)
+          fields = nil
+
+          writes = writes_before_work(during: -> { fields = executing_fields }) { push_resumed_job(reserved: true) }
+
+          expect(writes).to eq(%w[evalsha])
+          expect(fields).to eq(%w[pid-1:tid:tid-1])
+        end
+
+        it 'replaces the reservation of a resumed job carrying a scope key, and counts the scope',
+          :aggregate_failures do
+          service.reserve_resumed_jobs(worker_klass.name, %w[resumed-jid], nil, nil)
+
+          expect(worker_klass).to receive(:work) do
+            expect(executing_fields).to eq(%w[pid-1:tid:tid-1])
+            expect(service.concurrent_counts_by_scope(worker_klass.name)).to eq('namespace:1' => 1)
+          end
+
+          Sidekiq::Client.push('class' => worker_klass, 'args' => ['foo'], 'jid' => 'resumed-jid',
+            'concurrency_limit_resume' => true, 'concurrency_limit_reserved' => true,
+            'concurrency_limit_scope' => 'namespace:1')
+
+          expect(executing_fields).to be_empty
+        end
+
+        it 'tracks it once while it runs when the worker has no limit', :aggregate_failures do
+          allow(worker_klass).to receive(:get_concurrency_limit).and_return(0)
+
+          expect(writes_before_work { worker_klass.perform_async('foo') }).to eq(%w[hset])
+          expect(executing_fields).to be_empty
+        end
+
+        it 'tracks a job with no limit once, counting the scope key it carries', :aggregate_failures do
+          allow(worker_klass).to receive(:get_concurrency_limit).and_return(0)
+          counts = nil
+
+          writes = writes_before_work(during: -> { counts = service.concurrent_counts_by_scope(worker_klass.name) }) do
+            Sidekiq::Client.push('class' => worker_klass, 'args' => ['foo'], 'concurrency_limit_scope' => 'namespace:1')
+          end
+
+          expect(writes).to eq(%w[evalsha])
+          expect(counts).to eq('namespace:1' => 1)
+          expect(service.concurrent_counts_by_scope(worker_klass.name)).to be_empty
+        end
+
+        it 'leaves no entry when limits are on for the instance but off for the job', :aggregate_failures do
+          stub_feature_flags(sidekiq_concurrency_limit_middleware: false)
+          allow(Feature).to receive(:enabled?).and_call_original
+          allow(Feature).to receive(:enabled?)
+            .with(:sidekiq_concurrency_limit_middleware, :instance, type: :ops).and_return(true)
+
+          expect(writes_before_work { worker_klass.perform_async('foo') }).to be_empty
+          expect(executing_fields).to be_empty
+        end
+
+        it 'counts a scope key the job carries from enqueue, though the scope is now off', :aggregate_failures do
+          expect(worker_klass).to receive(:work) do
+            expect(service.concurrent_counts_by_scope(worker_klass.name)).to eq('namespace:1' => 1)
+          end
+
+          Sidekiq::Client.push('class' => worker_klass, 'args' => ['foo'], 'concurrency_limit_scope' => 'namespace:1')
+
+          expect(service.concurrent_counts_by_scope(worker_klass.name)).to be_empty
+        end
       end
 
       it 'defers the job at the limit' do
@@ -595,8 +790,7 @@ RSpec.describe Gitlab::SidekiqMiddleware::ConcurrencyLimit::Server, feature_cate
         it 'runs at the limit, taking over its reservation', :aggregate_failures do
           expect(worker_klass).to receive(:work)
           expect(service).not_to receive(:untrack_pending_resumed_job)
-          expect(service).to receive(:track_execution_start)
-            .with(worker_klass.name, nil, reserved_jid: 'resumed-jid').and_call_original
+          expect(service).not_to receive(:track_execution_start)
 
           # Outside a Sidekiq thread there is no executing entry to replace the reservation with.
           expect { push_resumed_job(reserved: true) }

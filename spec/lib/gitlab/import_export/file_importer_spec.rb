@@ -98,7 +98,7 @@ RSpec.describe Gitlab::ImportExport::FileImporter, feature_category: :importers 
 
     context 'and the archive file is not provided' do
       it 'copies the archive to the provided temp dir' do
-        expected_destination_regex = %r{\A#{tmpdir}/[\w\-]+_export\.tar\.gz\z}
+        expected_destination_regex = %r{\A#{tmpdir}/[\w-]+_export\.tar\.gz\z}
 
         expect_next(described_class)
           .to receive(:download_or_copy_upload)

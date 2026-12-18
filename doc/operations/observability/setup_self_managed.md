@@ -218,12 +218,6 @@ Prerequisites:
      `https://o11y.example.com:14318`.
 1. Select **Save changes**.
 
-Set **OTel URL override**.
-On GitLab Self-Managed, the default value is derived from a GitLab.com service name and does
-not point to your instance.
-If you leave the field blank, telemetry is sent to an endpoint that does not exist, and no
-error is shown.
-
 Leave **MCP URL override** blank.
 The Model Context Protocol server is available on GitLab.com only.
 For more information, see [Observability MCP server](mcp_server.md).
@@ -232,9 +226,6 @@ After you save, GitLab returns to the **New O11y service setting** page so that 
 configuration for another group.
 To view or change an existing configuration, in the left sidebar, select **Observability**,
 then select **Edit** for that namespace.
-
-The **Service name** column on the **O11y service settings** page shows a value derived from
-the service URL, not the URL itself.
 
 {{< /tab >}}
 
@@ -269,18 +260,149 @@ Configure the setting directly through the Rails console.
    - `your-o11y-instance-url` with the HTTPS URL of your GitLab Observability instance (for example: `https://o11y.example.com`).
    - Email and password with your preferred credentials.
    - Encryption key with a secure 32+ character string.
-   - `your-otel-endpoint` with the HTTPS OpenTelemetry endpoint of your instance (for example: `https://o11y.example.com:14318`).
-
-Set `o11y_otel_url`.
-When this value is not set, it defaults to an endpoint derived from a GitLab.com service
-name, which does not point to your instance.
-Telemetry sent to that endpoint is lost, and no error is shown.
+   - `your-otel-endpoint` with the HTTPS OpenTelemetry endpoint of your instance (for example, `https://o11y.example.com:14318`).
+     If you leave this value blank, no telemetry is exported.
 
 The `group_id` column stores the namespace ID for both groups and personal namespaces.
 
 {{< /tab >}}
 
 {{< /tabs >}}
+
+## Enable per-user authentication
+
+By default, the observability integration authenticates every GitLab user with one shared SigNoz account (the email and password configured in the previous section).
+Per-user authentication instead brokers a per-user, GitLab-signed OpenID Connect (OIDC) token to SigNoz, so each user gets their own SigNoz session with a role derived from their GitLab membership.
+GitLab performs this exchange server to server, with no browser redirect.
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/embody-team/experimental-observability/documentation/-/work_items/101) in GitLab 19.3 [with a flag](../../administration/feature_flags/_index.md) named `observability_per_user_bff_auth`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag.
+> For more information, see the history.
+> This feature is available for testing, but not ready for production use.
+
+GitLab maps each user's role in the group or project to a SigNoz role:
+
+- Owner maps to `ADMIN`.
+- Maintainer maps to `EDITOR`.
+- Developer maps to `EDITOR`.
+
+Users with less than the Developer role cannot access the observability portal.
+
+### Prerequisites
+
+- Your GitLab version must be 19.3 or later.
+- Your GitLab instance must have an OIDC signing key configured. This is required so that SigNoz can verify the tokens GitLab signs.
+- You must have configured the `o11y_service_url` for your group or personal namespace, as described in the previous section.
+
+### Register the OAuth application on GitLab
+
+Use one shared OAuth application for all SigNoz sessions on the instance.
+
+1. Create an instance-wide OAuth application with the `openid`, `profile`, and `email` scopes, and the confidential option selected. For more information, see [Configure GitLab as an OAuth 2.0 authentication identity provider](../../integration/oauth_provider.md).
+1. Note the application ID and secret.
+1. Link the application to the observability integration with the Rails console.
+   No UI option exists for this setting.
+
+   ```shell
+   docker exec -it gitlab gitlab-rails console
+   ```
+
+   Look up the application by its application ID, not its name.
+   Any user can create an application with the same name.
+
+   ```ruby
+   begin
+     application = Authn::OauthApplication.find_by!(uid: '<your-oauth-application-id>')
+     raise 'Use an instance-wide OAuth application' unless application.owner_id.nil?
+
+     ApplicationSetting.current.update!(o11y_oauth_application_id: application.id)
+   end
+   ```
+
+### Configure the SigNoz instance
+
+Configure your GitLab Observability instance to trust tokens from your GitLab instance.
+
+1. On the server that runs GitLab Observability, edit `deploy/docker/.env` in the `gitlab_o11y` directory.
+1. Set the following variables:
+
+   ```shell
+   GITLAB_OIDC_ISSUER=https://gitlab.example.com
+   GITLAB_OIDC_CLIENT_ID=<your-oauth-application-id>
+   GITLAB_OIDC_CLIENT_SECRET=<your-oauth-application-secret>
+   SIGNOZ_GLOBAL_EXTERNAL__URL=https://o11y.example.com
+   ```
+
+   - `GITLAB_OIDC_ISSUER` is the base URL of your GitLab instance.
+   - `GITLAB_OIDC_CLIENT_ID` is the application ID from the previous section.
+   - `GITLAB_OIDC_CLIENT_SECRET` is the application secret from the previous section.
+   - `SIGNOZ_GLOBAL_EXTERNAL__URL` is the external URL of your GitLab Observability instance.
+     This value is required.
+     SigNoz checks it against a signed claim in each token to confirm the token was issued for this instance.
+
+1. Restart the stack:
+
+   ```shell
+   docker-compose up -d
+   ```
+
+SigNoz reads the OIDC configuration from `<GITLAB_OIDC_ISSUER>/.well-known/openid-configuration` and the signing keys from `<GITLAB_OIDC_ISSUER>/oauth/discovery/keys`.
+Both endpoints must be reachable from the GitLab Observability instance.
+
+#### Local development
+
+For local development only, when your GitLab instance uses an `http://` issuer, also set these variables.
+Do not use these in production.
+
+```shell
+SIGNOZ_ALLOW_INSECURE_GITLAB_ISSUER=1
+SIGNOZ_ENV=development
+```
+
+### Secure the token exchange
+
+Optional. The token exchange endpoint accepts requests without a SigNoz session, so protect it at the network layer in production. You can use one of the following options:
+
+- Option 1 (available now): a shared secret header. On the SigNoz side, set `SIGNOZ_BFF_EDGE_AUTH_HEADER` and `SIGNOZ_BFF_EDGE_AUTH_VALUE` in `deploy/docker/.env`. If either is unset, the check is skipped.
+- Option 2: mutual TLS (mTLS). Configure it in `gitlab.yml` under `observability.bff_mtls`:
+
+  ```yaml
+  observability:
+    bff_mtls:
+      enabled: true
+      certificate_file: /home/git/gitlab/config/observability-bff-client-cert.pem
+      private_key_file: /home/git/gitlab/config/observability-bff-client-key.pem
+      listener_host: bff.o11y.example.com
+      listener_port: 8443
+  ```
+
+The dedicated mTLS listener is proposed and is not yet available on most instances, so mTLS is disabled by default.
+
+### Enable the feature flag
+
+An administrator must enable the feature flag.
+
+```shell
+docker exec -it gitlab gitlab-rails console
+```
+
+You can enable it for the whole instance or a single group:
+
+```ruby
+# For the whole instance
+Feature.enable(:observability_per_user_bff_auth)
+
+# For a single group
+Feature.enable(:observability_per_user_bff_auth, Group.find_by_full_path('<your-group-path>'))
+```
+
+When the feature flag is disabled, the integration uses the shared email and password credentials described in the previous section.
 
 ## Next steps
 

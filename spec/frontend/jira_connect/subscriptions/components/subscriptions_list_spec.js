@@ -28,7 +28,7 @@ describe('SubscriptionsList', () => {
     store.$patch({ subscriptions: [mockSubscription] });
 
     wrapper = mount(SubscriptionsList, {
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

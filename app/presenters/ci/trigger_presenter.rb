@@ -5,7 +5,7 @@ module Ci
     presents ::Ci::Trigger, as: :trigger
 
     def has_token_exposed?
-      can?(current_user, :admin_trigger, trigger)
+      can?(current_user, :update_trigger, trigger)
     end
 
     delegator_override :token

@@ -174,7 +174,6 @@ export default {
         return {
           fullPath: this.workItemFullPath,
           iid: this.workItemIid,
-          useWorkItemFeatures: true,
         };
       },
       update(data) {
@@ -195,7 +194,6 @@ export default {
       variables() {
         return {
           id: this.workItemId,
-          useWorkItemFeatures: true,
         };
       },
       update(data) {
@@ -216,7 +214,6 @@ export default {
         variables() {
           return {
             id: this.workItem.id,
-            useWorkItemFeatures: true,
           };
         },
         skip() {

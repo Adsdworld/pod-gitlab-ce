@@ -85,7 +85,7 @@ export default {
     }
     this.setEvents();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.clearEvents();
     this.broadcastChannelInstance.removeEventListener('message', this.reset);
     this.broadcastChannelInstance.close();

@@ -41,16 +41,35 @@ Each list item points to a specific section that holds more information.
 Items marked with an installation method, like `(Geo)` or `(Linux package)`,
 apply only to that method. All other items apply to all installation methods.
 
+### Upgrade to 19.7
+
+Before upgrading to GitLab 19.7, review the following:
+
+- [19.7.0] - [Linux package support for SUSE distributions discontinued](#linux-package-support-for-suse-distributions-discontinued) (Linux package)
+- [19.7.0] - [Security advisory sync needs outbound access to new hosts](#security-advisory-sync-needs-outbound-access-to-new-hosts)
+- [19.7.0] - [Vulnerability Context Flow turned off for all projects](#vulnerability-context-flow-turned-off-for-all-projects)
+- [19.7.0] - [Merge request approvals removed on first push after upgrade](#merge-request-approvals-removed-on-first-push-after-upgrade)
+- [19.7.0] - [GitLab Duo CLI auto mode on by default](#gitlab-duo-cli-auto-mode-on-by-default)
+- [19.7.0] - [Artifact Registry renamed to Artifact Central](#artifact-registry-renamed-to-artifact-central)
+- [19.7.0] - [Post-quantum TLS key exchange turned on for Go components](#post-quantum-tls-key-exchange-turned-on-for-go-components) (Linux package, Docker, Helm chart)
+- [19.7.0] - [Upgrade Siphon before GitLab](#upgrade-siphon-before-gitlab) (Siphon)
+- [19.7.0] - [Merge request commits backfill migration](#merge-request-commits-backfill-migration)
+
+Also review the [GitLab 19.7 release notes](../../releases/19/gitlab-19-7-released/index.md)
+and the [deprecations and removals for GitLab 19.7](../deprecations.md#gitlab-197).
+
 ### Upgrade to 19.6
 
 Before upgrading to GitLab 19.6, review the following:
 
+- [19.6.2] - [Merge request approvals removed on first push after upgrade](#merge-request-approvals-removed-on-first-push-after-upgrade)
 - [19.6.0] - [Geo upload replication by upload type enabled by default](#geo-upload-replication-by-upload-type-enabled-by-default) (Geo)
 - [19.6.0] - [OpenBao policy for GitLab Secrets Manager](#openbao-policy-for-gitlab-secrets-manager) (Linux package, Helm chart)
 - [19.6.0] - [NGINX update might break custom NGINX configuration](#nginx-update-might-break-custom-nginx-configuration) (Linux package, Docker)
 - [19.6.0] - [Geo secondary sites store the location of synced files](#geo-secondary-sites-store-the-location-of-synced-files) (Geo)
 - [19.6.0] - [Service Ping internal API secret on multi-node installations](#service-ping-internal-api-secret-on-multi-node-installations) (Linux package)
 - [19.6.0] - [New rate limits and resource limits enabled by default](#new-rate-limits-and-resource-limits-enabled-by-default)
+- [19.6.0 - 19.6.1] - [`DropAiEventsCounts` migration fails during upgrade](#dropaieventscounts-migration-fails-during-upgrade)
 
 Also review the [GitLab 19.6 release notes](../../releases/19/gitlab-19-6-released/index.md)
 and the [deprecations and removals for GitLab 19.6](../deprecations.md#gitlab-196).
@@ -63,9 +82,11 @@ and the [deprecations and removals for GitLab 19.6](../deprecations.md#gitlab-19
 
 Before upgrading to GitLab 19.5, review the following:
 
+- [19.5.9] - [Merge request approvals removed on first push after upgrade](#merge-request-approvals-removed-on-first-push-after-upgrade)
 - [19.5.0] - [Agent for Kubernetes address defaults to native gRPC](#agent-for-kubernetes-address-defaults-to-native-grpc) (Linux package, Helm chart)
 - [19.5.0] - [Duo Agent Platform checkpoint migration](#duo-agent-platform-checkpoint-migration)
 - [19.5.0] - [Geo upload checksumming by upload type enabled by default](#geo-upload-checksumming-by-upload-type-enabled-by-default) (Geo)
+- [19.5.0] - [Maximum attachment size applies to repository file uploads](#maximum-attachment-size-applies-to-repository-file-uploads)
 
 Also review the [GitLab 19.5 release notes](../../releases/19/gitlab-19-5-released/index.md)
 and the [deprecations and removals for GitLab 19.5](../deprecations.md#gitlab-195).
@@ -74,6 +95,7 @@ and the [deprecations and removals for GitLab 19.5](../deprecations.md#gitlab-19
 
 Before upgrading to GitLab 19.4, review the following:
 
+- [19.4.11] - [Merge request approvals removed on first push after upgrade](#merge-request-approvals-removed-on-first-push-after-upgrade)
 - [19.4.0] - [Geo SSH proxying enabled by default](#geo-ssh-proxying-enabled-by-default)
 - [19.4.0] - [Restores that use `SKIP_REPOSITORIES_PATHS` keep existing repositories](#restores-that-use-skip_repositories_paths-keep-existing-repositories)
 - [19.4.0] - [Untrusted group SAML identities are restored to trusted](#untrusted-group-saml-identities-are-restored-to-trusted)
@@ -120,7 +142,6 @@ Before upgrading to GitLab 19.0, review the following:
 - [19.0.0] - [Linux package support for Ubuntu 20.04 discontinued](#linux-package-support-for-ubuntu-2004-discontinued) (Linux package)
 - [19.0.0] - [Redis 6 support removed](#redis-6-support-removed) (Linux package)
 - [19.0.0] - [Mattermost removed from the Linux package](#mattermost-removed-from-the-linux-package) (Linux package)
-- [19.0.0] - [Linux package support for SUSE distributions discontinued](#linux-package-support-for-suse-distributions-discontinued) (Linux package)
 - [19.0.0] - [Spamcheck removed from Linux package and GitLab Helm chart](#spamcheck-removed-from-linux-package-and-gitlab-helm-chart) (Linux package, Helm chart)
 - [19.0.0] - [NGINX Ingress replaced by Gateway API with Envoy Gateway](#nginx-ingress-replaced-by-gateway-api-with-envoy-gateway) (Helm chart)
 - [19.0.0] - [Bundled PostgreSQL, Redis, and MinIO removed from GitLab Helm chart](#bundled-postgresql-redis-and-minio-removed-from-gitlab-helm-chart) (Helm chart)
@@ -133,6 +154,466 @@ and the [deprecations and removals for GitLab 19.0](../deprecations.md#gitlab-19
 ## Upgrade notes
 
 Specific upgrade notes for GitLab 19.
+
+### Security advisory sync needs outbound access to new hosts
+
+{{< details >}}
+
+- Tier: Ultimate
+
+{{< /details >}}
+
+- Affects: All installation methods
+- Affected versions: 19.7.0 and later
+
+In GitLab 19.7, the `sync_v3_advisories` feature flag is enabled by default.
+Instances with internet access then download security advisories from the
+Package Metadata Database distribution service instead of `storage.googleapis.com`.
+
+If your instance restricts outbound network traffic, before you upgrade, allow access to:
+
+- `pmdb-dist-svc.runway.gitlab.net`
+- `852e9d53d0f8adbd9205389356f2303d.r2.cloudflarestorage.com`
+
+Malware advisories (GitLab 19.3 and later) and licenses (GitLab 19.4 and later) already
+synchronize from the same hosts. If you allowed the hosts for them, no action is needed.
+
+If GitLab cannot reach these hosts, the advisory sync fails.
+Dependency scanning, continuous vulnerability scanning, and container scanning for registry
+then use advisory data that is no longer updated.
+
+The UI does not show the synchronization status. To check it after you upgrade, see
+[check when a dataset last synchronized](../../user/application_security/detect/package-metadata-database.md#check-when-a-dataset-last-synchronized).
+
+Offline instances that hold advisory data in `vendor/package_metadata/advisories` are not affected.
+
+For more information, see
+[Package Metadata Database](../../user/application_security/detect/package-metadata-database.md#instances-with-internet-access).
+
+### Vulnerability Context Flow turned off for all projects
+
+{{< details >}}
+
+- Tier: Ultimate
+
+{{< /details >}}
+
+- Affects: All installation methods
+- Affected versions: 19.7.0
+
+GitLab 19.7 queues a batched background migration named `UpdateDuoVulnerabilityContextAnalysisEnabledToFalse`.
+It turns off Vulnerability Context Flow for every project.
+The migration clears only the project setting.
+It doesn't change group settings.
+
+If the flow is turned on again for a project before the migration has finished,
+the migration might turn it off again.
+Before you or your users turn it on again, check that the migration has finished.
+To check, go to {{< ui text="Navigation|Admin" >}} > {{< ui text="Admin|Monitoring" >}} > {{< ui text="Background migrations" >}}.
+For more information, see [background migrations](../background_migrations.md).
+
+### Merge request approvals removed on first push after upgrade
+
+{{< details >}}
+
+- Tier: Premium, Ultimate
+
+{{< /details >}}
+
+- Affects: All installation methods
+- Affected versions:
+
+  | Release | Affected patch levels | Fixed patch level        |
+  |---------|-----------------------|--------------------------|
+  | 19.7    | 19.7.0 and later      | N/A (intentional change) |
+  | 19.6    | 19.6.2 and later      | N/A (intentional change) |
+  | 19.5    | 19.5.9 and later      | N/A (intentional change) |
+  | 19.4    | 19.4.11 and later     | N/A (intentional change) |
+
+GitLab 19.4.11, 19.5.9, 19.6.2, and 19.7.0 include a security fix that changes how GitLab
+calculates the patch ID for each merge request diff.
+GitLab compares these IDs after a push to determine whether to keep approvals.
+If the diff stays the same, for example after a rebase, GitLab keeps the approvals.
+
+Patch IDs calculated before the upgrade don't match patch IDs calculated after it.
+After you upgrade, the first push to each approved merge request removes the approvals,
+even if the diff stays the same.
+
+This change affects projects that use any of these settings:
+
+- [Remove all approvals when commits are added to the source branch](../../user/project/merge_requests/approvals/settings.md#remove-all-approvals-when-commits-are-added-to-the-source-branch).
+- [Remove approvals by Code Owners if their files changed](../../user/project/merge_requests/approvals/settings.md#remove-approvals-by-code-owners-if-their-files-changed).
+  With this setting, the first push removes only Code Owner approvals for files that changed.
+- `remove_approvals_with_new_commit` in the [`approval_settings`](../../user/application_security/policies/merge_request_approval_policies.md#approval_settings)
+  of a merge request approval policy.
+
+To avoid another round of approvals, merge any approved merge requests before you upgrade.
+
+If your project uses Code Review Flow with [start a new review on push](../../user/duo_agent_platform/flows/foundational_flows/code_review/_index.md#start-a-new-review-on-push) turned on,
+the first push after the upgrade also starts a follow-up review, even if the diff stays the same.
+
+### Artifact Registry renamed to Artifact Central
+
+{{< details >}}
+
+- Tier: Premium, Ultimate
+
+{{< /details >}}
+
+- Affects: Artifact Central
+- Affected versions: 19.7.0 and later
+
+In GitLab 19.7, Artifact Registry is renamed to Artifact Central.
+Some old names keep working for a while, and some stop working when you upgrade:
+
+- The old GraphQL field and mutation names, and the old mutation input and payload types, keep working in GitLab 19.7 and are removed in GitLab 19.8.
+- The old GraphQL object, enum, union, and non-mutation input type names stop working in GitLab 19.7.
+- The Linux package setting `gitlab_rails['artifact_registry']` keeps working until GitLab 20.0.
+- Old UI paths redirect to the new paths, so existing links and bookmarks keep working.
+- Everything else in the table stops working in GitLab 19.7.
+
+| Before | After |
+|--------|-------|
+| GraphQL `artifactRegistry*` fields and mutations | `artifactCentral*` fields and mutations (old names removed in 19.8) |
+| GraphQL `ArtifactRegistry*` object, enum, union, and non-mutation input types | `ArtifactCentral*` types |
+| GraphQL `ArtifactRegistry*` mutation input and payload types | `ArtifactCentral*` types (old names removed in 19.8) |
+| `gitlab.yml` key `artifact_registry:` | `artifact_central:` |
+| Linux package setting `gitlab_rails['artifact_registry']` | `gitlab_rails['artifact_central']` (old setting deprecated, removed in 20.0) |
+| Metric `gitlab_ci_artifact_registry_pull_credentials_total` | `gitlab_ci_artifact_central_pull_credentials_total` |
+| UI paths with `artifact_registry` or `artifact-registry`, for example `/o/<organization>/-/artifact_registry` | Paths with `artifact_central` or `artifact-central`, for example `/o/<organization>/-/artifact_central` |
+
+The new names do not exist before GitLab 19.7, so make these changes when you upgrade, not before.
+
+#### When you upgrade
+
+- Self-compiled installation: In `config/gitlab.yml`, rename `artifact_registry:` to `artifact_central:`.
+  GitLab 19.7 does not read the old key.
+  If you don't rename it, Artifact Central turns off.
+- Scripts and integrations: Update GraphQL fragments, type conditions, and variable types that use `ArtifactRegistry*` type names, except mutation input and payload types.
+  Rename a mutation's input and payload types when you switch that mutation to its `artifactCentral*` name, because each old mutation name works only with its old types.
+  For more information, see the [GraphQL API resources](../../api/graphql/reference/_index.md).
+
+#### After you upgrade
+
+- Linux package: In `/etc/gitlab/gitlab.rb`, rename `gitlab_rails['artifact_registry']` to `gitlab_rails['artifact_central']`.
+  The old setting still works in GitLab 19.7 and shows a deprecation warning when you reconfigure.
+  It is removed in GitLab 20.0.
+- Helm chart: No action needed.
+  The chart writes the new key from your existing `global.appConfig.artifactRegistry` settings.
+- Scripts and integrations: Update GraphQL fields and mutations to the `artifactCentral*` names before GitLab 19.8 removes the old names.
+  If you skip GitLab 19.7 and upgrade directly to the required stop at 19.8, the old names stop working when the new names first exist.
+  In that case, update your scripts when you upgrade.
+- Monitoring: Update dashboards and alerts to use the new metric name.
+  To cover the upgrade, match both the old and new names until every node runs GitLab 19.7.
+  For more information, see [GitLab Prometheus metrics](../../administration/monitoring/prometheus/gitlab_metrics.md).
+- Audit event streaming: Audit messages now say Artifact Central.
+  This affects role grant and revoke events, and repository create, update, delete, delete artifacts, and upstream removal events.
+  Event names and `additional_details` keys don't change, so match on those instead of the message text.
+
+The GitLab CLI rename ships in a GitLab CLI release, not in GitLab 19.7.
+After you update `glab` to a version with the rename:
+
+- `glab artifact-registry` is now `glab artifact-central`, and the `ar` alias is now `ac`.
+- If you ran `glab artifact-registry login --docker`, run `glab artifact-central login --docker` again.
+  The Docker credential helper reads only the new `artifact_central_domains` configuration key.
+  Until you sign in again, `docker pull` from Artifact Central fails with an authentication error.
+- `glab artifact-central login --maven` and `--gradle` name the repository `artifact-central-<host>`.
+  Update the repository ID in your `pom.xml` or Gradle files, or pass `--registry-alias artifact-registry-<host>` to keep the old ID.
+
+### Post-quantum TLS key exchange turned on for Go components
+
+- Affects: Linux package, Docker, Helm chart
+- Affected versions: 19.7.0 and later
+
+From GitLab 18.2 to 19.6, the Linux package and the GitLab Helm chart set
+`GODEBUG=tlsmlkem=0` for GitLab components written in Go.
+This setting:
+
+- Turns off the post-quantum key exchange `X25519MLKEM768` in TLS connections.
+- Was a workaround for network devices that could not handle the larger TLS handshake
+  that this key exchange sends.
+
+If you set `GODEBUG` for a component yourself, GitLab keeps your value.
+
+In GitLab 19.7, the Linux package and the Helm chart no longer set `GODEBUG` by default.
+Go components now use post-quantum key exchange when the other side of the connection supports it.
+Post-quantum key exchange protects traffic recorded today from being decrypted later
+by a quantum computer.
+
+The change affects these components:
+
+- Gitaly and Praefect
+- GitLab Workhorse
+- GitLab Pages
+- GitLab agent server for Kubernetes (KAS)
+- Container registry
+- GitLab Shell (Helm chart)
+- Consul, Prometheus, Alertmanager, and the bundled exporters (Linux package)
+
+FIPS builds of GitLab offer only the key exchanges that their FIPS module allows.
+
+#### Gitaly, Praefect, and Consul restarts
+
+For the Linux package, the upgrade removes the `GODEBUG` setting from each component
+and restarts the component, with these differences:
+
+- Gitaly and Praefect fully restart, instead of the graceful reload that most upgrades use.
+  Git operations on a node can fail while it restarts.
+  For [zero-downtime upgrades](../zero_downtime.md), upgrade Gitaly and Praefect nodes one at a time.
+- Consul does not restart automatically.
+  To apply the change, [restart Consul](../../administration/consul.md#restart-consul)
+  on each node, one at a time.
+
+To choose when these restarts happen, set `GODEBUG` before you upgrade,
+as described in the following sections.
+If `GODEBUG` is already set, the upgrade does not change it, and the components do not restart for this change.
+
+#### Turn on post-quantum key exchange before you upgrade
+
+If you run GitLab 18.2 to 19.6, you should turn on post-quantum key exchange now.
+Set `GODEBUG` to `tlsmlkem=1` to override the default for each Go component.
+
+{{< tabs >}}
+
+{{< tab title="Linux package (Omnibus)" >}}
+
+1. Edit `/etc/gitlab/gitlab.rb` and add:
+
+   ```ruby
+   gitaly['env'] = { 'GODEBUG' => 'tlsmlkem=1' }
+   praefect['env'] = { 'GODEBUG' => 'tlsmlkem=1' }
+   gitlab_workhorse['env'] = { 'GODEBUG' => 'tlsmlkem=1' }
+   gitlab_pages['env'] = { 'GODEBUG' => 'tlsmlkem=1' }
+   gitlab_kas['env'] = { 'GODEBUG' => 'tlsmlkem=1' }
+   registry['env'] = { 'GODEBUG' => 'tlsmlkem=1' }
+   consul['env'] = { 'GODEBUG' => 'tlsmlkem=1' }
+   prometheus['env'] = { 'GODEBUG' => 'tlsmlkem=1' }
+   alertmanager['env'] = { 'GODEBUG' => 'tlsmlkem=1' }
+   node_exporter['env'] = { 'GODEBUG' => 'tlsmlkem=1' }
+   redis_exporter['env'] = { 'GODEBUG' => 'tlsmlkem=1' }
+   postgres_exporter['env'] = { 'GODEBUG' => 'tlsmlkem=1' }
+   pgbouncer_exporter['env'] = { 'GODEBUG' => 'tlsmlkem=1' }
+   ```
+
+   These settings are added to the default environment variables of each component.
+   If a setting for a component already has an `env` hash, add `GODEBUG` to that hash instead.
+
+1. Save the file and reconfigure GitLab:
+
+   ```shell
+   sudo gitlab-ctl reconfigure
+   ```
+
+   Reconfigure restarts each component except Consul, so change one Gitaly or Praefect node at a time.
+
+1. To apply the setting to Consul, restart Consul on each node, one at a time.
+
+{{< /tab >}}
+
+{{< tab title="Helm chart (Kubernetes)" >}}
+
+1. Export the Helm values:
+
+   ```shell
+   helm get values gitlab > gitlab_values.yaml
+   ```
+
+1. Edit `gitlab_values.yaml` and set `GODEBUG` in `global.extraEnv`:
+
+   ```yaml
+   global:
+     extraEnv:
+       GODEBUG: tlsmlkem=1
+   ```
+
+1. Save the file and apply the new values:
+
+   ```shell
+   helm upgrade -f gitlab_values.yaml gitlab gitlab/gitlab --version <chart_version>
+   ```
+
+   Replace `<chart_version>` with the version of the deployed chart, so the command
+   does not also upgrade GitLab.
+   For example, if the `CHART` column of `helm list` shows `gitlab-10.6.1`, use `10.6.1`.
+
+   Applying the new values restarts the GitLab pods, including Gitaly.
+   Git operations on a Gitaly pod can fail while it restarts.
+
+{{< /tab >}}
+
+{{< /tabs >}}
+
+After you upgrade to GitLab 19.7 or later, you can keep these settings.
+For the Linux package, if you remove them, the next reconfigure restarts the affected components again,
+including a full restart of Gitaly and Praefect.
+
+#### Turn off post-quantum key exchange
+
+Some proxies, firewalls, load balancers, and TLS inspection devices
+do not handle the larger TLS handshake correctly.
+For more information about affected devices, see [tldr.fail](https://tldr.fail).
+Connections through these devices can fail with errors like:
+
+- `connection reset by peer`
+- `TLS handshake timeout`
+- `EOF`
+
+The best fix is to update the device.
+If you can't, set `GODEBUG` to `tlsmlkem=0` for the affected components.
+If you know that a device on your network has this problem, set `GODEBUG` before you upgrade to GitLab 19.7.
+Otherwise, connections through the device fail when the components restart during the upgrade.
+This setting turns off post-quantum protection for those components.
+
+{{< tabs >}}
+
+{{< tab title="Linux package (Omnibus)" >}}
+
+1. Edit `/etc/gitlab/gitlab.rb` and set `GODEBUG` for the affected components.
+   For example, for Gitaly and GitLab Workhorse:
+
+   ```ruby
+   gitaly['env'] = { 'GODEBUG' => 'tlsmlkem=0' }
+   gitlab_workhorse['env'] = { 'GODEBUG' => 'tlsmlkem=0' }
+   ```
+
+1. Save the file and reconfigure GitLab:
+
+   ```shell
+   sudo gitlab-ctl reconfigure
+   ```
+
+   If the `GODEBUG` value changes, reconfigure restarts each component except Consul, so change one Gitaly or Praefect node at a time.
+   On GitLab 18.2 to 19.6, `tlsmlkem=0` matches the default, so reconfigure does not restart the components for this setting.
+
+1. If the `GODEBUG` value for Consul changes, restart Consul on each node, one at a time.
+
+{{< /tab >}}
+
+{{< tab title="Helm chart (Kubernetes)" >}}
+
+1. Export the Helm values:
+
+   ```shell
+   helm get values gitlab > gitlab_values.yaml
+   ```
+
+1. Edit `gitlab_values.yaml` and set `GODEBUG` in `global.extraEnv`:
+
+   ```yaml
+   global:
+     extraEnv:
+       GODEBUG: tlsmlkem=0
+   ```
+
+1. Save the file and apply the new values:
+
+   ```shell
+   helm upgrade -f gitlab_values.yaml gitlab gitlab/gitlab --version <chart_version>
+   ```
+
+   Replace `<chart_version>` with the version of the deployed chart, so the command
+   does not also upgrade GitLab.
+   For example, if the `CHART` column of `helm list` shows `gitlab-10.6.1`, use `10.6.1`.
+
+   Applying the new values restarts the GitLab pods, including Gitaly.
+   Git operations on a Gitaly pod can fail while it restarts.
+
+{{< /tab >}}
+
+{{< /tabs >}}
+
+If you set other `GODEBUG` options, separate them with commas,
+for example `http2client=0,tlsmlkem=0`.
+
+### Upgrade Siphon before GitLab
+
+- Affects: Siphon
+- Affected versions: 19.7.0 and later
+
+GitLab 19.7 requires Siphon 0.0.170-beta or later.
+This version is available in Siphon Helm chart 3.0.2 and later.
+
+If you do not deploy the
+[Siphon Helm chart](https://gitlab.com/gitlab-org/analytics-section/platform-insights/siphon-helm-charts)
+with `configMode: split`, you do not need to do anything.
+
+In split mode, Siphon versions earlier than 0.0.167-beta leave the Siphon Pods
+in `Init:CrashLoopBackOff` after you set `global.gitlabVersion` to a 19.7 version.
+Siphon chart 3.0.0 and 3.0.1 ship Siphon 0.0.167-beta and 0.0.169-beta.
+With these versions, the Siphon Pods start and log no error, but you must still upgrade.
+
+Siphon 0.0.170-beta also works with earlier GitLab versions, so upgrade Siphon before you upgrade GitLab.
+This order also applies to Linux package instances that run Siphon on Kubernetes.
+
+For the upgrade steps, see
+[upgrade Siphon before GitLab](https://docs.gitlab.com/charts/releases/10_0/#upgrade-siphon-before-gitlab).
+For the Siphon versions that each GitLab version supports, see
+[GitLab version support](https://gitlab.com/gitlab-org/analytics-section/platform-insights/siphon-helm-charts/#gitlab-version-support).
+
+### Merge request commits backfill migration
+
+- Affects: All installation methods
+- Affected versions: 19.7.0 and later
+
+GitLab 19.7 queues a batched background migration named `BackfillAllDiffCommitsToPartitioned`.
+The migration copies the commits of each merge request version from the table
+`merge_request_diff_commits` into the table `merge_request_diff_commits_b5377a7a34`,
+and adds commit details to the table `merge_request_commits_metadata`.
+A later GitLab version reads merge request commits from the new tables.
+
+The migration runs in the background after the upgrade and processes every row of
+`merge_request_diff_commits`.
+Rows that an earlier migration already copied are not written again.
+The migration also handles rows that are copied differently:
+
+- Rows that belong to a deleted merge request version are not copied.
+- Rows without a commit SHA or a link to existing commit details cannot be copied.
+  The migration skips them and logs how many it skipped in `migrations.log`.
+  For the log location, see [`migrations.log`](../../administration/logs/_index.md#migrationslog).
+- For rows without a commit author or committer, the commit details use the
+  placeholder user `Unknown author` instead.
+
+This migration must finish before the GitLab version that finalizes it.
+For the release that finalizes the migration, see [issue 602859](https://gitlab.com/gitlab-org/gitlab/-/work_items/602859).
+To check the status of the migration, see
+[check the status of batched background migrations](../background_migrations.md#check-the-status-of-batched-background-migrations).
+
+The time the migration takes depends on the number of rows in `merge_request_diff_commits`
+and on how much of the table PostgreSQL can keep in memory.
+Each million rows takes about 4 to 14 minutes.
+For example, an instance with 100 million rows takes between 7 and 23 hours.
+
+To estimate the number of rows, in a PostgreSQL console, for example `sudo gitlab-psql`
+on Linux package installations, run:
+
+```sql
+SELECT reltuples::bigint AS estimated_rows
+FROM pg_class
+WHERE relname = 'merge_request_diff_commits';
+```
+
+PostgreSQL disk usage increases while the migration runs, by the size of the copied rows
+and the write-ahead log (WAL) that the migration generates.
+If disk space runs low, [pause the migration](../background_migrations.md#pause-a-migration),
+add disk space, then resume the migration.
+
+If a job fails because a statement times out, retrying the job with the same settings is
+likely to fail again.
+To retry the failed jobs with fewer rows per statement:
+
+1. Start a [Rails console session](../../administration/operations/rails_console.md#starting-a-rails-console-session).
+1. Lower the sub-batch size of the failed jobs:
+
+   ```ruby
+   migration = Gitlab::Database::BackgroundMigration::BatchedMigration
+     .find_by!(job_class_name: 'BackfillAllDiffCommitsToPartitioned')
+
+   migration.batched_jobs.with_status(:failed).each do |job|
+     job.update!(sub_batch_size: 250)
+   end
+   ```
+
+1. [Retry the failed migration](../background_migrations.md#fix-and-retry-the-migration).
 
 ### Geo upload replication by upload type enabled by default
 
@@ -229,6 +710,56 @@ Feature.enable(:geo_upload_force_primary_checksumming)
 
 Secondary sites then resume the legacy data type
 and catch up on uploads created while the flags were disabled.
+
+### GitLab Duo CLI auto mode on by default
+
+{{< details >}}
+
+- Tier: Premium, Ultimate
+
+{{< /details >}}
+
+- Affects: All installation methods
+- Affected versions: 19.7.0
+
+The {{< ui text="AiPowered|Auto mode" >}} setting for [GitLab Duo CLI auto mode](../../user/gitlab_duo_cli/use.md#auto-mode)
+changes from {{< ui text="AiPowered|Off by default" >}} to {{< ui text="AiPowered|On by default" >}}.
+
+If your instance is set to {{< ui text="AiPowered|Off by default" >}} when you upgrade, the upgrade changes it to
+{{< ui text="AiPowered|On by default" >}}. A batched background migration named `EnableInheritedDuoAutoMode` then turns on
+auto mode for the groups and projects that inherited the old default.
+
+On GitLab Dedicated, the upgrade does not change the instance setting, and new instances start as
+{{< ui text="AiPowered|Off by default" >}}.
+
+The upgrade does not change:
+
+- An instance set to {{< ui text="AiPowered|Always off" >}} or {{< ui text="AiPowered|On by default" >}}.
+- Groups set to {{< ui text="AiPowered|On by default" >}} or {{< ui text="AiPowered|Always off" >}}.
+- Subgroups and projects under a group set to {{< ui text="AiPowered|On by default" >}} or {{< ui text="AiPowered|Always off" >}}.
+- Groups and projects whose auto mode setting is changed after the upgrade.
+
+A group set to {{< ui text="AiPowered|Off by default" >}} before the upgrade changes to inherit the instance setting, unless a
+group above it is set to {{< ui text="AiPowered|On by default" >}} or {{< ui text="AiPowered|Always off" >}}. GitLab cannot tell that choice apart from
+the old default.
+
+While the migration runs:
+
+- Groups and projects it has not reached yet keep auto mode off, and the group settings page shows
+  {{< ui text="AiPowered|Off by default" >}}. That is the old default, not a saved choice.
+- Saving a group settings page that already shows {{< ui text="AiPowered|Off by default" >}} does not keep the group off.
+  To keep it off, set it to {{< ui text="AiPowered|Always off" >}}.
+- Projects created in a group the migration has not reached yet are turned on when the migration
+  reaches the group. A project created in a subgroup that inherits the old default from a group above it
+  stays off. To turn auto mode on for that project, change its setting.
+
+To keep auto mode off:
+
+- Before you upgrade, set the instance or group to {{< ui text="AiPowered|Always off" >}}. This setting is not changed.
+- After you upgrade, set the instance to {{< ui text="AiPowered|Off by default" >}} or {{< ui text="AiPowered|Always off" >}}.
+  The migration stops changing settings when the instance is not {{< ui text="AiPowered|On by default" >}}.
+  Changing the instance setting also applies it to every group and project, including those set to
+  {{< ui text="AiPowered|On by default" >}}. Only groups set to {{< ui text="AiPowered|Always off" >}}, and everything below them, keep their setting.
 
 ### OpenBao policy for GitLab Secrets Manager
 
@@ -385,6 +916,20 @@ If you already upgraded every node and the secrets differ:
    sudo gitlab-ctl reconfigure
    ```
 
+### Linux package support for SUSE distributions discontinued
+
+- Affects: Linux package
+- Affected versions: 19.7.0
+
+Linux package support for SUSE distributions ends in GitLab 19.7, which affects openSUSE Leap 15.6
+and SUSE Linux Enterprise Server 15.6. Support was extended through GitLab 19.6 on a best-effort
+basis. GitLab 19.6 is the last version with Linux packages for these distributions.
+Linux package support for SUSE Linux Enterprise Server 12.5 ended earlier; the last version with
+Linux packages for SLES 12.5 remains GitLab EE 18.11. To continue to use SUSE distributions, migrate
+to a [Docker deployment of GitLab](../../install/docker/installation.md).
+
+For more information, see the [deprecation notice](../deprecations.md#linux-package-support-for-suse-distributions).
+
 ### New rate limits and resource limits enabled by default
 
 - Affects: All installation methods
@@ -473,6 +1018,74 @@ You cannot turn off these limits, except where noted:
   The REST API returns `429 Too Many Requests` with a `Retry-After` header.
 
 For more information about rate limits, see [rate limits](../../rate_limits/_index.md).
+
+### `DropAiEventsCounts` migration fails during upgrade
+
+- Affects: All installation methods
+- Affected versions:
+
+  | Release | Affected patch releases | Fixed patch level |
+  | ------- | ----------------------- | ----------------- |
+  | 19.6    | 19.6.0 - 19.6.1         | 19.6.2            |
+
+When you upgrade to GitLab 19.6.0 or 19.6.1, the `DropAiEventsCounts` post-deployment migration can fail with an error like:
+
+```plaintext
+PG::DependentObjectsStillExist: ERROR:  cannot drop table ai_events_counts because other objects depend on it
+DETAIL:  default value for column id of table gitlab_partitions_dynamic.ai_events_counts_202601 depends on sequence ai_events_counts_id_seq
+```
+
+The migration fails if the database still has detached partitions of the `ai_events_counts` table.
+A background job drops each detached partition after one week.
+You are affected if you upgrade within that week, or if the job did not run, for example because the instance was stopped.
+
+To fix this issue, upgrade to GitLab 19.6.2 or later.
+The migration in these versions drops the detached partitions before it drops the table.
+For more information, see [issue 642088](https://gitlab.com/gitlab-org/gitlab/-/issues/642088).
+
+If you cannot upgrade, work around this issue:
+
+1. [Start a database console](../../administration/troubleshooting/postgresql.md#start-a-database-console).
+1. Drop the detached `ai_events_counts` partitions and remove them from the list of detached partitions:
+
+   ```sql
+   SET lock_timeout = '5s';
+
+   DO $$
+   DECLARE
+     partition_name text;
+   BEGIN
+     FOR partition_name IN
+       SELECT c.relname
+       FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = 'gitlab_partitions_dynamic'
+         AND c.relkind = 'r'
+         AND c.relname ~ '^ai_events_counts_[0-9]{6}$'
+         AND NOT EXISTS (SELECT 1 FROM pg_inherits i WHERE i.inhrelid = c.oid)
+     LOOP
+       EXECUTE format('DROP TABLE IF EXISTS gitlab_partitions_dynamic.%I', partition_name);
+       DELETE FROM detached_partitions WHERE table_name = partition_name;
+       RAISE NOTICE 'Dropped gitlab_partitions_dynamic.%', partition_name;
+     END LOOP;
+   END $$;
+
+   RESET lock_timeout;
+   ```
+
+   This removes only detached partitions of `ai_events_counts`, a table that the migration removes.
+   Each detached partition has a foreign key to the `organizations` table, so the statement needs a short exclusive lock on `organizations`.
+   The `lock_timeout` setting stops the statement from waiting longer than five seconds for that lock, so other queries are not blocked for long.
+   If the statement fails with `canceling statement due to lock timeout`, nothing changes.
+   Run it again, preferably when the instance is less busy.
+   You can run it more than once.
+
+1. Run the database migrations again:
+
+   - Linux package: `sudo gitlab-ctl reconfigure`
+   - Docker: restart the container
+   - Self-compiled: `sudo -u git -H bundle exec rake db:migrate RAILS_ENV=production`
+   - Helm chart: run your `helm upgrade` command again
 
 ### Agent for Kubernetes address defaults to native gRPC
 
@@ -583,6 +1196,23 @@ To stop checksumming for one data type, you must
 [disable both of its feature flags](../../administration/feature_flags/_index.md#how-to-enable-and-disable-features-behind-flags):
 `geo_<name>_upload_replication` and `geo_<name>_upload_force_primary_checksumming`, where `<name>` is, for example, `project` or `group`.
 Disabling only the `_replication` flag does not stop checksumming.
+
+### Maximum attachment size applies to repository file uploads
+
+- Affects: All installation methods
+- Affected versions: 19.5.0 and later
+
+In GitLab 19.5 and later, the [maximum attachment size](../../administration/settings/account_and_limit_settings.md#max-attachment-size)
+also limits files you upload to a repository in the GitLab UI.
+Previously, this setting applied only to attachments in comments and replies.
+The default limit is 100 MiB.
+
+After you upgrade, uploads larger than the limit fail with the error `File is too big`.
+To upload larger files, either:
+
+- Raise the maximum attachment size.
+  This also raises the limit for attachments in comments and replies.
+- Add the files with Git or [Git LFS](../../topics/git/lfs/_index.md) instead of the UI.
 
 ### Geo SSH proxying enabled by default
 
@@ -1121,18 +1751,6 @@ RuntimeError: Removed configurations found in gitlab.rb. Aborting reconfigure.
 >   - Apply the [manual workaround](https://gitlab.com/gitlab-org/omnibus-gitlab/-/work_items/10001#workaround).
 
 For more information, see the [deprecation notice](../deprecations.md#mattermost-bundled-with-linux-package).
-
-### Linux package support for SUSE distributions discontinued
-
-- Affects: Linux package
-- Affected versions: 19.0.0
-
-Linux package support for SUSE distributions ends in GitLab 19.0, which affects openSUSE Leap 15.6,
-SUSE Linux Enterprise Server 12.5, and SUSE Linux Enterprise Server 15.6. GitLab 18.11 is the last
-version with Linux packages for these distributions. To continue to use SUSE distributions, migrate
-to a [Docker deployment of GitLab](../../install/docker/installation.md).
-
-For more information, see the [deprecation notice](../deprecations.md#linux-package-support-for-suse-distributions).
 
 ### Spamcheck removed from Linux package and GitLab Helm chart
 

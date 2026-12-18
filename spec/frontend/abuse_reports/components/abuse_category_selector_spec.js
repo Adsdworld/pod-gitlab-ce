@@ -49,10 +49,12 @@ describe('AbuseCategorySelector', () => {
   const findSubmitFormButton = () => wrapper.findByTestId('submit-form-button');
 
   describe('Drawer', () => {
-    it('is open when prop showDrawer = true', () => {
-      expect(findDrawer().exists()).toBe(true);
-      expect(findDrawer().props('open')).toBe(true);
-      expect(findDrawer().props('zIndex')).toBe(DRAWER_Z_INDEX);
+    describe('when prop showDrawer = true', () => {
+      it('is open', () => {
+        expect(findDrawer().exists()).toBe(true);
+        expect(findDrawer().props('open')).toBe(true);
+        expect(findDrawer().props('zIndex')).toBe(DRAWER_Z_INDEX);
+      });
     });
 
     it('renders title', () => {

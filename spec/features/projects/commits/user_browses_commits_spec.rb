@@ -29,7 +29,7 @@ RSpec.describe 'User browses commits', feature_category: :source_code_management
       end
 
       it 'renders the commit message' do
-        expect(page).to have_content(sample_commit.message.gsub(/\s+/, ' '))
+        expect(page).to have_text(sample_commit.message.gsub(/\s+/, ' '))
       end
 
       it 'fill commit sha when click new tag from commit page' do
@@ -40,7 +40,7 @@ RSpec.describe 'User browses commits', feature_category: :source_code_management
           click_link 'Tag'
         end
 
-        expect(page).to have_selector("input[value='#{sample_commit.id}']", visible: :hidden)
+        expect(page).to have_css("input[value='#{sample_commit.id}']", visible: :hidden)
       end
     end
 
@@ -57,7 +57,7 @@ RSpec.describe 'User browses commits', feature_category: :source_code_management
         visit project_commit_path(project, sample_commit.id)
         wait_for_requests
 
-        expect(page).to have_selector('#js-commit-box-pipeline-summary')
+        expect(page).to have_css('#js-commit-box-pipeline-summary')
       end
     end
 
@@ -107,8 +107,8 @@ RSpec.describe 'User browses commits', feature_category: :source_code_management
 
         # The commit page renders the diffs and the file browser without erroring,
         # even though one of the diff file blobs is missing.
-        expect(page).to have_selector('[data-testid="rd-diff-file"]')
-        expect(page).to have_selector('[data-testid="tree-list-scroll"] [data-file-row]')
+        expect(page).to have_css('[data-testid="rd-diff-file"]')
+        expect(page).to have_css('[data-testid="tree-list-scroll"] [data-file-row]')
       end
     end
   end
@@ -140,8 +140,8 @@ RSpec.describe 'User browses commits', feature_category: :source_code_management
           sign_in(create(:user))
           visit project_commits_path(project, branch_name)
 
-          expect(page).to have_content("Linking #{confidential_issue.to_reference}")
-          expect(page).not_to have_css(issue_reference_selector)
+          expect(page).to have_text("Linking #{confidential_issue.to_reference}")
+          expect(page).to have_no_css(issue_reference_selector)
         end
       end
     end
@@ -154,13 +154,13 @@ RSpec.describe 'User browses commits', feature_category: :source_code_management
       it 'renders project commits' do
         commit = project.repository.commit
 
-        expect(page).to have_content(project.name)
-          .and have_content(commit.message[0..20])
-          .and have_content(commit.short_id)
+        expect(page).to have_text(project.name)
+          .and have_text(commit.message[0..20])
+          .and have_text(commit.short_id)
       end
 
       it 'does not render create merge request button' do
-        expect(page).not_to have_link 'Create merge request'
+        expect(page).to have_no_link 'Create merge request'
       end
 
       it 'shows ref switcher with correct text', :js do
@@ -174,7 +174,7 @@ RSpec.describe 'User browses commits', feature_category: :source_code_management
         end
 
         it 'does not render create merge request button', :js do
-          expect(page).not_to have_link 'Create merge request'
+          expect(page).to have_no_link 'Create merge request'
         end
       end
     end
@@ -213,9 +213,9 @@ RSpec.describe 'User browses commits', feature_category: :source_code_management
         it 'renders project commits' do
           commit = project.repository.commit('0b4bc9a')
 
-          expect(page).to have_content(project.name)
-            .and have_content(commit.message[0..12])
-          .and have_content(commit.short_id)
+          expect(page).to have_text(project.name)
+            .and have_text(commit.message[0..12])
+            .and have_text(commit.short_id)
         end
       end
 
@@ -238,9 +238,9 @@ RSpec.describe 'User browses commits', feature_category: :source_code_management
         it 'renders project commits' do
           commit = project.repository.commit('0b4bc9a')
 
-          expect(page).to have_content(project.name)
-            .and have_content(commit.message[0..12])
-            .and have_content(commit.short_id)
+          expect(page).to have_text(project.name)
+            .and have_text(commit.message[0..12])
+            .and have_text(commit.short_id)
         end
       end
     end
@@ -251,8 +251,8 @@ RSpec.describe 'User browses commits', feature_category: :source_code_management
   it 'renders breadcrumbs on specific commit path' do
     visit project_commits_path(project, project.repository.root_ref + '/files/ruby/regex.rb', limit: 5)
 
-    expect(page).to have_selector("#js-vue-page-breadcrumbs")
-      .and have_selector("#js-vue-page-breadcrumbs[data-breadcrumbs-json='#{expected_breadcrumbs_json}']")
+    expect(page).to have_css("#js-vue-page-breadcrumbs")
+      .and have_css("#js-vue-page-breadcrumbs[data-breadcrumbs-json='#{expected_breadcrumbs_json}']")
   end
 
   describe 'commits list' do
@@ -272,9 +272,9 @@ RSpec.describe 'User browses commits', feature_category: :source_code_management
 
       commit = project.repository.commit
 
-      expect(response_headers['Content-Type']).to have_content("application/atom+xml")
-      expect(body).to have_selector('title', text: "#{project.name}:master commits")
-        .and have_selector('author email', text: commit.author_email)
+      expect(response_headers['Content-Type']).to have_text("application/atom+xml")
+      expect(body).to have_css('title', text: "#{project.name}:master commits")
+        .and have_css('author email', text: commit.author_email)
     end
 
     context "when commit has a filename with pathspec characters" do
@@ -292,7 +292,7 @@ RSpec.describe 'User browses commits', feature_category: :source_code_management
       end
 
       it 'searches commit', :js do
-        expect(page).to have_content(message)
+        expect(page).to have_text(message)
 
         click_filtered_search_bar
         select_tokens('Message', submit: false)
@@ -300,18 +300,18 @@ RSpec.describe 'User browses commits', feature_category: :source_code_management
         send_keys :enter
         wait_for_requests
 
-        expect(page).to have_content "No results found"
+        expect(page).to have_text "No results found"
 
         click_button 'Clear filters'
 
-        expect(page).to have_content message
+        expect(page).to have_text message
 
         select_tokens('Message', submit: false)
         find_by_testid('filtered-search-token-segment-input').send_keys('Glob')
         send_keys :enter
         wait_for_requests
 
-        expect(page).to have_content message
+        expect(page).to have_text message
       end
     end
   end

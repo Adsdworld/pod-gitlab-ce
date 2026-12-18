@@ -59,6 +59,10 @@ const sensitiveDataPatterns = () => {
       regex: `${instancePrefixPattern}(?<registration_type>glrtr?-)?(?<base64_payload>[0-9a-zA-Z_-]{27,300})\\.[0-9a-z]{2}\\.(?<base64_payload_length>[0-9a-z]{2})(?<crc32>[0-9a-z]{7})`,
     },
     {
+      name: 'GitLab Job-Scoped Runner Token',
+      regex: `${instancePrefixPattern}gljsrt-eyJ[0-9a-zA-Z_-]+\\.eyJ[0-9a-zA-Z_-]+\\.[0-9a-zA-Z_-]+`,
+    },
+    {
       name: 'GitLab Incoming Mail Token',
       regex: `${instancePrefixPattern}glimt-[0-9a-zA-Z_-]{25}`,
     },

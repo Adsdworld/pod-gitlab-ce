@@ -1,7 +1,7 @@
+import { visitUrlWithAlerts } from '@gitlab/frontend-utils';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import ProjectHeaderActions from '~/projects/home_panel/components/header_actions.vue';
 import ProjectListItemActions from '~/vue_shared/components/projects_list/project_list_item_actions.vue';
-import { visitUrlWithAlerts } from '~/lib/utils/url_utility';
 import {
   ACTION_DELETE,
   ACTION_DELETE_IMMEDIATELY,
@@ -9,8 +9,8 @@ import {
 } from '~/vue_shared/components/list_actions/constants';
 import setWindowLocation from 'helpers/set_window_location_helper';
 
-jest.mock('~/lib/utils/url_utility', () => ({
-  ...jest.requireActual('~/lib/utils/url_utility'),
+jest.mock('@gitlab/frontend-utils', () => ({
+  ...jest.requireActual('@gitlab/frontend-utils'),
   visitUrlWithAlerts: jest.fn(),
 }));
 

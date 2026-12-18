@@ -99,7 +99,7 @@ RSpec.describe Reenqueuer, feature_category: :sidekiq do
   end
 end
 
-RSpec.describe Reenqueuer::ReenqueuerSleeper do
+RSpec.describe Reenqueuer::ReenqueuerSleeper, feature_category: :sidekiq do
   let_it_be(:dummy_class) do
     Class.new do
       include Reenqueuer::ReenqueuerSleeper

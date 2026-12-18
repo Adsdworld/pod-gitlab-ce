@@ -1,6 +1,6 @@
 ---
-source_checksum: 73c95aaf077f8a49
-distilled_at_sha: 2019a7ae51d6a06150b080b619b0d33e1f8d50ac
+source_checksum: 21449d73afef2c92
+distilled_at_sha: 181e757c6115422b6b78d6e0052f22b5b2b0f8bc
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -40,7 +40,7 @@ distilled_at_sha: 2019a7ae51d6a06150b080b619b0d33e1f8d50ac
 ### Schema Classification
 
 - Use `gitlab_main_org` for all tables in the `main:` database that belong to an organization (for example, `projects` and `groups`).
-- Use `gitlab_main_cell_setting` for cell-setting tables in the `main:` database (for example, `application_settings`); ensure these tables are not referenced by foreign keys from organization tables.
+- Use `gitlab_main_cell_setting` for cell-setting tables in the `main:` database (for example, `application_settings`); ensure these tables have no foreign keys to `gitlab_main_org` or `gitlab_main_user` tables and are not referenced by foreign keys from organization tables.
 - Use `gitlab_main_cell_local` for tables in the `main:` database that are distinct per cell (for example, `zoekt_nodes`, `shards`); ensure these tables are not referenced by foreign keys from organization tables.
 - Use `gitlab_ci` for all tables in the `ci:` database that belong to an organization (for example, `ci_pipelines`, `ci_builds`).
 - Use `gitlab_ci_cell_local` for tables in the `ci:` database that are distinct per cell (for example, `instance_type_ci_runners`, `ci_cost_settings`); ensure these tables are not referenced by foreign keys from organization tables.
@@ -52,6 +52,10 @@ distilled_at_sha: 2019a7ae51d6a06150b080b619b0d33e1f8d50ac
 - Use `gitlab_sec_cell_local` for tables in the `sec:` database that hold cell-local, non-customer reference data with no sharding key (for example, malware and package-metadata advisories); these rows are the same for every organization in a cell and are replicated per cell — use `SecApplicationRecord` for models on this schema.
 - DO NOT use the deprecated `gitlab_main` schema — use `gitlab_main_org` instead.
 - Fix pipeline failures caused by cross-database joins, cross-database transactions, or cross-database foreign keys after assigning a schema (see `doc/development/multiple_databases.md` for remediation guidance).
+
+### Application Settings
+
+- Ensure systems that read data affected by a cell's application settings (for example, log queries or dashboards reading log fields) handle data from cells with both the old and the new setting value; each cell stores its own settings, and a `clusterwide: true` change rolls out one ring of cells at a time, so values differ until the rollout finishes.
 
 ### Creating New Schemas
 
@@ -94,7 +98,9 @@ distilled_at_sha: 2019a7ae51d6a06150b080b619b0d33e1f8d50ac
 
 - DO NOT make organization data depend on cell-local data without self-healing logic — the referenced cell-local data may not exist or may have different IDs after migration.
 - When organization data must reference cell-local data, use a Loose Foreign Key (not a hard FK) and implement application logic to regenerate or gracefully handle missing references after migration.
-- When cell-local data references organization data, use a regular foreign key.
+- When cell-local data references organization data, use a regular foreign key. Exception: `gitlab_main_cell_setting` tables must not reference organization or user tables.
+- DO NOT add a new foreign key from a `gitlab_main_cell_setting` table; pre-existing ones live in `legacy_cell_setting_foreign_keys` and must only shrink.
+- Fix `spec/lib/gitlab/database/no_cross_db_foreign_keys_spec.rb` failures by using a Loose Foreign Key (recommended for organization → cell-local references); add to `allowed_cross_database_foreign_keys` with an issue number only for pre-existing foreign keys.
 - DO NOT persist identifiers in organization tables that may be inconsistent across cells (for example, IDs generated from auto-incrementing sequences in cell-local tables); use globally stable identifiers or avoid persisting computed references.
 
 ## Authoritative sources

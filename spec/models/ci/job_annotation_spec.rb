@@ -8,7 +8,11 @@ RSpec.describe Ci::JobAnnotation, feature_category: :job_artifacts do
   describe 'validations' do
     let!(:annotations) { create(:ci_job_annotation, job: job) }
 
-    it { is_expected.to belong_to(:job).class_name('Ci::Build').inverse_of(:job_annotations) }
+    it 'belongs to a job through composite keys' do
+      is_expected.to belong_to(:job).class_name('Ci::Build').inverse_of(:job_annotations)
+        .with_query_constraints([:job_id, :partition_id]).with_primary_key([:id, :partition_id])
+    end
+
     it { is_expected.to validate_presence_of(:name) }
     it { is_expected.to validate_length_of(:name).is_at_most(255) }
     it { is_expected.to validate_presence_of(:project_id) }
@@ -43,28 +47,6 @@ RSpec.describe Ci::JobAnnotation, feature_category: :job_artifacts do
 
       it 'throws an error' do
         expect { subject }.to raise_error(ActiveRecord::RecordInvalid)
-      end
-    end
-  end
-
-  describe 'partitioning' do
-    context 'with job' do
-      before do
-        job.partition_id = 123
-      end
-
-      let(:annotation) { build(:ci_job_annotation, job: job) }
-
-      it 'copies the partition_id from job' do
-        expect { annotation.valid? }.to change { annotation.partition_id }.to(123)
-      end
-
-      context 'when it is already set' do
-        let(:annotation) { build(:ci_job_annotation, job: job, partition_id: 125) }
-
-        it 'does not change the partition_id value' do
-          expect { annotation.valid? }.not_to change { annotation.partition_id }
-        end
       end
     end
   end

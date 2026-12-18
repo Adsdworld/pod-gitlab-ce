@@ -8,15 +8,16 @@ module Mcp
       # but skips GetRepositoryFileTool's line-windowing since old_str matching needs the
       # complete file content.
       class BlobsTool < Mcp::Tools::Base::GraphqlTool
+        extend ::Gitlab::Utils::Override
         include Gitlab::Utils::StrongMemoize
         include Mcp::Tools::Concerns::ResourceFinder
         include Mcp::Tools::Concerns::UrlParser
 
         register_version VERSIONS[:v0_1_0], {
-          operation_name: 'project',
           graphql_operation: load_graphql('repositories/get_repository_file.query.graphql')
         }
 
+        override :execute
         def execute
           traversal = requested_paths.select { |path| ::Gitlab::PathTraversal.path_traversal?(path) }
           return traversal_response(traversal) if traversal.any?

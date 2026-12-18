@@ -19,6 +19,7 @@ RSpec.describe Todo, feature_category: :notifications do
     it { is_expected.to belong_to(:user) }
     it { is_expected.to belong_to(:organization) }
     it { is_expected.to have_one(:review_link).class_name('Todos::ReviewLink').inverse_of(:todo) }
+    it { is_expected.to have_one(:pipeline_link).class_name('Todos::PipelineLink').inverse_of(:todo) }
   end
 
   describe 'respond to' do
@@ -366,6 +367,48 @@ RSpec.describe Todo, feature_category: :notifications do
     end
   end
 
+  describe '#share_associations_with_note' do
+    let_it_be(:note) { create(:note_on_issue, noteable: issue, project: project, author: user2) }
+    let_it_be(:todo) { create(:todo, user: user, project: project, target: issue, note: note, author: user2) }
+
+    it 'hands the to-do item records to the note without loading them again' do
+      todo = described_class.with_entity_associations.find(self.todo.id)
+
+      expect { todo.share_associations_with_note }.not_to exceed_all_query_limit(0)
+
+      expect(todo.note.noteable).to be(todo.target)
+      expect(todo.note.project).to be(todo.project)
+      expect(todo.note.author).to be(todo.author)
+      expect(todo.note).not_to be_changed
+    end
+
+    it 'does nothing when the to-do item has no note' do
+      todo = create(:todo, user: user, project: project, target: issue)
+
+      expect { todo.share_associations_with_note }.not_to raise_error
+    end
+
+    it 'leaves the note alone when its records are not the to-do item records' do
+      other_note = create(:note_on_issue, noteable: create(:issue, project: project2), project: project2, author: user)
+      other_todo = create(:todo, user: user, project: project, target: issue, note: other_note, author: user2)
+      todo = described_class.find(other_todo.id)
+
+      todo.share_associations_with_note
+
+      expect(todo.note.association(:noteable)).not_to be_loaded
+      expect(todo.note.association(:project)).not_to be_loaded
+      expect(todo.note.association(:author)).not_to be_loaded
+    end
+
+    it 'does not resolve the target of a commit to-do item' do
+      commit_todo = create(:on_commit_todo, user: user, project: project, note: create(:note_on_commit, project: project))
+
+      expect(commit_todo).not_to receive(:target)
+
+      commit_todo.share_associations_with_note
+    end
+  end
+
   describe '#target_reference' do
     shared_examples 'returns full_path' do
       specify do
@@ -397,6 +440,44 @@ RSpec.describe Todo, feature_category: :notifications do
         it_behaves_like 'returns full_path' do
           let(:target) { create(target_type, :public) }
         end
+      end
+    end
+  end
+
+  describe '#pipeline_id' do
+    let_it_be(:merge_request) { create(:merge_request, source_project: project) }
+    let_it_be_with_refind(:todo) { create(:todo, :build_failed, project: project, user: user, target: merge_request) }
+
+    it 'is nil when no pipeline was recorded with the to-do' do
+      create(:ci_pipeline, :detached_merge_request_pipeline, merge_request: merge_request)
+
+      expect(todo.pipeline_id).to be_nil
+    end
+
+    it 'is nil for other to-do actions' do
+      other = create(:todo, :assigned, project: project, user: user, target: merge_request)
+      create(:todo_pipeline_link, todo: other)
+
+      expect(other.pipeline_id).to be_nil
+    end
+
+    context 'when the pipeline was recorded with the to-do' do
+      let_it_be(:pipeline) { create(:ci_pipeline, :detached_merge_request_pipeline, merge_request: merge_request) }
+
+      before do
+        create(:todo_pipeline_link, todo: todo, pipeline: pipeline)
+      end
+
+      it 'is the id of the recorded pipeline, whatever ran on the merge request since' do
+        create(:ci_pipeline, :detached_merge_request_pipeline, :success, merge_request: merge_request)
+
+        expect(todo.pipeline_id).to eq(pipeline.id)
+      end
+
+      it 'keeps the pipeline once the to-do is done' do
+        todo.done!
+
+        expect(todo.reload.pipeline_id).to eq(pipeline.id)
       end
     end
   end
@@ -986,6 +1067,19 @@ RSpec.describe Todo, feature_category: :notifications do
     end
   end
 
+  describe '.for_organization' do
+    include_context 'with to-dos in two organizations'
+
+    it 'returns the project, group and parentless to-dos of the organization' do
+      expect(described_class.for_organization(organization_a.id)).to match_array(organization_a_todos)
+    end
+
+    it 'counts pending to-dos by user for the organization' do
+      expect(described_class.for_organization(organization_b.id).pending_count_by_user_id)
+        .to eq({ todos_user.id => 3 })
+    end
+  end
+
   describe '.any_for_target?' do
     it 'returns true if there are todos for a given target' do
       todo = create(:todo, project: project, target: issue)
@@ -1027,6 +1121,14 @@ RSpec.describe Todo, feature_category: :notifications do
       create(:todo, :pending, project: project, target: issue)
 
       expect(described_class.batch_update(state: :pending)).to be_empty
+    end
+
+    it 'runs no UPDATE when no todo needs a change' do
+      create(:todo, :pending, project: project, target: issue)
+
+      recorder = ActiveRecord::QueryRecorder.new { described_class.batch_update(state: :pending) }
+
+      expect(recorder.log).to all(start_with('SELECT'))
     end
 
     it 'updates updated_at' do

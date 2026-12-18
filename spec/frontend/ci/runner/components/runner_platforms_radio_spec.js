@@ -41,10 +41,14 @@ describe('RunnerPlatformsRadio', () => {
       expect(findFormRadio().attributes('value')).toBe(mockValue);
     });
 
-    it('emits when item is clicked', () => {
-      findDiv().trigger('click');
+    describe('when item is clicked', () => {
+      beforeEach(() => {
+        findDiv().trigger('click');
+      });
 
-      expect(wrapper.emitted('input')).toEqual([[mockValue]]);
+      it('emits the input event', () => {
+        expect(wrapper.emitted('input')).toEqual([[mockValue]]);
+      });
     });
 
     it.each(['input', 'change'])('emits radio "%s" event', (event) => {
@@ -88,14 +92,18 @@ describe('RunnerPlatformsRadio', () => {
       });
     });
 
-    it('shows the item is clickable', () => {
+    it('shows the item is not clickable', () => {
       expect(wrapper.classes('gl-cursor-pointer')).toBe(false);
     });
 
-    it('does not emit when item is clicked', () => {
-      findDiv().trigger('click');
+    describe('when item is clicked', () => {
+      beforeEach(() => {
+        findDiv().trigger('click');
+      });
 
-      expect(wrapper.emitted('input')).toBe(undefined);
+      it('does not emit the input event', () => {
+        expect(wrapper.emitted('input')).toBe(undefined);
+      });
     });
 
     it('does not show a radio option', () => {

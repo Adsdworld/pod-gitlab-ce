@@ -11,6 +11,7 @@ module Gitlab
 
     SEND_DATA_HEADER = 'Gitlab-Workhorse-Send-Data'
     SEND_DEPENDENCY_CONTENT_TYPE_HEADER = 'Workhorse-Proxy-Content-Type'
+    SENDFILE_LAST_MODIFIED_HEADER = 'Gitlab-Workhorse-Sendfile-Last-Modified'
     VERSION_FILE = 'GITLAB_WORKHORSE_VERSION'
     INTERNAL_API_CONTENT_TYPE = 'application/vnd.gitlab-workhorse+json'
     INTERNAL_API_REQUEST_HEADER = 'Gitlab-Workhorse-Api-Request'
@@ -41,7 +42,7 @@ module Gitlab
     class << self
       def git_http_ok(
         repository, repo_type, user, action, show_all_refs: false, need_audit: false,
-        authentication_context: {})
+        authentication_context: {}, pending_repository_default_branch: nil)
         raise "Unsupported action: #{action}" unless ALLOWED_GIT_HTTP_ACTIONS.include?(action.to_s)
 
         attrs = {
@@ -51,10 +52,12 @@ module Gitlab
           ShowAllRefs: show_all_refs,
           NeedAudit: need_audit,
           BundleURIDedicatedRPC: Feature.enabled?(:bundle_uri_dedicated_rpc, repository.project),
+          PendingRepositoryCreation: pending_repository_default_branch.present?,
+          PendingRepositoryDefaultBranch: pending_repository_default_branch.to_s,
           Repository: repository.gitaly_repository.to_h,
           GitConfigOptions: [],
           GitalyServer: {
-            address: Gitlab::GitalyClient.address(repository.storage),
+            address: Gitlab::GitalyClient.address(repository.storage, container: repository.container),
             token: Gitlab::GitalyClient.token(repository.storage),
             call_metadata: Feature::Gitaly.server_feature_flags(
               user: ::Feature::Gitaly.user_actor(user),
@@ -453,7 +456,7 @@ module Gitlab
         metadata.merge!(Gitlab::GitalyClient.application_context_metadata)
 
         {
-          address: Gitlab::GitalyClient.address(repository.shard),
+          address: Gitlab::GitalyClient.address(repository.shard, container: repository.container),
           token: Gitlab::GitalyClient.token(repository.shard),
           call_metadata: metadata
         }

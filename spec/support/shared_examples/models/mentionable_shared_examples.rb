@@ -15,9 +15,9 @@ RSpec.shared_context 'mentionable context' do
   let!(:mentioned_mr) { create(:merge_request, source_project: project) }
   let(:mentioned_commit) { project.commit("HEAD~1") }
 
-  let(:ext_proj)   { create(:project, :public, :repository) }
-  let(:ext_issue)  { create(:issue, project: ext_proj) }
-  let(:ext_mr)     { create(:merge_request, :simple, source_project: ext_proj) }
+  let_it_be(:ext_proj) { create(:project, :public, :repository) }
+  let_it_be(:ext_issue) { create(:issue, project: ext_proj) }
+  let_it_be(:ext_mr) { create(:merge_request, :simple, source_project: ext_proj) }
   let(:ext_commit) { ext_proj.commit("HEAD~2") }
 
   # Override to add known commits to the repository stub.
@@ -108,7 +108,7 @@ RSpec.shared_examples 'a mentionable' do
 
     mentioned_objects.each do |referenced|
       expect(SystemNoteService).to receive(:cross_reference)
-        .with(referenced, subject.local_reference, author)
+        .with(referenced, subject.local_reference, author, note_author: nil)
     end
 
     subject.create_cross_references!
@@ -205,7 +205,7 @@ RSpec.shared_examples 'an editable mentionable' do
     # In the case of MergeRequests remember that cannot mention commits included in the MergeRequest
     new_issues.each do |newref|
       expect(SystemNoteService).to receive(:cross_reference)
-        .with(newref, subject.local_reference, author)
+        .with(newref, subject.local_reference, author, note_author: nil)
     end
 
     set_mentionable_text.call(new_text)
@@ -270,25 +270,23 @@ RSpec.shared_examples 'mentions in notes' do |mentionable_type|
       expect(mentionable.referenced_groups(user)).to eq [group]
     end
 
-    if [:epic, :issue].include?(mentionable_type)
-      context 'and note is confidential' do
-        let_it_be(:guest, freeze: false) { create(:user) }
+    context 'and note is confidential', if: [:epic, :issue].include?(mentionable_type) do
+      let_it_be(:guest, freeze: false) { create(:user) }
 
-        let(:note_desc) { "#{guest.to_reference} and #{user2.to_reference} and #{user.to_reference}" }
+      let(:note_desc) { "#{guest.to_reference} and #{user2.to_reference} and #{user.to_reference}" }
 
-        before do
-          note.update!(note: note_desc)
-          note.store_mentions!
-          add_member(user)
-          note.resource_parent.add_reporter(user2)
-          note.resource_parent.add_guest(guest)
-          # Bypass :confidential update model validation for testing purposes
-          note.update_attribute(:confidential, true)
-        end
+      before do
+        note.update!(note: note_desc)
+        note.store_mentions!
+        add_member(user)
+        note.resource_parent.add_reporter(user2)
+        note.resource_parent.add_guest(guest)
+        # Bypass :confidential update model validation for testing purposes
+        note.update_attribute(:confidential, true)
+      end
 
-        it 'returns only mentioned users that has permissions' do
-          expect(note.mentioned_users).to contain_exactly(user, user2)
-        end
+      it 'returns only mentioned users that has permissions' do
+        expect(note.mentioned_users).to contain_exactly(user, user2)
       end
     end
   end
@@ -323,23 +321,21 @@ RSpec.shared_examples 'load mentions from DB' do |mentionable_type|
       end
     end
 
-    if [:epic, :issue].include?(mentionable_type)
-      context 'and note is confidential' do
-        let_it_be(:guest, freeze: false) { create(:user) }
+    context 'and note is confidential', if: [:epic, :issue].include?(mentionable_type) do
+      let_it_be(:guest, freeze: false) { create(:user) }
 
-        let(:note_desc) { "#{guest.to_reference} and #{mentioned_user.to_reference}" }
+      let(:note_desc) { "#{guest.to_reference} and #{mentioned_user.to_reference}" }
 
-        before do
-          note.resource_parent.add_reporter(mentioned_user)
-          note.resource_parent.add_guest(guest)
-          # Bypass :confidential update model validation for testing purposes
-          note.update_attribute(:confidential, true)
-          note.store_mentions!
-        end
+      before do
+        note.resource_parent.add_reporter(mentioned_user)
+        note.resource_parent.add_guest(guest)
+        # Bypass :confidential update model validation for testing purposes
+        note.update_attribute(:confidential, true)
+        note.store_mentions!
+      end
 
-        it 'stores only mentioned users that has permissions' do
-          expect(mentionable.referenced_users).to contain_exactly(mentioned_user)
-        end
+      it 'stores only mentioned users that has permissions' do
+        expect(mentionable.referenced_users).to contain_exactly(mentioned_user)
       end
     end
 

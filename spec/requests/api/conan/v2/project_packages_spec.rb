@@ -829,12 +829,12 @@ RSpec.describe API::Conan::V2::ProjectPackages, feature_category: :package_regis
     let_it_be(:additional_package_revision) { create(:conan_package_revision, package: package) }
 
     let_it_be(:additional_package_file_1) do
-      create(:conan_package_file,  :conan_package, package: package,
+      create(:conan_package_file, :conan_package, package: package,
         conan_package_revision: additional_package_revision, file_name: 'additional_conan_package_1.tgz')
     end
 
     let_it_be(:additional_package_file_2) do
-      create(:conan_package_file,  :conan_package, package: package,
+      create(:conan_package_file, :conan_package, package: package,
         conan_package_reference: additional_package_reference, file_name: 'additional_conan_package_2.tgz')
     end
 

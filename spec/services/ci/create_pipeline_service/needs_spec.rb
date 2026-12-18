@@ -140,6 +140,15 @@ RSpec.describe Ci::CreatePipelineService,
       it "sets scheduling_type as 'dag'" do
         expect(test_a_build.scheduling_type).to eq('dag')
       end
+
+      it 'keeps the in-memory needs equal to the inserted ones' do
+        recorder = ActiveRecord::QueryRecorder.new(skip_cached: false) { pipeline }
+        jobs = pipeline.stages.flat_map(&:statuses)
+
+        expect(recorder.log.grep(/SELECT.*"p_ci_build_needs"/).size).to eq(0)
+        expect(jobs.to_h { |job| [job.name, job.needs.map(&:name).sort] })
+          .to eq(jobs.to_h { |job| [job.name, Ci::BuildNeed.where(build_id: job.id).map(&:name).sort] })
+      end
     end
 
     context 'with an invalid config' do

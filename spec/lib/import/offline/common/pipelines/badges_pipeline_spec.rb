@@ -85,4 +85,12 @@ RSpec.describe Import::Offline::Common::Pipelines::BadgesPipeline, feature_categ
 
     pipeline.after_run(nil)
   end
+
+  it 'delegates deferred extraction errors to the file extractor' do
+    entry = [nil, 0, Gitlab::ImportExport::Error.new('JSON exceeds 1 MiB limit in badges.ndjson')]
+    extractor = pipeline.send(:file_extractor)
+    expect(extractor).to receive(:raise_deferred_extraction_error_for_entry).with(entry)
+
+    pipeline.raise_deferred_extraction_error_for_entry(entry)
+  end
 end

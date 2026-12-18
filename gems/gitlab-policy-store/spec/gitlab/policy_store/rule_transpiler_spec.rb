@@ -766,7 +766,8 @@ RSpec.describe Gitlab::PolicyStore::RuleTranspiler do
           "custom" => "custom rule requires Rego source in value",
           "calendar" => "calendar rule requires at least one window",
           "environment" => "environment rule requires at least one of names or tiers",
-          "setting_validation" => "setting_validation rule requires a setting name"
+          "setting_validation" => "setting_validation rule requires a setting name",
+          "ai_tool_call_control" => "ai_tool_call_control rule target must be one of command, file, mcp, found nil"
         }
 
         expect(refusal_for_an_empty_rule.keys)
@@ -890,6 +891,77 @@ RSpec.describe Gitlab::PolicyStore::RuleTranspiler do
         expect(rego).to include("# rule 0: environment")
         expect(rego).not_to include("injected")
       end
+    end
+  end
+
+  describe "an emitted rule merged with a custom rule declaring its local names at package level" do
+    collision_cases = [
+      { label: "an environment rule", type: "environment", value: { "names" => ["production"] },
+        input: { "environment" => { "id" => 1, "name" => "production", "tier" => "production" } } },
+      { label: "a calendar rule", type: "calendar",
+        value: { "windows" => [{ "name" => "eoq", "tiers" => ["production"],
+                                 "starts_at" => "2026-12-24T00:00:00Z", "ends_at" => "2027-01-02T00:00:00Z" }] },
+        input: { "environment" => { "tier" => "production" }, "evaluated_at" => "2026-12-25T00:00:00Z" } },
+      { label: "a setting validation rule", type: "setting_validation",
+        value: { "setting" => "visibility", "value" => "private" },
+        input: { "project" => { "settings" => { "visibility" => "public" } } } },
+      { label: "an AI tool call control command rule", type: "ai_tool_call_control",
+        value: { "target" => "command", "blocked_patterns" => ["npm\\s+publish"] },
+        input: { "tool" => { "facet" => "command" }, "command" => { "raw" => "npm publish" } } },
+      { label: "an AI tool call control file rule", type: "ai_tool_call_control",
+        value: { "target" => "file", "operations" => ["read"], "path_patterns" => ["\\.env$"] },
+        input: { "tool" => { "facet" => "file" }, "file" => { "operation" => "read", "path" => "/repo/.env" } } },
+      { label: "an AI tool call control MCP rule", type: "ai_tool_call_control",
+        value: { "target" => "mcp", "server_patterns" => ["postgres"], "tool_patterns" => ["query"],
+                 "input_patterns" => ["drop"] },
+        input: { "tool" => { "facet" => "mcp" },
+                 "mcp" => { "server" => "postgres", "tool" => "query", "input" => "drop" } } }
+    ]
+
+    def local_names_in(rego)
+      (rego.scan(/^\t(\w+) :=/) + rego.scan(/\bsome (\w+) in\b/)).flatten.uniq
+    end
+
+    def colliding_custom_rule(names)
+      declarations = names.map { |name| %(#{name} := "collision") }.join("\n")
+
+      rego = "package governance\n\n#{declarations}\n\n" \
+        "violation contains {\"msg\": \"custom\", \"details\": {\"rule_index\": 0}} if {\n" \
+        "\tinput.never_set == true\n}\n"
+
+      { "rego" => rego }
+    end
+
+    def evaluate_merged_with_collisions(rego, input)
+      merged = Gitlab::PolicyStore::RuleProgramMerger
+        .new([colliding_custom_rule(local_names_in(rego)), { "rego" => rego }]).merge
+
+      Gitlab::Glaz::GovernPolicyEngine.new
+        .debug_evaluate(policy_rego: merged, context: input, query: "data.governance.violation")
+    end
+
+    it "covers every rule type the transpiler emits" do
+      expect(collision_cases.map { |collision_case| collision_case[:type] }.uniq)
+        .to match_array(Gitlab::PolicyStore::Rules::ALL.map { |rule| rule[:id] } - ["custom"])
+    end
+
+    collision_cases.each do |collision_case|
+      it "still matches #{collision_case[:label]}", :aggregate_failures do
+        rego = described_class.new({ "type" => collision_case[:type], "value" => collision_case[:value] },
+          rule_index: 1).transpile
+        result = evaluate_merged_with_collisions(rego, collision_case[:input])
+
+        expect(result[:error]).to be_nil
+        expect(result[:result].map { |violation| violation.dig("details", "rule_index") }).to include(1)
+      end
+    end
+
+    it "fails a rule that binds with some X in, the binding it guards against" do
+      rego = "package governance\n\n" \
+        "violation contains {\"msg\": \"blocked\", \"details\": {\"rule_index\": 1}} if {\n" \
+        "\tsome pattern in {\"npm\"}\n\tregex.match(pattern, input.command.raw)\n}\n"
+
+      expect(evaluate_merged_with_collisions(rego, { "command" => { "raw" => "npm publish" } })[:error]).not_to be_nil
     end
   end
 end

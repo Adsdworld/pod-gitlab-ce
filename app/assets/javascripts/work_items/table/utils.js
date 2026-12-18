@@ -7,13 +7,10 @@ import updateWorkItemMutation from '../graphql/update_work_item.mutation.graphql
  * Rejects both when the request fails and when the server returns errors, so cells handle
  * every failure in one place.
  */
-export const updateWorkItemField = async (apollo, { id, input, useWorkItemFeatures = false }) => {
+export const updateWorkItemField = async (apollo, { id, input }) => {
   const { data } = await apollo.mutate({
     mutation: updateWorkItemMutation,
-    variables: {
-      input: { id, ...input },
-      useWorkItemFeatures: Boolean(useWorkItemFeatures),
-    },
+    variables: { input: { id, ...input } },
   });
 
   const errors = data?.workItemUpdate?.errors;

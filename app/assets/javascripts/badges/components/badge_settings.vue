@@ -21,12 +21,7 @@ export default {
     GlSprintf,
   },
   i18n: {
-    title: s__('Badges|Your badges'),
-    addButton: s__('Badges|Add badge'),
     addFormTitle: s__('Badges|Add new badge'),
-    deleteModalText: s__(
-      'Badges|If you delete this badge, you %{strongStart}cannot%{strongEnd} restore it.',
-    ),
   },
   computed: {
     ...mapState(useBadgeSettings, ['pagination', 'badgeInModal', 'isEditing', 'isSaving']),
@@ -81,7 +76,7 @@ export default {
 <template>
   <crud-component
     ref="badgesCrud"
-    :title="$options.i18n.title"
+    :title="s__('Badges|Your badges')"
     icon="labels"
     :count="pagination.total"
     :toggle-text="$options.i18n.addFormTitle"
@@ -121,7 +116,11 @@ export default {
         />
       </div>
       <p>
-        <gl-sprintf :message="$options.i18n.deleteModalText">
+        <gl-sprintf
+          :message="
+            s__('Badges|If you delete this badge, you %{strongStart}cannot%{strongEnd} restore it.')
+          "
+        >
           <template #strong="{ content }">
             <strong>{{ content }}</strong>
           </template>

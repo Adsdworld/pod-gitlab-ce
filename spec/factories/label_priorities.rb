@@ -3,7 +3,7 @@
 FactoryBot.define do
   factory :label_priority do
     project
-    label
+    label { association(:label, project: project) }
     sequence(:priority)
   end
 end

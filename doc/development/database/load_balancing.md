@@ -161,8 +161,9 @@ with the next available replica. If all replicas are offline, the read falls bac
 When a read fails due to a query conflict (serialization failure), `LoadBalancer` retries across
 all replicas up to `host_list.length * 3` times before falling back to the primary.
 
-The `load_balancer_force_release_hosts` feature flag forces connections to be released from all
-hosts rather than only the current one, which can help in certain failover scenarios.
+A web request or Sidekiq job can use connections from more than one host.
+To prevent connection leaks, `LoadBalancer` releases the connections from all hosts
+at the end of the request or job, not only from the current host.
 
 ### Write failover
 

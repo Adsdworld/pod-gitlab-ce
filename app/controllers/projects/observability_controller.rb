@@ -21,8 +21,10 @@ module Projects
       if observability_setting
         setting_group = observability_setting.group
 
-        @data = ::Observability::ObservabilityPresenter.new(setting_group, path, query_params: filtered_query_params)
         @session_endpoint = bff_session_endpoint
+        @data = ::Observability::ObservabilityPresenter.new(
+          setting_group, path, query_params: filtered_query_params, include_auth_tokens: @session_endpoint.nil?
+        )
 
         track_internal_event(
           'visit_project_observability_dashboard',
@@ -74,7 +76,8 @@ module Projects
       return render_404 unless observability_feature_enabled?
 
       if project.group
-        render_404 unless Ability.allowed?(current_user, :read_observability_portal, project.group)
+        render_404 unless Ability.allowed?(current_user, :read_observability_portal,
+          observability_setting&.group || project.group)
       else
         render_404 unless Ability.allowed?(current_user, :read_observability_portal, project)
       end

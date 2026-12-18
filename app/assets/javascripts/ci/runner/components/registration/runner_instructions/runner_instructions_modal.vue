@@ -4,8 +4,6 @@ import {
   GlButton,
   GlModal,
   GlButtonGroup,
-  GlDropdown,
-  GlDropdownItem,
   GlIcon,
   GlLink,
   GlLoadingIcon,
@@ -14,7 +12,6 @@ import {
   GlResizeObserverDirective,
 } from '@gitlab/ui';
 import { GlBreakpointInstance } from '@gitlab/ui/src/utils'; // eslint-disable-line no-restricted-syntax -- This content is shown in a modal, we can refer to viewport breakpoints
-import { s__ } from '~/locale';
 import { glListenersMixin } from '~/lib/utils/vue3compat/gl_listeners_mixin';
 import getRunnerPlatformsQuery from './graphql/get_runner_platforms.query.graphql';
 import {
@@ -35,8 +32,6 @@ export default {
     GlAlert,
     GlButton,
     GlButtonGroup,
-    GlDropdown,
-    GlDropdownItem,
     GlModal,
     GlIcon,
     GlLink,
@@ -154,12 +149,6 @@ export default {
       this.platformsButtonGroupVertical = GlBreakpointInstance.getBreakpointSize() === 'xs';
     },
   },
-  i18n: {
-    downloadInstallBinary: s__('Runners|Download and install binary'),
-    deprecationAlertContent: s__(
-      "Runners|In GitLab Runner 15.6, the use of registration tokens and runner parameters in the 'register' command was deprecated. They have been replaced by authentication tokens. %{linkStart}How does this impact my current registration workflow?%{linkEnd}",
-    ),
-  },
   LEGACY_REGISTER_HELP_URL,
 };
 </script>
@@ -179,7 +168,13 @@ export default {
       variant="warning"
       :dismissible="false"
     >
-      <gl-sprintf :message="$options.i18n.deprecationAlertContent">
+      <gl-sprintf
+        :message="
+          s__(
+            `Runners|In GitLab Runner 15.6, the use of registration tokens and runner parameters in the 'register' command was deprecated. They have been replaced by authentication tokens. %{linkStart}How does this impact my current registration workflow?%{linkEnd}`,
+          )
+        "
+      >
         <template #link="{ content }">
           <gl-link target="_blank" :href="$options.LEGACY_REGISTER_HELP_URL"
             >{{ content }} <gl-icon name="external-link"

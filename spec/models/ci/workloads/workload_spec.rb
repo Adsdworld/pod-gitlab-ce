@@ -6,72 +6,22 @@ RSpec.describe Ci::Workloads::Workload, feature_category: :continuous_integratio
   subject(:workload) { create(:ci_workload) }
 
   it { is_expected.to belong_to(:project) }
-  it { is_expected.to belong_to(:pipeline) }
+
+  it 'belongs to a pipeline through composite keys, as the inverse of its workload' do
+    is_expected.to belong_to(:pipeline).class_name('Ci::Pipeline')
+      .with_query_constraints([:pipeline_id, :partition_id]).with_primary_key([:id, :partition_id])
+      .inverse_of(:workload)
+  end
+
+  it 'has many variable_inclusions with composite keys' do
+    is_expected.to have_many(:variable_inclusions).class_name('Ci::Workloads::VariableInclusions')
+      .with_query_constraints([:workload_id, :partition_id]).with_primary_key([:id, :partition_id])
+      .inverse_of(:workload)
+  end
 
   it { is_expected.to validate_presence_of(:partition_id) }
   it { is_expected.to validate_presence_of(:pipeline) }
   it { is_expected.to validate_presence_of(:project) }
-
-  describe 'partitioning' do
-    context 'with pipeline' do
-      let(:pipeline) { build(:ci_pipeline, partition_id: 123) }
-      let(:workload) { build(:ci_workload, pipeline: pipeline) }
-
-      it 'copies the partition_id from pipeline' do
-        expect { workload.valid? }.to change { workload.partition_id }.to(123)
-      end
-
-      context 'when it is already set' do
-        let(:workload) { build(:ci_workload, pipeline: pipeline, partition_id: 125) }
-
-        it 'does not change the partition_id value' do
-          expect { workload.valid? }.not_to change { workload.partition_id }
-        end
-      end
-    end
-
-    context 'without pipeline' do
-      subject(:workload) { build(:ci_workload, pipeline: nil, project: build_stubbed(:project)) }
-
-      it { is_expected.to validate_presence_of(:partition_id) }
-
-      it 'does not change the partition_id value' do
-        expect { workload.valid? }.not_to change { workload.partition_id }
-      end
-    end
-  end
-
-  describe '#pipeline' do
-    let(:pipeline_queries) do
-      ids = workloads.map(&:id)
-
-      ActiveRecord::QueryRecorder.new { described_class.id_in(ids).preload(:pipeline).to_a }
-        .log.grep(/FROM "p_ci_pipelines"/)
-    end
-
-    context 'with workloads in one partition' do
-      let(:workloads) { create_list(:ci_workload, 2) }
-
-      it 'preloads the pipelines with one query bounded by partition_id' do
-        expect(pipeline_queries.size).to eq(1)
-        expect(pipeline_queries.first).to include(%("partition_id" = #{workloads.first.partition_id}))
-      end
-    end
-
-    context 'with workloads in different partitions' do
-      let(:other_pipeline) { create(:ci_pipeline, partition_id: workload.partition_id + 1) }
-      let(:workloads) { [workload, create(:ci_workload, pipeline: other_pipeline)] }
-
-      it 'preloads one query per partition and returns each workload its own pipeline' do
-        loaded = described_class.id_in(workloads).preload(:pipeline).index_by(&:id)
-
-        expect(pipeline_queries.size).to eq(2)
-        expect(loaded.transform_values { |w| w.pipeline.id }).to eq(
-          workloads[0].id => workload.pipeline.id, workloads[1].id => other_pipeline.id
-        )
-      end
-    end
-  end
 
   context 'with loose foreign key on ci_stages.project_id' do
     it_behaves_like 'cleanup by a loose foreign key' do
@@ -150,6 +100,70 @@ RSpec.describe Ci::Workloads::Workload, feature_category: :continuous_integratio
     end
   end
 
+  describe '#started_at' do
+    it 'is nil before the job exists' do
+      expect(workload.started_at).to be_nil
+    end
+
+    context 'when the job has started' do
+      let!(:job) { create(:ci_build, :running, pipeline: workload.pipeline, started_at: 1.minute.ago) }
+
+      it 'is when the job started' do
+        expect(workload.started_at).to eq(job.reload.started_at)
+      end
+    end
+  end
+
+  describe '#has_variable?' do
+    it 'is false before the job exists' do
+      expect(workload.has_variable?('GIT_STRATEGY')).to be(false)
+    end
+
+    context 'when the job exists' do
+      before do
+        create(:ci_build, pipeline: workload.pipeline, yaml_variables: [{ key: 'GIT_STRATEGY', value: 'empty' }])
+      end
+
+      it 'is whether the job was created with the variable', :aggregate_failures do
+        expect(workload.has_variable?('GIT_STRATEGY')).to be(true)
+        expect(workload.has_variable?('GIT_DEPTH')).to be(false)
+      end
+    end
+
+    context 'when the job has no variables' do
+      before do
+        create(:ci_build, pipeline: workload.pipeline, yaml_variables: nil)
+      end
+
+      it { expect(workload.has_variable?('GIT_STRATEGY')).to be(false) }
+    end
+  end
+
+  describe '#variable_value' do
+    it 'is nil before the job exists' do
+      expect(workload.variable_value('GIT_STRATEGY')).to be_nil
+    end
+
+    context 'when the job exists' do
+      before do
+        create(:ci_build, pipeline: workload.pipeline, yaml_variables: [{ key: 'GIT_STRATEGY', value: 'empty' }])
+      end
+
+      it 'is the value the job was created with', :aggregate_failures do
+        expect(workload.variable_value('GIT_STRATEGY')).to eq('empty')
+        expect(workload.variable_value('GIT_DEPTH')).to be_nil
+      end
+    end
+
+    context 'when the job has no variables' do
+      before do
+        create(:ci_build, pipeline: workload.pipeline, yaml_variables: nil)
+      end
+
+      it { expect(workload.variable_value('GIT_STRATEGY')).to be_nil }
+    end
+  end
+
   describe '#logs_url' do
     context 'when pipeline has logs' do
       let!(:log) { create(:ci_build, pipeline: workload.pipeline) }
@@ -225,23 +239,38 @@ RSpec.describe Ci::Workloads::Workload, feature_category: :continuous_integratio
         create(:ci_workload, project: project, pipeline: pipeline, branch_name: ref_path)
       end
 
+      let(:pending_deletions) do
+        BatchedGitRefUpdates::Deletion.status_pending.for_project(project.id).where(ref: ref_path)
+      end
+
       before do
+        # the shared workload keeps its in-memory status between examples; the DB rollback does not reset it
+        workload.reload
         project.repository.create_ref(project.commit.id, ref_path)
       end
 
       context 'when workload finishes' do
-        it 'cleans up the workload ref' do
-          expect(project.repository).to receive(:delete_refs).with(workload.ref_path)
-
-          workload.finish!
+        it 'schedules the workload ref for batched deletion' do
+          expect { workload.finish! }.to change { pending_deletions.count }.by(1)
         end
       end
 
       context 'when workload fails' do
-        it 'cleans up the workload ref' do
-          expect(project.repository).to receive(:delete_refs).with(workload.ref_path)
+        it 'schedules the workload ref for batched deletion' do
+          expect { workload.drop! }.to change { pending_deletions.count }.by(1)
+        end
+      end
 
-          workload.drop!
+      context 'with batched deletion disabled' do
+        before do
+          stub_feature_flags(workloads_delete_gitaly_refs_in_batches: false)
+        end
+
+        it 'deletes the workload ref when the workload finishes' do
+          # the reload above re-fetches the association, so stub the repository the model uses
+          expect(workload.project.repository).to receive(:delete_refs).with(workload.ref_path)
+
+          workload.finish!
         end
       end
     end
@@ -270,10 +299,24 @@ RSpec.describe Ci::Workloads::Workload, feature_category: :continuous_integratio
         project.repository.create_ref(project.commit.id, ref_path)
       end
 
-      it 'deletes the ref' do
-        expect(project.repository).to receive(:delete_refs).with(ref_path)
+      let(:pending_deletions) { BatchedGitRefUpdates::Deletion.status_pending.for_project(project.id) }
 
-        workload.send(:cleanup_refs)
+      it 'schedules the ref for batched deletion' do
+        expect(project.repository).not_to receive(:delete_refs)
+
+        expect { workload.send(:cleanup_refs) }.to change { pending_deletions.where(ref: ref_path).count }.by(1)
+      end
+
+      context 'with batched deletion disabled' do
+        before do
+          stub_feature_flags(workloads_delete_gitaly_refs_in_batches: false)
+        end
+
+        it 'deletes the ref' do
+          expect(project.repository).to receive(:delete_refs).with(ref_path)
+
+          expect { workload.send(:cleanup_refs) }.not_to change { pending_deletions.count }
+        end
       end
     end
 
@@ -303,6 +346,7 @@ RSpec.describe Ci::Workloads::Workload, feature_category: :continuous_integratio
 
     context 'when deletion raises an error' do
       before do
+        stub_feature_flags(workloads_delete_gitaly_refs_in_batches: false)
         project.repository.create_ref(project.commit.id, ref_path)
         allow(project.repository).to receive(:delete_refs).and_raise(StandardError, 'Deletion failed')
       end

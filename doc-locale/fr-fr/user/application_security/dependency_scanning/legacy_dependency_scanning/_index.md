@@ -821,9 +821,9 @@ variables:
   PIPENV_PYPI_MIRROR: https://pypi.example.com/simple
 ```
 
-<!-- markdownlint-disable MD044 -->
+<!-- vale gitlab_docs.Capitalization = NO -->
 Alternativement, s'il n'est pas possible d'utiliser un registre privé, vous pouvez charger les paquets requis dans le cache de l'environnement virtuel Pipenv. Pour cette option, le projet doit enregistrer le fichier `Pipfile.lock` dans le dépôt et charger à la fois les paquets par défaut et de développement dans le cache. Consultez l'exemple de projet [python-pipenv](https://gitlab.com/gitlab-org/security-products/tests/python-pipenv/-/blob/41cc017bd1ed302f6edebcfa3bc2922f428e07b6/.gitlab-ci.yml#L20-42) pour voir comment procéder.
-<!-- markdownlint-enable MD044 -->
+<!-- vale gitlab_docs.Capitalization = YES -->
 
 ## Détection des dépendances {#dependency-detection}
 

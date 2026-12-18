@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'project_helper'
 require_relative 'suggestor'
 
 module Tooling
@@ -10,8 +11,8 @@ module Tooling
       MODEL_FILES_PATH = 'app/models'
       MODEL_CONCERN_FILES_PATH = 'app/models/concerns'
       EE_PREFIX = 'ee/'
-      MODEL_FILES_REGEX = %r{\A(#{EE_PREFIX})?#{MODEL_FILES_PATH}}
-      MODEL_CONCERN_FILES_REGEX = %r{\A(#{EE_PREFIX})?#{MODEL_CONCERN_FILES_PATH}}
+      MODEL_FILES_REGEX = %r{\A#{ProjectHelper::DOMAIN_PREFIX}(#{EE_PREFIX})?#{MODEL_FILES_PATH}}
+      MODEL_CONCERN_FILES_REGEX = %r{\A#{ProjectHelper::DOMAIN_PREFIX}(#{EE_PREFIX})?#{MODEL_CONCERN_FILES_PATH}}
       VALIDATION_METHODS = %w[validates validate validates_each validates_with validates_associated].freeze
       VALIDATIONS_REGEX = /^\+\s*(.*\.)?(#{VALIDATION_METHODS.join('|')})[( ]/
 

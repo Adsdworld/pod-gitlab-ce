@@ -143,6 +143,27 @@ describe('search_settings/components/search_settings.vue', () => {
     });
   });
 
+  describe('when only excluded content matches the search term', () => {
+    beforeEach(() => {
+      document
+        .querySelector(`#${ROOT_ID}`)
+        .insertAdjacentHTML(
+          'afterbegin',
+          '<nav class="js-search-settings-exclude"><a href="#">Webhooks</a></nav>',
+        );
+      search('Webhooks');
+    });
+
+    it('shows an empty state', () => {
+      expect(findEmptyState().exists()).toBe(true);
+    });
+
+    it('does not highlight or expand anything', () => {
+      expect(highlightedElementsCount()).toBe(0);
+      expect(wrapper.emitted('expand')).toBeUndefined();
+    });
+  });
+
   it('highlight elements that match the search term', () => {
     search(SEARCH_TERM);
 

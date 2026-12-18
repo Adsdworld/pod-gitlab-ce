@@ -22,9 +22,13 @@ module Projects
       def authorize_request_access!
         return render_404 if ::Feature.disabled?(:observability_saas_features_user_namespace, project.root_namespace)
 
-        return if Ability.allowed?(current_user, :create_observability_access_request, project)
+        return if Ability.allowed?(current_user, required_ability, project)
 
         render_404
+      end
+
+      def required_ability
+        :create_observability_access_request
       end
     end
   end

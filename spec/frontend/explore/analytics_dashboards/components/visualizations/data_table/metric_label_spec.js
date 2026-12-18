@@ -96,7 +96,7 @@ describe('Metric label', () => {
       expect(findPopover().props('title')).toBe(metricLabel);
       expect(findPopover().text()).toContain('Number of new issues created.');
       expect(findPopoverLink().attributes('href')).toBe('/help/user/group/issues_analytics/_index');
-      expect(findPopoverLink().text()).toBe(MetricLabel.i18n.docsLabel);
+      expect(findPopoverLink().text()).toBe('Learn more');
     });
   });
 });

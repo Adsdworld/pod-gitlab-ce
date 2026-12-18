@@ -1,16 +1,18 @@
-import { GlLoadingIcon } from '@gitlab/ui';
 import Vue from 'vue';
 import VueApollo from 'vue-apollo';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
-import createMockApollo from 'helpers/mock_apollo_helper';
+import createMockApollo, { createControlledMockApollo } from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import { useMockInternalEventsTracking } from 'helpers/tracking_internal_events_helper';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import { isLoggedIn } from '~/lib/utils/common_utils';
 import BoardView from '~/work_items/board/board_view.vue';
+import BoardSkeleton from '~/work_items/board/components/board_skeleton.vue';
 import BoardColumn from '~/work_items/board/components/board_column.vue';
+import { CARD_METADATA_KEY_BY_GROUP_PROPERTY } from '~/work_items/board/constants';
 import CreateWorkItemModal from '~/work_items/components/create_work_item_modal.vue';
 import * as grouping from '~/work_items/board/grouping';
+import { METADATA_KEYS } from '~/work_items/constants';
 import { RELATIVE_POSITION_ASC } from '~/work_items/list/constants';
 import {
   addWorkItemToColumn,
@@ -19,13 +21,11 @@ import {
   readWorkItemFromColumn,
   removeWorkItemFromColumn,
 } from '~/work_items/board/graphql/cache_updates';
-import getBoardWorkItemsQuery from 'ee_else_ce/work_items/board/graphql/get_board_work_items.query.graphql';
 import getWorkItemsRestQuery from 'ee_else_ce/work_items/list/graphql/get_work_items_rest.query.graphql';
 import {
   buildAllowedStatusesResponse,
   buildWorkItemTypesResponse,
   buildBoardRestWorkItemsResponse,
-  buildBoardWorkItemsResponse,
   buildWorkItemNode,
   buildStatus,
   mockStatus,
@@ -53,11 +53,12 @@ describe('BoardView', () => {
 
   const queryVariables = { state: 'opened', sort: 'CREATED_DESC' };
 
-  const findLoadingIcon = () => wrapper.findComponent(GlLoadingIcon);
+  const findBoardSkeleton = () => wrapper.findComponent(BoardSkeleton);
   const findBoardColumns = () => wrapper.findAllComponents(BoardColumn);
   const findAllGroupsHiddenPrompt = () => wrapper.findComponentByTestId('all-groups-hidden-prompt');
 
   let apolloProvider;
+  let controlledApollo;
 
   const createComponent = ({
     props = {},
@@ -66,13 +67,21 @@ describe('BoardView', () => {
     glFeatures = {},
     duoRemoteFlowsAvailability = false,
     handlers = [],
+    controlled = false,
   } = {}) => {
-    apolloProvider = createMockApollo([
+    const allHandlers = [
       [groupValuesQuery, groupValuesHandler],
       // In EE both are the same query, so one handler answers for both.
       ...(gateQuery && gateQuery !== groupValuesQuery ? [[gateQuery, gateDataHandler]] : []),
       ...handlers,
-    ]);
+    ];
+
+    if (controlled) {
+      controlledApollo = createControlledMockApollo(allHandlers);
+      ({ apolloProvider } = controlledApollo);
+    } else {
+      apolloProvider = createMockApollo(allHandlers);
+    }
 
     wrapper = shallowMountExtended(BoardView, {
       apolloProvider,
@@ -107,11 +116,11 @@ describe('BoardView', () => {
       expect(findBoardColumns()).toHaveLength(0);
     });
 
-    it('renders no loading icon once settled', async () => {
+    it('renders no skeleton once settled', async () => {
       createComponent();
       await waitForPromises();
 
-      expect(findLoadingIcon().exists()).toBe(false);
+      expect(findBoardSkeleton().exists()).toBe(false);
     });
 
     it('reports no error', async () => {
@@ -214,12 +223,11 @@ describe('BoardView', () => {
       },
     );
 
-    it('inserts the created item using the REST query when the flag is enabled', async () => {
+    it('inserts the created item using the REST query', async () => {
       const restQueryHandler = jest
         .fn()
         .mockResolvedValue(buildBoardRestWorkItemsResponse([createdWorkItem]));
       createComponent({
-        glFeatures: { workItemRestApiFrontendUsers: true },
         handlers: [[getWorkItemsRestQuery, restQueryHandler]],
       });
       await waitForPromises();
@@ -227,24 +235,7 @@ describe('BoardView', () => {
       await requestCreate();
 
       expect(addWorkItemToColumn).toHaveBeenCalledWith(
-        expect.objectContaining({ query: getWorkItemsRestQuery, useRestApi: true }),
-      );
-    });
-
-    it('inserts the created item using the GraphQL query when the flag is disabled', async () => {
-      const boardQueryHandler = jest
-        .fn()
-        .mockResolvedValue(buildBoardWorkItemsResponse([createdWorkItem]));
-      createComponent({
-        glFeatures: { workItemRestApiFrontendUsers: false },
-        handlers: [[getBoardWorkItemsQuery, boardQueryHandler]],
-      });
-      await waitForPromises();
-
-      await requestCreate();
-
-      expect(addWorkItemToColumn).toHaveBeenCalledWith(
-        expect.objectContaining({ query: getBoardWorkItemsQuery, useRestApi: false }),
+        expect.objectContaining({ query: getWorkItemsRestQuery }),
       );
     });
   });
@@ -402,6 +393,254 @@ describe('BoardView', () => {
 
       expect(removeWorkItemFromColumn).not.toHaveBeenCalled();
       expect(addWorkItemToColumn).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('when the detail panel reports a work item on a filtered board', () => {
+    const workItem = buildWorkItemNode(45);
+    const changedWorkItem = { ...workItem, title: 'Changed in the panel' };
+    const otherWorkItem = buildWorkItemNode(46);
+    const otherStatus = buildStatus(2, 'Doing');
+    let restQueryHandler;
+
+    const mockStrategy = (targetStatusId) => {
+      jest.spyOn(grouping, 'groupingStrategyFor').mockReturnValue({
+        property: 'status',
+        valuesQuery: groupValuesQuery,
+        extractValues: () => [mockStatus, otherStatus],
+        groupFilter: (value) => ({ status: { name: value.name } }),
+        headerDecoration: () => ({ type: 'none' }),
+        moveInput: () => ({}),
+        newItemDraft: () => ({}),
+        patchCard: () => {},
+        itemValueId: () => targetStatusId,
+      });
+    };
+
+    const createFilteredBoard = async ({ props = {}, controlled = false } = {}) => {
+      createComponent({
+        props: { hasActiveFilters: true, ...props },
+        handlers: [[getWorkItemsRestQuery, restQueryHandler]],
+        controlled,
+      });
+      if (controlled) {
+        await controlledApollo.resolveAll();
+      } else {
+        await waitForPromises();
+      }
+    };
+
+    // The panel reports the Apollo result, so the same id with a new object means a change.
+    const reportWorkItem = async (updatedWorkItem) => {
+      wrapper.setProps({ updatedWorkItem });
+      await waitForPromises();
+    };
+
+    beforeEach(() => {
+      groupValuesHandler.mockResolvedValue(buildAllowedStatusesResponse([mockStatus, otherStatus]));
+      restQueryHandler = jest.fn().mockResolvedValue(buildBoardRestWorkItemsResponse([workItem]));
+      readWorkItemFromColumn.mockImplementation(({ variables }) =>
+        variables.status?.name === mockStatus.name ? workItem : null,
+      );
+    });
+
+    it('does not check the filters when the panel loads a work item', async () => {
+      mockStrategy(mockStatus.id);
+      await createFilteredBoard();
+
+      await reportWorkItem(workItem);
+
+      expect(restQueryHandler).not.toHaveBeenCalled();
+    });
+
+    it('does not check the filters when the panel loads another work item', async () => {
+      mockStrategy(mockStatus.id);
+      await createFilteredBoard();
+
+      await reportWorkItem(workItem);
+      await reportWorkItem(otherWorkItem);
+
+      expect(restQueryHandler).not.toHaveBeenCalled();
+    });
+
+    it('moves a loaded work item to its column from the cache', async () => {
+      mockStrategy(otherStatus.id);
+      await createFilteredBoard();
+
+      await reportWorkItem(workItem);
+
+      expect(restQueryHandler).not.toHaveBeenCalled();
+      expect(addWorkItemToColumn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workItem,
+          variables: expect.objectContaining({ status: { name: otherStatus.name } }),
+        }),
+      );
+    });
+
+    it('checks the filters of the matching column when the loaded work item changes', async () => {
+      mockStrategy(mockStatus.id);
+      await createFilteredBoard();
+
+      await reportWorkItem(workItem);
+      await reportWorkItem(changedWorkItem);
+
+      expect(restQueryHandler).toHaveBeenCalledTimes(1);
+      expect(restQueryHandler).toHaveBeenCalledWith(
+        expect.objectContaining({
+          iid: workItem.iid,
+          firstPageSize: 1,
+          status: { name: mockStatus.name },
+        }),
+      );
+    });
+
+    it('checks the filters when a work item loaded before the board mounted changes', async () => {
+      mockStrategy(mockStatus.id);
+      await createFilteredBoard({ props: { updatedWorkItem: workItem } });
+
+      await reportWorkItem(changedWorkItem);
+
+      expect(restQueryHandler).toHaveBeenCalledTimes(1);
+    });
+
+    describe('when the filter check of a changed work item is in flight', () => {
+      const resolveFilterCheck = (nodes) =>
+        controlledApollo.resolveQuery(
+          getWorkItemsRestQuery,
+          buildBoardRestWorkItemsResponse(nodes),
+        );
+
+      beforeEach(async () => {
+        mockStrategy(mockStatus.id);
+        await createFilteredBoard({ controlled: true });
+        await reportWorkItem(workItem);
+        await reportWorkItem(changedWorkItem);
+      });
+
+      it('applies the result after the panel loads another work item', async () => {
+        await reportWorkItem(otherWorkItem);
+        await resolveFilterCheck([]);
+
+        expect(removeWorkItemFromColumn).toHaveBeenCalledWith(
+          expect.objectContaining({ workItemId: workItem.id }),
+        );
+      });
+
+      describe('when the work item changes again', () => {
+        beforeEach(async () => {
+          await reportWorkItem({ ...changedWorkItem, title: 'Changed again' });
+        });
+
+        it('does not apply the older result', async () => {
+          await resolveFilterCheck([]);
+          await resolveFilterCheck([workItem]);
+
+          expect(restQueryHandler).toHaveBeenCalledTimes(2);
+          expect(removeWorkItemFromColumn).not.toHaveBeenCalled();
+        });
+
+        it('applies the newer result', async () => {
+          await resolveFilterCheck([workItem]);
+          await resolveFilterCheck([]);
+
+          expect(removeWorkItemFromColumn).toHaveBeenCalledTimes(1);
+        });
+      });
+    });
+  });
+
+  describe('fields hidden on cards', () => {
+    const otherStatus = buildStatus(2, 'Doing');
+
+    const strategyFor = (property) => ({
+      property,
+      valuesQuery: groupValuesQuery,
+      extractValues: () => [mockStatus, otherStatus],
+      groupFilter: (value) => ({ status: { name: value.name } }),
+      headerDecoration: () => ({ type: 'none' }),
+      moveInput: () => ({}),
+      newItemDraft: () => ({}),
+      patchCard: () => {},
+    });
+
+    const createGroupedBy = async (property, hiddenMetadataKeys) => {
+      jest.spyOn(grouping, 'groupingStrategyFor').mockReturnValue(strategyFor(property));
+      createComponent({ props: { hiddenMetadataKeys } });
+      await waitForPromises();
+    };
+
+    const columnHiddenKeys = () =>
+      findBoardColumns().wrappers.map((column) => column.props('hiddenMetadataKeys'));
+
+    beforeEach(() => {
+      groupValuesHandler.mockResolvedValue(buildAllowedStatusesResponse([mockStatus, otherStatus]));
+    });
+
+    describe('when grouped by status', () => {
+      it('hides the status on the cards of every column', async () => {
+        await createGroupedBy('status', []);
+
+        expect(columnHiddenKeys()).toEqual([[METADATA_KEYS.STATUS], [METADATA_KEYS.STATUS]]);
+      });
+
+      it('keeps the fields the user hid', async () => {
+        await createGroupedBy('status', [METADATA_KEYS.WEIGHT]);
+
+        expect(findBoardColumns().at(0).props('hiddenMetadataKeys')).toEqual([
+          METADATA_KEYS.WEIGHT,
+          METADATA_KEYS.STATUS,
+        ]);
+      });
+
+      it('does not add status twice when the user already hid it', async () => {
+        await createGroupedBy('status', [METADATA_KEYS.STATUS]);
+
+        expect(findBoardColumns().at(0).props('hiddenMetadataKeys')).toEqual([
+          METADATA_KEYS.STATUS,
+        ]);
+      });
+
+      it('does not change the fields the user hid', async () => {
+        const hiddenMetadataKeys = [METADATA_KEYS.WEIGHT];
+        await createGroupedBy('status', hiddenMetadataKeys);
+
+        expect(hiddenMetadataKeys).toEqual([METADATA_KEYS.WEIGHT]);
+      });
+    });
+
+    describe('when the grouping property is in the card field map', () => {
+      afterEach(() => {
+        delete CARD_METADATA_KEY_BY_GROUP_PROPERTY.newProperty;
+      });
+
+      it.each(Object.entries(CARD_METADATA_KEY_BY_GROUP_PROPERTY))(
+        'hides the mapped field when grouped by %s',
+        async (property, metadataKey) => {
+          await createGroupedBy(property, [METADATA_KEYS.WEIGHT]);
+
+          expect(columnHiddenKeys()).toEqual([
+            [METADATA_KEYS.WEIGHT, metadataKey],
+            [METADATA_KEYS.WEIGHT, metadataKey],
+          ]);
+        },
+      );
+
+      it('hides the field of a property added to the map', async () => {
+        CARD_METADATA_KEY_BY_GROUP_PROPERTY.newProperty = METADATA_KEYS.LABELS;
+
+        await createGroupedBy('newProperty', []);
+
+        expect(columnHiddenKeys()).toEqual([[METADATA_KEYS.LABELS], [METADATA_KEYS.LABELS]]);
+      });
+    });
+
+    describe('when the grouping property is not in the card field map', () => {
+      it('shows the fields following the ones the user hid', async () => {
+        await createGroupedBy('milestone', [METADATA_KEYS.WEIGHT]);
+
+        expect(columnHiddenKeys()).toEqual([[METADATA_KEYS.WEIGHT], [METADATA_KEYS.WEIGHT]]);
+      });
     });
   });
 

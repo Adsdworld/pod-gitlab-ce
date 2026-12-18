@@ -110,6 +110,7 @@ export default {
           :static-data="staticProjectData"
           :endpoint="projectsPath"
           :default="currentProject"
+          :label="i18n.projectLabel"
           :dropdown-header="i18n.projectHeaderText"
           :input-id="inputs.project.id"
           :input-name="inputs.project.name"
@@ -121,6 +122,7 @@ export default {
       <div class="merge-request-select merge-request-branch-select gl-pr-0">
         <compare-dropdown
           :endpoint="selectedProject.refsUrl"
+          :label="i18n.branchLabel"
           :dropdown-header="i18n.branchHeaderText"
           :input-id="inputs.branch.id"
           :input-name="inputs.branch.name"

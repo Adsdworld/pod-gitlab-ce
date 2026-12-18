@@ -8,7 +8,7 @@ module Import
       url = credentials[:uri]
 
       if blocked_url?(url)
-        return log_and_return_error("Invalid URL: #{url}", _("Invalid URL: %{url}") % { url: url }, :bad_request)
+        return log_and_return_error("Invalid URL: #{url}", format(_("Invalid URL: %{url}"), url: url), :bad_request)
       end
 
       unless authorized?
@@ -22,7 +22,7 @@ module Import
       unless repo
         return log_and_return_error(
           "Project #{repo_id} could not be found",
-          s_("Fogbugz|Project %{repo} could not be found") % { repo: repo_id },
+          format(s_("Fogbugz|Project %{repo} could not be found"), repo: repo_id),
           :unprocessable_entity)
       end
 
@@ -38,7 +38,7 @@ module Import
     rescue StandardError => e
       log_and_return_error(
         "Fogbugz import failed due to an error: #{e}",
-        s_("Fogbugz|Fogbugz import failed due to an error: %{error}") % { error: e },
+        format(s_("Fogbugz|Fogbugz import failed due to an error: %{error}"), error: e),
         :bad_request)
     end
 

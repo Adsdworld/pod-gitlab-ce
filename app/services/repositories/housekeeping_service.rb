@@ -37,9 +37,11 @@ module Repositories
     end
 
     def increment!
-      Gitlab::Metrics.measure(:increment_pushes_since_gc) do
+      count = Gitlab::Metrics.measure(:increment_pushes_since_gc) do
         @resource.increment_pushes_since_gc
       end
+
+      @pushes_since_gc = count
     end
 
     private
@@ -51,6 +53,8 @@ module Repositories
         Gitlab::Metrics.measure(:reset_pushes_since_gc) do
           @resource.reset_pushes_since_gc
         end
+
+        @pushes_since_gc = 0
       end
     end
 
@@ -65,8 +69,10 @@ module Repositories
       "#{@resource.class.name.underscore.pluralize}_housekeeping:#{@resource.id}"
     end
 
+    # @note Seeded by #increment! so that a push decides on the counter value its own
+    #   increment produced, rather than on a later read a concurrent push may have moved.
     def pushes_since_gc
-      @resource.pushes_since_gc
+      @pushes_since_gc ||= @resource.pushes_since_gc
     end
 
     def task

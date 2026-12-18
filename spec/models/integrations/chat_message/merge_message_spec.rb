@@ -194,6 +194,8 @@ RSpec.describe Integrations::ChatMessage::MergeMessage, feature_category: :integ
         }
       end
 
+      it { is_expected.to be_reviewers_changed }
+
       it 'names the requested reviewer in the message' do
         expect(subject.pretext).to eq(
           'Test User (test.user) requested a review from Jane Doe (jane) of merge request '\
@@ -234,6 +236,8 @@ RSpec.describe Integrations::ChatMessage::MergeMessage, feature_category: :integ
           }
         }
       end
+
+      it { is_expected.to be_reviewers_changed }
 
       it 'returns a message regarding the reviewers being removed' do
         expect(subject.pretext).to eq(
@@ -281,6 +285,8 @@ RSpec.describe Integrations::ChatMessage::MergeMessage, feature_category: :integ
         }
       end
 
+      it { is_expected.to be_reviewers_changed }
+
       it 'names the re-requested reviewer in the message' do
         expect(subject.pretext).to eq(
           'Test User (test.user) requested a review from Jane Doe (jane) of merge request '\
@@ -299,6 +305,8 @@ RSpec.describe Integrations::ChatMessage::MergeMessage, feature_category: :integ
           }
         }
       end
+
+      it { is_expected.not_to be_reviewers_changed }
 
       it 'falls back to the merge request state' do
         expect(subject.pretext).to eq(
@@ -320,6 +328,8 @@ RSpec.describe Integrations::ChatMessage::MergeMessage, feature_category: :integ
           }
         }
       end
+
+      it { is_expected.to be_reviewers_changed }
 
       it 'names the removed reviewer in the message' do
         expect(subject.pretext).to eq(
@@ -353,7 +363,56 @@ RSpec.describe Integrations::ChatMessage::MergeMessage, feature_category: :integ
       end
     end
 
+    context 'when the acting user adds themselves as reviewer' do
+      before do
+        args[:changes] = {
+          reviewers: {
+            previous: [],
+            current: [{ name: 'Test User', username: 'test.user', state: 'reviewed', re_requested: false }]
+          }
+        }
+      end
+
+      it { is_expected.not_to be_reviewers_changed }
+    end
+
+    context 'when the acting user re-requests a review from themselves' do
+      before do
+        args[:changes] = {
+          reviewers: {
+            previous: [{ name: 'Test User', username: 'test.user', state: 'reviewed', re_requested: false }],
+            current: [{ name: 'Test User', username: 'test.user', state: 'unreviewed', re_requested: true }]
+          }
+        }
+      end
+
+      it { is_expected.not_to be_reviewers_changed }
+    end
+
+    context 'when the acting user adds themselves together with another reviewer' do
+      before do
+        args[:changes] = {
+          reviewers: {
+            previous: [],
+            current: [
+              { name: 'Test User', username: 'test.user', state: 'unreviewed', re_requested: false },
+              { name: 'Jane Doe', username: 'jane', state: 'unreviewed', re_requested: false }
+            ]
+          }
+        }
+      end
+
+      it 'names only the other reviewer in the message' do
+        expect(subject.pretext).to eq(
+          'Test User (test.user) requested a review from Jane Doe (jane) of merge request '\
+          '<http://somewhere.com/-/merge_requests/100|!100 *Merge request title*> '\
+          'in <http://somewhere.com|project_name>')
+      end
+    end
+
     context 'when the update does not change reviewers' do
+      it { is_expected.not_to be_reviewers_changed }
+
       it 'falls back to the merge request state' do
         expect(subject.pretext).to eq(
           'Test User (test.user) opened merge request <http://somewhere.com/-/merge_requests/100|!100 *Merge request title*> '\

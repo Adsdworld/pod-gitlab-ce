@@ -53,9 +53,14 @@ describe('RunnerDeleteDisclosureDropdownItem', () => {
     expect(mockOnClick).not.toHaveBeenCalled();
   });
 
-  it('Triggers delete when clicked', () => {
-    findDisclosureDropdownItem().vm.$emit('action');
-    expect(mockOnClick).toHaveBeenCalledTimes(1);
+  describe('when clicked', () => {
+    beforeEach(() => {
+      findDisclosureDropdownItem().vm.$emit('action');
+    });
+
+    it('Triggers delete', () => {
+      expect(mockOnClick).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('When done after deleting', () => {

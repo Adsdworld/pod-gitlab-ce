@@ -21,7 +21,7 @@ RSpec.describe Packages::Npm::ProcessTemporaryPackageFileService, feature_catego
   end
 
   let(:json_doc) do
-    Gitlab::Json.parse(fixture_file('packages/npm/deprecate_payload.json')
+    Gitlab::Json::SafeParser.parse(fixture_file('packages/npm/deprecate_payload.json')
       .gsub('@root/npm-test', package_name))
   end
 
@@ -60,6 +60,21 @@ RSpec.describe Packages::Npm::ProcessTemporaryPackageFileService, feature_catego
         end
       end
 
+      context 'when versions is not an object' do
+        where(versions: [nil, 'invalid', 1, ['1.0.1'], false, []])
+
+        with_them do
+          let(:json_doc) { super().merge('versions' => versions) }
+
+          it 'returns a missing versions error' do
+            expect(execute).to be_error.and have_attributes(
+              message: 'Missing versions',
+              reason: :missing_versions
+            )
+          end
+        end
+      end
+
       context 'when user does not have permissions to create a package' do
         let_it_be(:user) { create(:user, reporter_of: project) }
 
@@ -69,12 +84,34 @@ RSpec.describe Packages::Npm::ProcessTemporaryPackageFileService, feature_catego
             reason: :unauthorized
           )
         end
+
+        context 'when versions is null' do
+          let(:json_doc) { super().merge('versions' => nil) }
+
+          it 'preserves the unauthorized error' do
+            expect(execute).to be_error.and have_attributes(
+              message: 'Unauthorized',
+              reason: :unauthorized
+            )
+          end
+        end
       end
 
       context 'when missing deprecated versions' do
         let(:json_doc) { super().tap { |h| h['versions'].slice!('1.0.2') } }
 
         it 'returns error' do
+          expect(execute).to be_error.and have_attributes(
+            message: 'Missing deprecated versions',
+            reason: :missing_deprecated_versions
+          )
+        end
+      end
+
+      context 'when versions is an empty object' do
+        let(:json_doc) { super().merge('versions' => {}) }
+
+        it 'returns a missing deprecated versions error' do
           expect(execute).to be_error.and have_attributes(
             message: 'Missing deprecated versions',
             reason: :missing_deprecated_versions
@@ -115,7 +152,7 @@ RSpec.describe Packages::Npm::ProcessTemporaryPackageFileService, feature_catego
       let(:version) { '1.0.0' }
 
       let(:json_doc) do
-        Gitlab::Json.parse(fixture_file('packages/npm/payload.json')
+        Gitlab::Json::SafeParser.parse(fixture_file('packages/npm/payload.json')
           .gsub('@root/npm-test', package_name).gsub('1.0.1', version))
       end
 
@@ -175,6 +212,31 @@ RSpec.describe Packages::Npm::ProcessTemporaryPackageFileService, feature_catego
           message: 'Parameters nested too deeply',
           reason: :json_parser_error
         )
+      end
+    end
+
+    context 'when npm_max_file_size is set' do
+      before do
+        project.actual_limits.update!(npm_max_file_size: limit)
+      end
+
+      context 'when the limit is 0 (no limit)' do
+        let(:limit) { 0 }
+
+        it 'processes the package' do
+          expect(execute).to be_success
+        end
+      end
+
+      context 'when the limit is smaller than the payload' do
+        let(:limit) { 10 }
+
+        it 'returns error' do
+          expect(execute).to be_error.and have_attributes(
+            message: 'JSON body too large',
+            reason: :json_parser_error
+          )
+        end
       end
     end
   end

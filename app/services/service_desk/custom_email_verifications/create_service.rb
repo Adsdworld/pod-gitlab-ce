@@ -15,7 +15,7 @@ module ServiceDesk
 
       def execute
         return error_settings_missing unless settings.present?
-        return error_user_not_authorized unless can?(current_user, :admin_project, project)
+        return error_user_not_authorized unless Ability.allowed?(current_user, :admin_project, project)
 
         update_settings
         notify_project_owners_and_user_about_verification_start

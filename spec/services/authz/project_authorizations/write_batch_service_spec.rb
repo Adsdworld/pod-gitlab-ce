@@ -15,6 +15,8 @@ RSpec.describe Authz::ProjectAuthorizations::WriteBatchService, feature_category
 
   before do
     ProjectAuthorization.delete_all
+    # Specs that only build a key factory leave this process-wide flag set, which would skip the transaction checks.
+    Gitlab::ExclusiveLease.set_skip_transaction_check_flag(nil)
   end
 
   describe '.unchanged?' do
@@ -47,9 +49,12 @@ RSpec.describe Authz::ProjectAuthorizations::WriteBatchService, feature_category
         .to include("pg_advisory_xact_lock_shared(#{described_class::USER_LOCK_NAMESPACE}, id)")
     end
 
-    it 'raises for an ID too large for an int4 key' do
-      expect { described_class.lock_sql(described_class::USER_LOCK_NAMESPACE, [1, described_class::MAX_LOCK_KEY + 1]) }
-        .to raise_error(ArgumentError, /too large/)
+    it 'locks IDs past the int4 range on their low 31 bits, deduplicated and sorted by key' do
+      ids = [(2**31) + 5, 3, 5, (2**31) - 1, (2**63) - 1]
+
+      sql = described_class.lock_sql(described_class::USER_LOCK_NAMESPACE, ids)
+
+      expect(sql).to include('ARRAY[3,5,2147483647]::int[]')
     end
   end
 
@@ -91,7 +96,7 @@ RSpec.describe Authz::ProjectAuthorizations::WriteBatchService, feature_category
   describe '.wait_for_project_writers' do
     let(:project_id) { projects[0].id }
 
-    it "takes the project's lock shared in its own transaction, then the users' locks shared" do
+    it "takes the project's lock shared, then the users' locks shared, in one transaction" do
       locks = record_locks
 
       described_class.wait_for_project_writers(project_id, [other_user.id, user.id])
@@ -102,7 +107,7 @@ RSpec.describe Authz::ProjectAuthorizations::WriteBatchService, feature_category
         { function: 'pg_advisory_xact_lock_shared', namespace: described_class::USER_LOCK_NAMESPACE,
           ids: [user.id, other_user.id].sort }
       ])
-      expect(locks.pluck(:transaction).uniq.size).to eq(2)
+      expect(locks.pluck(:transaction).uniq.size).to eq(1)
     end
 
     it "takes only the project's lock for no users" do
@@ -113,21 +118,86 @@ RSpec.describe Authz::ProjectAuthorizations::WriteBatchService, feature_category
       expect(locks.pluck(:namespace)).to eq([described_class::PROJECT_LOCK_NAMESPACE])
     end
 
-    it 'takes at most BATCH_SIZE users per transaction' do
+    it 'takes at most BATCH_SIZE users per transaction, the project with the first' do
       stub_const("#{described_class}::BATCH_SIZE", 1)
       locks = record_locks
 
       described_class.wait_for_project_writers(project_id, [user.id, other_user.id, user.id])
 
-      user_locks = locks.select { |lock| lock[:namespace] == described_class::USER_LOCK_NAMESPACE }
-      expect(user_locks.size).to eq(2)
-      expect(locks.pluck(:transaction).uniq.size).to eq(3)
+      expect(locks.map { |lock| [lock[:namespace], lock[:ids]] }).to eq([
+        [described_class::PROJECT_LOCK_NAMESPACE, [project_id]],
+        [described_class::USER_LOCK_NAMESPACE, [user.id]],
+        [described_class::USER_LOCK_NAMESPACE, [other_user.id]]
+      ])
+      expect(locks.map { |lock| lock[:transaction] }.chunk_while { |a, b| a.equal?(b) }.map(&:size)).to eq([2, 1])
+    end
+
+    it 'yields in the last transaction, once every lock is taken, and returns the value' do
+      stub_const("#{described_class}::BATCH_SIZE", 1)
+      locks = record_locks
+      yielded_in = nil
+
+      result = described_class.wait_for_project_writers(project_id, [user.id, other_user.id]) do
+        yielded_in = [locks.size, ProjectAuthorization.connection.current_transaction]
+        :read
+      end
+
+      expect(result).to eq(:read)
+      expect(yielded_in.first).to eq(3)
+      expect(yielded_in.last).to equal(locks.last[:transaction])
     end
 
     it 'refuses to run inside a transaction' do
       ProjectAuthorization.transaction do
         expect { described_class.wait_for_project_writers(project_id, [user.id]) }
           .to raise_error(RuntimeError, /outside a transaction/)
+      end
+    end
+  end
+
+  describe '.read_together' do
+    let(:session) { ::Gitlab::Database::LoadBalancing::SessionMap.current(ProjectAuthorization.load_balancer) }
+
+    it 'returns the block value' do
+      expect(described_class.read_together { :value }).to eq(:value)
+    end
+
+    context 'when reads would go to a replica' do
+      before do
+        allow(session).to receive(:use_primary?).and_return(false)
+        allow(ProjectAuthorization.load_balancer).to receive(:primary_only?).and_return(false)
+      end
+
+      it 'opens no transaction' do
+        expect(ProjectAuthorization).not_to receive(:transaction)
+
+        described_class.read_together { :value }
+      end
+    end
+
+    context 'when only the primary is configured' do
+      before do
+        allow(session).to receive(:use_primary?).and_return(false)
+        allow(ProjectAuthorization.load_balancer).to receive(:primary_only?).and_return(true)
+      end
+
+      it 'reads in one transaction' do
+        expect(ProjectAuthorization).to receive(:transaction).and_call_original
+
+        described_class.read_together { :value }
+      end
+    end
+
+    context 'when the session sticks to the primary' do
+      before do
+        allow(session).to receive(:use_primary?).and_return(true)
+        allow(ProjectAuthorization.load_balancer).to receive(:primary_only?).and_return(false)
+      end
+
+      it 'reads in one transaction' do
+        expect(ProjectAuthorization).to receive(:transaction).and_call_original
+
+        described_class.read_together { :value }
       end
     end
   end
@@ -217,8 +287,8 @@ RSpec.describe Authz::ProjectAuthorizations::WriteBatchService, feature_category
 
         removed = events.grep(ProjectAuthorizations::AuthorizationsRemovedEvent).map(&:data)
         added = events.grep(ProjectAuthorizations::AuthorizationsAddedEvent).map(&:data)
-        expect(removed).to match_array(
-          projects.first(3).map { |project| { project_id: project.id, user_ids: [user.id] } }
+        expect(removed).to contain_exactly(
+          { project_ids: match_array(projects.first(3).map(&:id)), user_ids: [user.id] }
         )
         expect(added).to contain_exactly(
           { project_ids: match_array(project_ids), user_ids: [user.id] }
@@ -257,9 +327,65 @@ RSpec.describe Authz::ProjectAuthorizations::WriteBatchService, feature_category
         expect(transactions.uniq.size).to eq(2)
       end
 
-      it 'writes nothing for a user that no longer exists' do
-        expect(described_class.new(user_id: non_existing_record_id).execute([projects[0].id]) { |_| raise })
-          .to have_attributes(rows_added: 0, rows_deleted: 0)
+      it "deletes a deleted user's rows on the given projects without calculating or publishing" do
+        deleted_user_id = non_existing_record_id
+        ProjectAuthorization.insert_all(projects.map do |project|
+          { user_id: deleted_user_id, project_id: project.id, access_level: Gitlab::Access::GUEST, is_unique: true }
+        end)
+
+        expect(Gitlab::EventStore).not_to receive(:publish_group)
+
+        result = described_class.new(user_id: deleted_user_id).execute(project_ids.first(2)) { |_| raise 'calculated' }
+
+        expect(ProjectAuthorization.where(user_id: deleted_user_id).pluck(:project_id))
+          .to match_array(project_ids.drop(2))
+        expect(result).to have_attributes(rows_added: 0, rows_deleted: 2)
+      end
+
+      context 'when the user is being deleted' do
+        before do
+          UserCustomAttribute.set_deletion_started_at(user)
+          User.find(user.id).block!
+        end
+
+        it 'deletes their rows on the given projects without calculating or publishing' do
+          expect(Gitlab::EventStore).not_to receive(:publish_group)
+
+          result = service.execute(project_ids.first(2)) { |_| raise 'calculated' }
+
+          expect(rows_for(user).map(&:first)).to contain_exactly(projects[2].id, projects[2].id)
+          expect(result).to have_attributes(rows_added: 0, rows_deleted: 2)
+        end
+
+        it 'checks under the lock' do
+          queries = []
+          callback = ->(*, payload) { queries << payload[:sql] }
+
+          ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') do
+            service.execute([projects[0].id]) { |_| {} }
+          end
+
+          lock = queries.index { |sql| sql.include?('pg_advisory_xact_lock') }
+          check = queries.index { |sql| sql.include?('user_custom_attributes') }
+          expect(lock).to be < check
+        end
+
+        it 'calculates as usual once the user is unblocked after a failed deletion' do
+          User.find(user.id).activate!
+
+          service.execute([projects[0].id]) { |_| { projects[0].id => 40 } }
+
+          expect(rows_for(user)).to include([projects[0].id, 40])
+        end
+      end
+
+      it 'calculates and publishes as usual for a blocked user not being deleted' do
+        User.find(user.id).block!
+        expect(Gitlab::EventStore).to receive(:publish_group).at_least(:once)
+
+        service.execute([projects[0].id]) { |_| {} }
+
+        expect(rows_for(user).map(&:first)).not_to include(projects[0].id)
       end
     end
 
@@ -280,6 +406,16 @@ RSpec.describe Authz::ProjectAuthorizations::WriteBatchService, feature_category
         expect(locks.pluck(:transaction).uniq.size).to eq(1)
         expect(ProjectAuthorization.where(project: projects[0]).pluck(:user_id))
           .to contain_exactly(user.id, other_user.id)
+      end
+
+      it 'writes a project and user whose IDs do not fit in an int4' do
+        large_project = create(:project, id: 1_000_000_000_033)
+        large_user = create(:user, id: 1_000_000_000_034)
+
+        described_class.new(project_id: large_project.id).execute([large_user.id]) { |ids| ids.index_with(30) }
+
+        expect(ProjectAuthorization.where(project: large_project).pluck(:user_id, :access_level))
+          .to include([large_user.id, 30])
       end
 
       it 'changes and removes rows to match the calculation' do

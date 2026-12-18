@@ -250,10 +250,12 @@ RSpec.describe Groups::DestroyService, feature_category: :groups_and_projects do
       end
 
       context 'when deletion fails and reschedule_deletion is called' do
-        where(:group_state, :nested_group_state) do
-          :deletion_scheduled | :ancestor_inherited
-          :deletion_scheduled | :archived
-          :deletion_scheduled | :deletion_scheduled
+        where(:group_state, :nested_group_state, :restored_nested_group_state) do
+          :deletion_scheduled | :ancestor_inherited | :deletion_scheduled
+          :deletion_scheduled | :archived           | :deletion_scheduled
+          :deletion_scheduled | :deletion_scheduled | :deletion_scheduled
+          :ancestor_inherited | :ancestor_inherited | :ancestor_inherited
+          :archived           | :archived           | :archived
         end
 
         with_them do
@@ -265,11 +267,11 @@ RSpec.describe Groups::DestroyService, feature_category: :groups_and_projects do
             end
           end
 
-          it 'restores each group to its original state before deletion started', :aggregate_failures do
+          it 'restores each group to the higher of its original state and its parent state', :aggregate_failures do
             expect { destroy_group(group, user, false) }.to raise_error(StandardError)
 
             expect(group.reload.state).to eq(group_state.to_s)
-            expect(nested_group.reload.state).to eq(nested_group_state.to_s)
+            expect(nested_group.reload.state).to eq(restored_nested_group_state.to_s)
           end
         end
       end
@@ -346,6 +348,23 @@ RSpec.describe Groups::DestroyService, feature_category: :groups_and_projects do
           expect { described_class.new(group, nil).unsafe_execute }.to raise_error(StandardError, 'original error')
         end
       end
+    end
+  end
+
+  context 'when an organization links the group' do
+    # Saved without validation: the linking rules want a group from the default organization.
+    let!(:link) { build(:organization_linked_group, group: group).tap { |l| l.save!(validate: false) } }
+
+    it 'deletes the link' do
+      destroy_group(group, user, false)
+
+      expect(Organizations::LinkedGroup.exists?(link.id)).to be(false)
+    end
+
+    it 'skips the delete for subgroups, which are never linked' do
+      expect(Organizations::LinkedGroup).to receive(:delete_for_root_group).once.and_call_original
+
+      destroy_group(group, user, false)
     end
   end
 

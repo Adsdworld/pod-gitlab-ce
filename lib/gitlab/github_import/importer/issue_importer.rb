@@ -78,16 +78,23 @@ module Gitlab
 
         private
 
-        # Returns a Hash of { GitLabUserId => GitHubUserId }
-        # that can be used for both importing and pushing user references.
+        # @note Maps GitLab user IDs to GitHub user IDs. Users past the license limit are not looked up,
+        #   so no source user is created for them.
         def issue_assignee_map
           @map ||= issue.assignees.each_with_object({}) do |assignee, map|
+            break map if map.size >= assignee_limit
+
             gitlab_user_id = user_finder.user_id_for(assignee, ghost: false)
             next unless gitlab_user_id
 
             map[gitlab_user_id] = assignee[:id]
           end
         end
+
+        def assignee_limit
+          project.licensed_feature_available?(:multiple_issue_assignees) ? Float::INFINITY : 1
+        end
+        strong_memoize_attr :assignee_limit
 
         # Creates a new GitLab issue for the current GitHub issue.
         def create_issue

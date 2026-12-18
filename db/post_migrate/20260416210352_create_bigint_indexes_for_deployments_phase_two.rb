@@ -59,7 +59,7 @@ class CreateBigintIndexesForDeploymentsPhaseTwo < Gitlab::Database::Migration[2.
       next if Gitlab.com_except_jh? && index[:exclude_com]
 
       options = index[:options] || {}
-      add_concurrent_index TABLE_NAME, index[:columns], name: bigint_index_name(index[:name]), **options # rubocop:disable Migration/PreventIndexCreation -- Indexes added async already
+      add_concurrent_index TABLE_NAME, index[:columns], name: bigint_index_name(index[:name]), **options
     end
   end
 

@@ -45,6 +45,24 @@ RSpec.describe Keeps::Helpers::DuoWorkflowEditor, feature_category: :tooling do
         expect(described_class.new(logger: logger).timeout_seconds).to eq(described_class::DEFAULT_TIMEOUT_SECONDS)
       end
     end
+
+    context 'with the flow from the environment' do
+      it 'defaults to the software_development flow' do
+        expect(described_class.new(logger: logger).workflow_definition).to eq(described_class::WORKFLOW_DEFINITION)
+      end
+
+      it 'uses the value when it is set' do
+        stub_env('FF_REMOVAL_DUO_WORKFLOW_DEFINITION', 'developer/v1')
+
+        expect(described_class.new(logger: logger).workflow_definition).to eq('developer/v1')
+      end
+
+      it 'falls back to the default when the value is blank' do
+        stub_env('FF_REMOVAL_DUO_WORKFLOW_DEFINITION', '')
+
+        expect(described_class.new(logger: logger).workflow_definition).to eq(described_class::WORKFLOW_DEFINITION)
+      end
+    end
   end
 
   describe '#run' do
@@ -64,6 +82,20 @@ RSpec.describe Keeps::Helpers::DuoWorkflowEditor, feature_category: :tooling do
           body['source_branch'] == 'a-branch' &&
           body['environment'] == described_class::ENVIRONMENT &&
           body['start_workflow'] == true
+      end
+
+      expect(matcher).to have_been_made
+    end
+
+    it 'starts the flow from FF_REMOVAL_DUO_WORKFLOW_DEFINITION' do
+      stub_env('FF_REMOVAL_DUO_WORKFLOW_DEFINITION', 'developer/v1')
+      stub_status('FINISHED')
+
+      described_class.new(logger: logger, timeout_seconds: 120).tap { |e| allow(e).to receive(:sleep) }
+        .run(goal: 'Remove the flag', source_branch: 'a-branch')
+
+      matcher = a_request(:post, create_url).with do |req|
+        Gitlab::Json::SafeParser.parse(req.body)['workflow_definition'] == 'developer/v1'
       end
 
       expect(matcher).to have_been_made

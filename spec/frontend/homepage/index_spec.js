@@ -28,6 +28,7 @@ describe('Homepage index', () => {
         id="js-homepage-app"
         data-activity-path="/activity"
         data-show-use-gitlab-locally-widget="true"
+        data-show-rebased-promo="true"
         data-last-push-event='{"branch_name": "feature-branch", "project": {"name": "Test Project", "web_url": "/test-project"}, "created_at": "2023-01-01T00:00:00Z", "create_mr_path": "/create-mr"}'
       ></div>
     `);
@@ -57,6 +58,7 @@ describe('Homepage index', () => {
             create_mr_path: '/create-mr',
           },
           showUseGitlabLocallyWidget: true,
+          showRebasedPromo: true,
         },
       });
       expect(result).toEqual({ mockApp: true });

@@ -223,6 +223,34 @@ RSpec.describe Gitlab::Email::Handler::ServiceDeskHandler, feature_category: :se
           it_behaves_like 'a new ticket request'
         end
 
+        context 'when the namespace reached its daily limit for new email participants' do
+          before do
+            allow_next_instance_of(::ServiceDesk::ExternalParticipantLimiter) do |limiter|
+              allow(limiter).to receive(:allow?).and_return(false)
+            end
+          end
+
+          it 'adds only the author and tells agents with an internal note', :aggregate_failures do
+            receiver.execute
+
+            ticket = WorkItem.last
+            expect(ticket.issue_email_participants.map(&:email)).to contain_exactly(ticket.service_desk_reply_to)
+            expect(ticket.notes.select(&:internal?).map(&:note))
+              .to include(a_string_including('daily limit for new email participants'))
+          end
+        end
+
+        context 'when the CC addresses are within the daily limit for new email participants' do
+          it 'checks the limit but does not post a notice' do
+            allow_next_instance_of(::ServiceDesk::ExternalParticipantLimiter) do |limiter|
+              expect(limiter).to receive(:allow?).at_least(:once).and_return(true)
+            end
+            expect(::ServiceDesk::PostNoticeService).not_to receive(:new)
+
+            receiver.execute
+          end
+        end
+
         context 'when no CC header is present' do
           let(:email_raw) do
             <<~EMAIL
@@ -369,6 +397,21 @@ RSpec.describe Gitlab::Email::Handler::ServiceDeskHandler, feature_category: :se
             end
           end
 
+          context 'when the namespace reached its daily limit for new email participants' do
+            before do
+              allow_next_instance_of(::ServiceDesk::ExternalParticipantLimiter) do |limiter|
+                allow(limiter).to receive(:allow?).and_return(false)
+              end
+            end
+
+            it 'still adds the reply author' do
+              subject
+
+              expect(WorkItem.last.issue_email_participants.map(&:email))
+                .to match_array(%w[alan@adventuretime.ooo jake@adventuretime.ooo])
+            end
+          end
+
           context 'when the sender is over the note creation rate limit',
             :freeze_time, :clean_gitlab_redis_rate_limiting do
             let(:work_item) { WorkItem.last }
@@ -413,6 +456,8 @@ RSpec.describe Gitlab::Email::Handler::ServiceDeskHandler, feature_category: :se
               expect(reopen_note).to be_confidential
               expect(reopen_note.author).to eq(support_bot)
               expect(reopen_note.note).to include(reopen_comment_body)
+              expect(reopen_note.note).not_to include('/reopen')
+              expect(work_item.resource_state_events.last).to have_attributes(state: 'reopened', user: support_bot)
             end
 
             context 'when the support bot is over the work item update limit' do
@@ -536,6 +581,18 @@ RSpec.describe Gitlab::Email::Handler::ServiceDeskHandler, feature_category: :se
               work_item = WorkItem.last
               expect(work_item.description).to include('Text from template')
               expect(work_item.label_ids).to include(group_label.id)
+            end
+
+            it 'applies group milestones using quick actions' do
+              group_milestone = create(:milestone, group: project.group, title: '2025/2026 Winter')
+              file_content = %(Text from template \n/milestone %"#{group_milestone.title}")
+              set_template_file('with_group_milestones', file_content)
+
+              receiver.execute
+
+              work_item = WorkItem.last
+              expect(work_item.description).to include('Text from template')
+              expect(work_item.milestone).to eq(group_milestone)
             end
 
             it 'redacts quick actions present on user email body' do

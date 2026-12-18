@@ -19,8 +19,8 @@ RSpec.describe Ci::PipelinePolicy, :models, :request_store, :use_clean_rails_red
         create(:protected_branch, :no_one_can_push, name: pipeline.ref, project: project)
       end
 
-      it { is_expected.not_to be_allowed(:update_pipeline) }
-      it { is_expected.not_to be_allowed(:cancel_pipeline) }
+      it { expect_disallowed(:update_pipeline) }
+      it { expect_disallowed(:cancel_pipeline) }
     end
 
     context 'when developers can push to the branch' do
@@ -28,8 +28,8 @@ RSpec.describe Ci::PipelinePolicy, :models, :request_store, :use_clean_rails_red
         create(:protected_branch, :developers_can_merge, name: pipeline.ref, project: project)
       end
 
-      it { is_expected.to be_allowed(:update_pipeline) }
-      it { is_expected.to be_allowed(:cancel_pipeline) }
+      it { expect_allowed(:update_pipeline) }
+      it { expect_allowed(:cancel_pipeline) }
     end
 
     context 'when no one can create the tag' do
@@ -41,8 +41,8 @@ RSpec.describe Ci::PipelinePolicy, :models, :request_store, :use_clean_rails_red
         pipeline.update!(tag: true)
       end
 
-      it { is_expected.not_to be_allowed(:update_pipeline) }
-      it { is_expected.not_to be_allowed(:cancel_pipeline) }
+      it { expect_disallowed(:update_pipeline) }
+      it { expect_disallowed(:cancel_pipeline) }
     end
 
     context 'when no one can create the tag but it is not a tag' do
@@ -50,8 +50,8 @@ RSpec.describe Ci::PipelinePolicy, :models, :request_store, :use_clean_rails_red
         create(:protected_tag, :no_one_can_create, name: pipeline.ref, project: project)
       end
 
-      it { is_expected.to be_allowed(:update_pipeline) }
-      it { is_expected.to be_allowed(:cancel_pipeline) }
+      it { expect_allowed(:update_pipeline) }
+      it { expect_allowed(:cancel_pipeline) }
     end
 
     context 'when the user is an instance administrator', :enable_admin_mode do
@@ -62,14 +62,14 @@ RSpec.describe Ci::PipelinePolicy, :models, :request_store, :use_clean_rails_red
           create(:protected_branch, name: pipeline.ref, project: project)
         end
 
-        it { is_expected.not_to be_allowed(:update_pipeline) }
-        it { is_expected.not_to be_allowed(:cancel_pipeline) }
-        it { is_expected.to be_allowed(:destroy_pipeline) }
+        it { expect_disallowed(:update_pipeline) }
+        it { expect_disallowed(:cancel_pipeline) }
+        it { expect_allowed(:delete_pipeline) }
       end
 
       context 'and the branch is not protected' do
-        it { is_expected.to be_allowed(:update_pipeline) }
-        it { is_expected.to be_allowed(:cancel_pipeline) }
+        it { expect_allowed(:update_pipeline) }
+        it { expect_allowed(:cancel_pipeline) }
       end
     end
   end
@@ -80,8 +80,8 @@ RSpec.describe Ci::PipelinePolicy, :models, :request_store, :use_clean_rails_red
         stub_application_setting(archive_builds_in_seconds: 3600)
       end
 
-      it { is_expected.not_to be_allowed(:update_pipeline) }
-      it { is_expected.to be_allowed(:cancel_pipeline) }
+      it { expect_disallowed(:update_pipeline) }
+      it { expect_allowed(:cancel_pipeline) }
     end
 
     context 'when archive_builds_in is not set' do
@@ -89,8 +89,8 @@ RSpec.describe Ci::PipelinePolicy, :models, :request_store, :use_clean_rails_red
         stub_application_setting(archive_builds_in_seconds: nil)
       end
 
-      it { is_expected.to be_allowed(:update_pipeline) }
-      it { is_expected.to be_allowed(:cancel_pipeline) }
+      it { expect_allowed(:update_pipeline) }
+      it { expect_allowed(:cancel_pipeline) }
     end
   end
 
@@ -101,16 +101,16 @@ RSpec.describe Ci::PipelinePolicy, :models, :request_store, :use_clean_rails_red
       project.update!(visibility_level: Gitlab::VisibilityLevel::PUBLIC)
     end
 
-    it { is_expected.to be_allowed(:update_pipeline) }
-    it { is_expected.to be_allowed(:cancel_pipeline) }
+    it { expect_allowed(:update_pipeline) }
+    it { expect_allowed(:cancel_pipeline) }
 
     context 'and the pipeline is archived' do
       before do
         stub_application_setting(archive_builds_in_seconds: 3600)
       end
 
-      it { is_expected.not_to be_allowed(:update_pipeline) }
-      it { is_expected.to be_allowed(:cancel_pipeline) }
+      it { expect_disallowed(:update_pipeline) }
+      it { expect_allowed(:cancel_pipeline) }
     end
   end
 
@@ -158,14 +158,14 @@ RSpec.describe Ci::PipelinePolicy, :models, :request_store, :use_clean_rails_red
       project.project_feature.update!(builds_access_level: ProjectFeature::DISABLED)
     end
 
-    it { is_expected.not_to be_allowed(:read_pipeline) }
+    it { expect_disallowed(:read_pipeline) }
   end
 
   describe 'read_pipeline_variable' do
     context 'when user has owner access' do
       let_it_be(:user) { project.first_owner }
 
-      it { is_expected.to be_allowed(:read_pipeline_variable) }
+      it { expect_allowed(:read_pipeline_variable) }
     end
 
     context 'when user is developer and the creator of the pipeline' do
@@ -175,7 +175,7 @@ RSpec.describe Ci::PipelinePolicy, :models, :request_store, :use_clean_rails_red
         create(:protected_branch, :developers_can_merge, name: pipeline.ref, project: project)
       end
 
-      it { is_expected.to be_allowed(:read_pipeline_variable) }
+      it { expect_allowed(:read_pipeline_variable) }
     end
 
     context 'when user is developer and it is not the creator of the pipeline' do
@@ -185,11 +185,11 @@ RSpec.describe Ci::PipelinePolicy, :models, :request_store, :use_clean_rails_red
         create(:protected_branch, :developers_can_merge, name: pipeline.ref, project: project)
       end
 
-      it { is_expected.not_to be_allowed(:read_pipeline_variable) }
+      it { expect_disallowed(:read_pipeline_variable) }
     end
 
     context 'when user is not owner nor developer' do
-      it { is_expected.not_to be_allowed(:read_pipeline_variable) }
+      it { expect_disallowed(:read_pipeline_variable) }
     end
   end
 
@@ -201,13 +201,13 @@ RSpec.describe Ci::PipelinePolicy, :models, :request_store, :use_clean_rails_red
     context 'when user has read project build permission' do
       let(:can_read_project_build) { true }
 
-      it { is_expected.to be_allowed(:read_build) }
+      it { expect_allowed(:read_build) }
     end
 
     context 'when the user does not have read project build permission' do
       let(:can_read_project_build) { false }
 
-      it { is_expected.not_to be_allowed(:read_build) }
+      it { expect_disallowed(:read_build) }
 
       context 'and the pipeline is external' do
         before do
@@ -219,7 +219,7 @@ RSpec.describe Ci::PipelinePolicy, :models, :request_store, :use_clean_rails_red
             project.add_guest(user)
           end
 
-          it { is_expected.not_to be_allowed(:read_build) }
+          it { expect_disallowed(:read_build) }
         end
 
         context 'and the user is a reporter' do
@@ -227,7 +227,7 @@ RSpec.describe Ci::PipelinePolicy, :models, :request_store, :use_clean_rails_red
             project.add_reporter(user)
           end
 
-          it { is_expected.to be_allowed(:read_build) }
+          it { expect_allowed(:read_build) }
         end
       end
     end
@@ -239,15 +239,15 @@ RSpec.describe Ci::PipelinePolicy, :models, :request_store, :use_clean_rails_red
     context 'when user has read_pipeline ability' do
       let_it_be(:project) { create(:project, :private, guests: user) }
 
-      it { is_expected.to be_allowed(:read_pipeline) }
-      it { is_expected.to be_allowed(:read_pipeline_metadata) }
+      it { expect_allowed(:read_pipeline) }
+      it { expect_allowed(:read_pipeline_metadata) }
     end
 
     context 'when user does not have read_pipeline ability' do
       let_it_be(:project) { create(:project, :private) }
 
-      it { is_expected.to be_disallowed(:read_pipeline) }
-      it { is_expected.to be_disallowed(:read_pipeline_metadata) }
+      it { expect_disallowed(:read_pipeline) }
+      it { expect_disallowed(:read_pipeline_metadata) }
     end
   end
 end

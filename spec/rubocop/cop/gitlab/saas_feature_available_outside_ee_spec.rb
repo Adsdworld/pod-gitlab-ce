@@ -3,7 +3,7 @@
 require 'rubocop_spec_helper'
 require_relative '../../../../rubocop/cop/gitlab/saas_feature_available_outside_ee'
 
-RSpec.describe RuboCop::Cop::Gitlab::SaasFeatureAvailableOutsideEe, feature_category: :shared do
+RSpec.describe RuboCop::Cop::Gitlab::SaasFeatureAvailableOutsideEe, feature_category: :tooling do
   let(:msg) { 'Gitlab::Saas.feature_available? should only be used within the /ee directory.' }
 
   it 'registers an offense for Gitlab::Saas.feature_available?' do

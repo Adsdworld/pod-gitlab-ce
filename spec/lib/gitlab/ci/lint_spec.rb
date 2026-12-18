@@ -1236,8 +1236,10 @@ RSpec.describe Gitlab::Ci::Lint, feature_category: :pipeline_composition do
 
     context 'when the durations exceeds the threshold' do
       let(:timer) do
+        elapsed = 0
+
         proc do
-          @timer = @timer.to_i + 30
+          elapsed += 30
         end
       end
 

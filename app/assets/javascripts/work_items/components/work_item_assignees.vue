@@ -311,7 +311,6 @@ export default {
                 assigneeIds: localAssigneeIds,
               },
             },
-            useWorkItemFeatures: true,
           },
         });
         if (errors.length > 0) {

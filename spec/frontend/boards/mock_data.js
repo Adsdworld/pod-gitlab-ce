@@ -272,7 +272,6 @@ export const rawIssue = {
   epic: {
     id: 'gid://gitlab/Epic/41',
   },
-  totalTimeSpent: 0,
   emailsDisabled: false,
   hidden: false,
   webPath: `/${mockIssueFullPath}/-/issues/27`,
@@ -323,7 +322,6 @@ export const mockIssue = {
   epic: {
     id: 'gid://gitlab/Epic/41',
   },
-  totalTimeSpent: 0,
   emailsDisabled: false,
   hidden: false,
   webPath: `/${mockIssueFullPath}/-/issues/27`,

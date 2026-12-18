@@ -1,7 +1,7 @@
 import { engineeringNotation } from '@gitlab/ui/src/utils/number_utils';
 import { SUPPORTED_FORMATS, getFormatter } from '~/lib/utils/unit_format';
 import { stringifyTime, parseSeconds } from '~/lib/utils/datetime/date_format_utility';
-import { getDateInPast } from '~/lib/utils/datetime/date_calculation_utility';
+import { nDaysBefore } from '~/lib/utils/datetime/date_calculation_utility';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 
 export const calculatePipelineCountPercentage = (a, b) => {
@@ -30,7 +30,7 @@ export const calculateDatesFromRelativeDays = (days) => {
   const today = new Date(new Date().setUTCHours(0, 0, 0, 0));
 
   return {
-    fromTime: getDateInPast(today, days),
+    fromTime: nDaysBefore(today, days, { utc: true }),
     toTime: today,
   };
 };

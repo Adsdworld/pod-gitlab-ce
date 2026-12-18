@@ -84,4 +84,22 @@ RSpec.describe Gitlab::Ai::SoftwareFactory, feature_category: :dap_triggers do
       end
     end
   end
+
+  describe '.available?' do
+    let_it_be(:project) { create(:project, :in_group) }
+
+    subject(:available) { described_class.available?(project) }
+
+    context 'when dap_software_factory is disabled' do
+      before do
+        stub_feature_flags(dap_software_factory: false)
+      end
+
+      it { is_expected.to be(false) }
+    end
+
+    it 'needs only the flag in FOSS', unless: Gitlab.ee? do
+      expect(available).to be(true)
+    end
+  end
 end

@@ -31,13 +31,21 @@ describe('DirtySubmitForm', () => {
       expectToToggleDisableOnDirtyUpdate(submit, input);
     });
 
-    it('disables submit until there are changes when initializing with a falsy value', () => {
-      const { form, input, submit } = createForm();
-      input.value = '';
+    describe('when initializing with a falsy value', () => {
+      let input;
+      let submit;
 
-      new DirtySubmitForm(form); // eslint-disable-line no-new
+      beforeEach(() => {
+        const formElements = createForm();
+        ({ input, submit } = formElements);
+        input.value = '';
 
-      expectToToggleDisableOnDirtyUpdate(submit, input);
+        new DirtySubmitForm(formElements.form); // eslint-disable-line no-new
+      });
+
+      it('disables submit until there are changes', () => {
+        expectToToggleDisableOnDirtyUpdate(submit, input);
+      });
     });
 
     it('disables submit until there are changes for radio inputs', () => {
@@ -62,66 +70,86 @@ describe('DirtySubmitForm', () => {
       throttle.mockImplementation(jest.requireActual('lodash-es').throttle);
     });
 
-    it('throttles updates when rapid changes are made to a single form element', () => {
-      const { form, input } = createForm();
-      const updateDirtyInputSpy = jest.spyOn(new DirtySubmitForm(form), 'updateDirtyInput');
+    describe('when rapid changes are made to a single form element', () => {
+      let updateDirtyInputSpy;
 
-      rge(10).forEach((i) => {
-        setInputValue(input, `change ${i}`, false);
+      beforeEach(() => {
+        const { form, input } = createForm();
+        updateDirtyInputSpy = jest.spyOn(new DirtySubmitForm(form), 'updateDirtyInput');
+
+        rge(10).forEach((i) => {
+          setInputValue(input, `change ${i}`, false);
+        });
+
+        jest.runOnlyPendingTimers();
       });
 
-      jest.runOnlyPendingTimers();
-
-      expect(updateDirtyInputSpy).toHaveBeenCalledTimes(1);
+      it('throttles updates', () => {
+        expect(updateDirtyInputSpy).toHaveBeenCalledTimes(1);
+      });
     });
 
-    it('does not throttle updates when rapid changes are made to different form elements', () => {
-      const form = document.createElement('form');
+    describe('when rapid changes are made to different form elements', () => {
       const range = rge(10);
-      range.forEach((i) => {
-        form.innerHTML += `<input type="text" name="input-${i}" class="js-input-${i}"/>`;
+      let updateDirtyInputSpy;
+
+      beforeEach(() => {
+        const form = document.createElement('form');
+        range.forEach((i) => {
+          form.innerHTML += `<input type="text" name="input-${i}" class="js-input-${i}"/>`;
+        });
+
+        updateDirtyInputSpy = jest.spyOn(new DirtySubmitForm(form), 'updateDirtyInput');
+
+        range.forEach((i) => {
+          const input = form.querySelector(`.js-input-${i}`);
+          setInputValue(input, `change`, false);
+        });
+
+        jest.runOnlyPendingTimers();
       });
 
-      const updateDirtyInputSpy = jest.spyOn(new DirtySubmitForm(form), 'updateDirtyInput');
-
-      range.forEach((i) => {
-        const input = form.querySelector(`.js-input-${i}`);
-        setInputValue(input, `change`, false);
+      it('does not throttle updates', () => {
+        expect(updateDirtyInputSpy).toHaveBeenCalledTimes(range.length);
       });
-
-      jest.runOnlyPendingTimers();
-
-      expect(updateDirtyInputSpy).toHaveBeenCalledTimes(range.length);
     });
 
     describe('when inputs listener is added', () => {
-      it('calls listener when changes are made to an input', () => {
-        const { form, input } = createForm();
-        const inputsListener = jest.fn();
+      let input;
+      let inputsListener;
+      let dirtySubmitForm;
 
-        const dirtySubmitForm = new DirtySubmitForm(form);
+      beforeEach(() => {
+        const formElements = createForm();
+        ({ input } = formElements);
+        inputsListener = jest.fn();
+
+        dirtySubmitForm = new DirtySubmitForm(formElements.form);
         dirtySubmitForm.addInputsListener(inputsListener);
+      });
 
-        setInputValue(input, 'new value');
+      describe('when changes are made to an input', () => {
+        beforeEach(() => {
+          setInputValue(input, 'new value');
 
-        jest.runOnlyPendingTimers();
+          jest.runOnlyPendingTimers();
+        });
 
-        expect(inputsListener).toHaveBeenCalledTimes(1);
+        it('calls listener', () => {
+          expect(inputsListener).toHaveBeenCalledTimes(1);
+        });
       });
 
       describe('when inputs listener is removed', () => {
-        it('does not call listener when changes are made to an input', () => {
-          const { form, input } = createForm();
-          const inputsListener = jest.fn();
-
-          const dirtySubmitForm = new DirtySubmitForm(form);
-          dirtySubmitForm.addInputsListener(inputsListener);
+        beforeEach(() => {
           dirtySubmitForm.removeInputsListener(inputsListener);
 
           setInputValue(input, 'new value');
 
           jest.runOnlyPendingTimers();
+        });
 
+        it('does not call listener after an input changes', () => {
           expect(inputsListener).not.toHaveBeenCalled();
         });
       });

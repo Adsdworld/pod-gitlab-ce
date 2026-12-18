@@ -8,7 +8,7 @@ Gem::Specification.new do |spec|
 
   spec.summary = "GitLab specific support for read-only replicas"
   spec.description = "Provides a code on top of existing databases to support read-only replicas."
-  spec.homepage = "https://gitlab.com/gitlab-org/gitlab/-/tree/master/gems/gitlab-safe_request_store"
+  spec.homepage = "https://gitlab.com/gitlab-org/gitlab/-/tree/master/gems/gitlab-database-load_balancing"
   spec.license = 'MIT'
   spec.required_ruby_version = ">= 3.3"
   spec.metadata["rubygems_mfa_required"] = "true"
@@ -20,12 +20,10 @@ Gem::Specification.new do |spec|
   spec.add_dependency "pg", '~> 1.5.6'
   spec.add_dependency 'rails', '>= 7.1'
 
-  spec.add_development_dependency "gitlab-styles", "~> 13.1.0"
+  spec.add_development_dependency "gitlab-styles", "~> 15.0"
   spec.add_development_dependency "pg", '~> 1.5.6'
   spec.add_development_dependency "pry"
   spec.add_development_dependency "rspec", "~> 3.13"
   spec.add_development_dependency "rspec-parameterized", "~> 1.0"
   spec.add_development_dependency "rspec-rails", "~> 6.0.1"
-  spec.add_development_dependency "rubocop", "~> 1.71.1"
-  spec.add_development_dependency "rubocop-rspec", "~> 3.0.4"
 end

@@ -740,7 +740,7 @@ In addition to standard logging in the GitLab Rails Monolith instance, specializ
     - `tool_name: tool_name`
     - `canonical_tool_name: manager.resolve_alias(tool_name)` (only when the tool was called by an alias)
     - `session_id: session_id`
-    - `tool_status: 'ok' on success, 'not_found' when the tool does not exist, the tool's error reason ('bad_request', 'unauthorized', 'not_found', or 'error') when the tool returns an error response, or 'error' when an exception is raised`
+    - `tool_status: 'ok' on success, 'not_found' when the tool does not exist, the tool's error reason ('bad_request', 'unauthorized', 'not_found', or 'error') when the tool returns an error response, 'rate_limited' when the error response is a rate limited error, or 'error' when an exception is raised`
     - `duration_s: duration_s`
     - `argument_keys: arguments.keys`
     - `root_namespace_id: namespace&.id` (EE only, nil when no namespace is resolved)

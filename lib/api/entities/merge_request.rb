@@ -112,6 +112,13 @@ module API
         },
         if: ->(_, options) { options[:include_first_contribution] }
 
+      expose :lock_version,
+        documentation: {
+          type: 'Integer', example: 3,
+          desc: 'Version of the title and description, incremented when either changes. Pass it as ' \
+            '`lock_version` when updating the merge request to detect concurrent title or description edits.'
+        }
+
       def build_available?(options)
         options[:project]&.feature_available?(:builds, options[:current_user])
       end

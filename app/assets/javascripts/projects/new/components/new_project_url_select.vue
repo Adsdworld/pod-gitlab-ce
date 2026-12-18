@@ -139,7 +139,7 @@ export default {
   created() {
     eventHub.$on('select-template', this.handleSelectTemplate);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     eventHub.$off('select-template', this.handleSelectTemplate);
   },
   methods: {
@@ -155,14 +155,14 @@ export default {
         const eventData = {
           name: namespace.name,
           visibility: namespace.visibility,
-          showPath: namespace.webUrl,
+          showPath: namespace.webPath,
         };
 
         // Only add editPath for group namespaces, not user namespaces
         // User namespace can be identified by checking if it matches the current user's namespace
         const isUserNamespace = namespace.id === this.userNamespace.id;
         if (!isUserNamespace) {
-          eventData.editPath = joinPaths(namespace.webUrl, '-', 'edit');
+          eventData.editPath = joinPaths(namespace.webPath, '-', 'edit');
         }
 
         eventHub.$emit('update-visibility', eventData);
@@ -194,9 +194,6 @@ export default {
       this.search = query;
     },
   },
-  i18n: {
-    emptySearchResult: __('No matches found'),
-  },
   emptyNameSpace: {
     id: undefined,
     fullPath: s__('ProjectsNew|Select a group or namespace'),
@@ -217,7 +214,7 @@ export default {
       :items="items"
       class="js-group-namespace-dropdown group-namespace-dropdown gl-grow"
       :toggle-text="dropdownText"
-      :no-results-text="$options.i18n.emptySearchResult"
+      :no-results-text="__('No matches found')"
       data-testid="select-namespace-dropdown"
       @show="trackDropdownShow"
       @shown="handleDropdownShown"

@@ -10,6 +10,7 @@ module Authz
     include Gitlab::Utils::StrongMemoize
 
     # Grants below Guest (Minimal Access) carry a custom role but give no project access.
+    # A grant that gains a new source of member_role_id must also be found by custom_role_outside_project_shares?.
     Grant = Data.define(:access_level, :member_role_id, :source) do
       def grants_access?
         access_level >= Gitlab::Access::GUEST
@@ -28,25 +29,17 @@ module Authz
       nil
     end
 
-    # Whether the user's project access is resolved from memberships instead of project_authorizations.
-    # Checked once per user for the request. Callers check it before the request cache, so the request log
-    # records the source even when every lookup is answered from the cache.
-    #
-    # @param user_id [Integer, nil]
-    # @return [Boolean]
-    def self.enabled_for?(user_id)
-      return false unless user_id
+    # @note Outside project shares, grants take custom roles only from the user's memberships and from group
+    #   shares into groups they directly belong to, so two small queries answer without loading any grant.
+    # @param user_id [Integer]
+    # @return [Boolean] whether any of the user's grants outside project shares can carry a custom role
+    def self.custom_role_outside_project_shares?(user_id)
+      memberships = ::Member.where(user_id: user_id).non_request.active_state
+      return true if memberships.where.not(member_role_id: nil).exists?
 
-      enabled = Gitlab::SafeRequestStore.fetch([:authz_resolve_project_access_from_memberships, user_id]) do
-        resolves_from_memberships?(user_id)
-      end
-      ::Gitlab::Instrumentation::Authz.record_project_access_source(enabled)
-
-      enabled
-    end
-
-    def self.resolves_from_memberships?(user_id)
-      Feature.enabled?(:resolve_project_access_from_memberships, ::User.actor_from_id(user_id))
+      ::GroupGroupLink.where.not(member_role_id: nil)
+        .where(shared_with_group_id: memberships.where(source_type: ::GroupMember::SOURCE_TYPE).select(:source_id))
+        .exists?
     end
 
     # @param user_id [Integer, nil] nil for a user that is not persisted, who has no grants
@@ -119,8 +112,8 @@ module Authz
     end
 
     # A project share grants access to the invited group's members, including inherited ones and
-    # those reaching it through a group share, capped by the share's access level. Like
-    # Authz::UserProjectMemberRoles, the custom role only comes from a direct membership of the invited group.
+    # those reaching it through a group share, capped by the share's access level. The custom role
+    # only comes from a direct membership of the invited group.
     # Duplicate direct membership rows give one grant each, so their custom roles are all kept.
     def project_share_grants(project_shares)
       project_shares.flat_map do |share|

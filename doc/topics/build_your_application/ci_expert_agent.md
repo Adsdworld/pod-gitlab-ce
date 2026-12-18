@@ -45,7 +45,7 @@ Prerequisites:
 To access the CI Expert Agent:
 
 1. On the top bar, select **Search or go to** and find your project.
-1. On the GitLab Duo sidebar, select **Add new chat**
+1. On the GitLab Duo sidebar, select **New GitLab Duo Chat**
    ({{< icon name="pencil-square" >}}).
 1. From the dropdown list, select **CI Expert**.
 
@@ -58,16 +58,16 @@ To access the CI Expert Agent:
 
 ### Example prompts
 
-- "Create a CI/CD pipeline for my Node.js project with testing and Docker build."
-- "How do I cache dependencies to speed up my builds?"
-- "Add a deployment stage to my pipeline for Kubernetes."
-- "What's the difference between `cache` and `artifacts`?"
-- "Help me set up parallel testing for my test suite."
-- "How do I use `needs` to make jobs start earlier?"
-- "Explain what this CI/CD configuration does: (paste configuration)"
-- "How do I set up a multi-project pipeline?"
-- "What's the best way to handle secrets in my pipeline?"
-- "Help me optimize my pipeline to reduce build times."
-- "How do I run jobs only on merge requests?"
-- "Create a `.gitlab-ci.yml` for my Python project with pytest and linting."
-- "How do I use artifacts to pass data between jobs?"
+- > Create a CI/CD pipeline for my Node.js project with testing and Docker build.
+- > How do I cache dependencies to speed up my builds?
+- > Add a deployment stage to my pipeline for Kubernetes.
+- > What's the difference between `cache` and `artifacts`?
+- > Help me set up parallel testing for my test suite.
+- > How do I use `needs` to make jobs start earlier?
+- > Explain what this CI/CD configuration does: `<CI/CD configuration>`
+- > How do I set up a multi-project pipeline?
+- > What's the best way to handle secrets in my pipeline?
+- > Help me optimize my pipeline to reduce build times.
+- > How do I run jobs only on merge requests?
+- > Create a `.gitlab-ci.yml` for my Python project with pytest and linting.
+- > How do I use artifacts to pass data between jobs?

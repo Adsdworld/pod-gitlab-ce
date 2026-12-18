@@ -11,6 +11,8 @@ module Types
           graphql_name 'ErrorTrackingStackTrace'
           description 'Represents a stack trace'
 
+          authorize_granular_token parent_authorizes: :read_work_item
+
           connection_type_class Types::CountableConnectionType
 
           field :filename, GraphQL::Types::String,

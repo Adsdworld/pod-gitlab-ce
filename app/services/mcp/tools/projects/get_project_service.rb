@@ -4,8 +4,9 @@ module Mcp
   module Tools
     module Projects
       class GetProjectService < Base::GraphqlService
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :core,
+          human_description: 'Get details about a GitLab project.',
           description: 'Get metadata for a single GitLab project: numeric ID, full path, default ' \
             'branch, visibility, and web URL. Identify the project with exactly one of url or ' \
             'project_id. Use search with scope projects to find a project you cannot name yet. ' \
@@ -50,11 +51,6 @@ module Mcp
 
         def perform_v0_1_0(arguments)
           execute_graphql_tool(arguments)
-        end
-
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
       end
     end

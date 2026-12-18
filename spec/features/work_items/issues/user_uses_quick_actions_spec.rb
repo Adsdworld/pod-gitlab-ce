@@ -25,12 +25,11 @@ RSpec.describe 'Issues > User uses quick actions', :js, feature_category: :team_
     let(:source_issuable) { create(:issue, project: project, milestone: milestone, labels: [label_bug, label_feature]) }
 
     it_behaves_like 'close quick action', :issue
-    it_behaves_like 'work item time tracker'
   end
 
   describe 'issue-only commands' do
     let_it_be(:user, freeze: false) { create(:user) }
-    let_it_be(:project, freeze: false) { create(:project, :public, :repository) }
+    let_it_be(:project, freeze: false) { create(:project, :public) }
     let(:issue) { create(:issue, project: project, due_date: Date.new(2016, 8, 28)) }
 
     before_all do

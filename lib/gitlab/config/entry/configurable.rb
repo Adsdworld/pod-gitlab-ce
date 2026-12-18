@@ -34,7 +34,7 @@ module Gitlab
               # we can end with different config types like String
               next unless config.is_a?(Hash)
 
-              entry_create!(key, config[key])
+              entry_create!(key, config[key], factory)
             end
 
             yield if block_given?
@@ -46,13 +46,12 @@ module Gitlab
         end
 
         # rubocop: disable CodeReuse/ActiveRecord
-        def entry_create!(key, value)
-          factory = self.class
-            .nodes[key]
+        # @note `factory` is a dup from `.nodes`. Passing it avoids calling `.nodes` again, which dups every factory.
+        def entry_create!(key, value, factory)
+          entries[key] = factory
             .value(value)
             .with(key: key, parent: self)
-
-          entries[key] = factory.create!
+            .create!
         end
         # rubocop: enable CodeReuse/ActiveRecord
 
@@ -68,7 +67,7 @@ module Gitlab
           end
 
           def reserved_node_names
-            self.nodes.select do |_, node|
+            nodes.select do |_, node|
               node.reserved?
             end.keys
           end

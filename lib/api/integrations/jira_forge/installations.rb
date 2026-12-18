@@ -76,7 +76,9 @@ module API
                   render_api_error!('Missing Forge system token or apiBaseUrl', 400)
                 end
 
-                if installation.update(jira_api_base_url: api_base_url, forge_system_token: system_token)
+                token_attributes = installation.forge_system_token_attributes(system_token)
+
+                if installation.update(jira_api_base_url: api_base_url, **token_attributes)
                   { success: true }
                 else
                   render_api_error!(installation.errors.full_messages.to_sentence, 422)

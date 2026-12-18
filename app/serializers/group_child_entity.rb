@@ -186,7 +186,7 @@ class GroupChildEntity < Grape::Entity
     user = request.current_user
     return false unless user
 
-    ability = project? ? :destroy_project_member : :destroy_group_member
+    ability = project? ? :delete_project_member : :delete_group_member
     Ability.allowed?(user, ability, object.member(user))
   end
 

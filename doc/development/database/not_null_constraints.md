@@ -54,6 +54,15 @@ class AddExtendedTitleToSprints < Gitlab::Database::Migration[2.1]
 end
 ```
 
+The default is required for a `NOT NULL` column: without a default, PostgreSQL rejects the `ALTER TABLE` statement
+on every instance where the table already has rows.
+A table that is empty on GitLab.com can have rows on a self-managed instance, so do not disable the
+`Rails/NotNullColumn` RuboCop rule for that reason.
+To add a `NOT NULL` column without a default, add the column as nullable and follow
+[Add a `NOT NULL` constraint to an existing column](#add-a-not-null-constraint-to-an-existing-column),
+or add the default and
+[remove the default in a post-deployment migration](../migration_style_guide.md#removing-the-column-default-for-non-nullable-columns).
+
 ## Add a `NOT NULL` constraint to an existing column
 
 Adding `NOT NULL` to existing database columns usually requires multiple steps split into at least two

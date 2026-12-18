@@ -56,7 +56,6 @@ Rails.autoloaders.each do |autoloader|
     'ssh_key' => 'SSHKey',
     'ssh_key_with_user' => 'SSHKeyWithUser',
     'ssh_public_key' => 'SSHPublicKey',
-    'git_ssh_proxy' => 'GitSSHProxy',
     'git_user_default_ssh_config_check' => 'GitUserDefaultSSHConfigCheck',
     'binary_stl' => 'BinarySTL',
     'text_stl' => 'TextSTL',

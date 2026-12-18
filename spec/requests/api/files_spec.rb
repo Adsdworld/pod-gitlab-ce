@@ -102,9 +102,7 @@ RSpec.describe API::Files, feature_category: :source_code_management do
 
       expect(response).to have_gitlab_http_status(:bad_request)
 
-      if response.body.present?
-        expect(json_response['error']).to eq(invalid_file_message)
-      end
+      expect(json_response['error']).to eq(invalid_file_message) if response.body.present?
     end
   end
 
@@ -116,9 +114,7 @@ RSpec.describe API::Files, feature_category: :source_code_management do
 
     context 'when authenticated with a token that has the ai_workflows scope' do
       before do
-        allow(Ability).to receive(:allowed?).and_call_original
-        allow(Ability).to receive(:allowed?).with(user, :duo_workflow, project)
-                                          .and_return(true)
+        stub_ability(user, project, duo_workflow: true)
       end
 
       it 'is successful' do
@@ -127,11 +123,9 @@ RSpec.describe API::Files, feature_category: :source_code_management do
         expect(response).to have_gitlab_http_status(expected_status)
       end
 
-      context 'when the user has agentic chat permission for the project' do
+      context 'when the user has agentic chat permission for the project', if: Gitlab.ee? do
         before do
-          allow(Ability).to receive(:allowed?).and_call_original
-          allow(Ability).to receive(:allowed?).with(user, :access_duo_agentic_chat, project)
-                                              .and_return(true)
+          stub_ability(user, project, duo_workflow: false, access_duo_agentic_chat: true)
         end
 
         it 'is successful' do
@@ -143,9 +137,7 @@ RSpec.describe API::Files, feature_category: :source_code_management do
 
       context 'when the user does not have duo_workflow permission for the project' do
         before do
-          allow(Ability).to receive(:allowed?).and_call_original
-          allow(Ability).to receive(:allowed?).with(user, :duo_workflow, project)
-            .and_return(false)
+          stub_ability(user, project, duo_workflow: false)
         end
 
         it 'returns a forbidden error' do
@@ -165,8 +157,7 @@ RSpec.describe API::Files, feature_category: :source_code_management do
 
     before do
       stub_const('API::Files::MAX_AI_WORKFLOW_BLOB_SIZE', 5)
-      allow(Ability).to receive(:allowed?).and_call_original
-      allow(Ability).to receive(:allowed?).with(user, :duo_workflow, project).and_return(true)
+      stub_ability(user, project, duo_workflow: true)
     end
 
     it 'rejects a file over the limit', :aggregate_failures do
@@ -345,6 +336,23 @@ RSpec.describe API::Files, feature_category: :source_code_management do
     end
   end
 
+  describe 'documented request body of file writes' do
+    def documented_fields(method)
+      route = described_class.routes.find do |r|
+        r.request_method == method && r.path.include?('/repository/files/:file_path(')
+      end
+
+      route.params.keys - %w[id file_path file]
+    end
+
+    it 'lists the fields the handler keeps', :aggregate_failures do
+      fields = described_class::FILE_WRITE_ATTRS.map(&:to_s)
+
+      expect(documented_fields('PUT')).to match_array(fields)
+      expect(documented_fields('POST')).to match_array(fields - ['last_commit_id'])
+    end
+  end
+
   describe 'HEAD /projects/:id/repository/files/:file_path' do
     it_behaves_like 'size-limited content SHA header' do
       let(:sha_request) { head api(route(file_path), user), params: params }
@@ -420,7 +428,7 @@ RSpec.describe API::Files, feature_category: :source_code_management do
         end
       end
 
-      context 'when file_path does not exist' do
+      context 'when the repository is disabled' do
         include_context 'disabled repository'
 
         it 'responds with a 403 status' do
@@ -767,42 +775,98 @@ RSpec.describe API::Files, feature_category: :source_code_management do
         )
       end
     end
+  end
 
-    context 'when Gitaly is unavailable' do
-      using RSpec::Parameterized::TableSyntax
+  describe 'commit lookup failures on file read endpoints' do
+    using RSpec::Parameterized::TableSyntax
 
-      where(:raised_error) do
-        [
-          [-> { GRPC::Unavailable.new('failed to connect to all addresses') }],
-          [-> { GRPC::DeadlineExceeded.new('deadline exceeded') }]
-        ]
+    def stub_find_commit_to_raise(error)
+      allow_next_instance_of(Gitlab::GitalyClient::CommitService) do |svc|
+        allow(svc).to receive(:find_commit).and_raise(error)
+      end
+    end
+
+    def expect_response(status, message)
+      make_request
+
+      expect(response).to have_gitlab_http_status(status)
+      expect(json_response['message']).to eq(message) if http_method == :get
+    end
+
+    where(:http_method, :path_suffix) do
+      :get  | ''
+      :head | ''
+      :get  | '/raw'
+      :head | '/raw'
+      :get  | '/blame'
+      :head | '/blame'
+    end
+
+    with_them do
+      subject(:make_request) do
+        public_send(http_method, api(route(file_path) + path_suffix, user), params: request_params)
       end
 
-      with_them do
+      let(:request_params) { params }
+
+      context 'when FindCommit fails with a transport error' do
+        [GRPC::Unavailable, GRPC::DeadlineExceeded, GRPC::Internal, GRPC::Cancelled].each do |error_class|
+          it "returns 503 for #{error_class} without a health check", :aggregate_failures do
+            stub_find_commit_to_raise(error_class.new('boom'))
+            expect(Gitlab::GitalyClient::HealthCheckService).not_to receive(:new)
+
+            expect_response(:service_unavailable, '503 Service Unavailable')
+          end
+        end
+      end
+
+      [GRPC::NotFound, GRPC::InvalidArgument].each do |error_class|
+        it "returns 404 Commit Not Found when FindCommit raises #{error_class}", :aggregate_failures do
+          stub_find_commit_to_raise(error_class.new('boom'))
+
+          expect_response(:not_found, '404 Commit Not Found')
+        end
+      end
+
+      context 'when the ref does not exist' do
+        let(:request_params) { { ref: '1111111111111111111111111111111111111111' } }
+
+        it 'returns 404 Commit Not Found', :aggregate_failures do
+          expect_response(:not_found, '404 Commit Not Found')
+        end
+      end
+
+      context 'when the ref is not a valid commit id' do
+        let(:request_params) { { ref: '-master' } }
+
+        it 'returns 404 Commit Not Found without calling Gitaly', :aggregate_failures do
+          expect(Gitlab::Git::Commit).not_to receive(:find_commit)
+
+          expect_response(:not_found, '404 Commit Not Found')
+        end
+      end
+
+      context 'when the repository does not exist' do
         before do
-          allow_next_instance_of(Gitlab::GitalyClient::CommitService) do |svc|
-            allow(svc).to receive(:find_commit).and_raise(raised_error.call)
-          end
-
-          allow_next_instance_of(Gitlab::GitalyClient::HealthCheckService) do |svc|
-            allow(svc).to receive(:check).and_return(success: false, message: 'Gitaly is not available')
+          allow_next_instance_of(Repository) do |repository|
+            allow(repository).to receive(:exists?).and_return(false)
           end
         end
 
-        it 'returns 503 Service Unavailable instead of 404', :aggregate_failures do
-          get api(route(file_path), user), params: params
-
-          expect(response).to have_gitlab_http_status(:service_unavailable)
-          expect(json_response['message']).to eq('503 Service Unavailable')
+        it 'returns 404 Commit Not Found', :aggregate_failures do
+          expect_response(:not_found, '404 Commit Not Found')
         end
       end
+    end
 
-      it 'still returns 404 for a genuinely missing ref when Gitaly is healthy', :aggregate_failures do
-        get api(route(file_path), user), params: { ref: '1111111111111111111111111111111111111111' }
+    it 'logs the Gitaly error when returning 503', :aggregate_failures do
+      stub_find_commit_to_raise(GRPC::Unavailable.new('boom'))
 
-        expect(response).to have_gitlab_http_status(:not_found)
-        expect(json_response['message']).to eq('404 Commit Not Found')
-      end
+      expect(Gitlab::ErrorTracking).to receive(:log_exception).with(instance_of(Gitlab::Git::CommandError))
+
+      get api(route(file_path), user), params: params
+
+      expect(response).to have_gitlab_http_status(:service_unavailable)
     end
   end
 
@@ -1886,6 +1950,18 @@ RSpec.describe API::Files, feature_category: :source_code_management do
         end
       end
 
+      context 'when the file does not exist on the branch' do
+        let(:missing_file_path) { 'files%2Fruby%2Fno_such_file%2Erb' }
+
+        it 'returns a 400 bad request with the file-not-found message', :aggregate_failures do
+          expect { workhorse_body_upload(api(route(missing_file_path), user), params) }
+            .not_to change { project.repository.commit('master').id }
+
+          expect(response).to have_gitlab_http_status(:bad_request)
+          expect(json_response['message']).to eq("A file with this name doesn't exist")
+        end
+      end
+
       context 'when base64 encoding with a nil content' do
         let(:params) { super().merge(content: nil, encoding: 'base64') }
 
@@ -2193,6 +2269,18 @@ RSpec.describe API::Files, feature_category: :source_code_management do
           delete api(route(file_path), user)
 
           expect(response).to have_gitlab_http_status(:bad_request)
+        end
+      end
+
+      context 'when the file does not exist on the branch' do
+        let(:missing_file_path) { 'files%2Fruby%2Fno_such_file%2Erb' }
+
+        it 'returns a 400 bad request with the file-not-found message', :aggregate_failures do
+          expect { delete api(route(missing_file_path), user), params: params }
+            .not_to change { project.repository.commit('master').id }
+
+          expect(response).to have_gitlab_http_status(:bad_request)
+          expect(json_response['message']).to eq("A file with this name doesn't exist")
         end
       end
 

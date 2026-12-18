@@ -28,7 +28,7 @@ module Mutations
         null: true,
         description: "Issue created after mutation."
 
-      authorize :update_alert_management_alert
+      authorize :update_alert
 
       private
 

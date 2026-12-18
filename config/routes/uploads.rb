@@ -5,7 +5,7 @@ scope path: :uploads do
   get "-/system/:model/:mounted_as/:id/:filename",
     to: "uploads#show",
     constraints: {
-      model: %r{user|group|project|projects\/topic|achievements\/achievement|organizations\/organization_detail},
+      model: %r{user|group|project|projects/topic|achievements/achievement|organizations/organization_detail},
       mounted_as: 'avatar',
       filename: %r{[^/]+}
     }

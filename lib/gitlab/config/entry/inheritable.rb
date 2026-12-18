@@ -10,7 +10,7 @@ module Gitlab
         InheritError = Class.new(Gitlab::Config::Loader::FormatError)
 
         def compose!(deps = nil, &blk)
-          super(deps, &blk)
+          super
 
           inherit!(deps)
         end

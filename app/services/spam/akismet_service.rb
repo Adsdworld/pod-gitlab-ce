@@ -32,7 +32,10 @@ module Spam
         false
       rescue StandardError => e
         Gitlab::ErrorTracking.track_exception(e)
-        Gitlab::AppLogger.error("Error during Akismet spam check, flagging as not spam: #{e}")
+        Gitlab::AppLogger.error(
+          message: "Error during Akismet spam check, flagging as not spam",
+          error_message: e.message
+        )
         false
       end
     end
@@ -74,7 +77,7 @@ module Spam
         akismet_client.public_send(type, options[:ip_address], options[:user_agent], params) # rubocop:disable GitlabSecurity/PublicSend
         true
       rescue StandardError => e
-        Gitlab::AppLogger.error("Unable to connect to Akismet: #{e}, skipping!")
+        Gitlab::AppLogger.error(message: "Unable to connect to Akismet, skipping!", error_message: e.message)
         false
       end
     end

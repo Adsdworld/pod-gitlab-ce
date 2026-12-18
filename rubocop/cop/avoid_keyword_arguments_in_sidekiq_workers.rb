@@ -12,9 +12,7 @@ module RuboCop
         return unless node.method?(OBSERVED_METHOD)
 
         node.arguments.each do |argument|
-          if argument.type?(:kwarg, :kwoptarg)
-            add_offense(node)
-          end
+          add_offense(node) if argument.type?(:kwarg, :kwoptarg)
         end
       end
     end

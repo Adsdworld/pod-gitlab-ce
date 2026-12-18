@@ -247,6 +247,7 @@ The connection settings match those provided by [fog-aws](https://github.com/fog
 | `use_iam_profile`                           | Set to `true` to use IAM profile instead of access keys. | `false` |
 | `aws_credentials_refresh_threshold_seconds` | Sets the [automatic refresh threshold](https://github.com/fog/fog-aws#controlling-credential-refresh-time-with-iam-authentication) in seconds when using temporary credentials in IAM. Must be an integer. | `15`[^refresh-threshold] |
 | `disable_imds_v2`                           | Force the use of IMDS v1 by disabling access to the IMDS v2 endpoint that retrieves `X-aws-ec2-metadata-token`. | `false` |
+| `max_put_chunk_size`                        | Part size in bytes for multipart uploads that GitLab Rails and Sidekiq make, for example Geo secondary sync, imports and exports, and object storage migrations. Files of this size or larger are uploaded in parts of this size, and each part is held in memory. Must be at least `5242880` (5 MiB). S3 allows at most 10,000 parts, so with the default, files larger than about 976 GiB cannot be uploaded. GitLab 19.7 changed the default from `5368709120` (5 GiB) to `104857600` (100 MiB). To restore the previous behavior, set `5368709120`. Uploads through Workhorse are not affected. | `104857600` (100 MiB) |
 
 [^refresh-threshold]: GitLab Pages deployments default to `900` when `use_iam_profile` is `true`.
     By default, GitLab Pages can serve a cached pre-signed URL for up to 11 minutes
@@ -377,7 +378,7 @@ Here are the valid connection parameters for GCS:
 | `google_project`             | GCP project name. | `gcp-project-12345` |
 | `google_json_key_location`   | JSON key path.    | `/path/to/gcp-project-12345-abcde.json` |
 | `google_json_key_string`     | JSON key string.  | `{ "type": "service_account", "project_id": "example-project-382839", ... }` |
-| `google_application_default` | Set to `true` to use [Google Cloud Application Default Credentials](https://cloud.google.com/docs/authentication#adc) to locate service account credentials. | |
+| `google_application_default` | Set to `true` to use [Google Cloud Application Default Credentials](https://docs.cloud.google.com/docs/authentication#adc) to locate service account credentials. | |
 | `universe_domain`            | Universe domain to use for Google Cloud requests. Use this to connect to [Google Cloud Dedicated](https://cloud.google.com/sovereign-cloud) or other non-default universe domains. | `googleapis.com` |
 
 GitLab reads the value of `google_json_key_location`, then `google_json_key_string`, and finally, `google_application_default`.
@@ -389,7 +390,7 @@ see the [Cloud Storage authentication documentation](https://docs.cloud.google.c
 #### Google Cloud Application Default Credentials
 
 [Google Cloud Application Default Credentials (ADC)](https://docs.cloud.google.com/docs/authentication/application-default-credentials) are typically
-used with GitLab to use the default service account or [Workload Identity Federation](https://cloud.google.com/iam/docs/workload-identity-federation).
+used with GitLab to use the default service account or [Workload Identity Federation](https://docs.cloud.google.com/iam/docs/workload-identity-federation).
 Set `google_application_default` to `true` and omit `google_json_key_location` and `google_json_key_string`.
 
 If you use ADC, be sure that:
@@ -397,7 +398,7 @@ If you use ADC, be sure that:
 - The service account that you use has the
   [`iam.serviceAccounts.signBlob` permission](https://docs.cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/signBlob).
   Typically this is done by granting the `Service Account Token Creator` role to the service account.
-- If you are using Google Compute virtual machines, ensure they have the [correct access scopes to access Google Cloud APIs](https://cloud.google.com/compute/docs/access/create-enable-service-accounts-for-instances#changeserviceaccountandscopes). If the machines do not have the right scope, the error logs may show:
+- If you are using Google Compute virtual machines, ensure they have the [correct access scopes to access Google Cloud APIs](https://docs.cloud.google.com/compute/docs/instances/change-service-account#changeserviceaccountandscopes). If the machines do not have the right scope, the error logs may show:
 
   ```shell
   Google::Apis::ClientError (insufficientPermissions: Request had insufficient authentication scopes.)
@@ -1192,12 +1193,13 @@ The following example uses AWS S3 to enable object storage for all supported ser
      aws_secret_access_key = "<AWS_SECRET_ACCESS_KEY>"
    ```
 
-   If you're using [AWS IAM profiles](#use-amazon-instance-profiles), omit
-   the AWS access key and secret access key/value pairs. For example:
+   If you're using [Amazon instance profiles](#use-amazon-instance-profiles), omit the
+   `[object_storage.s3]` section. Workhorse then uses the AWS default credential
+   chain, which includes the instance profile. For example:
 
-   ```yaml
-   [object_storage.s3]
-     use_iam_profile = true
+   ```toml
+   [object_storage]
+     provider = "AWS"
    ```
 
 1. Save the file and restart GitLab:
@@ -1241,12 +1243,10 @@ For example, a Linux package installation might have the following configuration
 ```ruby
 # Original object storage configuration
 gitlab_rails['artifacts_object_store_enabled'] = true
-gitlab_rails['artifacts_object_store_direct_upload'] = true
 gitlab_rails['artifacts_object_store_proxy_download'] = false
 gitlab_rails['artifacts_object_store_remote_directory'] = 'artifacts'
 gitlab_rails['artifacts_object_store_connection'] = { 'provider' => 'AWS', 'aws_access_key_id' => 'access_key', 'aws_secret_access_key' => 'secret' }
 gitlab_rails['uploads_object_store_enabled'] = true
-gitlab_rails['uploads_object_store_direct_upload'] = true
 gitlab_rails['uploads_object_store_proxy_download'] = false
 gitlab_rails['uploads_object_store_remote_directory'] = 'uploads'
 gitlab_rails['uploads_object_store_connection'] = { 'provider' => 'AWS', 'aws_access_key_id' => 'access_key', 'aws_secret_access_key' => 'secret' }
@@ -1380,6 +1380,7 @@ There can be a large performance hit to the GitLab server if `proxy_download` is
 {{< history >}}
 
 - [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/624081) in GitLab 19.4.
+- Support for Git LFS [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/276657) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -1393,16 +1394,31 @@ object_store:
   allowed_download_modes: [proxy, direct]
 ```
 
-When `direct` is in `allowed_download_modes`, clients can pass `download_mode=direct` as a query parameter on
-supported endpoints to receive an HTTP 302 redirect to object storage instead of having the request proxied
-through GitLab. If the endpoint does not support direct downloads, or the client does not send the parameter,
-GitLab uses the mode set by `proxy_download`.
+When `allowed_download_modes` includes a mode, clients can request that mode with the `download_mode`
+query parameter:
+
+- `download_mode=direct`: Download directly from object storage instead of proxying the request
+  through GitLab. Requires `direct` in `allowed_download_modes`.
+- `download_mode=proxy`: Proxy the download through GitLab when `proxy_download` is `false`.
+  Requires `proxy` in `allowed_download_modes`.
+
+The `download_mode` parameter is supported on these endpoints:
+
+- Job artifacts
+- Generic packages
+- Package files
+- Git LFS
+
+GitLab uses the mode set by `proxy_download` when:
+
+- The client does not send the `download_mode` parameter.
+- The endpoint does not support the requested mode.
 
 `allowed_download_modes` must be an array containing only `proxy`, `direct`, or both. GitLab fails to start if
 this value is a plain string (for example `allowed_download_modes: proxy` instead of `allowed_download_modes: [proxy]`)
 or contains any other value.
 
-When `proxy_download` to `false`, GitLab returns an
+When `proxy_download` is `false`, GitLab returns an
 [HTTP 302 redirect with a pre-signed, time-limited object storage URL](https://gitlab.com/gitlab-org/gitlab/-/issues/32117#note_218532298).
 This can result in some of the following problems:
 

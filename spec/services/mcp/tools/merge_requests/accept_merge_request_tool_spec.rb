@@ -12,8 +12,24 @@ RSpec.describe Mcp::Tools::MergeRequests::AcceptMergeRequestTool, feature_catego
 
   describe 'versioning' do
     it 'targets the mergeRequestAccept mutation', :aggregate_failures do
-      expect(tool.operation_name).to eq('mergeRequestAccept')
+      expect(tool.operation_name).to be_nil
       expect(tool.graphql_operation).to include('mergeRequestAccept(input: $input)')
+    end
+  end
+
+  describe '#governed_containers' do
+    let(:arguments) { { project_id: project.id.to_s, merge_request_iid: merge_request.iid } }
+
+    it 'governs by the merge request project' do
+      expect(tool.governed_containers).to contain_exactly(project)
+    end
+
+    context 'with a merge request URL' do
+      let(:arguments) { { url: Gitlab::UrlBuilder.build(merge_request) } }
+
+      it 'governs by the merge request project' do
+        expect(tool.governed_containers).to contain_exactly(project)
+      end
     end
   end
 
@@ -97,6 +113,77 @@ RSpec.describe Mcp::Tools::MergeRequests::AcceptMergeRequestTool, feature_catego
 
       it 'resolves through the url' do
         expect(tool.build_variables[:input][:iid]).to eq(merge_request.iid.to_s)
+      end
+    end
+  end
+
+  describe '#execute' do
+    before do
+      allow(GitlabSchema).to receive(:execute).and_return(graphql_result)
+    end
+
+    context 'when the query returns top-level errors' do
+      let(:graphql_result) { { 'errors' => [{ 'message' => 'Boom' }] } }
+
+      it 'returns the query errors', :aggregate_failures do
+        result = tool.execute
+
+        expect(result[:isError]).to be(true)
+        expect(result[:content].first[:text]).to include('Boom')
+      end
+    end
+
+    context 'when the mutation payload has errors' do
+      let(:graphql_result) do
+        { 'data' => { 'mergeRequestAccept' => { 'errors' => ['Boom'], 'mergeRequest' => nil } } }
+      end
+
+      it 'returns the payload errors', :aggregate_failures do
+        result = tool.execute
+
+        expect(result[:isError]).to be(true)
+        expect(result[:content].first[:text]).to include('Boom')
+      end
+    end
+
+    context 'when the requested auto-merge strategy fails' do
+      let(:arguments) { super().merge(strategy: 'merge_when_checks_pass') }
+      let(:graphql_result) do
+        { 'data' => { 'mergeRequestAccept' => { 'errors' => [Mutations::MergeRequests::Accept::MERGE_FAILED] } } }
+      end
+
+      it 'adds the omit-strategy hint to the merge failure', :aggregate_failures do
+        result = tool.execute
+
+        expect(result[:isError]).to be(true)
+        expect(result[:content].first[:text]).to end_with('Omit strategy to merge immediately.')
+      end
+    end
+
+    context 'when the mutation succeeds' do
+      let(:merge_request_url) { 'http://merge.request' }
+      let(:graphql_result) do
+        payload = { 'errors' => [], 'mergeRequest' => { 'webUrl' => merge_request_url } }
+
+        { 'data' => { 'mergeRequestAccept' => payload } }
+      end
+
+      it 'reports the merging status', :aggregate_failures do
+        result = tool.execute
+
+        expect(result[:isError]).to be(false)
+        expect(result[:structuredContent]).to include('status' => 'merging', 'merge_request_url' => merge_request_url)
+      end
+    end
+
+    context 'when the mutation returns no payload' do
+      let(:graphql_result) { { 'data' => { 'mergeRequestAccept' => nil } } }
+
+      it 'reports that no data was returned', :aggregate_failures do
+        result = tool.execute
+
+        expect(result[:isError]).to be(true)
+        expect(Mcp::Tools::Base::Response.error_reason(result)).to eq(:not_found)
       end
     end
   end

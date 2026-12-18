@@ -20,7 +20,7 @@ describe('Color utils', () => {
       ${'#ZZZ'}    | ${false}
       ${'#FF0'}    | ${true}
       ${'#FF0000'} | ${true}
-    `('returns $output when $color is given', ({ color, output }) => {
+    `('returns $output for $color', ({ color, output }) => {
       expect(validateHexColor(color)).toEqual(output);
     });
   });
@@ -65,24 +65,34 @@ describe('Color utils', () => {
   });
 
   describe('getAdaptiveStatusColor', () => {
-    it.each`
-      color        | expectedColor
-      ${'#995715'} | ${'#D99530'}
-      ${'#737278'} | ${'#89888D'}
-      ${'#1f75cb'} | ${'#428FDC'}
-      ${'#108548'} | ${'#2DA160'}
-      ${'#DD2B0E'} | ${'#EC5941'}
-    `('returns $expectedColor for $color when dark mode is enabled', ({ color, expectedColor }) => {
-      getSystemColorScheme.mockReturnValueOnce('gl-dark');
-      expect(getAdaptiveStatusColor(color)).toBe(expectedColor);
+    describe('when dark mode is enabled', () => {
+      beforeEach(() => {
+        getSystemColorScheme.mockReturnValueOnce('gl-dark');
+      });
+
+      it.each`
+        color        | expectedColor
+        ${'#995715'} | ${'#D99530'}
+        ${'#737278'} | ${'#89888D'}
+        ${'#1f75cb'} | ${'#428FDC'}
+        ${'#108548'} | ${'#2DA160'}
+        ${'#DD2B0E'} | ${'#EC5941'}
+      `('returns $expectedColor for $color', ({ color, expectedColor }) => {
+        expect(getAdaptiveStatusColor(color)).toBe(expectedColor);
+      });
     });
 
-    it('returns source color as it is when light mode is enabled', () => {
-      getSystemColorScheme.mockReturnValueOnce('gl-light');
-      const colors = ['#995715', '#737278', '#1f75cb', '#108548', '#DD2B0E'];
+    describe('when light mode is enabled', () => {
+      beforeEach(() => {
+        getSystemColorScheme.mockReturnValueOnce('gl-light');
+      });
 
-      colors.forEach((color) => {
-        expect(getAdaptiveStatusColor(color)).toBe(color);
+      it('returns source color as it is', () => {
+        const colors = ['#995715', '#737278', '#1f75cb', '#108548', '#DD2B0E'];
+
+        colors.forEach((color) => {
+          expect(getAdaptiveStatusColor(color)).toBe(color);
+        });
       });
     });
   });

@@ -28,19 +28,13 @@ import csrf from '~/lib/utils/csrf';
 export default {
   name: 'DeployKeysTable',
   i18n: {
-    pageTitle: __('Public deploy keys'),
     newDeployKeyButtonText: __('New deploy key'),
-    emptyStateTitle: __('No public deploy keys'),
-    emptyStateDescription: __(
-      'Deploy keys grant read/write access to all repositories in your instance.',
-    ),
     delete: __('Delete deploy key'),
     edit: __('Edit deploy key'),
     modal: {
       title: __('Are you sure?'),
       body: __('Are you sure you want to delete this deploy key?'),
     },
-    apiErrorMessage: __('An error occurred fetching the public deploy keys. Please try again.'),
   },
   fields: [
     {
@@ -172,7 +166,7 @@ export default {
         );
       } catch (error) {
         createAlert({
-          message: this.$options.i18n.apiErrorMessage,
+          message: __('An error occurred fetching the public deploy keys. Please try again.'),
           captureError: true,
           error,
         });
@@ -197,7 +191,7 @@ export default {
 </script>
 
 <template>
-  <index-layout v-if="shouldShowTable" :heading="$options.i18n.pageTitle">
+  <index-layout v-if="shouldShowTable" :heading="__('Public deploy keys')">
     <template #actions>
       <gl-button
         variant="confirm"
@@ -301,8 +295,8 @@ export default {
     v-else
     :svg-path="$options.EMPTY_STATE_SVG_URL"
     :svg-height="150"
-    :title="$options.i18n.emptyStateTitle"
-    :description="$options.i18n.emptyStateDescription"
+    :title="__('No public deploy keys')"
+    :description="__('Deploy keys grant read/write access to all repositories in your instance.')"
     :primary-button-text="$options.i18n.newDeployKeyButtonText"
     :primary-button-link="newAdminDeployKeyPath()"
   />

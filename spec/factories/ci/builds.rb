@@ -249,7 +249,7 @@ FactoryBot.define do
     end
 
     trait :triggered do
-      pipeline factory: :ci_pipeline, traits: [:triggered]
+      pipeline { association(:ci_pipeline, :triggered, **@overrides.slice(:project).compact) }
     end
 
     trait :tag do
@@ -403,7 +403,7 @@ FactoryBot.define do
 
     trait :report_results do
       after(:build) do |build|
-        build.report_results << build(:ci_build_report_result)
+        build.report_results << build(:ci_build_report_result, build: build, project: build.project)
         build.job_artifacts << build(:ci_job_artifact, :junit, job: build)
       end
     end

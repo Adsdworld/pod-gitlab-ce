@@ -35,7 +35,7 @@ module API
 
             desc 'Retrieve the settings manifest for Settings Sync' do
               detail 'Retrieves the manifest of the settings stored for VS Code Settings Sync.'
-              success [Entities::VsCodeManifest]
+              success Entities::VsCodeManifest
               failure [
                 { code: 401, message: '401 Unauthorized' }
               ]
@@ -83,7 +83,7 @@ module API
                 # We can rely on obtaining the first record of the setting
                 # result.
                 setting = settings.first
-                header 'Etag', setting[:uuid]
+                header 'Etag', ::VsCode::Settings.weak_etag(setting[:uuid])
                 presenter = VsCodeSettingPresenter.new setting
                 present presenter, with: Entities::VsCodeSetting
               end
@@ -104,7 +104,7 @@ module API
                 values: SETTINGS_TYPES
             end
             route_setting :authorization, permissions: :read_vscode_setting, boundary_type: :user
-            get '/v1/resource/:resource_name' do
+            get '/v1/resource/:resource_name' do # rubocop:disable API/ListEndpointPagination -- at most one setting per type and context hash
               settings = find_settings
               present settings, with: Entities::VsCodeSettingReference,
                 settings_context_hash: params[:settings_context_hash]
@@ -135,7 +135,7 @@ module API
 
               if response.success?
                 header 'Access-Control-Expose-Headers', 'etag'
-                header 'Etag', response.payload[:uuid]
+                header 'Etag', ::VsCode::Settings.weak_etag(response.payload[:uuid])
                 present "OK"
               else
                 error!(response.message, 400)

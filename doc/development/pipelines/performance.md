@@ -106,9 +106,20 @@ We limit the artifacts that are saved and retrieved by jobs to the minimum to re
 
 By default, `setup-test-env` creates an artifact which contains stripped
 binaries to [save storage and speed-up artifact downloads](https://gitlab.com/gitlab-org/gitlab/-/issues/442029#note_1775193538) of subsequent CI jobs.
+The Gitaly, Workhorse, and Zoekt/indexer caches also store the stripped binaries.
 
-To make debugging a crash from stripped binaries easier, comment the line with
-`strip_executable_binaries` in the `setup_test_env` function in `scripts/gitlab_component_helpers.sh` shell script and start a new pipeline.
+To get binaries with symbols for debugging a crash, in a merge request:
+
+1. In the `setup_test_env` function in `scripts/gitlab_component_helpers.sh`, comment out the line with `strip_executable_binaries`.
+1. In `.gitlab/ci/global.gitlab-ci.yml`, change the cache key of the component you need
+   (`.gitaly-binaries-cache`, `.workhorse-cache`, or `.zoekt-elasticsearch-indexer-cache`),
+   so that `setup-test-env` builds it again instead of restoring stripped binaries from the cache.
+   For example, add `-debug` to the key or its prefix.
+1. For the Git binaries bundled in Gitaly, also remove `GIT_APPEND_MESON_BUILD_OPTIONS=-Ddebug=false`
+   from `GitalySetup#build_gitaly` in `spec/support/helpers/gitaly_setup.rb`.
+1. Start a new pipeline.
+
+Rebuilding Gitaly makes `setup-test-env` take about 10 minutes, and rebuilding Zoekt and the indexer adds about three minutes.
 
 ## Skip pipelines in merge request titles
 

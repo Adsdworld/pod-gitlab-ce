@@ -228,53 +228,74 @@ describe('~/frontend/kubernetes_dashboard/graphql/resolvers', () => {
             });
           });
 
-          it("doesn't call watch API when using websocket", async () => {
-            await mockResolvers.Query[name](null, { configuration }, { client });
+          describe('when using websocket', () => {
+            beforeEach(async () => {
+              await mockResolvers.Query[name](null, { configuration }, { client });
+            });
 
-            expect(mockListFn).toHaveBeenCalled();
-            expect(mockListWatcherFn).not.toHaveBeenCalled();
+            it("doesn't call watch API", () => {
+              expect(mockListFn).toHaveBeenCalled();
+              expect(mockListWatcherFn).not.toHaveBeenCalled();
+            });
           });
 
-          it('returns data when received from the library', async () => {
-            const result = await mockResolvers.Query[name](null, { configuration }, { client });
-            expect(result).toEqual(mockData);
+          describe('when data is received from the library', () => {
+            let result;
+
+            beforeEach(async () => {
+              result = await mockResolvers.Query[name](null, { configuration }, { client });
+            });
+
+            it('returns data', () => {
+              expect(result).toEqual(mockData);
+            });
           });
 
-          it('updates cache with the new data when received from websocket', async () => {
-            await mockResolvers.Query[name](null, { configuration, namespace: '' }, { client });
+          describe('when data is received from websocket', () => {
+            beforeEach(async () => {
+              await mockResolvers.Query[name](null, { configuration, namespace: '' }, { client });
 
-            triggerWebSocketEvent('data', []);
+              triggerWebSocketEvent('data', []);
+            });
 
-            expect(client.writeQuery).toHaveBeenCalledWith({
-              query,
-              variables: { configuration, namespace: '' },
-              data: { [queryField]: [] },
+            it('updates cache with the new data', () => {
+              expect(client.writeQuery).toHaveBeenCalledWith({
+                query,
+                variables: { configuration, namespace: '' },
+                data: { [queryField]: [] },
+              });
             });
           });
 
           describe('when websocket connection fails', () => {
-            beforeEach(() => {
+            beforeEach(async () => {
               jest
                 .spyOn(WebSocketWatchManager.prototype, 'initConnection')
                 .mockImplementation(() => {
                   throw new Error('WebSocket connection failed');
                 });
+
+              await mockResolvers.Query[name](null, { configuration }, { client });
             });
 
-            it('falls back to watch API when websocket connection fails', async () => {
-              await mockResolvers.Query[name](null, { configuration }, { client });
+            it('falls back to watch API', () => {
               expect(mockListWatcherFn).toHaveBeenCalled();
             });
           });
         });
 
-        it('does not watch when data is not present', async () => {
-          jest.spyOn(apiClass.prototype, apiMethod).mockImplementation(() => {
-            return Promise.resolve({ items: [] });
+        describe('when data is not present', () => {
+          beforeEach(async () => {
+            jest.spyOn(apiClass.prototype, apiMethod).mockImplementation(() => {
+              return Promise.resolve({ items: [] });
+            });
+
+            await mockResolvers.Query[name](null, { configuration }, { client });
           });
 
-          await mockResolvers.Query[name](null, { configuration }, { client });
-          expect(mockListWatcherFn).not.toHaveBeenCalled();
+          it('does not watch', () => {
+            expect(mockListWatcherFn).not.toHaveBeenCalled();
+          });
         });
 
         it('throws an error if the API call fails', async () => {

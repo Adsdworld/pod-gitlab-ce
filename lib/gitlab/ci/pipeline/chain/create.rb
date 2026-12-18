@@ -109,8 +109,8 @@ module Gitlab
             builds.each { |build| build.prepare_for_bulk_insert(pipeline) }
 
             builds.each_slice(BULK_INSERT_BATCH_SIZE) do |batch|
-              result = insert_records_and_restore_ids(::CommitStatus, batch, returning: [:id, :partition_id])
-              bulk_insert_job_definition_instances!(batch, result)
+              insert_records_and_restore_ids(::CommitStatus, batch, returning: [:id])
+              bulk_insert_job_definition_instances!(batch)
             end
 
             bulk_insert_needs!(builds)
@@ -120,14 +120,9 @@ module Gitlab
             bulk_insert_job_runtime_environments!(builds)
           end
 
-          def bulk_insert_job_definition_instances!(builds, result)
-            instances = builds.filter_map.with_index do |build, index|
-              next unless build.job_definition_instance
-
-              build.job_definition_instance.tap do |instance|
-                instance.job_id = result[index]['id']
-                instance.partition_id = result[index]['partition_id']
-              end
+          def bulk_insert_job_definition_instances!(builds)
+            instances = builds.filter_map do |build|
+              build.job_definition_instance&.tap { |instance| instance.job = build }
             end
 
             return if instances.empty?
@@ -138,8 +133,7 @@ module Gitlab
           def bulk_insert_needs!(builds)
             needs = builds.flat_map do |build|
               build.needs.map do |need|
-                need.build_id = build.id
-                need.partition_id = build.partition_id
+                need.build = build
                 need.project_id ||= build.project_id
                 need
               end
@@ -155,8 +149,7 @@ module Gitlab
             messages = builds.flat_map do |build|
               # .target: the build is marked persisted here, so reading through the proxy would query.
               build.job_messages.target.map do |message|
-                message.job_id = build.id
-                message.partition_id = build.partition_id
+                message.job = build
                 message.project_id ||= build.project_id
                 message.content = message.content.truncate(::Ci::JobMessage::MAX_CONTENT_LENGTH)
                 message
@@ -172,13 +165,7 @@ module Gitlab
 
           def bulk_insert_job_sources!(builds)
             job_sources = builds.filter_map do |build|
-              source = build.job_source
-              next unless source
-
-              source.tap do |s|
-                s.build_id = build.id
-                s.partition_id = build.partition_id
-              end
+              build.job_source&.tap { |source| source.job = build }
             end
 
             return if job_sources.empty?

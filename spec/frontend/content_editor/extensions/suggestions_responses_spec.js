@@ -11,12 +11,7 @@ const ROSIE = { username: 'rosie', name: 'Rosie Rivers' };
 const ROOT = { username: 'root', name: 'Administrator' };
 const RONNIE = { username: 'ronnie', name: 'Ronnie Rhodes' };
 
-// The popup receives its items through VueRenderer.updateProps, which cannot
-// mutate props under @vue/compat, so the popup never gets them. Tracked in
-// https://gitlab.com/groups/gitlab-org/-/epics/6252
-const describeSkipVue3 = process.env.VUE_VERSION === '3' ? describe.skip : describe;
-
-describeSkipVue3('content_editor/extensions/suggestions responses', () => {
+describe('content_editor/extensions/suggestions responses', () => {
   let editor;
   let popupContent;
   let searches;

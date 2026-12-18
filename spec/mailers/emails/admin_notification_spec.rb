@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Emails::AdminNotification do
+RSpec.describe Emails::AdminNotification, feature_category: :notifications do
   include EmailSpec::Matchers
   include_context 'gitlab email notification'
 

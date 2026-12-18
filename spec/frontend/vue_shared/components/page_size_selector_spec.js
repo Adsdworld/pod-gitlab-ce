@@ -29,7 +29,7 @@ describe('Page size selector component', () => {
     });
   });
 
-  it('will emit the new page size when a listbox item is clicked', () => {
+  it('emits the new page size for each listbox item selected', () => {
     createWrapper();
 
     PAGE_SIZES.forEach((pageSize, index) => {
@@ -38,19 +38,24 @@ describe('Page size selector component', () => {
     });
   });
 
-  describe('when excludePageSizes is set', () => {
-    it.each([
-      [100, 20],
-      [50, 20],
-      [20, 100],
-    ])('does not show page size %s item', (excludedPageSize, selectedPageSize) => {
-      createWrapper({ excludePageSizes: [excludedPageSize], pageSize: selectedPageSize });
+  describe.each([
+    [100, 20],
+    [50, 20],
+    [20, 100],
+  ])(
+    'when page size %s is excluded and page size %s is selected',
+    (excludedPageSize, selectedPageSize) => {
+      beforeEach(() => {
+        createWrapper({ excludePageSizes: [excludedPageSize], pageSize: selectedPageSize });
+      });
 
-      expect(
-        findListbox()
-          .props('items')
-          .map((option) => option.value),
-      ).not.toContain(excludedPageSize);
-    });
-  });
+      it(`does not show page size ${excludedPageSize} item`, () => {
+        expect(
+          findListbox()
+            .props('items')
+            .map((option) => option.value),
+        ).not.toContain(excludedPageSize);
+      });
+    },
+  );
 });

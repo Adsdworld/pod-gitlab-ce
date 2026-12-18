@@ -59,7 +59,9 @@ query getAllJobs(
         project {
           id
           fullPath
-          webUrl
+          ... on Project {
+            webPath
+          }
         }
         path
         user {

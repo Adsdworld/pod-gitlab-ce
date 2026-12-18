@@ -4,7 +4,9 @@ require 'spec_helper'
 
 RSpec.describe DiffsEntity, feature_category: :code_review_workflow do
   let_it_be(:project) { create(:project, :repository) }
-  let_it_be(:merge_request) { create(:merge_request_with_diffs, target_project: project, source_project: project) }
+  let_it_be_with_refind(:merge_request) do
+    create(:merge_request_with_diffs, target_project: project, source_project: project)
+  end
 
   let(:user) { build_stubbed(:user) }
   let(:request) { EntityRequest.new(project: project, current_user: user) }

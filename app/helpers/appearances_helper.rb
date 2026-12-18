@@ -7,7 +7,7 @@ module AppearancesHelper
   def appearance_pwa_icon_path_scaled(width)
     return unless Appearance::ALLOWED_PWA_ICON_SCALER_WIDTHS.include?(width)
 
-    append_root_path((current_appearance&.pwa_icon_path_scaled(width) || "/-/pwa-icons/logo-#{width}.png"))
+    append_root_path(current_appearance&.pwa_icon_path_scaled(width) || "/-/pwa-icons/logo-#{width}.png")
   end
 
   def appearance_maskable_logo
@@ -101,10 +101,9 @@ module AppearancesHelper
   end
 
   def current_appearance
-    strong_memoize(:current_appearance) do
-      Appearance.current
-    end
+    Appearance.current
   end
+  strong_memoize_attr :current_appearance
 
   def brand_header_logo(options = {})
     add_gitlab_logo_text = options[:add_gitlab_logo_text] || false

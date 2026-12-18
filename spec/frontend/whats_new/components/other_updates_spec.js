@@ -4,6 +4,7 @@ import Vue, { nextTick } from 'vue';
 import MockAdapter from 'axios-mock-adapter';
 import { createTestingPinia } from '@pinia/testing';
 import { PiniaVuePlugin } from 'pinia';
+import waitForPromises from 'helpers/wait_for_promises';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import OtherUpdates from '~/whats_new/components/other_updates.vue';
 import Feature from '~/whats_new/components/feature.vue';
@@ -11,7 +12,11 @@ import SkeletonLoader from '~/whats_new/components/skeleton_loader.vue';
 import { useWhatsNew } from '~/whats_new/store';
 import { isLoggedIn } from '~/lib/utils/common_utils';
 import axios from '~/lib/utils/axios_utils';
-import { HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_OK } from '~/lib/utils/http_status';
+import {
+  HTTP_STATUS_BAD_REQUEST,
+  HTTP_STATUS_INTERNAL_SERVER_ERROR,
+  HTTP_STATUS_OK,
+} from '~/lib/utils/http_status';
 
 jest.mock('~/sentry/sentry_browser_wrapper');
 jest.mock('~/lib/utils/common_utils');
@@ -32,13 +37,14 @@ describe('OtherUpdates', () => {
     pageInfo: { nextPage: null },
   };
 
-  const createWrapper = (props = {}) => {
+  const createWrapper = (props = {}, { attachTo } = {}) => {
     wrapper = mount(OtherUpdates, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         ...defaultProps,
         ...props,
       },
+      attachTo,
     });
   };
 
@@ -195,7 +201,7 @@ describe('OtherUpdates', () => {
 
       it('moves focus to first new item after loading completes', async () => {
         wrapper = mount(OtherUpdates, {
-          pinia,
+          global: { plugins: [pinia] },
           propsData: {
             ...defaultProps,
             features: mockFeatures,
@@ -216,6 +222,162 @@ describe('OtherUpdates', () => {
         await nextTick();
 
         expect(document.activeElement.dataset.testid).toBe('whats-new-article-toggle');
+      });
+    });
+  });
+
+  describe('mark all as read', () => {
+    const featuresWithHeading = [
+      { releaseHeading: true, release: 3.11 },
+      { name: 'Feature 1', documentation_link: 'www.url1.com', release: 3.11 },
+      { name: 'Feature 2', documentation_link: 'www.url2.com', release: 3.11 },
+      { name: 'Feature 3', documentation_link: 'www.url3.com', release: 3.11 },
+    ];
+    let axiosMock;
+
+    const findShowMarkAllAsRead = () =>
+      findFeatures().wrappers.map((feature) => feature.props('showMarkAllAsRead'));
+    const postedArticleIds = () =>
+      axiosMock.history.post.map(({ data }) => JSON.parse(data).article_id);
+
+    beforeEach(() => {
+      axiosMock = new MockAdapter(axios);
+    });
+
+    afterEach(() => {
+      axiosMock.restore();
+      jest.resetAllMocks();
+    });
+
+    describe('when logged in with unread articles', () => {
+      beforeEach(() => {
+        isLoggedIn.mockReturnValue(true);
+        createWrapper(
+          {
+            features: featuresWithHeading,
+            totalArticlesToRead: 3,
+            readArticles: [2],
+          },
+          { attachTo: document.body },
+        );
+      });
+
+      it('shows the action on the latest release heading only', () => {
+        expect(findShowMarkAllAsRead()).toEqual([true, false, false, false]);
+      });
+
+      describe('when all requests succeed', () => {
+        beforeEach(async () => {
+          axiosMock.onPost('path/to/mark_as_read').reply(HTTP_STATUS_OK);
+
+          findFeatures().at(0).vm.$emit('mark-all-as-read');
+          await nextTick();
+        });
+
+        it('marks only the unread articles as read', async () => {
+          await waitForPromises();
+
+          expect(postedArticleIds()).toEqual([1, 3]);
+        });
+
+        it('sets the loading state while the requests are pending', async () => {
+          expect(findFeatures().at(0).props('markingAllAsRead')).toBe(true);
+
+          await waitForPromises();
+
+          expect(findFeatures().at(0).props('markingAllAsRead')).toBe(false);
+        });
+
+        it('stores all read articles once', async () => {
+          await waitForPromises();
+
+          expect(store.setReadArticles).toHaveBeenCalledTimes(1);
+          expect(store.setReadArticles).toHaveBeenCalledWith([2, 1, 3]);
+          expect(Sentry.captureException).not.toHaveBeenCalled();
+        });
+
+        it('moves focus to the first article', async () => {
+          await waitForPromises();
+
+          expect(document.activeElement.dataset.testid).toBe('whats-new-article-toggle');
+          expect(document.activeElement.textContent).toContain('Feature 1');
+        });
+      });
+
+      describe('when an article was already read elsewhere', () => {
+        beforeEach(async () => {
+          axiosMock.onPost('path/to/mark_as_read', { article_id: 1 }).reply(HTTP_STATUS_OK);
+          axiosMock
+            .onPost('path/to/mark_as_read', { article_id: 3 })
+            .reply(HTTP_STATUS_BAD_REQUEST);
+
+          findFeatures().at(0).vm.$emit('mark-all-as-read');
+          await waitForPromises();
+        });
+
+        it('stores it as read without reporting an error', () => {
+          expect(store.setReadArticles).toHaveBeenCalledWith([2, 1, 3]);
+          expect(Sentry.captureException).not.toHaveBeenCalled();
+        });
+      });
+
+      describe('when some requests fail', () => {
+        beforeEach(async () => {
+          axiosMock.onPost('path/to/mark_as_read', { article_id: 1 }).reply(HTTP_STATUS_OK);
+          axiosMock
+            .onPost('path/to/mark_as_read', { article_id: 3 })
+            .reply(HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
+          findFeatures().at(0).vm.$emit('mark-all-as-read');
+          await waitForPromises();
+        });
+
+        it('stores only the articles that were marked as read', () => {
+          expect(store.setReadArticles).toHaveBeenCalledWith([2, 1]);
+        });
+
+        it('reports the failure to Sentry', () => {
+          expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not move focus', () => {
+          expect(document.activeElement).toBe(document.body);
+        });
+      });
+
+      describe('when all requests fail', () => {
+        beforeEach(async () => {
+          axiosMock.onPost('path/to/mark_as_read').reply(HTTP_STATUS_INTERNAL_SERVER_ERROR);
+
+          findFeatures().at(0).vm.$emit('mark-all-as-read');
+          await waitForPromises();
+        });
+
+        it('does not update the read articles', () => {
+          expect(store.setReadArticles).not.toHaveBeenCalled();
+          expect(Sentry.captureException).toHaveBeenCalledTimes(2);
+        });
+      });
+    });
+
+    describe.each`
+      description                | loggedIn | readArticles | markAsReadPath
+      ${'all articles are read'} | ${true}  | ${[1, 2, 3]} | ${'path/to/mark_as_read'}
+      ${'logged out'}            | ${false} | ${[]}        | ${'path/to/mark_as_read'}
+      ${'no mark as read path'}  | ${true}  | ${[]}        | ${null}
+    `('when $description', ({ loggedIn, readArticles, markAsReadPath }) => {
+      beforeEach(() => {
+        isLoggedIn.mockReturnValue(loggedIn);
+        createWrapper({
+          features: featuresWithHeading,
+          totalArticlesToRead: 3,
+          readArticles,
+          markAsReadPath,
+        });
+      });
+
+      it('does not show the action', () => {
+        expect(findShowMarkAllAsRead()).toEqual([false, false, false, false]);
       });
     });
   });

@@ -37,7 +37,7 @@ export default {
     class="file-tree-includes-link gl-flex gl-justify-between gl-rounded-base gl-px-3 gl-py-2 gl-text-default hover:gl-bg-strong hover:gl-text-strong hover:gl-no-underline"
   >
     <span class="file-row-name gl-str-truncated" :title="fileName">
-      <file-icon class="file-row-icon" :file-name="fileName" />
+      <file-icon :file-name="fileName" />
       <span>{{ fileName }}</span>
     </span>
     <gl-icon class="gl-relative gl-hidden" name="external-link" variant="subtle" />

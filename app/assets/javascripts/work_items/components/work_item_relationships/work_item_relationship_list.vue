@@ -202,7 +202,6 @@ export default {
               linkType: this.$options.RELATIONSHIP_TYPE_ENUM[toRelationshipType],
               workItemsIds: [workItemId],
             },
-            useWorkItemFeatures: true,
           },
         });
 

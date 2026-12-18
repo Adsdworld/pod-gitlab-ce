@@ -5,13 +5,21 @@ module Gitlab
     module Cli
       module Tasks
         class Database < Task
-          def self.id = 'db'
+          def self.id
+            'db'
+          end
 
-          def human_name = 'Databases'
+          def human_name
+            'Databases'
+          end
 
-          def destination_path = 'db'
+          def destination_path
+            'db'
+          end
 
-          def cleanup_path = 'db'
+          def cleanup_path
+            'db'
+          end
 
           private
 

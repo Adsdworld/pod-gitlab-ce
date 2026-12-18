@@ -13,7 +13,9 @@ module Tooling
       def feature_flag_files(danger_helper:, change_type:)
         files = danger_helper.public_send("#{change_type}_files") # rubocop:disable GitlabSecurity/PublicSend -- we allow calling danger_helper.added_files & danger_helper.modified_files
 
-        files.select { |path| %r{\A(ee/)?config/feature_flags/.*\.yml\z}.match?(path) }.map { |path| Found.build(path) }
+        files
+          .select { |path| %r{\A(ee/)?config/feature_flags/.*\.yml\z}.match?(path) }
+          .map { |path| Found.build(path, danger_helper) }
       end
 
       Found = Struct.new(
@@ -33,8 +35,8 @@ module Tooling
         :observed,
         keyword_init: true
       ) do
-        def self.build(path)
-          raw = File.read(path)
+        def self.build(path, danger_helper)
+          raw = danger_helper.file_content(path)
           yaml = YAML.safe_load(raw)
 
           new(path: path, lines: raw.lines, **yaml)
@@ -60,6 +62,10 @@ module Tooling
 
         def missing_rollout_issue_url?
           missing_field?(:rollout_issue_url)
+        end
+
+        def rollout_issue_required?
+          !!::Feature::Shared::TYPES.dig(type&.to_sym, :rollout_issue)
         end
 
         def missing_milestone?

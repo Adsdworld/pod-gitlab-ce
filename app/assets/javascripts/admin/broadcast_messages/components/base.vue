@@ -37,16 +37,6 @@ export default {
     },
   },
 
-  i18n: {
-    title: s__('BroadcastMessages|Messages'),
-    addTitle: s__('BroadcastMessages|Add new message'),
-    emptyMessage: s__('BroadcastMessages|No broadcast messages defined yet.'),
-    addButton: s__('BroadcastMessages|Add new message'),
-    deleteError: s__(
-      'BroadcastMessages|There was an issue deleting this message, please try again later.',
-    ),
-  },
-
   data() {
     return {
       currentPage: this.page,
@@ -102,7 +92,12 @@ export default {
         await axios.delete(message.delete_path);
       } catch (e) {
         this.setVisibleMessages({ index, message, value: false });
-        createAlert({ message: this.$options.i18n.deleteError, variant: VARIANT_DANGER });
+        createAlert({
+          message: s__(
+            'BroadcastMessages|There was an issue deleting this message, please try again later.',
+          ),
+          variant: VARIANT_DANGER,
+        });
         return;
       }
 
@@ -118,13 +113,13 @@ export default {
   <div>
     <crud-component
       ref="crudComponent"
-      :title="$options.i18n.title"
+      :title="s__('BroadcastMessages|Messages')"
       icon="bullhorn"
       :count="messagesCount"
-      :toggle-text="$options.i18n.addButton"
+      :toggle-text="s__('BroadcastMessages|Add new message')"
     >
       <template #form>
-        <h4 class="gl-mt-0">{{ $options.i18n.addTitle }}</h4>
+        <h4 class="gl-mt-0">{{ s__('BroadcastMessages|Add new message') }}</h4>
         <message-form
           :broadcast-message="$options.NEW_BROADCAST_MESSAGE"
           @close-add-form="closeAddForm"
@@ -137,7 +132,7 @@ export default {
         @delete-message="deleteMessage"
       />
       <div v-else-if="!showAddForm" class="gl-text-subtle">
-        {{ $options.i18n.emptyMessage }}
+        {{ s__('BroadcastMessages|No broadcast messages defined yet.') }}
       </div>
 
       <template #pagination>

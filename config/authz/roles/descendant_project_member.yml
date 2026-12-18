@@ -10,6 +10,7 @@ project:
 group:
   permissions: []
   raw_permissions:
+  - create_duo_workflow
   - read_boundary
   - read_group
   - update_work_item_user_preference

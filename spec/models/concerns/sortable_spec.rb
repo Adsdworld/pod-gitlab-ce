@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Sortable do
+RSpec.describe Sortable, feature_category: :database do
   describe 'scopes' do
     describe 'secondary ordering by id' do
       let(:sorted_relation) { Group.all.order_created_asc }

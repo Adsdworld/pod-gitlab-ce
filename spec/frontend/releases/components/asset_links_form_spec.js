@@ -66,20 +66,32 @@ describe('Release edit component', () => {
       factory();
     });
 
-    it('calls the "addEmptyAssetLink" store method when the "Add another link" button is clicked', () => {
+    it('does not call the "addEmptyAssetLink" store method before the "Add another link" button is clicked', () => {
       expect(actions.addEmptyAssetLink).not.toHaveBeenCalled();
-
-      wrapper.findComponent({ ref: 'addAnotherLinkButton' }).vm.$emit('click');
-
-      expect(actions.addEmptyAssetLink).toHaveBeenCalledTimes(1);
     });
 
-    it('calls the "removeAssetLinks" store method when the remove button is clicked', () => {
+    describe('when the "Add another link" button is clicked', () => {
+      beforeEach(() => {
+        wrapper.findComponent({ ref: 'addAnotherLinkButton' }).vm.$emit('click');
+      });
+
+      it('calls the "addEmptyAssetLink" store method', () => {
+        expect(actions.addEmptyAssetLink).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('does not call the "removeAssetLink" store method before the remove button is clicked', () => {
       expect(actions.removeAssetLink).not.toHaveBeenCalled();
+    });
 
-      wrapper.findComponent('.remove-button').vm.$emit('click');
+    describe('when the remove button is clicked', () => {
+      beforeEach(() => {
+        wrapper.findComponent('.remove-button').vm.$emit('click');
+      });
 
-      expect(actions.removeAssetLink).toHaveBeenCalledTimes(1);
+      it('calls the "removeAssetLink" store method', () => {
+        expect(actions.removeAssetLink).toHaveBeenCalledTimes(1);
+      });
     });
 
     describe('URL input field', () => {
@@ -111,32 +123,42 @@ describe('Release edit component', () => {
         });
       };
 
-      it('calls the "updateAssetLinkUrl" store method when text is entered into the "URL" input field', () => {
+      it('does not call the "updateAssetLinkUrl" store method before the field is changed', () => {
         expectStoreMethodNotToBeCalled();
-
-        wrapper.findComponent({ ref: 'urlInput' }).vm.$emit('change', newUrl);
-
-        expectStoreMethodToBeCalled();
       });
 
-      it('calls the "updateAssetLinkUrl" store method when Ctrl+Enter is pressed inside the "URL" input field', () => {
-        expectStoreMethodNotToBeCalled();
+      describe('when text is entered into the "URL" input field', () => {
+        beforeEach(() => {
+          wrapper.findComponent({ ref: 'urlInput' }).vm.$emit('change', newUrl);
+        });
 
-        input.value = newUrl;
-
-        dispatchKeydowEvent({ key: ENTER_KEY, ctrlKey: true });
-
-        expectStoreMethodToBeCalled();
+        it('calls the "updateAssetLinkUrl" store method', () => {
+          expectStoreMethodToBeCalled();
+        });
       });
 
-      it('calls the "updateAssetLinkUrl" store method when Cmd+Enter is pressed inside the "URL" input field', () => {
-        expectStoreMethodNotToBeCalled();
+      describe('when Ctrl+Enter is pressed inside the "URL" input field', () => {
+        beforeEach(() => {
+          input.value = newUrl;
 
-        input.value = newUrl;
+          dispatchKeydowEvent({ key: ENTER_KEY, ctrlKey: true });
+        });
 
-        dispatchKeydowEvent({ key: ENTER_KEY, metaKey: true });
+        it('calls the "updateAssetLinkUrl" store method', () => {
+          expectStoreMethodToBeCalled();
+        });
+      });
 
-        expectStoreMethodToBeCalled();
+      describe('when Cmd+Enter is pressed inside the "URL" input field', () => {
+        beforeEach(() => {
+          input.value = newUrl;
+
+          dispatchKeydowEvent({ key: ENTER_KEY, metaKey: true });
+        });
+
+        it('calls the "updateAssetLinkUrl" store method', () => {
+          expectStoreMethodToBeCalled();
+        });
       });
     });
 
@@ -152,7 +174,7 @@ describe('Release edit component', () => {
       });
 
       const expectStoreMethodNotToBeCalled = () => {
-        expect(actions.updateAssetLinkUrl).not.toHaveBeenCalled();
+        expect(actions.updateAssetLinkName).not.toHaveBeenCalled();
       };
 
       const dispatchKeydowEvent = (eventParams) => {
@@ -169,47 +191,64 @@ describe('Release edit component', () => {
         });
       };
 
-      it('calls the "updateAssetLinkName" store method when text is entered into the "Link title" input field', () => {
+      it('does not call the "updateAssetLinkName" store method before the field is changed', () => {
         expectStoreMethodNotToBeCalled();
-
-        wrapper.findComponent({ ref: 'nameInput' }).vm.$emit('change', newName);
-
-        expectStoreMethodToBeCalled();
       });
 
-      it('calls the "updateAssetLinkName" store method when Ctrl+Enter is pressed inside the "Link title" input field', () => {
-        expectStoreMethodNotToBeCalled();
+      describe('when text is entered into the "Link title" input field', () => {
+        beforeEach(() => {
+          wrapper.findComponent({ ref: 'nameInput' }).vm.$emit('change', newName);
+        });
 
-        input.value = newName;
-
-        dispatchKeydowEvent({ key: ENTER_KEY, ctrlKey: true });
-
-        expectStoreMethodToBeCalled();
+        it('calls the "updateAssetLinkName" store method', () => {
+          expectStoreMethodToBeCalled();
+        });
       });
 
-      it('calls the "updateAssetLinkName" store method when Cmd+Enter is pressed inside the "Link title" input field', () => {
-        expectStoreMethodNotToBeCalled();
+      describe('when Ctrl+Enter is pressed inside the "Link title" input field', () => {
+        beforeEach(() => {
+          input.value = newName;
 
-        input.value = newName;
+          dispatchKeydowEvent({ key: ENTER_KEY, ctrlKey: true });
+        });
 
-        dispatchKeydowEvent({ key: ENTER_KEY, metaKey: true });
+        it('calls the "updateAssetLinkName" store method', () => {
+          expectStoreMethodToBeCalled();
+        });
+      });
 
-        expectStoreMethodToBeCalled();
+      describe('when Cmd+Enter is pressed inside the "Link title" input field', () => {
+        beforeEach(() => {
+          input.value = newName;
+
+          dispatchKeydowEvent({ key: ENTER_KEY, metaKey: true });
+        });
+
+        it('calls the "updateAssetLinkName" store method', () => {
+          expectStoreMethodToBeCalled();
+        });
       });
     });
 
-    it('calls the "updateAssetLinkType" store method when an option is selected from the "Type" dropdown', () => {
-      const linkIdToUpdate = release.assets.links[0].id;
+    it('does not call the "updateAssetLinkType" store method before an option is selected', () => {
+      expect(actions.updateAssetLinkType).not.toHaveBeenCalled();
+    });
+
+    describe('when an option is selected from the "Type" dropdown', () => {
       const newType = ASSET_LINK_TYPE.RUNBOOK;
 
-      expect(actions.updateAssetLinkType).not.toHaveBeenCalled();
+      beforeEach(() => {
+        wrapper.findComponent({ ref: 'typeSelect' }).vm.$emit('change', newType);
+      });
 
-      wrapper.findComponent({ ref: 'typeSelect' }).vm.$emit('change', newType);
+      it('calls the "updateAssetLinkType" store method', () => {
+        const linkIdToUpdate = release.assets.links[0].id;
 
-      expect(actions.updateAssetLinkType).toHaveBeenCalledTimes(1);
-      expect(actions.updateAssetLinkType).toHaveBeenCalledWith(expect.anything(), {
-        linkIdToUpdate,
-        newType,
+        expect(actions.updateAssetLinkType).toHaveBeenCalledTimes(1);
+        expect(actions.updateAssetLinkType).toHaveBeenCalledWith(expect.anything(), {
+          linkIdToUpdate,
+          newType,
+        });
       });
     });
 
@@ -245,46 +284,62 @@ describe('Release edit component', () => {
       expect(findNameValidationMessage().exists()).toBe(false);
     });
 
-    it('shows a validation error message when two links have the same URLs', () => {
-      factory({
-        linkErrors: {
-          [linkId]: { isDuplicate: true },
-        },
+    describe('when two links have the same URLs', () => {
+      beforeEach(() => {
+        factory({
+          linkErrors: {
+            [linkId]: { isDuplicate: true },
+          },
+        });
       });
 
-      expect(findUrlValidationMessage().text()).toBe('This URL already exists.');
+      it('shows a validation error message', () => {
+        expect(findUrlValidationMessage().text()).toBe('This URL already exists.');
+      });
     });
 
-    it('shows a validation error message when a URL has a bad format', () => {
-      factory({
-        linkErrors: {
-          [linkId]: { isBadFormat: true },
-        },
+    describe('when a URL has a bad format', () => {
+      beforeEach(() => {
+        factory({
+          linkErrors: {
+            [linkId]: { isBadFormat: true },
+          },
+        });
       });
 
-      expect(findUrlValidationMessage().text()).toBe(
-        'URL must start with http://, https://, or ftp://',
-      );
+      it('shows a validation error message', () => {
+        expect(findUrlValidationMessage().text()).toBe(
+          'URL must start with http://, https://, or ftp://',
+        );
+      });
     });
 
-    it('shows a validation error message when the URL is empty (and the title is not empty)', () => {
-      factory({
-        linkErrors: {
-          [linkId]: { isUrlEmpty: true },
-        },
+    describe('when the URL is empty (and the title is not empty)', () => {
+      beforeEach(() => {
+        factory({
+          linkErrors: {
+            [linkId]: { isUrlEmpty: true },
+          },
+        });
       });
 
-      expect(findUrlValidationMessage().text()).toBe('URL is required');
+      it('shows a validation error message', () => {
+        expect(findUrlValidationMessage().text()).toBe('URL is required');
+      });
     });
 
-    it('shows a validation error message when the title is empty (and the URL is not empty)', () => {
-      factory({
-        linkErrors: {
-          [linkId]: { isNameEmpty: true },
-        },
+    describe('when the title is empty (and the URL is not empty)', () => {
+      beforeEach(() => {
+        factory({
+          linkErrors: {
+            [linkId]: { isNameEmpty: true },
+          },
+        });
       });
 
-      expect(findNameValidationMessage().text()).toBe('Link title is required');
+      it('shows a validation error message', () => {
+        expect(findNameValidationMessage().text()).toBe('Link title is required');
+      });
     });
   });
 
@@ -337,7 +392,7 @@ describe('Release edit component', () => {
         });
       });
 
-      it('calls the addEmptyAssetLink store method when the component is created', () => {
+      it('calls the addEmptyAssetLink store method on creation', () => {
         expect(actions.addEmptyAssetLink).toHaveBeenCalledTimes(1);
       });
     });
@@ -354,7 +409,7 @@ describe('Release edit component', () => {
         });
       });
 
-      it('does not call the addEmptyAssetLink store method when the component is created', () => {
+      it('does not call the addEmptyAssetLink store method on creation', () => {
         expect(actions.addEmptyAssetLink).not.toHaveBeenCalled();
       });
     });

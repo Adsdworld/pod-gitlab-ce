@@ -21,8 +21,8 @@ module QA
             element 'wiki-empty-state'
           end
 
-          base.view 'app/assets/javascripts/wikis/components/wiki_sidebar_toggle.vue' do
-            element 'wiki-sidebar-toggle'
+          base.view 'app/components/layouts/static_panel_component.html.haml' do
+            element 'panel-sidebar-open'
           end
 
           base.view 'app/assets/javascripts/wikis/components/wiki_more_dropdown.vue' do
@@ -88,10 +88,10 @@ module QA
 
         def expand_sidebar_if_collapsed
           QA::Support::Retrier.retry_until(retry_on_exception: true, message: "Sidebar failed to expand") do
-            break true unless has_css?('.wiki-sidebar.sidebar-collapsed', wait: 1)
+            break true unless has_element?('panel-sidebar-open', wait: 1)
 
-            click_element('wiki-sidebar-toggle')
-            has_css?('.wiki-sidebar.sidebar-expanded')
+            click_element('panel-sidebar-open')
+            has_no_element?('panel-sidebar-open')
           end
         end
       end

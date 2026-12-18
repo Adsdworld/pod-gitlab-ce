@@ -6,6 +6,16 @@ ignored_columns:
 replication_targets:
   - name: clickhouse_main
     target: siphon_members
+    consistency_checks:
+      - identifier: members
+        columns:
+          - access_level
+          - id
+          - member_namespace_id
+          - source_id
+          - source_type
+          - type
+          - updated_at
     dedup_by:
       - id
     reconcile:

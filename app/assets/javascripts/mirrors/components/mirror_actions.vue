@@ -30,8 +30,8 @@ export default {
       return this.isUpdating;
     },
     syncButtonTitle() {
-      if (this.isUpdating) return this.$options.i18n.updating;
-      return this.$options.i18n.updateNow;
+      if (this.isUpdating) return s__('Mirror|Updating');
+      return s__('Mirror|Update now');
     },
     syncButtonIconClasses() {
       return this.isUpdating ? 'spin' : '';
@@ -42,11 +42,6 @@ export default {
   },
   i18n: {
     copySSHPublicKey: s__('Mirror|Copy SSH public key'),
-    updateNow: s__('Mirror|Update now'),
-    updating: s__('Mirror|Updating'),
-    disable: s__('Mirror|Disable'),
-    enable: s__('Mirror|Enable'),
-    remove: s__('Mirror|Remove'),
   },
 };
 </script>
@@ -72,14 +67,14 @@ export default {
     <gl-button
       v-if="showToggleButton && mirror.enabled"
       icon="stop"
-      :aria-label="$options.i18n.disable"
+      :aria-label="s__('Mirror|Disable')"
       data-testid="disable-mirror-button"
       @click="$emit('toggle', { id: mirror.id, direction: mirror.direction })"
     />
     <gl-button
       v-if="showToggleButton && !mirror.enabled"
       icon="play"
-      :aria-label="$options.i18n.enable"
+      :aria-label="s__('Mirror|Enable')"
       data-testid="enable-mirror-button"
       @click="$emit('toggle', { id: mirror.id, direction: mirror.direction })"
     />
@@ -87,7 +82,7 @@ export default {
       variant="danger"
       category="secondary"
       icon="remove"
-      :aria-label="$options.i18n.remove"
+      :aria-label="s__('Mirror|Remove')"
       data-testid="delete-mirror-button"
       @click="$emit('delete', { id: mirror.id, direction: mirror.direction })"
     />

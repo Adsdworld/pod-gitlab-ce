@@ -294,7 +294,7 @@ RSpec.describe Projects::MergeRequests::DiffsController, feature_category: :code
           .and_return(diffable_merge_ref)
       end
 
-      context 'the merge request can be compared with head' do
+      context 'when the merge request can be compared with head' do
         let(:diffable_merge_ref) { true }
 
         it 'compares diffs with the head' do
@@ -325,7 +325,7 @@ RSpec.describe Projects::MergeRequests::DiffsController, feature_category: :code
         end
       end
 
-      context 'the merge request cannot be compared with head' do
+      context 'when the merge request cannot be compared with head' do
         let(:diffable_merge_ref) { false }
 
         it 'compares diffs with the base' do
@@ -719,7 +719,7 @@ RSpec.describe Projects::MergeRequests::DiffsController, feature_category: :code
     it_behaves_like 'forked project with submodules'
     it_behaves_like 'cached diff collection'
 
-    context 'diff unfolding' do
+    context 'for diff unfolding' do
       let!(:unfoldable_diff_note) do
         create(:diff_note_on_merge_request, :folded_position, project: project, noteable: merge_request)
       end

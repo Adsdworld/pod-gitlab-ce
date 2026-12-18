@@ -9,7 +9,7 @@ module Mutations
           description 'Updates a protection rule that controls which user roles ' \
             'can modify container image tags matching a specified pattern.'
 
-          authorize :admin_container_image
+          authorize :update_container_registry_protection_tag_rule
           authorize_granular_token permissions: :update_container_registry_protection_tag_rule,
             boundary_argument: :id, boundary: :project, boundary_type: :project
 

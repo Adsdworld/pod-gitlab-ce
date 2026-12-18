@@ -6,7 +6,7 @@ RSpec.describe MergeRequests::RetargetChainService, feature_category: :code_revi
   include ProjectForksHelper
 
   let_it_be(:user, freeze: false) { create(:user) }
-  let_it_be_with_reload(:merge_request) { create(:merge_request, assignees: [user]) }
+  let_it_be_with_reload(:merge_request) { create(:merge_request, :skip_diff_creation, assignees: [user]) }
   let_it_be(:project) { merge_request.project }
 
   subject { described_class.new(project: project, current_user: user).execute(merge_request) }
@@ -18,7 +18,7 @@ RSpec.describe MergeRequests::RetargetChainService, feature_category: :code_revi
   describe '#execute' do
     context 'when there is another MR' do
       let!(:another_merge_request) do
-        create(:merge_request,
+        create(:merge_request, :skip_diff_creation,
           source_project: source_project,
           source_branch: 'my-awesome-feature',
           target_project: merge_request.source_project,
@@ -96,6 +96,10 @@ RSpec.describe MergeRequests::RetargetChainService, feature_category: :code_revi
         end
 
         context 'when user does not have access to source project' do
+          before do
+            merge_request.mark_as_merged
+          end
+
           it_behaves_like 'does not retarget merge request'
         end
       end
@@ -105,7 +109,7 @@ RSpec.describe MergeRequests::RetargetChainService, feature_category: :code_revi
         let(:source_project) { fork_project(project) }
 
         let(:merge_request) do
-          create(:merge_request,
+          create(:merge_request, :skip_diff_creation,
             source_project: source_project,
             target_project: project
           )
@@ -121,7 +125,7 @@ RSpec.describe MergeRequests::RetargetChainService, feature_category: :code_revi
 
     context 'when many merge requests are to be retargeted' do
       let!(:many_merge_requests) do
-        create_list(:merge_request, 3, :unique_branches,
+        create_list(:merge_request, 3, :skip_diff_creation, :unique_branches,
           source_project: merge_request.source_project,
           target_project: merge_request.source_project,
           target_branch: merge_request.source_branch

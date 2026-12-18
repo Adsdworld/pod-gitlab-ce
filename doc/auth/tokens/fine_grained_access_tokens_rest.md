@@ -72,6 +72,7 @@ Grants the ability to create dependency firewall evaluations.
 | Action | Access | Method | Path |
 | ------ | ------ | ------ | ---- |
 | Create | Project | `POST` | `/projects/:id/dependency_firewall/evaluate` |
+| Create | Project | `POST` | `/projects/:id/dependency_firewall/evaluate_cache` |
 
 #### Dependency List Export
 
@@ -97,6 +98,7 @@ Grants the ability to create, delete, read, and update policies in the policy st
 | Create | Instance | `POST` | `/organizations/:id/security/policy_store` |
 | Delete | Group | `DELETE` | `/groups/:id/security/policy_store/:policy_id` |
 | Delete | Instance | `DELETE` | `/organizations/:id/security/policy_store/:policy_id` |
+| Read | Project | `GET` | `/projects/:id/security/policy_store/ai_tool_call_snapshot` |
 | Read | Group | `GET` | `/groups/:id/security/policy_store` |
 | Read | Group | `GET` | `/groups/:id/security/policy_store/:policy_id` |
 | Read | Instance | `GET` | `/organizations/:id/security/policy_store` |
@@ -111,6 +113,14 @@ Grants the ability to read SBOM occurrences.
 | Action | Access | Method | Path |
 | ------ | ------ | ------ | ---- |
 | Read | Project | `GET` | `/occurrences/vulnerabilities` |
+
+#### Secret Detection Raw Token
+
+Grants the ability to verify secret detection raw tokens.
+
+| Action | Access | Method | Path |
+| ------ | ------ | ------ | ---- |
+| Verify | Project | `POST` | `/secret_detection/validity_checks_raw_token` |
 
 #### Security Scan
 
@@ -194,6 +204,16 @@ Grants the ability to delete artifacts.
 | Action | Access | Method | Path |
 | ------ | ------ | ------ | ---- |
 | Delete | Project | `DELETE` | `/projects/:id/artifacts` |
+
+#### Catalog Bundled Resource
+
+Grants the ability to read bundled CI catalog resources.
+
+| Action | Access | Method | Path |
+| ------ | ------ | ------ | ---- |
+| Read | Instance | `GET` | `/ci/catalog/bundled_components` |
+| Read | Instance | `GET` | `/ci/catalog/bundled_components/component` |
+| Read | Instance | `GET` | `/ci/catalog/bundled_components/version` |
 
 #### Catalog Version
 
@@ -303,9 +323,9 @@ Grants the ability to approve, create, delete, read, and update deployments.
 
 <sup>1</sup> Also requires the `Read Merge Request` permission.
 
-#### Dora Metric
+#### DORA Metric
 
-Grants the ability to read dora metrics.
+Grants the ability to read DORA metrics.
 
 | Action | Access | Method | Path |
 | ------ | ------ | ------ | ---- |
@@ -348,6 +368,18 @@ Grants the ability to update feature flag settings.
 | Action | Access | Method | Path |
 | ------ | ------ | ------ | ---- |
 | Update | Project | `PUT` | `/projects/:id/feature_flags_settings` |
+
+#### Feature Flag User List
+
+Grants the ability to create, delete, read, and update feature flag user lists.
+
+| Action | Access | Method | Path |
+| ------ | ------ | ------ | ---- |
+| Create | Project | `POST` | `/projects/:id/feature_flags_user_lists` |
+| Delete | Project | `DELETE` | `/projects/:id/feature_flags_user_lists/:iid` |
+| Read | Project | `GET` | `/projects/:id/feature_flags_user_lists` |
+| Read | Project | `GET` | `/projects/:id/feature_flags_user_lists/:iid` |
+| Update | Project | `PUT` | `/projects/:id/feature_flags_user_lists/:iid` |
 
 #### Freeze Period
 
@@ -722,8 +754,17 @@ Grants the ability to create, read, and update AI Agent Sessions.
 | Action | Access | Method | Path |
 | ------ | ------ | ------ | ---- |
 | Create | Project | `POST` | `/projects/:id/ai_agent/sessions` |
+| Create | Project | `POST` | `/projects/:id/ai_agent/tool_call_evaluations` |
 | Read | Project | `GET` | `/projects/:id/ai_agent/sessions` |
 | Update | Project | `PATCH` | `/projects/:id/ai_agent/sessions/:session_id` |
+
+#### AI Billable Usage Event
+
+Grants the ability to create AI Billable Usage Events.
+
+| Action | Access | Method | Path |
+| ------ | ------ | ------ | ---- |
+| Create | Instance | `POST` | `/ai/billable_usage/events/com.snowplowanalytics.snowplow/tp2` |
 
 #### AI Catalog External Agent
 
@@ -781,6 +822,8 @@ Grants the ability to create, delete, read, restart, resume, and update duo work
 | ------ | ------ | ------ | ---- |
 | Create | User | `POST` | `/ai/duo_workflows/workflows` |
 | Read | User | `GET` | `/ai/duo_workflows/list_tools` |
+| Read | User | `GET` | `/ai/duo_workflows/workflows/:workflow_id/capsules` |
+| Read | User | `GET` | `/ai/duo_workflows/workflows/:workflow_id/capsules/:capsule_id/download` |
 | Read | User | `GET` | `/ai/duo_workflows/workflows/:workflow_id/session_files/:file_id` |
 | Read | User | `GET` | `/ai/duo_workflows/workflows/:workflow_id/session_files/:file_id/raw` |
 | Read | User | `GET` | `/ai/duo_workflows/workflows/:workflow_id/trace.jsonl` |
@@ -789,6 +832,7 @@ Grants the ability to create, delete, read, restart, resume, and update duo work
 | Read | User | `POST` | `/ai/duo_workflows/workflows/:workflow_id/execute` |
 | Restart | User | `POST` | `/ai/duo_workflows/workflows/:workflow_id/restart` |
 | Resume | User | `POST` | `/ai/duo_workflows/workflows/:workflow_id/resume` |
+| Update | User | `POST` | `/ai/duo_workflows/workflows/:workflow_id/capsules` |
 | Update | User | `POST` | `/ai/duo_workflows/workflows/:workflow_id/session_files` |
 
 #### Duo Workflow Direct Access Token
@@ -1170,6 +1214,7 @@ Grants the ability to delete, read, and update integrations.
 | Update | Project | `PUT` | `/groups/:id/integrations/telegram` |
 | Update | Project | `PUT` | `/groups/:id/integrations/unify-circuit` |
 | Update | Project | `PUT` | `/groups/:id/integrations/webex-teams` |
+| Update | Project | `PUT` | `/groups/:id/integrations/workday` |
 | Update | Project | `PUT` | `/groups/:id/integrations/youtrack` |
 | Update | Project | `PUT` | `/groups/:id/integrations/zentao` |
 | Update | Project | `PUT` | `/projects/:id/integrations/apple-app-store` |
@@ -1221,6 +1266,7 @@ Grants the ability to delete, read, and update integrations.
 | Update | Project | `PUT` | `/projects/:id/integrations/telegram` |
 | Update | Project | `PUT` | `/projects/:id/integrations/unify-circuit` |
 | Update | Project | `PUT` | `/projects/:id/integrations/webex-teams` |
+| Update | Project | `PUT` | `/projects/:id/integrations/workday` |
 | Update | Project | `PUT` | `/projects/:id/integrations/youtrack` |
 | Update | Project | `PUT` | `/projects/:id/integrations/zentao` |
 | Update | Project | `PUT` | `/projects/:id/services/apple-app-store` |
@@ -1272,6 +1318,7 @@ Grants the ability to delete, read, and update integrations.
 | Update | Project | `PUT` | `/projects/:id/services/telegram` |
 | Update | Project | `PUT` | `/projects/:id/services/unify-circuit` |
 | Update | Project | `PUT` | `/projects/:id/services/webex-teams` |
+| Update | Project | `PUT` | `/projects/:id/services/workday` |
 | Update | Project | `PUT` | `/projects/:id/services/youtrack` |
 | Update | Project | `PUT` | `/projects/:id/services/zentao` |
 | Update | Group | `PUT` | `/groups/:id/integrations/apple-app-store` |
@@ -1323,6 +1370,7 @@ Grants the ability to delete, read, and update integrations.
 | Update | Group | `PUT` | `/groups/:id/integrations/telegram` |
 | Update | Group | `PUT` | `/groups/:id/integrations/unify-circuit` |
 | Update | Group | `PUT` | `/groups/:id/integrations/webex-teams` |
+| Update | Group | `PUT` | `/groups/:id/integrations/workday` |
 | Update | Group | `PUT` | `/groups/:id/integrations/youtrack` |
 | Update | Group | `PUT` | `/groups/:id/integrations/zentao` |
 | Update | Group | `PUT` | `/projects/:id/integrations/apple-app-store` |
@@ -1374,6 +1422,7 @@ Grants the ability to delete, read, and update integrations.
 | Update | Group | `PUT` | `/projects/:id/integrations/telegram` |
 | Update | Group | `PUT` | `/projects/:id/integrations/unify-circuit` |
 | Update | Group | `PUT` | `/projects/:id/integrations/webex-teams` |
+| Update | Group | `PUT` | `/projects/:id/integrations/workday` |
 | Update | Group | `PUT` | `/projects/:id/integrations/youtrack` |
 | Update | Group | `PUT` | `/projects/:id/integrations/zentao` |
 | Update | Group | `PUT` | `/projects/:id/services/apple-app-store` |
@@ -1425,6 +1474,7 @@ Grants the ability to delete, read, and update integrations.
 | Update | Group | `PUT` | `/projects/:id/services/telegram` |
 | Update | Group | `PUT` | `/projects/:id/services/unify-circuit` |
 | Update | Group | `PUT` | `/projects/:id/services/webex-teams` |
+| Update | Group | `PUT` | `/projects/:id/services/workday` |
 | Update | Group | `PUT` | `/projects/:id/services/youtrack` |
 | Update | Group | `PUT` | `/projects/:id/services/zentao` |
 
@@ -1613,6 +1663,10 @@ Grants the ability to create, delete, read, restore, and update organizations.
 | Create | Instance | `POST` | `/organizations` |
 | Delete | Instance | `DELETE` | `/organizations/:id` |
 | Read | Instance | `GET` | `/organizations/:id/users` |
+| Read | Instance | `GET` | `/organizations/:id/users/:user_id` |
+| Read | Instance | `GET` | `/security/policy_store/actions` |
+| Read | Instance | `GET` | `/security/policy_store/rules` |
+| Read | Instance | `GET` | `/security/policy_store/triggers` |
 | Restore | Instance | `POST` | `/organizations/:id/restore` |
 
 #### Organization User
@@ -1822,6 +1876,7 @@ Grants the ability to create, delete, read, and update packages.
 | Read | Project | `GET` | `/projects/:id/packages/rubygems/api/v1/dependencies` |
 | Read | Project | `GET` | `/projects/:id/packages/rubygems/gems/:file_name` |
 | Read | Project | `GET` | `/projects/:id/packages/rubygems/quick/Marshal.4.8/:file_name` |
+| Read | Project | `GET` | `/projects/:id/packages/swift/:package_scope/:package_name` |
 | Read | Project | `GET` | `/projects/:id/packages/terraform/modules/:module_name/:module_system` |
 | Read | Project | `GET` | `/projects/:id/packages/terraform/modules/:module_name/:module_system/*module_version` |
 | Read | Group | `GET` | `/group/:id/-/packages/composer/*package_name` |
@@ -2145,18 +2200,6 @@ Grants the ability to delete, read, and update custom attributes.
 | Update | Project | `PUT` | `/projects/:id/custom_attributes/:key` |
 | Update | Group | `PUT` | `/groups/:id/custom_attributes/:key` |
 | Update | Instance | `PUT` | `/users/:id/custom_attributes/:key` |
-
-#### Feature Flag User List
-
-Grants the ability to create, delete, read, and update feature flag user lists.
-
-| Action | Access | Method | Path |
-| ------ | ------ | ------ | ---- |
-| Create | Project | `POST` | `/projects/:id/feature_flags_user_lists` |
-| Delete | Project | `DELETE` | `/projects/:id/feature_flags_user_lists/:iid` |
-| Read | Project | `GET` | `/projects/:id/feature_flags_user_lists` |
-| Read | Project | `GET` | `/projects/:id/feature_flags_user_lists/:iid` |
-| Update | Project | `PUT` | `/projects/:id/feature_flags_user_lists/:iid` |
 
 #### Internal Event
 
@@ -2859,7 +2902,7 @@ Grants the ability to create, delete, read, and update merge request approval ru
 
 #### Protected Branch
 
-Grants the ability to read and update protected branches.
+Grants the ability to read and update protected branches. Protecting or unprotecting a branch requires the Protect Branch permission in REST, or the Create Branch Rule and Delete Branch Rule permissions in GraphQL.
 
 | Action | Access | Method | Path |
 | ------ | ------ | ------ | ---- |
@@ -3065,9 +3108,9 @@ Grants the ability to create a Secrets Manager API JWT for direct API access to 
 
 ### Subscription and Licensing resources
 
-#### Add On Purchase
+#### Add-on Purchase
 
-Grants the ability to create, read, and update add on purchases.
+Grants the ability to create, read, and update add-on purchases, such as GitLab Duo Pro or Duo Enterprise, and their seat counts.
 
 | Action | Access | Method | Path |
 | ------ | ------ | ------ | ---- |
@@ -3455,6 +3498,14 @@ Grants the ability to create, read, revoke, and rotate personal access tokens.
 | Rotate | User | `POST` | `/personal_access_tokens/:id/rotate` |
 | Rotate | User | `POST` | `/personal_access_tokens/self/rotate` |
 
+#### Phone Number Validation
+
+Grants the ability to delete phone number validations.
+
+| Action | Access | Method | Path |
+| ------ | ------ | ------ | ---- |
+| Delete | Instance | `DELETE` | `/users/:id/phone_number` |
+
 #### Plan Limit
 
 Grants the ability to read and update plan limits.
@@ -3693,6 +3744,14 @@ Grants the ability to create, download, and read exports.
 | Read | Project | `GET` | `/projects/:id/export_relations/status` |
 | Read | Group | `GET` | `/groups/:id/export_relations/status` |
 
+#### GitHub Updates
+
+Grants the ability to restore the GitHub updates of a project imported with continuous sync.
+
+| Action | Access | Method | Path |
+| ------ | ------ | ------ | ---- |
+| Restore | Project | `POST` | `/projects/:id/import/github/sync/restore` |
+
 #### Import
 
 Grants the ability to cancel, create, and read imports.
@@ -3720,6 +3779,7 @@ Grants the ability to cancel, create, and read imports.
 | Create | Instance | `POST` | `/offline_imports` |
 | Read | Project | `GET` | `/projects/:id/import` |
 | Read | Project | `GET` | `/projects/:id/relation-imports` |
+| Read | User | `GET` | `/offline_imports` |
 | Read | Instance | `GET` | `/bulk_imports` |
 | Read | Instance | `GET` | `/bulk_imports/:import_id` |
 | Read | Instance | `GET` | `/bulk_imports/:import_id/entities` |
@@ -3729,10 +3789,11 @@ Grants the ability to cancel, create, and read imports.
 
 #### Offline Export
 
-Grants the ability to create and read offline exports.
+Grants the ability to cancel, create, and read offline exports.
 
 | Action | Access | Method | Path |
 | ------ | ------ | ------ | ---- |
+| Cancel | User | `POST` | `/offline_exports/:id/cancel` |
 | Create | User | `POST` | `/offline_exports` |
 | Read | User | `GET` | `/offline_exports` |
 | Read | User | `GET` | `/offline_exports/:id` |
@@ -4006,10 +4067,13 @@ feature is enabled.
 | Package: Read | `GET` | `/projects/:id/packages/pypi/files/:sha256/*file_identifier` |
 | Package: Read | `GET` | `/projects/:id/packages/pypi/simple` |
 | Package: Read | `GET` | `/projects/:id/packages/pypi/simple/*package_name` |
+| Package: Read | `GET` | `/projects/:id/packages/swift/:package_scope/:package_name` |
 | Pipeline: Read | `GET` | `/projects/:id/pipelines` |
 | Pipeline: Read | `GET` | `/projects/:id/pipelines/:pipeline_id` |
 | Pipeline: Read | `GET` | `/projects/:id/pipelines/:pipeline_id/bridges` |
 | Pipeline: Read | `GET` | `/projects/:id/pipelines/:pipeline_id/jobs` |
+| Pipeline: Read | `GET` | `/projects/:id/pipelines/:pipeline_id/test_report` |
+| Pipeline: Read | `GET` | `/projects/:id/pipelines/:pipeline_id/test_report_summary` |
 | Pipeline: Read | `GET` | `/projects/:id/pipelines/:pipeline_id/trigger_jobs` |
 | Pipeline: Read | `GET` | `/projects/:id/pipelines/latest` |
 | Release: Read | `GET` | `/projects/:id/releases` |
@@ -4098,6 +4162,7 @@ incompatible with personal access tokens.
 | `GET` | `/ai/duo_workflows/workflows/:id/events` | AI workflows OAuth token |
 | `POST` | `/ai/duo_workflows/workflows/:id/events` | AI workflows OAuth token |
 | `PUT` | `/ai/duo_workflows/workflows/:id/events/:event_id` | AI workflows OAuth token |
+| `POST` | `/ai/duo_workflows/workflows/:workflow_id/capsules/authorize` | Workhorse pre-authorization |
 | `POST` | `/ai/duo_workflows/workflows/:workflow_id/session_files/authorize` | Workhorse pre-authorization |
 | `GET` | `/api/scim/:version/application/Groups` | SCIM token |
 | `POST` | `/api/scim/:version/application/Groups` | SCIM token |
@@ -4134,10 +4199,6 @@ incompatible with personal access tokens.
 | `GET` | `/feature_flags/unleash/:project_id/features` | Unleash token |
 | `POST` | `/geo/failures` | Geo node JWT |
 | `GET` | `/geo/proxy` | Geo proxy |
-| `POST` | `/geo/proxy_git_ssh/info_refs_receive_pack` | GitLab Shell token |
-| `POST` | `/geo/proxy_git_ssh/info_refs_upload_pack` | GitLab Shell token |
-| `POST` | `/geo/proxy_git_ssh/receive_pack` | GitLab Shell token |
-| `POST` | `/geo/proxy_git_ssh/upload_pack` | GitLab Shell token |
 | `GET` | `/geo/repositories/:gl_repository/pipeline_refs` | Geo node JWT |
 | `GET` | `/geo/retrieve/:replicable_name/:replicable_id` | Geo node JWT |
 | `POST` | `/geo/status` | Geo node JWT |
@@ -4190,8 +4251,11 @@ incompatible with personal access tokens.
 | `PUT` | `/internal/gitlab_subscriptions/namespaces/:namespace_id/upcoming_reconciliations` | Subscription portal JWT |
 | `DELETE` | `/internal/gitlab_subscriptions/namespaces/:namespace_id/upcoming_reconciliations` | Subscription portal JWT |
 | `GET` | `/internal/gitlab_subscriptions/namespaces/:namespace_id/user_permissions/:user_id` | Subscription portal JWT |
+| `GET` | `/internal/gitlab_subscriptions/organizations/:id/owners` | Subscription portal JWT |
+| `GET` | `/internal/gitlab_subscriptions/organizations/:organization_id/user_permissions/:user_id` | Subscription portal JWT |
 | `GET` | `/internal/gitlab_subscriptions/users/:id` | Subscription portal JWT |
 | `PUT` | `/internal/gitlab_subscriptions/users/:user_id/credit_card_validation` | Subscription portal JWT |
+| `PUT` | `/internal/gitway/uuid_backfill` | GitLab Shell token |
 | `POST` | `/internal/kubernetes/agent_configuration` | Kubernetes agent JWT |
 | `POST` | `/internal/kubernetes/agent_events` | Kubernetes agent JWT |
 | `POST` | `/internal/kubernetes/authorize_proxy_user` | Kubernetes agent JWT |
@@ -4242,6 +4306,8 @@ incompatible with personal access tokens.
 | `POST` | `/internal/search/zoekt/:uuid/callback` | GitLab Shell token |
 | `POST` | `/internal/search/zoekt/:uuid/heartbeat` | GitLab Shell token |
 | `POST` | `/internal/secrets_manager/audit_logs` | OpenBao token |
+| `POST` | `/internal/secrets_manager/groups/:group_id/audit_logs` | OpenBao token |
+| `POST` | `/internal/secrets_manager/projects/:project_id/audit_logs` | OpenBao token |
 | `GET` | `/internal/service_ping/instance` | Service Ping internal token |
 | `POST` | `/internal/shellhorse/git_audit_event` | GitLab shared secret |
 | `POST` | `/internal/two_factor_config` | GitLab Shell token |

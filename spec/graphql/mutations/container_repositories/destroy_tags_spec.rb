@@ -11,12 +11,12 @@ RSpec.describe Mutations::ContainerRepositories::DestroyTags, feature_category: 
   let(:id) { repository.to_global_id }
   let(:current_user) { create(:user) }
 
-  specify { expect(described_class).to require_graphql_authorizations(:destroy_container_image_tag) }
+  specify { expect(described_class).to require_graphql_authorizations(:delete_container_repository_tag) }
 
   describe '#resolve' do
     let(:tags) { %w[A C D E] }
 
-    subject do
+    subject(:destroy_tags_result) do
       described_class.new(object: nil, context: query_context, field: nil)
                      .resolve(id: id, tag_names: tags)
     end
@@ -34,13 +34,13 @@ RSpec.describe Mutations::ContainerRepositories::DestroyTags, feature_category: 
         expect(Projects::ContainerRepository::DeleteTagsService)
           .to receive(:new).and_call_original
 
-        expect(subject).to eq(errors: [], deleted_tag_names: tags)
+        expect(destroy_tags_result).to eq(errors: [], deleted_tag_names: tags)
       end
 
       it 'creates a package event' do
         expect(::Packages::CreateEventService)
           .to receive(:new).with(nil, current_user, event_name: :delete_tag_bulk, scope: :tag).and_call_original
-        subject
+        destroy_tags_result
       end
     end
 
@@ -48,7 +48,7 @@ RSpec.describe Mutations::ContainerRepositories::DestroyTags, feature_category: 
       it 'raises an error' do
         expect(::Projects::ContainerRepository::DeleteTagsService).not_to receive(:new)
 
-        expect { subject }.to raise_error(Gitlab::Graphql::Errors::ResourceNotAvailable)
+        expect { destroy_tags_result }.to raise_error(Gitlab::Graphql::Errors::ResourceNotAvailable)
       end
     end
 
@@ -88,7 +88,7 @@ RSpec.describe Mutations::ContainerRepositories::DestroyTags, feature_category: 
 
       it 'does not create a package event' do
         expect(::Packages::CreateEventService).not_to receive(:new)
-        subject
+        destroy_tags_result
       end
     end
   end

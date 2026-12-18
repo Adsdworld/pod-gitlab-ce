@@ -31,14 +31,20 @@ module Types
         targets_by_id = targets.index_by(&:id)
         ids = targets_by_id.keys
 
-        results = TodosFinder.new(users: current_user, state: state, type: klass_name, target_id: ids).execute
+        results = TodosFinder.new(
+          users: current_user,
+          state: state,
+          type: klass_name,
+          target_id: ids,
+          organization_id: context[:current_organization]&.id
+        ).execute
         results = note_id ? results.for_note(note_id) : results.with_preloaded_note
 
         by_target_id = results.group_by(&:target_id)
 
         by_target_id.each do |target_id, todos|
           target = targets_by_id[target_id]
-          todos.each { _1.target = target } # prevent extra loads
+          todos.each { |todo| todo.target = target } # prevent extra loads
           loader.call(target, todos)
         end
       end

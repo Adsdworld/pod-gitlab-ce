@@ -68,16 +68,24 @@ describe('title area', () => {
     ${'sub-header'}    | ${findSubHeaderSlot}
     ${'right-actions'} | ${findRightActionsSlot}
   `('$slotName slot', ({ finderFunction, slotName }) => {
-    it('exist when the slot is filled', () => {
-      mountComponent();
+    describe('when the slot is filled', () => {
+      beforeEach(() => {
+        mountComponent();
+      });
 
-      expect(finderFunction().exists()).toBe(true);
+      it('renders the slot', () => {
+        expect(finderFunction().exists()).toBe(true);
+      });
     });
 
-    it('does not exist when the slot is empty', () => {
-      mountComponent({ slots: { [slotName]: '' } });
+    describe('when the slot is empty', () => {
+      beforeEach(() => {
+        mountComponent({ slots: { [slotName]: '' } });
+      });
 
-      expect(finderFunction().exists()).toBe(false);
+      it('does not render the slot', () => {
+        expect(finderFunction().exists()).toBe(false);
+      });
     });
   });
 
@@ -89,19 +97,27 @@ describe('title area', () => {
   `('$slotNames metadata slots', ({ slotNames }) => {
     const slots = generateSlotMocks(slotNames);
 
-    it('exist when the slot is present', () => {
-      mountComponent({ slots });
+    describe('when the slot is present', () => {
+      beforeEach(() => {
+        mountComponent({ slots });
+      });
 
-      slotNames.forEach((name) => {
-        expect(findMetadataSlot(name).exists()).toBe(true);
+      it('renders the metadata slots', () => {
+        slotNames.forEach((name) => {
+          expect(findMetadataSlot(name).exists()).toBe(true);
+        });
       });
     });
 
-    it('is/are hidden when metadata-loading is true', () => {
-      mountComponent({ slots, propsData: { title: 'foo', metadataLoading: true } });
+    describe('when metadata-loading is true', () => {
+      beforeEach(() => {
+        mountComponent({ slots, propsData: { title: 'foo', metadataLoading: true } });
+      });
 
-      slotNames.forEach((name) => {
-        expect(findMetadataSlot(name).exists()).toBe(false);
+      it('does not render the metadata slots', () => {
+        slotNames.forEach((name) => {
+          expect(findMetadataSlot(name).exists()).toBe(false);
+        });
       });
     });
   });
@@ -109,39 +125,55 @@ describe('title area', () => {
   describe('metadata skeleton loader', () => {
     const slots = generateSlotMocks(['metadata-foo']);
 
-    it('is hidden when metadata loading is false', () => {
-      mountComponent({ slots });
+    describe('when metadata loading is false', () => {
+      beforeEach(() => {
+        mountComponent({ slots });
+      });
 
-      expect(findSkeletonLoader().exists()).toBe(false);
+      it('does not render the skeleton loader', () => {
+        expect(findSkeletonLoader().exists()).toBe(false);
+      });
     });
 
-    it('is shown when metadata loading is true', () => {
-      mountComponent({ propsData: { metadataLoading: true }, slots });
+    describe('when metadata loading is true', () => {
+      beforeEach(() => {
+        mountComponent({ propsData: { metadataLoading: true }, slots });
+      });
 
-      expect(findSkeletonLoader().exists()).toBe(true);
+      it('renders the skeleton loader', () => {
+        expect(findSkeletonLoader().exists()).toBe(true);
+      });
     });
   });
 
   describe('info-messages', () => {
-    it('shows a message when the props contains one', () => {
-      mountComponent({ propsData: { infoMessages: [{ text: 'foo foo bar bar' }] } });
-
-      const messages = findInfoMessages();
-      expect(messages).toHaveLength(1);
-      expect(messages.at(0).text()).toBe('foo foo bar bar');
-    });
-
-    it('shows a link when the props contains one', () => {
-      mountComponent({
-        propsData: {
-          infoMessages: [{ text: 'foo %{docLinkStart}link%{docLinkEnd}', link: 'bar' }],
-        },
+    describe('when infoMessages contains a message', () => {
+      beforeEach(() => {
+        mountComponent({ propsData: { infoMessages: [{ text: 'foo foo bar bar' }] } });
       });
 
-      const message = findInfoMessages().at(0);
+      it('shows a message', () => {
+        const messages = findInfoMessages();
+        expect(messages).toHaveLength(1);
+        expect(messages.at(0).text()).toBe('foo foo bar bar');
+      });
+    });
 
-      expect(message.findComponent(GlLink).attributes('href')).toBe('bar');
-      expect(message.text()).toBe('foo link');
+    describe('when infoMessages contains a message with a link', () => {
+      beforeEach(() => {
+        mountComponent({
+          propsData: {
+            infoMessages: [{ text: 'foo %{docLinkStart}link%{docLinkEnd}', link: 'bar' }],
+          },
+        });
+      });
+
+      it('shows a link', () => {
+        const message = findInfoMessages().at(0);
+
+        expect(message.findComponent(GlLink).attributes('href')).toBe('bar');
+        expect(message.text()).toBe('foo link');
+      });
     });
 
     it('multiple messages generates multiple spans', () => {

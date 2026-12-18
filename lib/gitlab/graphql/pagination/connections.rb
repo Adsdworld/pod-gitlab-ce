@@ -35,8 +35,8 @@ module Gitlab
           )
 
           schema.connections.add(
-            Gitlab::Database::Aggregation::AggregationResult,
-            Gitlab::Database::Aggregation::Graphql::AggregationConnection
+            Gitlab::Analytics::Aggregation::AggregationResult,
+            Gitlab::Analytics::Aggregation::Graphql::AggregationConnection
           )
 
           schema.connections.add(

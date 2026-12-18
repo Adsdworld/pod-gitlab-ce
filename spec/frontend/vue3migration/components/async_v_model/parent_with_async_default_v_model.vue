@@ -2,6 +2,8 @@
 export default {
   name: 'ParentWithAsyncDefaultVModel',
   components: {
+    // Tests how @vue/compat converts a plain loader.
+    // eslint-disable-next-line local-rules/vue-require-define-async-component
     AsyncInputDefault: () => import('./async_input_default.vue'),
   },
   data() {

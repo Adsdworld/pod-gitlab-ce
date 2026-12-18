@@ -29,7 +29,7 @@ RSpec.describe "User deletes branch", :js, feature_category: :source_code_manage
 
     accept_gl_confirm(button_text: 'Delete branch')
 
-    expect(page).to have_content('Branch improve/awesome was deleted.')
+    expect(page).to have_text('Branch improve/awesome was deleted.')
     expect(page).to have_css('.flash-notice .ref-name', text: 'improve/awesome')
   end
 end

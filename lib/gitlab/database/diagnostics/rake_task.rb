@@ -15,7 +15,7 @@ module Gitlab
 
           valid_names = Gitlab::Database.database_base_models.keys
           unknown = requested - valid_names
-          abort("Unknown database(s): #{unknown.join(', ')}. Valid: #{valid_names.join(', ')}.") if unknown.any?
+          abort("Unknown database(s): #{unknown.join(', ')}. Valid: #{valid_names.join(', ')}.") if unknown.any? # rubocop:disable Rails/Exit -- used only in rake tasks
 
           # Skip shared connections, or a single-cluster install reports the same database repeatedly.
           database_names = requested.presence || Gitlab::Database.database_base_models
@@ -25,7 +25,7 @@ module Gitlab
           check_names = Array(check_name).presence
           result = Console.run(database_names: database_names, check_names: check_names)
 
-          abort('Database diagnostics found errors. Review the output above.') if result == Findings::ERROR
+          abort('Database diagnostics found errors. Review the output above.') if result == Findings::ERROR # rubocop:disable Rails/Exit -- used only in rake tasks
         end
       end
     end

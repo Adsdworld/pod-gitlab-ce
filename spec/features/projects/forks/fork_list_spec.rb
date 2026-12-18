@@ -34,4 +34,36 @@ RSpec.describe 'listing forks of a project', feature_category: :source_code_mana
       expect(page).not_to have_css('a.commit-row-message')
     end
   end
+
+  describe 'Fork button' do
+    def expect_fork_button(title:, href:)
+      visit project_forks_path(source)
+
+      expect(page).to have_link('Fork', title: title, href: href)
+    end
+
+    context 'when the user has not forked the project' do
+      it 'links to the fork form' do
+        expect_fork_button(title: 'Fork project', href: new_project_fork_path(source))
+      end
+    end
+
+    context 'when the user has forked the project' do
+      let!(:user_fork) { fork_project(source, user, namespace: user.namespace) }
+
+      it 'links to the existing fork' do
+        expect_fork_button(title: 'Go to your fork', href: project_path(user_fork))
+      end
+
+      context 'when the user also has a group they can create projects in' do
+        before do
+          create(:group, owners: user)
+        end
+
+        it 'links to the fork form' do
+          expect_fork_button(title: 'Fork project', href: new_project_fork_path(source))
+        end
+      end
+    end
+  end
 end

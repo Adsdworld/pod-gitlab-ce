@@ -33,10 +33,9 @@ module Gitlab
       private
 
       def indexed_by_path
-        strong_memoize(:indexed_by_path) do
-          index_by(&:path)
-        end
+        index_by(&:path)
       end
+      strong_memoize_attr :indexed_by_path
     end
   end
 end

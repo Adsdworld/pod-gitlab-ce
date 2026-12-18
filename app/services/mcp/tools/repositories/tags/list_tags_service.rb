@@ -14,8 +14,9 @@ module Mcp
           SORT = 'updated_desc'
           PARENT_PARAMS = %i[url project_id].freeze
 
-          register_version '0.1.0', {
+          register_version VERSIONS[:v0_1_0], {
             toolset: :repository,
+            human_description: 'List tags in a GitLab repository.',
             description: 'List tags in a GitLab project, most recently updated first. Identify the project ' \
               'with exactly one of url or project_id. When search is given, a tag whose name matches it ' \
               'exactly is listed first. Returns each tag name and its tip commit, not ' \
@@ -58,6 +59,10 @@ module Mcp
               }
             }
           }
+
+          def governed_containers(arguments)
+            tool_governed_containers(arguments) { |args| [project(args)] }
+          end
 
           protected
 

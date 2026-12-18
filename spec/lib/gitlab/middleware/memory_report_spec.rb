@@ -3,7 +3,7 @@
 require 'spec_helper'
 require 'memory_profiler'
 
-RSpec.describe Gitlab::Middleware::MemoryReport do
+RSpec.describe Gitlab::Middleware::MemoryReport, feature_category: :performance_tooling do
   let(:app) { proc { |env| [200, { 'Content-Type' => 'text/plain' }, ['Hello world!']] } }
   let(:middleware) { described_class.new(app) }
 

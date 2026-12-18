@@ -84,6 +84,6 @@ export default {
         </gl-link>
       </template>
     </gl-empty-state>
-    <slot v-else> </slot>
+    <slot v-else />
   </div>
 </template>

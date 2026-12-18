@@ -17,16 +17,15 @@ class Projects::TodosController < Projects::ApplicationController
   strong_memoize_attr :issuable_params
 
   def issuable
-    strong_memoize(:issuable) do
-      case issuable_params[:issuable_type]
-      when "issue"
-        IssuesFinder.new(current_user, project_id: @project.id).find(issuable_params[:issuable_id])
-      when "merge_request"
-        MergeRequestsFinder.new(current_user, project_id: @project.id).find(issuable_params[:issuable_id])
-      when "design"
-        issue = IssuesFinder.new(current_user, project_id: @project.id).find(issuable_params[:issue_id])
-        DesignManagement::DesignsFinder.new(issue, current_user).find(issuable_params[:issuable_id])
-      end
+    case issuable_params[:issuable_type]
+    when "issue"
+      IssuesFinder.new(current_user, project_id: @project.id).find(issuable_params[:issuable_id])
+    when "merge_request"
+      MergeRequestsFinder.new(current_user, project_id: @project.id).find(issuable_params[:issuable_id])
+    when "design"
+      issue = IssuesFinder.new(current_user, project_id: @project.id).find(issuable_params[:issue_id])
+      DesignManagement::DesignsFinder.new(issue, current_user).find(issuable_params[:issuable_id])
     end
   end
+  strong_memoize_attr :issuable
 end

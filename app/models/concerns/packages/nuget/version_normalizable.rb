@@ -28,7 +28,7 @@ module Packages
         end
 
         # A prerelease label can hold dots and leading zeros that normalize_version would
-        # treat as version parts, so a lookup normalizes only a release version.
+        # treat as version parts, so a lookup fully normalizes only a release version.
         def release_version?(version)
           match = Gitlab::Regex.nuget_version_regex.match(version)
 
@@ -40,8 +40,15 @@ module Packages
           release_version?(version) && normalize_version(version) == version.downcase
         end
 
+        # @note Every mode downcases: a release version is normalized, a prerelease version loses its
+        #   build metadata, and anything else, nil included, is only downcased.
+        # @param version [String, nil]
+        # @return [String]
         def normalized_lookup_version(version)
-          release_version?(version) ? normalize_version(version) : version.to_s.downcase
+          match = Gitlab::Regex.nuget_version_regex.match(version)
+          return version.to_s.downcase unless match
+
+          match[:prerelease] ? remove_build_metadata(version) : normalize_version(version)
         end
 
         private

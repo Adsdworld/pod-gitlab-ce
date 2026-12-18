@@ -43,10 +43,6 @@ module QA
 
         nil
       end
-
-      def create_initial_project
-        # Implemented in EE only
-      end
     end
   end
 end

@@ -44,16 +44,12 @@ export default {
       this.openedOnce = true;
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     useFileBrowser().setFileBrowserDrawerVisibility(false);
   },
   methods: {
     clickFile(file) {
       this.$emit('click-file', file);
-      this.close();
-    },
-    selectFile(file) {
-      useDiffsView().setCurrentFile(file.fileHash);
       this.close();
     },
     toggleFolder(path) {
@@ -87,7 +83,7 @@ export default {
           :current-diff-file-id="currentDiffFileHash"
           :linked-file-path="linkedFilePath"
           @click-file="clickFile"
-          @select-file="selectFile"
+          @select-file="close"
           @toggle-folder="toggleFolder"
         />
       </template>

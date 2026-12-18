@@ -209,13 +209,39 @@ module Gitlab
         end
 
         def build_lfs_url
-          uploader = LfsObjectUploader.new(nil)
-          fog = CarrierWave::Storage::Fog.new(uploader)
-          fog_file = CarrierWave::Storage::Fog::File.new(uploader, fog, nil)
-          fog_file.public_url || fog_file.url
+          # Keep the previous source if the S3 URL cannot be built
+          aws_lfs_url || carrierwave_lfs_url
         end
 
         private
+
+        def carrierwave_lfs_url
+          uploader = LfsObjectUploader.new(nil)
+          fog_file = CarrierWave::Storage::Fog::File.new(uploader, CarrierWave::Storage::Fog.new(uploader), nil)
+          fog_file.public_url || fog_file.url
+        end
+
+        # CarrierWave's public_url ignores the S3 region and path_style, so use fog-aws's host
+        # rules to match signed URLs. request_url does not sign, so placeholder keys avoid an IAM fetch.
+        def aws_lfs_url
+          config = LfsObjectUploader.object_store_config
+          return unless config.aws? && config.bucket.present?
+
+          credentials = LfsObjectUploader.object_store_credentials
+          options = credentials
+            .except(:use_iam_profile, :aws_session_token, :aws_credentials_expire_at)
+            .merge(aws_access_key_id: 'unused', aws_secret_access_key: 'unused')
+
+          # fog-aws reads the region from the environment for IAM profiles
+          if credentials[:use_iam_profile]
+            options[:region] ||= ENV['AWS_REGION'] || ENV['AWS_DEFAULT_REGION']
+          end
+
+          ::Fog::Storage.new(options).request_url(bucket_name: config.bucket, object_name: '')
+        rescue StandardError => e
+          Gitlab::ErrorTracking.track_exception(e)
+          nil
+        end
 
         def vite_dev_server_urls
           return unless Rails.env.development? || Rails.env.test?

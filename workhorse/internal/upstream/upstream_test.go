@@ -436,10 +436,11 @@ func runTestCasesWithGeoProxyEnabledPost(t *testing.T, testCases []testCasePost)
 
 func newUpstreamConfig(authBackend string) *config.Config {
 	return &config.Config{
-		Version:            "123",
-		DocumentRoot:       testDocumentRoot,
-		Backend:            helper.URLMustParse(authBackend),
-		ImageResizerConfig: config.DefaultImageResizerConfig,
+		Version:                       "123",
+		DocumentRoot:                  testDocumentRoot,
+		Backend:                       helper.URLMustParse(authBackend),
+		ImageResizerConfig:            config.DefaultImageResizerConfig,
+		NginxResponseBufferingControl: true,
 	}
 }
 
@@ -464,7 +465,10 @@ func startRailsServer(t *testing.T, geoProxyEndpointResponseBody *string) *httpt
 
 		if r.URL.Path == geoProxyEndpoint {
 			w.Header().Set("Content-Type", "application/vnd.gitlab-workhorse+json")
-			body = *geoProxyEndpointResponseBody
+			body = `{"geo_enabled":false}`
+			if geoProxyEndpointResponseBody != nil {
+				body = *geoProxyEndpointResponseBody
+			}
 		} else {
 			body = "Local Rails server received request to path " + r.URL.Path
 		}

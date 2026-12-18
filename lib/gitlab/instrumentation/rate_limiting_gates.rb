@@ -7,9 +7,7 @@ module Gitlab
 
       class << self
         def track(key)
-          if ::Gitlab::SafeRequestStore.active?
-            gates_set << key
-          end
+          gates_set << key if ::Gitlab::SafeRequestStore.active?
         end
 
         def gates

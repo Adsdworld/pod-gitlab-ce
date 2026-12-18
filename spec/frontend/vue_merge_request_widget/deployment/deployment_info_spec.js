@@ -12,7 +12,6 @@ describe('Deployment Info component', () => {
   const defaultDeploymentInfoOptions = {
     computedDeploymentStatus: 'computed deployment status',
     deployment: deploymentMockData,
-    showMetrics: false,
   };
 
   const factory = (options = {}) => {

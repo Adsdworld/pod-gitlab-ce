@@ -48,7 +48,7 @@ export default {
 
 <template>
   <gl-button
-    v-gl-tooltip="{ title: visibilityTooltip, placement: tooltipPlacement, boundary: 'viewport' }"
+    v-gl-tooltip="{ title: visibilityTooltip, placement: tooltipPlacement }"
     :aria-label="visibilityTooltip"
     category="tertiary"
     size="small"

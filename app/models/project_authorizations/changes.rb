@@ -181,19 +181,45 @@ module ProjectAuthorizations
         .group_by { |data| data[:project_id] }
         .transform_values { |rows| rows.pluck(:user_id) }
 
-      events = @affected_project_ids.flat_map do |project_id|
-        # NOTE: AuthorizationsRemovedEvent triggers MergeRequests::RemoveUserApprovalRulesWorker, but the approval rules
-        # should not be removed when the user's role is just being changed.
-        removed_user_ids_for_project = @removed_user_ids - added_user_ids_by_project.fetch(project_id, [])
+      # NOTE: AuthorizationsRemovedEvent triggers MergeRequests::RemoveUserApprovalRulesWorker, but the approval rules
+      # should not be removed when the user's role is just being changed.
+      removed_user_ids_by_project = @affected_project_ids.index_with do |project_id|
+        @removed_user_ids - added_user_ids_by_project.fetch(project_id, [])
+      end
 
-        removed_user_ids_for_project.each_slice(EVENTS_BATCH_SIZE).map do |user_ids_batch|
+      events = if Feature.enabled?(:authz_removed_event_project_ids, :instance)
+                 removed_events_per_user_set(removed_user_ids_by_project)
+               else
+                 removed_events_per_project(removed_user_ids_by_project)
+               end
+
+      ::Gitlab::EventStore.publish_group(events)
+    end
+
+    # @note Projects losing the same users share events, so removing one user from many projects publishes one event
+    #   per EVENTS_BATCH_SIZE projects instead of one per project.
+    def removed_events_per_user_set(removed_user_ids_by_project)
+      removed_user_ids_by_project.group_by { |_, user_ids| user_ids }.flat_map do |user_ids, projects|
+        projects.map(&:first).each_slice(EVENTS_BATCH_SIZE).flat_map do |project_ids_batch|
+          user_ids.each_slice(EVENTS_BATCH_SIZE).map do |user_ids_batch|
+            ::ProjectAuthorizations::AuthorizationsRemovedEvent.new(data: {
+              project_ids: project_ids_batch,
+              user_ids: user_ids_batch
+            })
+          end
+        end
+      end
+    end
+
+    def removed_events_per_project(removed_user_ids_by_project)
+      removed_user_ids_by_project.flat_map do |project_id, user_ids|
+        user_ids.each_slice(EVENTS_BATCH_SIZE).map do |user_ids_batch|
           ::ProjectAuthorizations::AuthorizationsRemovedEvent.new(data: {
             project_id: project_id,
             user_ids: user_ids_batch
           })
         end
       end
-      ::Gitlab::EventStore.publish_group(events)
     end
 
     def publish_added_event

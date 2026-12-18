@@ -55,7 +55,7 @@ RSpec.describe Gitlab::Schema::Validation::Sources::StructureSql, feature_catego
         index_users_on_public_email_excluding_null_and_empty invalid_index redefined_invalid_index]
     end
 
-    include_examples 'structure sql schema assertions for', 'index_exists?', 'indexes', 'fetch_index_by_name'
+    it_behaves_like 'structure sql schema assertions for', 'index_exists?', 'indexes', 'fetch_index_by_name'
 
     it 'reads the parent index of attached children' do
       attachments = structure_sql.indexes.to_h { |index| [index.name, index.attachment] }
@@ -74,7 +74,7 @@ RSpec.describe Gitlab::Schema::Validation::Sources::StructureSql, feature_catego
     let(:valid_schema_object_name) { 'trigger' }
     let(:expected_objects) { %w[trigger wrong_trigger missing_trigger_1 projects_loose_fk_trigger] }
 
-    include_examples 'structure sql schema assertions for', 'trigger_exists?', 'triggers', 'fetch_trigger_by_name'
+    it_behaves_like 'structure sql schema assertions for', 'trigger_exists?', 'triggers', 'fetch_trigger_by_name'
   end
 
   context 'when having tables' do
@@ -85,6 +85,6 @@ RSpec.describe Gitlab::Schema::Validation::Sources::StructureSql, feature_catego
         sliding_list_table wrong_partitioned_table operations_user_lists]
     end
 
-    include_examples 'structure sql schema assertions for', 'table_exists?', 'tables', 'fetch_table_by_name'
+    it_behaves_like 'structure sql schema assertions for', 'table_exists?', 'tables', 'fetch_table_by_name'
   end
 end

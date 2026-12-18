@@ -2,16 +2,13 @@
 
 FactoryBot.define do
   factory :abuse_event, class: '::AntiAbuse::Event' do
-    user
+    abuse_report
+    user { abuse_report.user }
     category { :spam }
     source { :spamcheck }
 
-    after(:build) do |event, evaluator|
-      event.organization_id ||= evaluator.user.organization_id
-    end
-
-    trait(:with_abuse_report) do
-      abuse_report
+    after(:build) do |event|
+      event.organization_id ||= event.abuse_report.organization_id
     end
   end
 end

@@ -4,6 +4,12 @@ database: main
 replication_targets:
   - name: clickhouse_main
     target: siphon_issue_assignees
+    consistency_checks:
+      - identifier: issue_assignees
+        columns:
+          - user_id
+          - issue_id
+          - namespace_id
     priority: 102
     dedup_by:
       - issue_id

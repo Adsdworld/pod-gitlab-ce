@@ -2,8 +2,6 @@
 
 module Search
   class Navigation
-    include Gitlab::Allowable
-
     def initialize(user:, project: nil, group: nil, options: {})
       @user = user
       @project = project
@@ -75,7 +73,7 @@ module Search
 
     def show_user_search_tab?
       return true if tab_enabled_for_project?(:users)
-      return false unless can?(user, :read_users_list)
+      return false unless Ability.allowed?(user, :read_users_list)
 
       project.nil? && (group.present? || ::Gitlab::CurrentSettings.global_search_users_enabled?)
     end

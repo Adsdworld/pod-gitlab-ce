@@ -12,7 +12,7 @@ module Tooling
       def files(change_type:)
         files = helper.public_send("#{change_type}_files") # rubocop:disable GitlabSecurity/PublicSend
 
-        files.filter_map { |path| path.start_with?('ee/config/saas_features/') && Found.new(path) }
+        files.filter_map { |path| path.start_with?('ee/config/saas_features/') && Found.new(path, helper) }
       end
 
       class Found
@@ -20,8 +20,9 @@ module Tooling
 
         attr_reader :path
 
-        def initialize(path)
+        def initialize(path, danger_helper)
           @path = path
+          @danger_helper = danger_helper
         end
 
         ATTRIBUTES.each do |attribute|
@@ -31,7 +32,7 @@ module Tooling
         end
 
         def raw
-          @raw ||= File.read(path)
+          @raw ||= @danger_helper.file_content(path)
         end
 
         def group_match_mr_label?(mr_group_label)

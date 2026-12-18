@@ -4,7 +4,7 @@ module Packages
   module Debian
     class CleanupDanglingPackageFilesWorker
       include ApplicationWorker
-      include CronjobQueue # rubocop:disable Scalability/CronWorkerContext
+      include CronjobQueue # rubocop:disable Scalability/CronWorkerContext -- The worker does not run in the context of a project or namespace
 
       data_consistency :sticky
 

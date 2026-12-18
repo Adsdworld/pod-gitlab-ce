@@ -16,7 +16,7 @@ module Gitlab
           new environments].freeze
         RESERVED_WORDS = Gitlab::PathRegex::ILLEGAL_PROJECT_PATH_WORDS - USED_IN_ROUTES
         RESERVED_WORDS_REGEX = Regexp.union(*RESERVED_WORDS.map { |word| Regexp.escape(word) })
-        RESERVED_WORDS_PREFIX = %(^(?!.*\/(#{RESERVED_WORDS_REGEX})\/).*)
+        RESERVED_WORDS_PREFIX = %(^(?!.*\/(#{RESERVED_WORDS_REGEX})\/).*).freeze
 
         ROUTES = [
           [
@@ -42,12 +42,6 @@ module Gitlab
             'merge_request_pipelines',
             ::Projects::MergeRequestsController,
             :pipelines
-          ],
-          [
-            %r{#{RESERVED_WORDS_PREFIX}/pipelines\.json\z},
-            'project_pipelines',
-            ::Projects::PipelinesController,
-            :index
           ],
           [
             %r{#{RESERVED_WORDS_PREFIX}/pipelines/\d+\.json\z},
@@ -116,17 +110,12 @@ module Gitlab
           ROUTES
         end
 
-        # Both ignore the /o/:organization_path prefix: a scoped and an unscoped
-        # request for the same resource must share one cache key, or a touch
-        # from one context never invalidates the etag polled from the other.
         def self.match(request)
-          path = ::Gitlab::Routing::OrganizationsHelper.unscoped_path(request.path_info)
-
-          all_routes.find { |route| route.match(path) }
+          all_routes.find { |route| route.match(request.path_info) }
         end
 
         def self.cache_key(request)
-          ::Gitlab::Routing::OrganizationsHelper.unscoped_path(request.path)
+          request.path
         end
       end
     end

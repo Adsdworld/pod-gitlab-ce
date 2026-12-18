@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe GitlabSchema.types['PackageHelmMaintainerType'] do
+RSpec.describe GitlabSchema.types['PackageHelmMaintainerType'], feature_category: :package_registry do
   it { expect(described_class.graphql_name).to eq('PackageHelmMaintainerType') }
 
   it 'includes helm maintainer fields' do

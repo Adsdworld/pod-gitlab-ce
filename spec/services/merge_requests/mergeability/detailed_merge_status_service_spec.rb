@@ -102,6 +102,18 @@ RSpec.describe ::MergeRequests::Mergeability::DetailedMergeStatusService, featur
       end
     end
 
+    context 'when a merged or closed merge request was never rechecked' do
+      where(state: %i[merged closed])
+
+      with_them do
+        let(:merge_request) { create(:merge_request, state, merge_status: :unchecked) }
+
+        it 'returns :not_open' do
+          expect(detailed_merge_status).to eq(:not_open)
+        end
+      end
+    end
+
     context 'when merge checks are a success' do
       let(:merge_request) { create(:merge_request) }
 

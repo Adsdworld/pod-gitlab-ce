@@ -2,8 +2,8 @@
 query getWorkItemNotes($id: WorkItemID!, $after: String, $before: String, $first: Int, $last: Int) {
   workItem(id: $id) {
     id
-    widgets {
-      ... on WorkItemWidgetNotes {
+    features {
+      notes {
         notes(after: $after, before: $before, first: $first, last: $last) {
           pageInfo {
             hasNextPage

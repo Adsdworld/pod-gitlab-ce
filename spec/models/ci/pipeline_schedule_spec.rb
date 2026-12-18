@@ -32,6 +32,193 @@ RSpec.describe Ci::PipelineSchedule, feature_category: :continuous_integration d
     let!(:model) { create(:ci_pipeline_schedule, owner: parent, project: project) }
   end
 
+  describe 'variables count limit' do
+    let_it_be_with_reload(:pipeline_schedule) { create(:ci_pipeline_schedule, project: project) }
+
+    before_all do
+      create_list(:ci_pipeline_schedule_variable, 2, pipeline_schedule: pipeline_schedule)
+    end
+
+    def set_limit(count)
+      project.actual_limits.update!(ci_pipeline_schedule_variables_count: count)
+    end
+
+    def add_variable(key)
+      pipeline_schedule.variables.build(key: key, value: 'value')
+    end
+
+    it 'is valid when the addition fits' do
+      set_limit(3)
+      add_variable('ONE_MORE')
+
+      expect(pipeline_schedule).to be_valid
+    end
+
+    it 'is invalid when the addition breaches the limit' do
+      set_limit(2)
+      add_variable('ONE_MORE')
+
+      expect(pipeline_schedule).not_to be_valid
+      expect(pipeline_schedule.errors[:base]).to include(
+        'The number of pipeline schedule variables exceeds the limit of 2. ' \
+          "For more information, see #{Ci::PipelineScheduleVariable.limits_doc_link}"
+      )
+    end
+
+    it 'counts the whole batch rather than one at a time' do
+      set_limit(3)
+      add_variable('ONE_MORE')
+      add_variable('AND_ANOTHER')
+
+      expect(pipeline_schedule).not_to be_valid
+    end
+
+    it 'is valid when the limit is 0' do
+      set_limit(0)
+      add_variable('ONE_MORE')
+
+      expect(pipeline_schedule).to be_valid
+    end
+
+    it 'does not enforce the limit without a project' do
+      schedule = described_class.new
+      schedule.variables.build(key: 'ONE_MORE', value: 'value')
+
+      expect(schedule.reject_variables_over_limit?).to be(false)
+    end
+
+    it 'stays editable when already over the limit and nothing is added' do
+      set_limit(1)
+
+      expect(pipeline_schedule).to be_valid
+    end
+
+    it 'ignores variables the same save is deleting' do
+      set_limit(2)
+      pipeline_schedule.variables.load.first.mark_for_destruction
+      add_variable('REPLACEMENT')
+
+      expect(pipeline_schedule).to be_valid
+    end
+
+    # Nested attributes fetch the ids they were given and add them to the target
+    # without loading the association, so the count has to work either way.
+    it 'ignores a deletion when the association is not loaded' do
+      set_limit(2)
+      doomed = pipeline_schedule.variables.first
+      fresh = described_class.find(pipeline_schedule.id)
+
+      fresh.assign_attributes(variables_attributes: [
+        { id: doomed.id, _destroy: true },
+        { key: 'REPLACEMENT', value: 'v' }
+      ])
+
+      expect(fresh.variables).not_to be_loaded
+      expect(fresh).to be_valid
+    end
+
+    context 'with the feature flag' do
+      # The log is memoized per instance, and a reload keeps it.
+      let(:fresh) { described_class.find(pipeline_schedule.id) }
+
+      before do
+        set_limit(2)
+        fresh.variables.build(key: 'ONE_MORE', value: 'value')
+      end
+
+      it 'logs the rejection' do
+        allow(Gitlab::AppJsonLogger).to receive(:info).and_call_original
+        expect(Gitlab::AppJsonLogger).to receive(:info).with({
+          'class_name' => 'Ci::PipelineSchedule',
+          'message' => 'CI pipeline schedule variables exceed the plan count limit',
+          'gl_root_namespace_id' => project.root_ancestor.id,
+          'extra' => {
+            owner_type: 'Project',
+            owner_id: project.id,
+            pipeline_schedule_id: pipeline_schedule.id,
+            variables_count: 3,
+            limit: 2,
+            over_limit: true,
+            rejected: true
+          }
+        })
+
+        fresh.valid?
+      end
+
+      it 'logs the rejection once when validated again' do
+        allow(Gitlab::AppJsonLogger).to receive(:info).and_call_original
+        expect(Gitlab::AppJsonLogger).to receive(:info)
+          .with(hash_including('extra' => hash_including(variables_count: 3))).once
+
+        2.times { fresh.valid? }
+      end
+
+      it 'does not read the flag when the addition fits' do
+        set_limit(3)
+
+        allow(Feature).to receive(:enabled?).and_call_original
+        expect(Feature).not_to receive(:enabled?).with(:ci_pipeline_schedule_variable_limits, any_args)
+
+        expect(fresh).to be_valid
+      end
+
+      context 'when it is disabled' do
+        before do
+          stub_feature_flags(ci_pipeline_schedule_variable_limits: false)
+        end
+
+        it 'is valid when the addition breaches the limit' do
+          expect(fresh).to be_valid
+        end
+
+        it 'logs the rejection it would make' do
+          allow(Gitlab::AppJsonLogger).to receive(:info).and_call_original
+          expect(Gitlab::AppJsonLogger).to receive(:info)
+            .with(hash_including(
+              'extra' => hash_including(over_limit: true, rejected: false, variables_count: 3, limit: 2)
+            ))
+
+          fresh.valid?
+        end
+      end
+
+      context 'when it is enabled for another root namespace' do
+        before do
+          stub_feature_flags(ci_pipeline_schedule_variable_limits: create(:group))
+        end
+
+        it 'is valid when the addition breaches the limit' do
+          expect(fresh).to be_valid
+        end
+      end
+
+      context 'when it is enabled for the root namespace' do
+        before do
+          stub_feature_flags(ci_pipeline_schedule_variable_limits: project.root_ancestor)
+        end
+
+        it 'is invalid when the addition breaches the limit' do
+          expect(fresh).not_to be_valid
+        end
+      end
+    end
+  end
+
+  describe 'variable value size limit' do
+    it 'reports the error on base as a full sentence', :aggregate_failures do
+      project.actual_limits.update!(ci_variable_value_size: 1)
+      schedule.variables.build(key: 'TOO_BIG', value: 'value')
+
+      expect(schedule).not_to be_valid
+      expect(schedule.errors[:base]).to contain_exactly(
+        'Value for variable TOO_BIG exceeds the 1 B limit. ' \
+          "For more information, see #{Ci::PipelineScheduleVariable.limits_doc_link}"
+      )
+      expect(schedule.errors[:'variables.base']).to be_empty
+    end
+  end
+
   describe 'validations' do
     it 'does not allow invalid cron patterns' do
       pipeline_schedule = build(:ci_pipeline_schedule, cron: '0 0 0 * *', project: project)
@@ -67,6 +254,64 @@ RSpec.describe Ci::PipelineSchedule, feature_category: :continuous_integration d
 
       expect(schedule).not_to be_valid
       expect(schedule.errors.full_messages).to contain_exactly('Inputs exceeds the limit of 20.')
+    end
+
+    it 'limits the number of inputs to the configured plan limit' do
+      schedule = build(:ci_pipeline_schedule, project: create(:project))
+      schedule.project.actual_limits.update!(ci_pipeline_inputs_count: 2)
+      schedule.inputs = build_list(:ci_pipeline_schedule_input, 3)
+
+      expect(schedule).not_to be_valid
+      expect(schedule.errors.full_messages).to contain_exactly('Inputs exceeds the limit of 2.')
+    end
+
+    context 'when the plan limit is lowered below the number of stored inputs' do
+      let(:persisted_schedule) { create(:ci_pipeline_schedule, project: create(:project)) }
+
+      before do
+        create(:ci_pipeline_schedule_input, pipeline_schedule: persisted_schedule)
+        persisted_schedule.reload
+        persisted_schedule.project.actual_limits.update!(ci_pipeline_inputs_count: 0)
+      end
+
+      it 'does not invalidate the schedule on unrelated saves' do
+        persisted_schedule.description = 'inputs unchanged'
+
+        expect(persisted_schedule).to be_valid
+      end
+
+      it 'keeps the schedule runnable' do
+        persisted_schedule.schedule_next_run!
+
+        expect(persisted_schedule.reload.next_run_at).not_to be_nil
+      end
+
+      it 'allows deleting inputs under the lowered limit' do
+        input = persisted_schedule.inputs.first
+        persisted_schedule.inputs_attributes = [{ id: input.id, _destroy: true }]
+
+        expect(persisted_schedule).to be_valid
+      end
+
+      it 'allows removing one input while the remaining count is still above the lowered limit' do
+        other_input = create(:ci_pipeline_schedule_input, pipeline_schedule: persisted_schedule)
+        persisted_schedule.reload
+
+        updated = persisted_schedule.update(inputs_attributes: [{ id: other_input.id, _destroy: true }])
+
+        expect(updated).to be(true)
+        expect(persisted_schedule.reload.inputs.count).to eq(1)
+      end
+
+      it 'still limits newly assigned inputs' do
+        persisted_schedule.inputs_attributes = [
+          { name: 'new_input_a', value: '1' },
+          { name: 'new_input_b', value: '2' }
+        ]
+
+        expect(persisted_schedule).not_to be_valid
+        expect(persisted_schedule.errors.full_messages).to contain_exactly('Inputs exceeds the limit of 0.')
+      end
     end
 
     context 'when an short ref record is being updated' do
@@ -121,7 +366,7 @@ RSpec.describe Ci::PipelineSchedule, feature_category: :continuous_integration d
     end
 
     context 'when there are no runnable schedules' do
-      let!(:pipeline_schedule) {}
+      let!(:pipeline_schedule) { nil }
 
       it 'returns an empty array' do
         is_expected.to be_empty

@@ -39,6 +39,12 @@ describe('Persisted Search', () => {
     expect(findPagination().props('endCursor')).toBe(endCursor);
   });
 
+  it('adds paginationClass to the pagination', () => {
+    mountComponent({ propsData: { ...defaultProps, paginationClass: 'my-class' } });
+
+    expect(findPagination().classes()).toContain('my-class');
+  });
+
   it('has a UrlSync component', () => {
     mountComponent();
 

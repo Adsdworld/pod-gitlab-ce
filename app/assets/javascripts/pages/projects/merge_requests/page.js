@@ -13,6 +13,8 @@ import ReviewDrawer from '~/batch_comments/components/review_drawer.vue';
 import { observable } from '~/lib/utils/observable';
 import { useMergeRequestDiscussions } from '~/merge_request/stores/merge_request_discussions';
 import { observeStickyHeaderStuckState } from '~/merge_requests/sticky_header_stuck_state';
+import { initAgentPresence } from '~/merge_requests/init_agent_presence';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import initShow from './init_merge_request_show';
 import getStateQuery from './queries/get_state.query.graphql';
 
@@ -53,17 +55,11 @@ const initMrStickyHeader = (store) => {
 
     tabData.tabs = tabs;
 
-    // eslint-disable-next-line no-new
-    new Vue({
+    initVueApp({
       el,
       name: 'MergeRequestStickyHeaderRoot',
       pinia,
       apolloProvider,
-      components: {
-        StickyHeader: defineAsyncComponent(
-          () => import('~/merge_requests/components/sticky_header.vue'),
-        ),
-      },
       provide: {
         query: getStateQuery,
         iid,
@@ -75,15 +71,14 @@ const initMrStickyHeader = (store) => {
         sourceProjectPath,
         store,
       },
-      render(h) {
-        return h('sticky-header', {
-          props: {
-            tabs: tabData.tabs,
-            canResolveDiscussion: parseBoolean(canResolveDiscussion),
-            isImported: parseBoolean(imported),
-            isDraft: parseBoolean(isDraft),
-          },
-        });
+      component: defineAsyncComponent(
+        () => import('~/merge_requests/components/sticky_header.vue'),
+      ),
+      props: {
+        tabs: tabData.tabs,
+        canResolveDiscussion: parseBoolean(canResolveDiscussion),
+        isImported: parseBoolean(imported),
+        isDraft: parseBoolean(isDraft),
       },
     });
   } else if (el) {
@@ -106,8 +101,7 @@ const initReviewDrawer = (navigateToNote) => {
   // Otherwise it will disappear when header switches between sticky/non-sticky components
   const el = document.querySelector('#js-review-drawer');
 
-  // eslint-disable-next-line no-new
-  new Vue({
+  initVueApp({
     el,
     name: 'MergeRequestReviewDrawerRoot',
     pinia,
@@ -116,11 +110,8 @@ const initReviewDrawer = (navigateToNote) => {
       newCommentTemplatePaths: JSON.parse(el.dataset.newCommentTemplatePaths),
       canSummarize: parseBoolean(el.dataset.canSummarize),
     },
-    render(h) {
-      return h(ReviewDrawer, {
-        on: { 'draft-click': navigateToNote },
-      });
-    },
+    component: ReviewDrawer,
+    events: { 'draft-click': navigateToNote },
   });
 };
 
@@ -131,34 +122,27 @@ const initStackedDropdown = () => {
 
   const { defaultBranch } = el.dataset;
 
-  // eslint-disable-next-line no-new
-  new Vue({
+  initVueApp({
     el,
     name: 'MergeRequestStackDropdown',
     pinia,
     apolloProvider,
-    components: {
-      StackDropdown: defineAsyncComponent(
-        () => import('~/merge_requests/components/stack_dropdown.vue'),
-      ),
-    },
     provide: {
       defaultBranch,
     },
-    render(h) {
-      return h('stack-dropdown');
-    },
+    component: defineAsyncComponent(() => import('~/merge_requests/components/stack_dropdown.vue')),
   });
 };
 
 // Entries other than Changes load the app only when the Changes tab is opened.
-async function lazyCreateRapidDiffsApp() {
+async function lazyCreateRapidDiffsApp(options) {
   const { createMergeRequestRapidDiffsApp } =
     await import('ee_else_ce/rapid_diffs/merge_request_app');
-  return createMergeRequestRapidDiffsApp();
+  return createMergeRequestRapidDiffsApp(options);
 }
 
 export function initMrPage(createRapidDiffsApp = lazyCreateRapidDiffsApp) {
+  initAgentPresence();
   const mergeRequest = initMrNotes(createRapidDiffsApp);
   initShow();
   initReportsTabCount();

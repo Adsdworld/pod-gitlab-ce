@@ -24,7 +24,7 @@ describe('ContributionEventExpired', () => {
     expect(wrapper.findComponent(ContributionEventBase).props()).toMatchObject({
       event: defaultPropsData.event,
       iconName: 'expire',
-      message: ContributionEventExpired.i18n.message,
+      message: 'Removed due to membership expiration from %{resourceParentLink}.',
     });
   });
 });

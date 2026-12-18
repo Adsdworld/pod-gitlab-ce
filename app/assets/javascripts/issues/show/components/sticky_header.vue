@@ -144,7 +144,7 @@ export default {
           <hidden-badge v-if="isHidden" />
           <imported-badge v-if="isImported" />
 
-          <gl-link class="gl-truncate gl-font-bold gl-text-default" href="#top" :title="title">
+          <gl-link class="gl-truncate gl-font-bold gl-text-heading" href="#top" :title="title">
             {{ title }}
           </gl-link>
         </div>

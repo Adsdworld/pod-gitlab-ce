@@ -4,6 +4,9 @@ module Import
   module Offline
     class ExportStatus < ::Import::ExportStatus
       OFFLINE_CACHE_KEY = 'offline_import/export_status/%{entity_id}/%{relation}'
+      RELATION_METADATA_MAX_SIZE = 10.kilobytes
+
+      RelationMetadataTooLargeError = Class.new(StandardError)
 
       def initialize(pipeline_tracker, relation)
         super
@@ -67,8 +70,10 @@ module Import
       end
 
       def total_objects_count
-        # TODO: Not yet implemented. See https://gitlab.com/gitlab-org/gitlab/-/work_items/597294
-        0
+        # Only file extraction pipelines have relation export files in the bucket.
+        return 0 unless pipeline_tracker.file_extraction_pipeline?
+
+        status['total_objects_count'].to_i
       end
 
       private
@@ -87,10 +92,16 @@ module Import
         status = {}
 
         if batch_numbers.present?
+          log_missing_batches
+
           status['batched'] = true
           status['batch_numbers'] = batch_numbers
         elsif unbatched_relation_key_present?
           status['batched'] = false
+          status['batch_numbers'] = []
+        elsif empty_relation_export?
+          # A batched relation with no objects uploads no export files, so the pipeline finishes without batches.
+          status['batched'] = true
           status['batch_numbers'] = []
         else
           status['error'] = format(
@@ -99,7 +110,51 @@ module Import
           )
         end
 
+        status['total_objects_count'] = relation_metadata ? relation_metadata['total_objects_count'] : 0
+
         Gitlab::Json.safe_parse(cache_status(status))
+      end
+
+      def empty_relation_export?
+        return false unless relation_metadata
+
+        relation_metadata['status'] == ObjectKeyBuilder::RELATION_METADATA_FINISHED_STATUS &&
+          relation_metadata['total_objects_count'] == 0
+      end
+
+      # Returns nil when the file is missing or malformed. Exports made before the metadata file
+      # existed have none, so nil means unknown rather than failed.
+      def relation_metadata
+        object_key = object_key_builder.download_relation_metadata_object_key(
+          relation: relation, entity_source_full_path: entity.source_full_path
+        )
+
+        validate_request_url!(object_key)
+
+        body = +''
+        client.stream(object_key) do |chunk, _remaining, _total|
+          body << chunk
+
+          raise RelationMetadataTooLargeError if body.bytesize > RELATION_METADATA_MAX_SIZE
+        end
+
+        parse_relation_metadata(body)
+      rescue ::Import::Clients::ObjectStorage::NotFoundError, RelationMetadataTooLargeError
+        nil
+      end
+      strong_memoize_attr :relation_metadata
+
+      def parse_relation_metadata(body)
+        metadata = Gitlab::Json::SafeParser.parse(body)
+        return unless metadata.is_a?(Hash)
+
+        # The count is untrusted and ends up in a bigint column, so bound it.
+        count = metadata['total_objects_count']
+        return unless count.is_a?(Integer) && count.between?(0, Gitlab::Database::MAX_BIGINT_VALUE)
+
+        metadata.slice('status', 'total_objects_count')
+      rescue JSON::ParserError
+        nil
       end
 
       def batch_keys
@@ -121,6 +176,17 @@ module Import
         end
       end
       strong_memoize_attr :batch_numbers
+
+      def log_missing_batches
+        missing_batches_count = batch_numbers.max - batch_numbers.uniq.size
+        return unless missing_batches_count > 0
+
+        ::BulkImports::Logger.build.with_tracker(pipeline_tracker).warn(
+          message: 'Potentially missing relation batch files',
+          relation: relation,
+          missing_batches_count: missing_batches_count
+        )
+      end
 
       def unbatched_relation_key_present?
         batch_keys.any? { |key| object_key_builder.unbatched_relation_key?(key, relation) }

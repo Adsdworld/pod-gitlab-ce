@@ -283,6 +283,11 @@ domains:
     feature_categories:
       - organization
 
+  PackageMetadata:
+    description: Package Metadata Database (PMDB) sync, ingestion and lookups of licenses, advisories and malware for open source packages
+    feature_categories:
+      - software_composition_analysis
+
   Packages:
     description: Package registry implementation for each supported format (such as Maven, NPM, NuGet, ...).
     feature_categories:

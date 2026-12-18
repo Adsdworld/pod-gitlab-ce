@@ -10,7 +10,8 @@ RSpec.describe RedirectRoute, feature_category: :groups_and_projects do
     subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::NAMESPACE,
     subject_key: Proc,
     source_type: Cells::Claimable::CLAIMS_SOURCE_TYPE::RAILS_TABLE_REDIRECT_ROUTES,
-    claiming_attributes: [:path]
+    claiming_attributes: [:path],
+    organization_key: Proc
 
   describe '#cells_claims_subject_key' do
     before do
@@ -20,6 +21,56 @@ RSpec.describe RedirectRoute, feature_category: :groups_and_projects do
     it 'returns the same value as the namespace_id' do
       expect(redirect_route.__send__(:cells_claims_subject_key))
         .to eq(redirect_route.namespace_id)
+    end
+
+    it 'returns nil when the record has no row' do
+      expect(build(:redirect_route).__send__(:cells_claims_subject_key)).to be_nil
+    end
+  end
+
+  describe '#cells_claims_organization_id' do
+    before do
+      redirect_route.update!(namespace_id: group.id)
+    end
+
+    it 'returns the namespace organization_id' do
+      expect(redirect_route.send(:cells_claims_organization_id)).to eq(group.organization_id)
+    end
+
+    it 'shares one query with cells_claims_subject_key' do
+      record = described_class.find(redirect_route.id)
+
+      recorder = ActiveRecord::QueryRecorder.new do
+        record.__send__(:cells_claims_subject_key)
+        record.__send__(:cells_claims_organization_id)
+      end
+
+      expect(recorder.count).to eq(1)
+    end
+
+    it 'reports an error and returns nil when the record has no row' do
+      expect(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+        .with(
+          an_instance_of(Cells::Claimable::MissingOrganizationError),
+          model: described_class.name, record_id: nil, feature_category: :cell
+        )
+
+      expect(build(:redirect_route).__send__(:cells_claims_organization_id)).to be_nil
+    end
+
+    context 'when the cells_claims_organization_id_in_begin_update feature flag is disabled' do
+      before do
+        stub_feature_flags(cells_claims_organization_id_in_begin_update: false)
+      end
+
+      it 'resolves the subject without joining namespaces' do
+        record = described_class.find(redirect_route.id)
+
+        recorder = ActiveRecord::QueryRecorder.new { record.__send__(:cells_claims_subject_key) }
+
+        expect(recorder.log.join).not_to include('JOIN namespaces')
+        expect(record.__send__(:cells_claims_subject_key)).to eq(group.id)
+      end
     end
   end
 

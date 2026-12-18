@@ -28,10 +28,6 @@ RSpec.describe 'Dashboard Issues', :js, :with_current_organization, feature_cate
   it_behaves_like 'a "Your work" page with sidebar and breadcrumbs', :issues_dashboard_path, :issues
 
   context 'for accessibility testing' do
-    before do
-      visit_dashboard_issues
-    end
-
     let_it_be(:detailed_assigned_issue) do
       create :issue,
         :closed,
@@ -40,8 +36,15 @@ RSpec.describe 'Dashboard Issues', :js, :with_current_organization, feature_cate
         project: project
     end
 
-    it 'passes axe automated accessibility testing',
-      quarantine: 'https://gitlab.com/gitlab-org/gitlab/-/issues/468892' do
+    before do
+      visit_dashboard_issues
+    end
+
+    it 'passes axe automated accessibility testing' do
+      click_link _('All')
+
+      expect(page).to have_content(assigned_issue.title)
+      expect(page).to have_content(detailed_assigned_issue.title)
       expect(page).to be_axe_clean.within('#content-body')
     end
   end

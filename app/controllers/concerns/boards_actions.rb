@@ -41,7 +41,6 @@ module BoardsActions
     @latest_visited_board ||= Boards::VisitsFinder.new(parent, current_user).latest
   end
 
-  # Noop on FOSS
   def push_licensed_features; end
 
   def board

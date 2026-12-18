@@ -45,7 +45,7 @@ module QA
 
         Page::Project::Show.perform do |project|
           expect { project.has_file?('README.md') }.to eventually_be_truthy.within(max_duration: 60, reload_page: page), "Expected a file named README.md but it did not appear."
-          expect(project).to have_content('This is a test project')
+          expect(project).to have_text('This is a test project')
         end
       end
     end

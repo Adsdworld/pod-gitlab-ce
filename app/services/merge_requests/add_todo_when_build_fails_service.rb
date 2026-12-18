@@ -8,7 +8,7 @@ module MergeRequests
       return if commit_status.allow_failure? || commit_status.retried?
 
       pipeline_merge_requests(commit_status.pipeline) do |merge_request|
-        todo_service.merge_request_build_failed(merge_request)
+        todo_service.merge_request_build_failed(merge_request, pipeline: commit_status.pipeline)
       end
     end
 

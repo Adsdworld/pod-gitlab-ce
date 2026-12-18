@@ -12,3 +12,9 @@ Use this API to retrieve the events that track changes to issues, merge requests
 
 State events do not track the initial state (`created` or `opened`) of a resource. For a resource
 that was never closed or reopened, an empty list is returned.
+
+> [!warning]
+> The epic endpoints in this API are part of the Epics REST API, which was
+> [deprecated](https://gitlab.com/gitlab-org/gitlab/-/issues/460668) in GitLab 17.0 and is planned
+> for removal in v5 of the API. From GitLab 17.4 to 18.0, if the new look for epics is enabled, or in
+> GitLab 18.1 and later, use the Work Items API instead. This change is a breaking change.

@@ -135,13 +135,16 @@ RSpec.describe BatchedGitRefUpdates::ProjectCleanupService, :clean_gitlab_redis_
 
       let!(:deletion) { BatchedGitRefUpdates::Deletion.create!(project_id: project1.id, ref: conflicting_ref) }
       let(:head_sha) { project1.repository.commit('HEAD').sha }
+      let(:listed_reference) { Struct.new(:name) }
 
       before do
         project1.repository.create_ref('HEAD', parent_ref)
       end
 
       # The service loads its own Project, so stub the Repository instances it builds.
-      def stub_repository(conflicts: 1)
+      # git cannot hold a bare parent and a reference below it at once, so a conflict whose
+      # reference exists is simulated by answering ListRefs with every name (all_present: true).
+      def stub_repository(conflicts: 1, all_present: false)
         conflict_batches = 0
 
         allow_next_instance_of(Repository) do |repository|
@@ -154,7 +157,90 @@ RSpec.describe BatchedGitRefUpdates::ProjectCleanupService, :clean_gitlab_redis_
             original.call(*refs)
           end
 
+          if all_present
+            allow(repository).to receive(:list_refs) do |patterns|
+              patterns.map { |name| listed_reference.new(name) }
+            end
+          end
+
           yield repository if block_given?
+        end
+      end
+
+      context 'when the reference being deleted does not exist' do
+        before do
+          stub_feature_flags(batched_git_ref_updates_repair_stray_parent: false)
+          allow(Gitlab::AppLogger).to receive(:info).and_call_original
+        end
+
+        it 'drops the missing reference, deletes the rest and leaves the existing reference in place' do
+          stub_repository
+
+          expect(Gitlab::AppLogger).to receive(:info).with(
+            hash_including(
+              message: 'Skipped batched deletion of references that no longer exist',
+              gl_project_id: project1.id,
+              skipped_refs: [conflicting_ref],
+              existing_ref: parent_ref,
+              conflicting_ref: conflicting_ref
+            )
+          )
+
+          result = service.execute
+
+          expect(result[:total_deletes]).to eq(3)
+          expect(project1.repository.ref_exists?(parent_ref)).to be(true)
+          expect(project1.repository.ref_exists?(project1_ref1.ref)).to be(false)
+          expect(project1.repository.ref_exists?(project1_ref2.ref)).to be(false)
+          expect(deletion.reload.status).to eq('processed')
+        end
+
+        it 'does not call the repair' do
+          stub_repository
+
+          expect(Gitlab::Git::KeepAround).not_to receive(:execute)
+
+          service.execute
+        end
+
+        it 'does not retry a batch that held only missing references' do
+          stub_const("#{described_class}::GITALY_BATCH_SIZE", 1)
+
+          expect_next_instance_of(Repository) do |repository|
+            expect(repository).to receive(:delete_refs).exactly(3).times.and_wrap_original do |original, *refs|
+              raise conflict if refs.include?(conflicting_ref)
+
+              original.call(*refs)
+            end
+          end
+
+          result = service.execute
+
+          expect(result[:total_deletes]).to eq(3)
+          expect(project1.repository.ref_exists?(project1_ref1.ref)).to be(false)
+          expect(deletion.reload.status).to eq('processed')
+        end
+
+        it 'does not back off' do
+          stub_repository
+
+          service.execute
+
+          key = "#{described_class::BACKOFF_KEY_PREFIX}:#{project1.id}"
+          backed_off = Gitlab::Redis::SharedState.with { |r| r.exists?(key) }
+
+          expect(backed_off).to be(false)
+        end
+
+        it 'propagates a conflict that survives dropping the missing references' do
+          # every batch conflicts, including the retry that names only existing references
+          allow_next_instance_of(Repository) do |repository|
+            allow(repository).to receive(:delete_refs).and_raise(conflict)
+          end
+
+          expect { service.execute }.to raise_error(Gitlab::Git::ReferenceConflictError)
+          expect(deletion.reload.status).to eq('pending')
+          expect(project1.repository.ref_exists?(parent_ref)).to be(true)
         end
       end
 
@@ -172,7 +258,7 @@ RSpec.describe BatchedGitRefUpdates::ProjectCleanupService, :clean_gitlab_redis_
         it 'keeps the parent commit around, deletes the parent and retries the batch once' do
           # spec_helper stubs KeepAround to a no-op; run the real one.
           expect(Gitlab::Git::KeepAround).to receive(:execute).and_call_original
-          stub_repository
+          stub_repository(all_present: true)
 
           expect(Gitlab::AppLogger).to receive(:info).with(
             hash_including(
@@ -193,7 +279,7 @@ RSpec.describe BatchedGitRefUpdates::ProjectCleanupService, :clean_gitlab_redis_
         end
 
         it 'propagates a conflict that survives one repair' do
-          stub_repository(conflicts: 2)
+          stub_repository(conflicts: 2, all_present: true)
 
           expect { service.execute }.to raise_error(Gitlab::Git::ReferenceConflictError)
           expect(deletion.reload.status).to eq('pending')
@@ -201,7 +287,7 @@ RSpec.describe BatchedGitRefUpdates::ProjectCleanupService, :clean_gitlab_redis_
 
         it 'does not delete the parent when the keep-around write is reported as failed' do
           allow(Gitlab::Git::KeepAround).to receive(:execute).and_return([head_sha])
-          stub_repository
+          stub_repository(all_present: true)
 
           expect { service.execute }
             .to raise_error(Gitlab::Git::ReferenceConflictError, /keep-around reference could not be written/)
@@ -211,7 +297,7 @@ RSpec.describe BatchedGitRefUpdates::ProjectCleanupService, :clean_gitlab_redis_
 
         it 'does not delete the parent when the keep-around reference is not written' do
           # the default spec_helper stub: KeepAround reports no failure and writes nothing
-          stub_repository
+          stub_repository(all_present: true)
 
           expect { service.execute }
             .to raise_error(Gitlab::Git::ReferenceConflictError, /keep-around reference was not written/)
@@ -220,7 +306,7 @@ RSpec.describe BatchedGitRefUpdates::ProjectCleanupService, :clean_gitlab_redis_
         end
 
         it 'does not delete a parent whose commit cannot be resolved' do
-          stub_repository do |repository|
+          stub_repository(all_present: true) do |repository|
             allow(repository).to receive(:commit).with(parent_ref).and_return(nil)
           end
 
@@ -251,7 +337,7 @@ RSpec.describe BatchedGitRefUpdates::ProjectCleanupService, :clean_gitlab_redis_
 
           it 'leaves the existing reference in place' do
             expect(Gitlab::Git::KeepAround).not_to receive(:execute)
-            stub_repository
+            stub_repository(all_present: true)
 
             expect { service.execute }
               .to raise_error(Gitlab::Git::ReferenceConflictError, /not a parent of the reference being deleted/)
@@ -261,13 +347,13 @@ RSpec.describe BatchedGitRefUpdates::ProjectCleanupService, :clean_gitlab_redis_
         end
       end
 
-      context 'with the repair disabled' do
+      context 'with the repair disabled and the reference present' do
         before do
           stub_feature_flags(batched_git_ref_updates_repair_stray_parent: false)
         end
 
         it 'raises the conflict and leaves the parent reference in place' do
-          stub_repository
+          stub_repository(all_present: true)
 
           expect { service.execute }.to raise_error(Gitlab::Git::ReferenceConflictError)
           expect(project1.repository.ref_exists?(parent_ref)).to be(true)

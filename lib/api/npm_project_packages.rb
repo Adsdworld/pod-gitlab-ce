@@ -33,12 +33,6 @@ module API
         ERROR_REASON_TO_HTTP_STATUS_MAPPTING.fetch(reason, 400)
       end
 
-      def metadata_cache
-        ::Packages::Npm::MetadataCache
-          .find_by_package_name_and_project_id(params[:package_name], project.id)
-      end
-      strong_memoize_attr :metadata_cache
-
       def package_or_nil
         ::Packages::Npm::Package
           .for_projects(project)
@@ -89,16 +83,14 @@ module API
           not_found!('Packages') if packages.empty?
 
           include_time = npm_metadata_time_enabled?(project)
-          if metadata_cache&.servable?(include_time: include_time)
-            metadata_cache.touch_last_downloaded_at unless request.head?
-            present_carrierwave_file!(metadata_cache.file)
+          include_integrity = npm_metadata_dist_integrity_enabled?(project)
+          break if present_npm_metadata_cache_file_or_enqueue_rebuild!(
+            project, package_name, include_time: include_time, include_integrity: include_integrity
+          )
 
-            break
-          end
-
-          enqueue_sync_npm_metadata_cache_worker(project, package_name)
-
-          metadata = generate_metadata_service(packages, include_time: include_time).execute.payload
+          metadata = generate_metadata_service(
+            packages, include_time: include_time, include_integrity: include_integrity
+          ).execute.payload
           present metadata, with: ::API::Entities::NpmPackage
         end
       end
@@ -194,7 +186,7 @@ module API
         job_token_policies: :admin_packages
       put ':package_name', requirements: ::API::Helpers::Packages::Npm::NPM_ENDPOINT_REQUIREMENTS do
         if npm_command_deprecate?
-          authorize_destroy_package!(project)
+          authorize_delete_package!(project)
         else
           authorize_create_package!(project)
         end

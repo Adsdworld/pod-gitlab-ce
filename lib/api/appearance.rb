@@ -42,15 +42,15 @@ module API
     params do
       optional :title, type: String, desc: 'Instance title on the sign in / sign up page'
       optional :description, type: String, desc: 'Markdown text shown on the sign in / sign up page'
-      optional :pwa_name, type: String, desc: 'Name of the Progressive Web App'
+      optional :pwa_name, type: String, desc: 'Name of the Progressive Web App. Used for the `name` attribute in `manifest.json`.'
       optional :pwa_short_name, type: String, desc: 'Optional, short name for Progressive Web App'
-      optional :pwa_description, type: String, desc: 'An explanation of what the Progressive Web App does'
+      optional :pwa_description, type: String, desc: 'An explanation of what the Progressive Web App does. Used for the `description` attribute in `manifest.json`.'
       # TODO: remove rubocop disable - https://gitlab.com/gitlab-org/gitlab/issues/14960
       optional :logo, type: File, desc: 'Instance image used on the sign in / sign up page' # rubocop:todo Scalability/FileUploads
       optional :pwa_icon, type: File, desc: 'Icon used for Progressive Web App' # rubocop:todo Scalability/FileUploads
       optional :header_logo, type: File, desc: 'Instance image used for the main navigation bar' # rubocop:todo Scalability/FileUploads
       optional :favicon, type: File, desc: 'Instance favicon in .ico/.png format' # rubocop:todo Scalability/FileUploads
-      optional :member_guidelines, type: String, desc: 'Markdown text shown on the members page of a group or project'
+      optional :member_guidelines, type: String, desc: 'Markdown text shown on the members page of a group or project. Shown only to users with permission to change members.'
       optional :new_project_guidelines, type: String, desc: 'Markdown text shown on the new project page'
       optional :profile_image_guidelines, type: String, desc: 'Markdown text shown on the profile page below Public Avatar'
       optional :header_message, type: String, desc: 'Message within the system header bar'

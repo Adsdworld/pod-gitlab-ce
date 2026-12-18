@@ -3,6 +3,7 @@ import jiraCloudAppLogo from '@gitlab/svgs/dist/illustrations/third-party-logos/
 import { GlButton, GlEmptyState } from '@gitlab/ui';
 import { isLoggedIn } from '~/lib/utils/common_utils';
 import { s__ } from '~/locale';
+import Tracking from '~/tracking';
 import HelpPageLink from '~/vue_shared/components/help_page_link/help_page_link.vue';
 import SafeHtml from '~/vue_shared/directives/safe_html';
 
@@ -17,6 +18,7 @@ export default {
   directives: {
     SafeHtml,
   },
+  mixins: [Tracking.mixin()],
   inject: ['canCreateProjects', 'newProjectPath', 'signInPath', 'isGroup'],
   props: {
     hasProjects: {
@@ -39,6 +41,12 @@ export default {
     showNewProjectButton() {
       return this.canCreateProjects && this.isGroup && !this.hasProjects;
     },
+    title() {
+      // Without epics, work items can only be created in a project, so explain why "New project" is the action
+      return this.showNewProjectButton && !this.hasEpicsFeature
+        ? s__('WorkItem|To create a work item, first create a project')
+        : s__('WorkItem|Track bugs, plan features, and organize your efforts with work items');
+    },
     description() {
       return this.showNewProjectButton && this.hasEpicsFeature
         ? s__(
@@ -53,17 +61,22 @@ export default {
       return this.hasEpicsFeature ? 'default' : 'confirm';
     },
   },
+  methods: {
+    trackJiraLinkClick() {
+      if (!this.isGroup) {
+        this.track('click_jira_int_project_issues_empty_list_page', {
+          label: 'jira_int_project_issues_empty_list',
+        });
+      }
+    },
+  },
 };
 </script>
 
 <template>
-  <div
-    data-testid="signed-in-empty-state-block"
-    :data-track-action="isLoggedIn && !isGroup && 'render'"
-    :data-track-label="isLoggedIn && !isGroup && 'project_issues_empty_list'"
-  >
+  <div data-testid="signed-in-empty-state-block">
     <gl-empty-state
-      :title="s__('WorkItem|Track bugs, plan features, and organize your efforts with work items')"
+      :title="title"
       :description="description"
       illustration-name="empty-issues-add-md"
       :primary-button-text="isLoggedIn ? undefined : __('Register / Sign In')"
@@ -72,7 +85,7 @@ export default {
     >
       <template v-if="isLoggedIn" #actions>
         <div class="gl-flex gl-justify-center gl-gap-3">
-          <slot name="new-issue-button"></slot>
+          <slot name="new-issue-button" />
           <gl-button
             v-if="showNewProjectButton"
             :href="newProjectPath"
@@ -92,11 +105,7 @@ export default {
         ></span>
         <p class="gl-mb-0 gl-ml-3 gl-mt-1">
           {{ s__('JiraService|Using Jira for issue tracking?') }}
-          <help-page-link
-            href="integration/jira/_index"
-            :data-track-action="!isGroup && 'click_jira_int_project_issues_empty_list_page'"
-            :data-track-label="!isGroup && 'jira_int_project_issues_empty_list'"
-          >
+          <help-page-link href="integration/jira/_index" @click="trackJiraLinkClick">
             {{ s__('JiraService|See integration options') }}
           </help-page-link>
         </p>

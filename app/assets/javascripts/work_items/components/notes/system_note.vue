@@ -16,7 +16,7 @@
  *   />
  */
 import { GlButton, GlSkeletonLoader, GlTooltipDirective, GlIcon } from '@gitlab/ui';
-import $ from 'jquery';
+import { defineAsyncComponent } from 'vue';
 import { renderGFM } from '~/behaviors/markdown/render_gfm';
 import SafeHtml from '~/vue_shared/directives/safe_html';
 import descriptionVersionHistoryMixin from 'ee_else_ce/work_items/mixins/description_version_history';
@@ -24,6 +24,8 @@ import { getLocationHash } from '~/lib/utils/url_utility';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
 import { __ } from '~/locale';
 import NoteHeader from '~/notes/components/note_header.vue';
+import { noteAgentSession } from '~/ai/agents_utils';
+import glFeatureFlagsMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import TimelineEntryItem from '~/vue_shared/components/notes/timeline_entry_item.vue';
 
 const ICON_COLORS = {
@@ -37,6 +39,9 @@ export default {
   },
   name: 'SystemNote',
   components: {
+    AgentActorLine: defineAsyncComponent(
+      () => import('ee_component/ai/shared/widgets/agent_actor_line.vue'),
+    ),
     GlIcon,
     NoteHeader,
     TimelineEntryItem,
@@ -47,7 +52,7 @@ export default {
     GlTooltip: GlTooltipDirective,
     SafeHtml,
   },
-  mixins: [descriptionVersionHistoryMixin],
+  mixins: [descriptionVersionHistoryMixin, glFeatureFlagsMixin()],
   props: {
     note: {
       type: Object,
@@ -61,6 +66,13 @@ export default {
     };
   },
   computed: {
+    agentSession() {
+      return noteAgentSession(this.glFeatures, {
+        presence: this.note.agentPresence,
+        action: this.note.agentSessionAction,
+        failureReason: this.note.agentSessionFailureReason,
+      });
+    },
     targetNoteHash() {
       return getLocationHash();
     },
@@ -77,7 +89,12 @@ export default {
       return this.targetNoteHash === this.noteAnchorId;
     },
     actionTextHtml() {
-      return $(this.note.bodyHtml).unwrap().html();
+      if (this.agentSession?.sessionAction) return '';
+
+      // Parsed into a separate document so the markup stays inert: scripts do not run and images do not load.
+      const { body } = new DOMParser().parseFromString(this.note.bodyHtml, 'text/html');
+
+      return body.firstElementChild?.innerHTML;
     },
     descriptionVersionId() {
       return getIdFromGraphQLId(this.systemNoteDescriptionVersion?.id);
@@ -137,11 +154,19 @@ export default {
       <div class="gl-flex gl-items-start gl-justify-between">
         <note-header
           :author="note.author"
+          :hide-author="Boolean(agentSession)"
           :created-at="note.createdAt"
           :note-id="noteId"
           :is-system-note="true"
           :is-imported="note.imported"
         >
+          <agent-actor-line
+            v-if="agentSession"
+            v-bind="agentSession.actorLineProps"
+            with-agent-name
+            bold-agent-name
+            class="gl-mr-1"
+          />
           <span ref="gfm-content" v-safe-html="actionTextHtml" class="gl-break-anywhere"></span>
           <template v-if="canSeeDescriptionVersion" #extra-controls>
             &middot;

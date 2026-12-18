@@ -10,6 +10,7 @@ RSpec.describe 'admin/application_settings/_ci_cd' do
   let_it_be(:limits_attributes) do
     {
       ci_instance_level_variables: 5,
+      ci_pipeline_inputs_count: 15,
       ci_pipeline_size: 10,
       ci_pipeline_variables_count: 11,
       ci_variable_value_size: 12,
@@ -19,6 +20,9 @@ RSpec.describe 'admin/application_settings/_ci_cd' do
       ci_pipeline_schedules: 40,
       ci_needs_size_limit: 50,
       ci_job_variables_count: 51,
+      ci_project_variables_count: 52,
+      ci_group_variables_count: 53,
+      ci_pipeline_schedule_variables_count: 54,
       ci_registered_group_runners: 60,
       ci_registered_project_runners: 70,
       dotenv_size: 80,
@@ -58,6 +62,10 @@ RSpec.describe 'admin/application_settings/_ci_cd' do
         type: 'number')
       expect(page.find_field('Maximum number of Instance-level CI/CD variables that can be defined').value).to eq('5')
 
+      expect(rendered).to have_field('Maximum number of CI/CD inputs in a single pipeline', type: 'number')
+      expect(page.find_field('Maximum number of CI/CD inputs in a single pipeline').value).to eq('15')
+      expect(page.find_field('Maximum number of CI/CD inputs in a single pipeline')[:max]).to eq('500')
+
       expect(rendered).to have_field('Maximum size of a dotenv artifact in bytes', type: 'number')
       expect(page.find_field('Maximum size of a dotenv artifact in bytes').value).to eq('80')
 
@@ -90,6 +98,14 @@ RSpec.describe 'admin/application_settings/_ci_cd' do
 
       expect(rendered).to have_field('Maximum number of job variables in a single job', type: 'number')
       expect(page.find_field('Maximum number of job variables in a single job').value).to eq('51')
+      expect(rendered).to have_field('Maximum number of variables in a single pipeline schedule', type: 'number')
+      expect(page.find_field('Maximum number of variables in a single pipeline schedule').value).to eq('54')
+
+      expect(rendered).to have_field('Maximum number of CI/CD variables in a project', type: 'number')
+      expect(page.find_field('Maximum number of CI/CD variables in a project').value).to eq('52')
+
+      expect(rendered).to have_field('Maximum number of CI/CD variables in a group', type: 'number')
+      expect(page.find_field('Maximum number of CI/CD variables in a group').value).to eq('53')
 
       expect(rendered).to have_field(
         'Maximum number of runners created or active in a group during the past seven days', type: 'number')

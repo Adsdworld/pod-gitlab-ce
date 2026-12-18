@@ -15,12 +15,16 @@ module Gitlab
     # (private there), with a capture for the snippet id.
     PERSONAL_SNIPPET_REPOSITORY_PATH_REGEX = %r{\Asnippets/(?<id>\d+)\z}
 
+    ORGANIZATION_ROUTE_PREFIX_REGEX =
+      %r{\A#{Gitlab::PathRegex::ORGANIZATION_ROUTE_SCOPE}/#{Gitlab::PathRegex.organization_route_regex}/}
+
     def self.parse(path)
       repo_path = normalize(path)
 
       # Detect the repo type based on the path, the first one tried is the project
       # type, which does not have a suffix.
-      Gitlab::GlRepository.types.each do |_name, type|
+      # `lazy` keeps the early stop: types after the first match are not tried.
+      parsed = Gitlab::GlRepository.types.each_value.lazy.filter_map do |type|
         # If the project path does not end with the defined suffix, try the next
         # type.
         # We'll always try to find a project with an empty suffix (for the
@@ -33,13 +37,13 @@ module Gitlab
         next unless container
 
         redirected_path = repo_path if redirected?(container, repo_path)
-        return [container, project, type, redirected_path]
-      end
+        [container, project, type, redirected_path]
+      end.first
 
       # When a project did not exist, the parsed repo_type would be empty.
       # In that case, we want to continue with a regular project repository. As we
       # could create the project if the user pushing is allowed to do so.
-      [nil, nil, Gitlab::GlRepository.default_type, nil]
+      parsed || [nil, nil, Gitlab::GlRepository.default_type, nil]
     end
 
     # Personal snippet id from a repository path like `snippets/42.git`, or nil.
@@ -57,11 +61,15 @@ module Gitlab
       repo_path = normalize(path)
       return if repo_path.blank?
 
+      # A root that carries the organization prefix has the route path `o/<organization>/<group>`.
+      prefix = repo_path[ORGANIZATION_ROUTE_PREFIX_REGEX].to_s
+      repo_path = repo_path.delete_prefix(prefix)
+
       namespace_path, separator = repo_path.partition('/')
-      return namespace_path if separator.present?
+      return prefix + namespace_path if separator.present?
 
       type = Gitlab::GlRepository.types.values.find { |t| t.suffix && repo_path.end_with?(t.path_suffix) }
-      repo_path.delete_suffix(type.path_suffix) if type
+      prefix + repo_path.delete_suffix(type.path_suffix) if type
     end
 
     def self.normalize(path)

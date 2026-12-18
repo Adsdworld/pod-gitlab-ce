@@ -37,7 +37,10 @@ class Projects::DiscussionsController < Projects::ApplicationController
   end
 
   def render_discussion
-    @discussion = noteable.discussion_notes.inc_relations_for_view(noteable).find_discussion(discussion.id)
+    @discussion = noteable.discussion_notes
+      .inc_relations_for_view(noteable)
+      .inc_duo_relations_for_view(noteable)
+      .find_discussion(discussion.id)
     prepare_notes_for_rendering(discussion.notes)
     render_json_with_discussions_serializer
   end

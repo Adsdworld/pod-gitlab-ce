@@ -31,6 +31,9 @@ export default {
     isAnalyticsTab() {
       return this.currentTab === TAB_NAME.analytics;
     },
+    isGitlabMaintainedTab() {
+      return this.currentTab === TAB_NAME.gitlabMaintained;
+    },
   },
 };
 </script>
@@ -42,6 +45,8 @@ export default {
         v-for="resource in resources"
         :key="resource.id"
         :resource="resource"
+        :show-stats="!isGitlabMaintainedTab"
+        :show-author="!isGitlabMaintainedTab"
       />
     </ul>
     <div class="gl-flex gl-justify-center">

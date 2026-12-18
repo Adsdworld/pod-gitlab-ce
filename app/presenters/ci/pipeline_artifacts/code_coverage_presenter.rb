@@ -19,7 +19,7 @@ module Ci
 
       def raw_report
         strong_memoize(:raw_report) do
-          self.each_blob do |blob|
+          each_blob do |blob|
             Gitlab::Json.parse(blob)
           end
         end

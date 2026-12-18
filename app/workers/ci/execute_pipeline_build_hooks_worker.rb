@@ -39,6 +39,8 @@ module Ci
       data = Gitlab::DataBuilder::Build.build(build, retries_count: retries_count)
 
       data['build_status'] = 'created'
+      data['build_status_changed_at'] = build.created_at
+      data['build_status_changed_at_iso'] = build.created_at.iso8601
       data['build_started_at'] = nil
       data['build_finished_at'] = nil
       data['build_started_at_iso'] = nil

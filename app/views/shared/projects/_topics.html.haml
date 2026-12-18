@@ -5,7 +5,7 @@
     - project.topics_to_show.each do |topic|
       - explore_project_topic_path = topic_explore_projects_cleaned_path(topic_name: topic[:name])
       - if topic[:title].length > max_project_topic_length
-        = gl_badge_tag truncate(topic[:title], length: max_project_topic_length), { href: explore_project_topic_path }, { class: 'has-tooltip', data: { container: "body" }, title: topic[:title], itemprop: 'keywords' }
+        = gl_badge_tag truncate(topic[:title], length: max_project_topic_length), { href: explore_project_topic_path }, { class: 'has-tooltip', title: topic[:title], itemprop: 'keywords' }
       - else
         = gl_badge_tag topic[:title], { href: explore_project_topic_path }, { itemprop: 'keywords' }
 
@@ -24,7 +24,6 @@
             = gl_badge_tag truncate(topic[:title], length: max_project_topic_length),
                 { href: explore_project_topic_path },
                 { class: "has-tooltip js-toggle-content gl-hidden",
-                  data: { container: "body" },
                   title: topic[:title],
                   itemprop: 'keywords' }
           - else

@@ -639,6 +639,18 @@ Always expand the destination file path by resolving all potential directory tra
 ```ruby
 # tar.gz extraction example with protection against Zip Slip attacks.
 
+def safe_destination(filename, destination_dir)
+  raise "filename cannot start with '/'" if filename.start_with?("/")
+
+  destination_dir = File.realpath(destination_dir)
+  destination = File.expand_path(filename, destination_dir)
+
+  raise "filename is outside of destination directory" unless
+    destination.start_with?(destination_dir + "/")
+
+  destination
+end
+
 begin
   tar_extract = Gem::Package::TarReader.new(Zlib::GzipReader.open("/tmp/uploaded.tar.gz"))
 rescue Errno::ENOENT
@@ -656,18 +668,6 @@ tar_extract.each do |entry|
   File.open(destination, "wb") do |out|
     out.write(entry.read)
   end
-end
-
-def safe_destination(filename, destination_dir)
-  raise "filename cannot start with '/'" if filename.start_with?("/")
-
-  destination_dir = File.realpath(destination_dir)
-  destination = File.expand_path(filename, destination_dir)
-
-  raise "filename is outside of destination directory" unless
-    destination.start_with?(destination_dir + "/"))
-
-  destination
 end
 ```
 

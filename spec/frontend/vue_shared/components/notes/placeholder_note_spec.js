@@ -18,7 +18,7 @@ describe('Issue placeholder note component', () => {
 
   const createComponent = (isIndividual = false, propsData = {}) => {
     wrapper = shallowMount(IssuePlaceholderNote, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         note: {
           body: 'Foo',

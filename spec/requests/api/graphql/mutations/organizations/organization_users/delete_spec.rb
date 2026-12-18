@@ -2,7 +2,8 @@
 
 require 'spec_helper'
 
-RSpec.describe Mutations::Organizations::OrganizationUsers::Delete, feature_category: :organization do
+RSpec.describe Mutations::Organizations::OrganizationUsers::Delete, :clean_gitlab_redis_rate_limiting,
+  feature_category: :organization do
   include GraphqlHelpers
 
   let_it_be(:current_user) { create(:admin) }
@@ -99,6 +100,37 @@ RSpec.describe Mutations::Organizations::OrganizationUsers::Delete, feature_cate
 
       it 'does not delete the organization user' do
         expect { delete_organization_user }.not_to change { Organizations::OrganizationUser.count }
+      end
+    end
+  end
+
+  context 'when rate limiting the mutation' do
+    before do
+      add_membership_to(organization_user)
+      allow_next_instance_of(::Organizations::OrganizationUsers::DestroyService) do |service|
+        allow(service).to receive(:execute).and_return(ServiceResponse.error(message: 'stubbed'))
+      end
+    end
+
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :organization_user_delete, graphql: true do
+      def request
+        post_graphql_mutation(mutation, current_user: current_user)
+      end
+
+      def request_with_second_scope
+        post_graphql_mutation(mutation, current_user: create(:admin))
+      end
+    end
+
+    context 'when the organization_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(organization_rate_limit: false)
+      end
+
+      it_behaves_like 'unthrottled endpoint', rate_limit_key: :organization_user_delete, graphql: true do
+        def request
+          post_graphql_mutation(mutation, current_user: current_user)
+        end
       end
     end
   end

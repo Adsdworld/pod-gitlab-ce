@@ -21,8 +21,11 @@ RSpec.describe Mcp::Tools::Milestones::ListTool, feature_category: :mcp_server d
       expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
     end
 
-    it 'has correct operation name for a project' do
-      expect(tool.operation_name).to eq('project')
+    it 'infers the project root field when executing the query' do
+      result = tool.execute
+
+      expect(result[:isError]).to be_falsey
+      expect(result[:structuredContent]['nodes'].pluck('title')).to eq(['v1.0'])
     end
 
     it 'has correct GraphQL operation' do
@@ -32,8 +35,13 @@ RSpec.describe Mcp::Tools::Milestones::ListTool, feature_category: :mcp_server d
     context 'when listing group milestones' do
       let(:params) { { group_id: group.full_path } }
 
-      it 'has correct operation name' do
-        expect(tool.operation_name).to eq('group')
+      it 'infers the group root field when executing the query' do
+        create(:milestone, group: group, title: 'group v1')
+
+        result = tool.execute
+
+        expect(result[:isError]).to be_falsey
+        expect(result[:structuredContent]['nodes'].pluck('title')).to include('group v1')
       end
     end
   end

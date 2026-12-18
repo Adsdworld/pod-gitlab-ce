@@ -1,5 +1,5 @@
 <script>
-import { n__, s__ } from '~/locale';
+import { n__ } from '~/locale';
 import MetadataItem from '~/vue_shared/components/registry/metadata_item.vue';
 import TitleArea from '~/vue_shared/components/registry/title_area.vue';
 import { glSlotsMixin } from '~/lib/utils/vue3compat/gl_slots_mixin';
@@ -31,14 +31,11 @@ export default {
       return n__('PackageRegistry|%d package', 'PackageRegistry|%d packages', this.count);
     },
   },
-  i18n: {
-    LIST_TITLE_TEXT: s__('PackageRegistry|Package registry'),
-  },
 };
 </script>
 
 <template>
-  <title-area :title="$options.i18n.LIST_TITLE_TEXT" :metadata-loading="isLoading">
+  <title-area :title="s__('PackageRegistry|Package registry')" :metadata-loading="isLoading">
     <template #metadata-amount>
       <metadata-item v-if="showPackageCount" icon="package" :text="packageCountText" />
     </template>

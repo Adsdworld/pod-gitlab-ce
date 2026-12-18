@@ -3,9 +3,7 @@
 module Commits
   class TagService < BaseService
     def execute(commit)
-      unless params[:tag_name]
-        return error('Missing parameter tag_name')
-      end
+      return error('Missing parameter tag_name') unless params[:tag_name]
 
       if rate_limited?(commit.project)
         return error(_('This project has reached its tag creation limit. Try again later.'))

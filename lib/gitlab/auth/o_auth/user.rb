@@ -312,7 +312,12 @@ module Gitlab
         def oauth_provider_disabled?
           Gitlab::CurrentSettings.current_application_settings
                                 .disabled_oauth_sign_in_sources
-                                .include?(auth_hash.provider)
+                                .include?(sign_in_provider)
+        end
+
+        # @note An iam_ strategy signs in under its own name, so disabling the direct one leaves it working.
+        def sign_in_provider
+          user_params[:sign_in_provider].presence || auth_hash.provider
         end
 
         def auto_link_user?

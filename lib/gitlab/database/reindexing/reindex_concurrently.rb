@@ -20,7 +20,10 @@ module Gitlab
 
         def perform
           raise ReindexError, 'indexes serving an exclusion constraint are currently not supported' if index.exclusion?
-          raise ReindexError, 'index is a left-over temporary index from a previous reindexing run' if /#{TEMPORARY_INDEX_PATTERN}/o.match?(index.name)
+
+          if /#{TEMPORARY_INDEX_PATTERN}/o.match?(index.name)
+            raise ReindexError, 'index is a left-over temporary index from a previous reindexing run'
+          end
 
           # Expression indexes require additional statistics in `pg_statistic`:
           # select * from pg_statistic where starelid = (select oid from pg_class where relname = 'some_index');
@@ -89,9 +92,7 @@ module Gitlab
             # Only remove if the lingering index name could have been chosen
             # as a result of a REINDEX operation (considering that PostgreSQL
             # truncates index names to 63 chars and adds a suffix).
-            if index.name[0...PG_MAX_INDEX_NAME_LENGTH - suffix.length] == prefix
-              remove_index(lingering_index)
-            end
+            remove_index(lingering_index) if index.name[0...(PG_MAX_INDEX_NAME_LENGTH - suffix.length)] == prefix
           end
         end
 

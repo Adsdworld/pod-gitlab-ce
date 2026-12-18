@@ -33,7 +33,7 @@ module Files
     def file_has_changed?(path, commit_id)
       return false unless commit_id
 
-      last_commit_from_branch = get_last_commit_for_path(ref: @start_branch, path: path)
+      last_commit_from_branch = get_last_commit_for_path(ref: @start_branch || @start_sha, path: path)
 
       return false unless last_commit_from_branch
 
@@ -62,7 +62,7 @@ module Files
     # user can read its code; the REST and GraphQL commit endpoints rely on this check.
     def validate_start_project!
       return if @start_project == project
-      return if project.forked_from?(@start_project) && can?(current_user, :read_code, @start_project)
+      return if project.forked_from?(@start_project) && Ability.allowed?(current_user, :read_code, @start_project)
 
       raise ForbiddenError, "Project is not included in the fork network for #{@start_project.full_name}"
     end

@@ -24,8 +24,8 @@ module ResourceEvents
       apply_common_filters(events)
     end
 
-    # Events can point at a milestone from a group the issuable has since moved out of.
-    # Same check as ResourceMilestoneEventFinder: one read_milestone check per milestone parent.
+    # @note Events can point at a milestone from a group the issuable has since moved out of.
+    #   Same check as ResourceMilestoneEventFinder: one read_milestone check per milestone parent.
     def readable_milestone?(milestone)
       return true unless milestone
 

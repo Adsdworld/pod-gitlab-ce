@@ -101,7 +101,7 @@ RSpec.shared_context 'project navbar structure' do
       {
         nav_item: _('Observe'),
         nav_sub_items: [
-          s_('Observability|Observability configuration')
+          s_('Observability|Enable Observability')
         ]
       },
       {
@@ -115,6 +115,7 @@ RSpec.shared_context 'project navbar structure' do
           _('Repository'),
           _('Merge requests'),
           _('CI/CD'),
+          (s_('ProjectSettings|Secure') if Gitlab.ee?),
           _('Packages and registries'),
           _('Monitor'),
           s_('UsageQuota|Usage quotas')
@@ -135,6 +136,7 @@ RSpec.shared_context 'project navbar structure' do
       _('Repository'),
       _('Merge requests'),
       _('CI/CD'),
+      (s_('ProjectSettings|Secure') if Gitlab.ee?),
       _('Packages and registries'),
       _('Monitor'),
       s_('UsageQuota|Usage quotas')
@@ -203,7 +205,7 @@ RSpec.shared_context 'group navbar structure' do
   let(:observability_nav_item) do
     {
       nav_item: _("Observe"),
-      nav_sub_items: [s_('Observability|Observability configuration')]
+      nav_sub_items: [s_('Observability|Enable Observability')]
     }
   end
 

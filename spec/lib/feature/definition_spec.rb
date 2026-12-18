@@ -202,6 +202,18 @@ RSpec.describe Feature::Definition, feature_category: :feature_flags do
     with_them do
       it { is_expected.to be(expected) }
     end
+
+    context 'when called more than once' do
+      let(:milestone) { '2.3' }
+      let(:current_milestone) { '2.2.999' }
+
+      it 'parses the versions only once' do
+        expect(Gitlab::VersionInfo).to receive(:parse).with('2.3.999').once.and_call_original
+
+        expect(definition.for_upcoming_milestone?).to be(true)
+        expect(definition.for_upcoming_milestone?).to be(true)
+      end
+    end
   end
 
   describe '.valid_usage!' do
@@ -292,6 +304,30 @@ RSpec.describe Feature::Definition, feature_category: :feature_flags do
 
     with_them do
       it { is_expected.to be(expected) }
+    end
+
+    context 'when the flag cannot log its state changes' do
+      let(:key) { :enabled_feature_flag }
+      let(:milestone) { "0.0" }
+      let(:log_state_change) { false }
+
+      it 'does not check the feature_flag_state_logs flag' do
+        expect(Feature).not_to receive(:enabled?).with(:feature_flag_state_logs, any_args)
+
+        is_expected.to be(false)
+      end
+    end
+
+    context 'when the flag is not defined' do
+      let(:key) { :no_flag }
+      let(:milestone) { "0.0" }
+      let(:log_state_change) { true }
+
+      it 'does not check the feature_flag_state_logs flag' do
+        expect(Feature).not_to receive(:enabled?).with(:feature_flag_state_logs, any_args)
+
+        is_expected.to be(false)
+      end
     end
   end
 

@@ -1,7 +1,6 @@
 <script>
 import {
   GlDisclosureDropdown,
-  GlDropdownForm,
   GlDisclosureDropdownItem,
   GlDisclosureDropdownGroup,
   GlIcon,
@@ -32,7 +31,6 @@ export default {
     GlDisclosureDropdown,
     GlDisclosureDropdownItem,
     GlDisclosureDropdownGroup,
-    GlDropdownForm,
     GlIcon,
     GlLink,
     GlSprintf,
@@ -141,7 +139,7 @@ export default {
       </gl-sprintf>
     </div>
     <template v-if="state == $options.REGISTRATION_TOKEN_ENABLED">
-      <gl-dropdown-form class="!gl-p-4">
+      <div class="gl-p-4" data-testid="registration-token-form">
         <registration-token input-id="token-value" :value="currentRegistrationToken">
           <template #label-description>
             <gl-icon name="warning" variant="warning" />
@@ -150,7 +148,7 @@ export default {
             </span>
           </template>
         </registration-token>
-      </gl-dropdown-form>
+      </div>
       <gl-disclosure-dropdown-group bordered>
         <gl-disclosure-dropdown-item @action="onShowInstructionsClick">
           <template #list-item>

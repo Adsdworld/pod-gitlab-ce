@@ -14,15 +14,23 @@ describe('Design Disclosure', () => {
     });
   }
 
-  it('when open prop is true, it renders', () => {
-    createComponent();
+  describe('when open prop is true', () => {
+    beforeEach(() => {
+      createComponent();
+    });
 
-    expect(findDisclosure().exists()).toBe(true);
+    it('renders the disclosure', () => {
+      expect(findDisclosure().exists()).toBe(true);
+    });
   });
 
-  it('when open prop is false, it does not render', () => {
-    createComponent({ open: false });
+  describe('when open prop is false', () => {
+    beforeEach(() => {
+      createComponent({ open: false });
+    });
 
-    expect(findDisclosure().exists()).toBe(false);
+    it('does not render the disclosure', () => {
+      expect(findDisclosure().exists()).toBe(false);
+    });
   });
 });

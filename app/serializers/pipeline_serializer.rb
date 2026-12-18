@@ -11,7 +11,7 @@ class PipelineSerializer < BaseSerializer
     resource = paginator.paginate(resource) if paginated?
     resource = Gitlab::Ci::Pipeline::Preloader.preload!(resource) if opts.delete(:preload)
 
-    super(resource, opts)
+    super
   end
   # rubocop: enable CodeReuse/ActiveRecord
 

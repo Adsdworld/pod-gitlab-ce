@@ -6,7 +6,7 @@ module Environments
       flux_resource_path auto_stop_setting].freeze
 
     def execute(environment)
-      unless can?(current_user, :update_environment, environment)
+      unless Ability.allowed?(current_user, :update_environment, environment)
         return ServiceResponse.error(
           message: _('Unauthorized to update the environment'),
           payload: { environment: environment }

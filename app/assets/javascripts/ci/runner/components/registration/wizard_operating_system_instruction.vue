@@ -1,7 +1,7 @@
 <script>
 import { GlIcon, GlLink, GlSprintf, GlBadge } from '@gitlab/ui';
 import CrudComponent from '~/vue_shared/components/crud_component.vue';
-import { EXECUTORS_HELP_URL, SERVICE_COMMANDS_HELP_URL } from '../../constants';
+import { EXECUTORS_HELP_URL, SERVICE_COMMANDS_HELP_URL, INSTALL_HELP_URL } from '../../constants';
 import PlatformsDrawer from './platforms_drawer.vue';
 import CliCommand from './cli_command.vue';
 import { commandPrompt, registerCommand, runCommand } from './utils';
@@ -54,9 +54,19 @@ export default {
     onToggleDrawer(val = !this.isDrawerOpen) {
       this.isDrawerOpen = val;
     },
+    onHowToInstallClick(event) {
+      // Modified and middle clicks follow the link, so the docs can open in a new tab
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+
+      event.preventDefault();
+      this.onToggleDrawer();
+    },
   },
   EXECUTORS_HELP_URL,
   SERVICE_COMMANDS_HELP_URL,
+  INSTALL_HELP_URL,
 };
 </script>
 <template>
@@ -74,9 +84,12 @@ export default {
         "
       >
         <template #link="{ content }">
-          <gl-link data-testid="how-to-install-btn" @click="onToggleDrawer()">{{
-            content
-          }}</gl-link>
+          <gl-link
+            data-testid="how-to-install-btn"
+            :href="$options.INSTALL_HELP_URL"
+            @click="onHowToInstallClick"
+            >{{ content }}</gl-link
+          >
         </template>
       </gl-sprintf>
     </p>

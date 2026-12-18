@@ -48,7 +48,7 @@ RSpec.describe 'Tailored navigation onboarding popover', :js, feature_category: 
         click_button s_('TailoredNav|Next')
 
         expect(page).to have_content(
-          s_('TailoredNav|Explore and pin more features at any time from the Feature catalog.')
+          s_('TailoredNav|Explore and pin more features at any time from the feature catalog.')
         )
       end
 

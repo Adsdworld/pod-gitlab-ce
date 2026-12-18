@@ -8,7 +8,8 @@ module Types
         description 'A packages protection rule designed to protect packages ' \
           'from being pushed by users with a certain access level.'
 
-        authorize :admin_package
+        authorize :read_package_protection_rule
+        authorize_granular_token permissions: :read_package_protection_rule, boundary: :project, boundary_type: :project
 
         field :id,
           ::Types::GlobalIDType[::Packages::Protection::Rule],

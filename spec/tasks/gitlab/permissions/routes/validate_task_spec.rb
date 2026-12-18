@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe Tasks::Gitlab::Permissions::Routes::ValidateTask, :silence_stdout, feature_category: :permissions do
+  using RSpec::Parameterized::TableSyntax
+
   let(:task) { described_class.new }
 
   describe '#json_schema_file' do
@@ -559,31 +561,37 @@ RSpec.describe Tasks::Gitlab::Permissions::Routes::ValidateTask, :silence_stdout
       end
     end
 
-    context 'when a route has a todo reason' do
-      let(:route_settings) do
-        { authorization: { todo: 'https://gitlab.com/gitlab-org/gitlab/-/issues/123456' } }
-      end
+    context 'when a route has todo: true' do
+      let(:route_settings) { { authorization: { todo: true } } }
 
       it 'completes successfully without requiring permissions' do
         expect { run }.to output(/REST permissions are valid/).to_stdout
       end
     end
 
-    context 'when a route has a blank todo' do
-      let(:route_settings) { { authorization: { todo: '' } } }
+    context 'when a route has a todo value other than true' do
+      where(:value, :listed_value) do
+        'https://gitlab.com/gitlab-org/gitlab/-/issues/123456' | '"https://gitlab.com/gitlab-org/gitlab/-/issues/123456"'
+        ''                                                      | '""'
+        false                                                   | 'false'
+      end
 
-      it 'is treated as missing authorization' do
-        expect { run }.to raise_error(SystemExit).and output(<<~OUTPUT).to_stdout
-          #######################################################################
-          #
-          #  The following API routes are missing route_setting :authorization metadata.
-          #  Add authorization metadata to the endpoint.
-          #  Learn more: https://docs.gitlab.com/development/permissions/granular_access/rest_api_implementation_guide
-          #
-          #    - GET /projects/:id/test (lib/api/test.rb:42)
-          #
-          #######################################################################
-        OUTPUT
+      with_them do
+        let(:route_settings) { { authorization: { todo: value } } }
+
+        it 'returns an error' do
+          expect { run }.to raise_error(SystemExit).and output(<<~OUTPUT).to_stdout
+            #######################################################################
+            #
+            #  The following API routes set todo to a value other than true.
+            #  Use todo: true, and give the reason when you disable Gitlab/Authz/AvoidGranularTokenTodo on that line.
+            #  Learn more: https://docs.gitlab.com/development/permissions/granular_access/rest_api_implementation_guide/#deferring-granular-token-authorization
+            #
+            #    - GET /projects/:id/test: #{listed_value} (lib/api/test.rb:42)
+            #
+            #######################################################################
+          OUTPUT
+        end
       end
     end
   end

@@ -10,7 +10,7 @@ import {
   GlTooltipDirective,
 } from '@gitlab/ui';
 import { mapActions } from 'pinia';
-import { __, s__ } from '~/locale';
+import { __ } from '~/locale';
 import { useMetricImages } from '~/vue_shared/components/metric_images/store';
 import MetricImageDetailsModal from './metric_image_details_modal.vue';
 
@@ -18,12 +18,6 @@ export default {
   name: 'MetricImagesTable',
   i18n: {
     modalDelete: __('Delete'),
-    modalDescription: s__('Incident|Are you sure you wish to delete this image?'),
-    modalCancel: __('Cancel'),
-    modalTitle: s__('Incident|Deleting %{filename}'),
-    editIconTitle: s__('Incident|Edit image text or link'),
-    deleteIconTitle: s__('Incident|Delete image'),
-    editButtonLabel: __('Edit'),
   },
   components: {
     GlButton,
@@ -118,19 +112,19 @@ export default {
       :visible="modalVisible"
       :action-primary="deleteActionPrimaryProps"
       :action-cancel="/* eslint-disable @gitlab/vue-no-new-non-primitive-in-template */ {
-        text: $options.i18n.modalCancel,
+        text: __('Cancel'),
       } /* eslint-enable @gitlab/vue-no-new-non-primitive-in-template */"
       @primary.prevent="onDelete"
       @hidden="modalVisible = false"
     >
       <template #modal-title>
-        <gl-sprintf :message="$options.i18n.modalTitle">
+        <gl-sprintf :message="s__('Incident|Deleting %{filename}')">
           <template #filename>
             {{ filename }}
           </template>
         </gl-sprintf>
       </template>
-      <p>{{ $options.i18n.modalDescription }}</p>
+      <p>{{ s__('Incident|Are you sure you wish to delete this image?') }}</p>
     </gl-modal>
 
     <metric-image-details-modal
@@ -166,8 +160,8 @@ export default {
               v-if="canUpdate"
               v-gl-tooltip.bottom
               icon="pencil"
-              :aria-label="$options.i18n.editButtonLabel"
-              :title="$options.i18n.editIconTitle"
+              :aria-label="__('Edit')"
+              :title="s__('Incident|Edit image text or link')"
               data-testid="edit-button"
               @click="editModalVisible = true"
             />
@@ -176,7 +170,7 @@ export default {
               v-gl-tooltip.bottom
               icon="remove"
               :aria-label="$options.i18n.modalDelete"
-              :title="$options.i18n.deleteIconTitle"
+              :title="s__('Incident|Delete image')"
               data-testid="delete-button"
               @click="modalVisible = true"
             />

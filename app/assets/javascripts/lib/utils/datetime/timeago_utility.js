@@ -1,5 +1,4 @@
 import * as timeago from 'timeago.js';
-import { diffSec } from 'timeago.js/lib/utils/date';
 import { isValidDate, newDate } from '~/lib/utils/datetime/date_calculation_utility';
 import {
   DEFAULT_DATE_TIME_FORMAT,
@@ -156,6 +155,8 @@ timeago.register(`${timeagoLanguageCode}-duration`, memoizedLocaleDuration());
 
 const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365;
 
+const toTime = (date) => (date == null ? NaN : newDate(date).getTime());
+
 /*
   Relative times that are over a year can be confusing to users.
   "1 year ago" could mean 1 year and 1 day or 1 year and 364 days.
@@ -163,10 +164,11 @@ const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365;
 */
 const timeagoWithDateFallback = {
   format: (date, locale, opts) => {
-    const diffInSeconds = diffSec(date, opts && opts.relativeDate);
+    const relativeTime = opts?.relativeDate ? toTime(opts.relativeDate) : Date.now();
+    const diffInSeconds = (relativeTime - toTime(date)) / 1000;
 
     if (Math.abs(diffInSeconds) >= ONE_YEAR_IN_SECONDS) {
-      return localeDateFormat[DATE_ONLY_FORMAT].format(date);
+      return localeDateFormat[DATE_ONLY_FORMAT].format(newDate(date));
     }
 
     return timeago.format(date, locale, opts);

@@ -9,8 +9,8 @@ class GroupMemberPresenter < MemberPresenter
 
   private
 
-  def admin_member_permission
-    :admin_group_member
+  def resend_invite_permission
+    :create_group_member
   end
 
   def update_member_permission
@@ -18,7 +18,7 @@ class GroupMemberPresenter < MemberPresenter
   end
 
   def destroy_member_permission
-    :destroy_group_member
+    :delete_group_member
   end
 end
 

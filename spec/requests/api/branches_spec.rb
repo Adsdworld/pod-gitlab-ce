@@ -373,6 +373,22 @@ RSpec.describe API::Branches, feature_category: :source_code_management do
             get api(route), params: { per_page: 1 }
           end
         end
+
+        context 'when a fork has the same branches and commits' do
+          include ProjectForksHelper
+
+          let(:fork) { fork_project(project, user, namespace: create(:group, :public, owners: user), repository: true) }
+
+          it 'returns the web_url of the requested project' do
+            get api(route), params: { per_page: 1 }
+
+            expect(json_response.first['web_url']).to include("/#{project.full_path}/-/tree/")
+
+            get api("/projects/#{fork.id}/repository/branches"), params: { per_page: 1 }
+
+            expect(json_response.first['web_url']).to include("/#{fork.full_path}/-/tree/")
+          end
+        end
       end
     end
 
@@ -426,74 +442,6 @@ RSpec.describe API::Branches, feature_category: :source_code_management do
         expect do
           get api(route, current_user), params: { per_page: 100 }
         end.not_to exceed_query_limit(control)
-      end
-    end
-
-    context 'with group protected branches' do
-      subject(:request) { get api(route, user) }
-
-      let!(:group_protected_branch) do
-        create(:protected_branch,
-          *access_levels,
-          project: nil,
-          group: project.group,
-          name: '*'
-        )
-      end
-
-      context 'maintainers allowed to push and merge' do
-        let(:access_levels) { [] }
-
-        it 'responds with correct attributes related to push and merge' do
-          request
-
-          expect(json_response.dig(0, 'developers_can_merge')).to be_falsey
-          expect(json_response.dig(0, 'developers_can_push')).to be_falsey
-          expect(json_response.dig(0, 'can_push')).to be_truthy
-        end
-
-        context 'and there is a more permissive project level protected branch' do
-          let!(:project_level_protected_branch) do
-            create(:protected_branch,
-              :developers_can_merge,
-              :developers_can_push,
-              project: project,
-              name: '*'
-            )
-          end
-
-          it 'responds with correct attributes related to push and merge' do
-            request
-
-            expect(json_response.dig(0, 'developers_can_merge')).to be_truthy
-            expect(json_response.dig(0, 'developers_can_push')).to be_truthy
-            expect(json_response.dig(0, 'can_push')).to be_truthy
-          end
-        end
-      end
-
-      context 'when developers can push and merge' do
-        let(:access_levels) { %i[developers_can_merge developers_can_push] }
-
-        it 'responds with correct attributes related to push and merge' do
-          request
-
-          expect(json_response.dig(0, 'developers_can_merge')).to be_truthy
-          expect(json_response.dig(0, 'developers_can_push')).to be_truthy
-          expect(json_response.dig(0, 'can_push')).to be_truthy
-        end
-      end
-
-      context 'when no one can push and merge' do
-        let(:access_levels) { %i[no_one_can_merge no_one_can_push] }
-
-        it 'responds with correct attributes related to push and merge' do
-          request
-
-          expect(json_response.dig(0, 'developers_can_merge')).to be_falsey
-          expect(json_response.dig(0, 'developers_can_push')).to be_falsey
-          expect(json_response.dig(0, 'can_push')).to be_falsey
-        end
       end
     end
 
@@ -588,6 +536,67 @@ RSpec.describe API::Branches, feature_category: :source_code_management do
         expect(branch_names).not_to be_empty
         expect(branch_names).not_to include(*first_page_names)
         expect(branch_names).to eq(project.repository.branch_names.sort.drop(1).first(max_per_page))
+      end
+    end
+
+    context 'when page_token is passed with the new branches finder' do
+      it 'accepts the page_token of the next link', :aggregate_failures do
+        sorted_names = project.repository.branch_names.sort
+
+        get api(route, user), params: { pagination: 'keyset', per_page: 2 }
+
+        next_link = response.headers.fetch('Link')[/<([^>]+)>; rel="next"/, 1]
+        page_token = Rack::Utils.parse_query(URI.parse(next_link).query).fetch('page_token')
+
+        get api(route, user), params: { pagination: 'keyset', per_page: 2, page_token: page_token }
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(json_response.map { |branch| branch['name'] }).to eq(sorted_names.drop(2).first(2))
+      end
+
+      context 'when page_token is not a valid cursor' do
+        it_behaves_like '422 response' do
+          let(:request) { get api(route, user), params: { per_page: 5, page_token: 'unknown' } }
+          let(:message) { 'Invalid page token: unknown' }
+        end
+      end
+    end
+
+    context 'with keyset pagination when per_page exceeds the maximum page size' do
+      include PaginationHelpers
+
+      before do
+        stub_const('Gitlab::PaginationDelegate::MAX_PER_PAGE', 2)
+      end
+
+      shared_examples 'emits a next-page Link header that pages without overlap' do
+        it 'emits a next-page Link header that pages without overlap', :aggregate_failures do
+          get api(route, user), params: { pagination: 'keyset', per_page: 3 }
+
+          expect(response).to have_gitlab_http_status(:ok)
+          expect(json_response.size).to eq(2)
+          expect(response.headers['Link']).to match(/rel="next"/)
+          first_page = json_response.pluck('name')
+
+          get api(route, user), params: pagination_params_from_next_url(response)
+
+          expect(response).to have_gitlab_http_status(:ok)
+          second_page = json_response.pluck('name')
+          expect(second_page.size).to eq(2)
+          expect(first_page & second_page).to be_empty
+        end
+      end
+
+      context 'with the new branches finder' do
+        it_behaves_like 'emits a next-page Link header that pages without overlap'
+      end
+
+      context 'with the legacy branches finder' do
+        before do
+          stub_feature_flags(use_new_branches_finder_api: false, branch_list_keyset_pagination: project)
+        end
+
+        it_behaves_like 'emits a next-page Link header that pages without overlap'
       end
     end
 
@@ -1343,6 +1352,53 @@ RSpec.describe API::Branches, feature_category: :source_code_management do
 
       def request_with_second_scope
         delete api("/projects/#{project.id}/repository/merged_branches", other_maintainer)
+      end
+    end
+
+    context 'with the limit applied', :clean_gitlab_redis_rate_limiting do
+      let_it_be(:other_maintainer) { create(:user, maintainer_of: project) }
+
+      before do
+        stub_application_setting(delete_merged_branches_limit: 1)
+      end
+
+      it 'throttles a second request from the same user', :aggregate_failures do
+        delete api("/projects/#{project.id}/repository/merged_branches", user)
+        expect(response).to have_gitlab_http_status(:accepted)
+
+        delete api("/projects/#{project.id}/repository/merged_branches", user)
+        expect(response).to have_gitlab_http_status(:too_many_requests)
+      end
+
+      it 'does not charge one user for another', :aggregate_failures do
+        delete api("/projects/#{project.id}/repository/merged_branches", user)
+        expect(response).to have_gitlab_http_status(:accepted)
+
+        delete api("/projects/#{project.id}/repository/merged_branches", other_maintainer)
+        expect(response).to have_gitlab_http_status(:accepted)
+      end
+
+      it 'does not start the deletion once throttled', :aggregate_failures do
+        delete api("/projects/#{project.id}/repository/merged_branches", user)
+        expect(response).to have_gitlab_http_status(:accepted)
+
+        expect(::Branches::DeleteMergedService).not_to receive(:new)
+
+        delete api("/projects/#{project.id}/repository/merged_branches", user)
+        expect(response).to have_gitlab_http_status(:too_many_requests)
+      end
+
+      context 'when the delete_merged_branches_rate_limit feature flag is disabled' do
+        before do
+          stub_feature_flags(delete_merged_branches_rate_limit: false)
+        end
+
+        it 'does not throttle', :aggregate_failures do
+          delete api("/projects/#{project.id}/repository/merged_branches", user)
+          delete api("/projects/#{project.id}/repository/merged_branches", user)
+
+          expect(response).to have_gitlab_http_status(:accepted)
+        end
       end
     end
 

@@ -3,7 +3,9 @@
 module MergeRequests
   module AssignsMergeParams
     def self.included(klass)
-      raise "#{self} can not be included in #{klass} without implementing #current_user" unless klass.method_defined?(:current_user)
+      return if klass.method_defined?(:current_user)
+
+      raise "#{self} can not be included in #{klass} without implementing #current_user"
     end
 
     def assign_allowed_merge_params(merge_request, merge_params)
@@ -11,7 +13,9 @@ module MergeRequests
 
       # Not checking `MergeRequest#can_remove_source_branch` as that includes
       # other checks that aren't needed here.
-      known_merge_params.delete(:force_remove_source_branch) unless Ability.allowed?(current_user, :push_code, merge_request.source_project)
+      unless Ability.allowed?(current_user, :push_code, merge_request.source_project)
+        known_merge_params.delete(:force_remove_source_branch)
+      end
 
       merge_request.append_merge_params(known_merge_params)
 

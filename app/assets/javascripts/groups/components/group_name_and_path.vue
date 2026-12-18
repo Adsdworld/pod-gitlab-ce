@@ -47,12 +47,9 @@ export default {
         validFeedback: s__('Groups|Group path is available.'),
       },
     },
-    apiLoadingMessage: s__('Groups|Checking group URL availability…'),
     apiErrorMessage: __(
       'An error occurred while checking group path. Please refresh and try again.',
     ),
-    changingUrlWarningMessage: s__('Groups|Changing group URL can have unintended side effects.'),
-    learnMore: __('Learn more'),
   },
   inputSize: { md: 'lg' },
   nameMaxLength: 255,
@@ -117,7 +114,7 @@ export default {
       return this.apiSuggestedPath || this.path;
     },
     pathDescription() {
-      return this.apiLoading ? this.$options.i18n.apiLoadingMessage : '';
+      return this.apiLoading ? s__('Groups|Checking group URL availability…') : '';
     },
     nameDescription() {
       return this.nameFeedbackState === false ? '' : this.$options.i18n.inputs.name.description;
@@ -465,10 +462,8 @@ export default {
         variant="warning"
         data-testid="changing-url-alert"
       >
-        {{ $options.i18n.changingUrlWarningMessage }}
-        <gl-link :href="$options.changingGroupPathHelpPagePath"
-          >{{ $options.i18n.learnMore }}
-        </gl-link>
+        {{ s__('Groups|Changing group URL can have unintended side effects.') }}
+        <gl-link :href="$options.changingGroupPathHelpPagePath">{{ __('Learn more') }} </gl-link>
       </gl-alert>
       <gl-form-group :label="inputLabels.groupId" :label-for="fields.groupId.id">
         <gl-form-input

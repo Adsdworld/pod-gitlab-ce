@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../tooling/lib/tooling/domains'
+
 module RuboCop
   # Files in domains/<name>/ mirror the top-level app/, lib/, spec/ and ee/ trees.
   # Match cop Include and Exclude globs against the top-level equivalent too, so a
@@ -7,7 +9,7 @@ module RuboCop
   # Literal file paths, as used by .rubocop_todo/, still need the real domain path.
   # `AllCops: Exclude` globs get no domain mapping. Only cop-level Include and Exclude do.
   module DomainPaths
-    DOMAIN_PREFIX = %r{\Adomains/[^/]+/}
+    DOMAIN_PREFIX = %r{\A#{Tooling::Domains::ROOT}}
 
     private
 

@@ -20,7 +20,7 @@ query snakeCaseNote($id: NoteID!) {
             web_url: webUrl
             web_path: webPath
           }
-          award_emoji: awardEmoji {
+          award_emoji: awardEmoji(first: 100) {
             nodes {
               emoji
               name
@@ -32,7 +32,6 @@ query snakeCaseNote($id: NoteID!) {
             }
           }
           note_html: bodyHtml
-          body_first_line_html: bodyFirstLineHtml
           created_at: createdAt
           last_edited_at: lastEditedAt
           last_edited_by: lastEditedBy {

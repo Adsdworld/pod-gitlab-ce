@@ -22,6 +22,8 @@ module Mcp
 
         WORK_ITEM_URL_PATTERN = %r{\A/?(?:groups/)?(?<path>\S*)/-/(?<segment>work_items|issues|epics)/(?<id>\d+)\z}
 
+        VULNERABILITY_URL_PATTERN = %r{\A/?(?<project_path>\S+?)/-/security/vulnerabilities/(?<id>\d+)/?\z}
+
         BLOB_URL_PATTERN = %r{\A(?<project_path>.+?)/-/(?:blob|raw|blame)/(?<id>.+)\z}
 
         JOB_URL_PATTERN = %r{\A(?<project_path>.+?)/-/jobs/(?<job_id>\d+)(?:/artifacts/(?:file|raw)/(?<path>.+))?\z}
@@ -39,10 +41,6 @@ module Mcp
           parsed = parse_work_item_url(url)
           parent = find_parent_by_id_or_path!(parsed[:parent_type], parsed[:parent_path])
           find_work_item_in_parent!(parent, parsed[:work_item_iid])
-        end
-
-        def resolve_work_item_from_url(url)
-          find_work_item_from_url(url).to_global_id.to_s
         end
 
         # Parse parent URL (group or project)
@@ -107,6 +105,16 @@ module Mcp
 
           raise ArgumentError, 'Invalid work item URL format. Issue URLs belong to projects ' \
             'and epic URLs belong to groups.'
+        end
+
+        def parse_vulnerability_url(url)
+          match = extract_path_from_url(url).match(VULNERABILITY_URL_PATTERN)
+
+          unless match
+            raise ArgumentError, 'Invalid vulnerability URL format. Expected: .../-/security/vulnerabilities/<id>'
+          end
+
+          { project_path: match[:project_path], vulnerability_id: match[:id].to_i }
         end
 
         def parse_job_url(url, allow_artifact_path: false)

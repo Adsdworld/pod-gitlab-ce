@@ -40,9 +40,7 @@ class AwardEmoji < ApplicationRecord
   after_commit :broadcast_note_update, if: -> { !importing? && awardable.is_a?(Note) }
 
   class << self
-    # Skin tones of the thumbs count as votes while the skin tone preference
-    # rolls out. The flag is checked for the instance, not a user: a vote count
-    # is shown to everyone, so it cannot depend on who is looking.
+    # Every skin tone of the thumbs counts as a vote.
     def upvote_names
       vote_names(UPVOTE_NAME)
     end
@@ -81,8 +79,6 @@ class AwardEmoji < ApplicationRecord
     private
 
     def vote_names(vote_name)
-      return [vote_name] unless Feature.enabled?(:emoji_skin_tone_preference, :instance)
-
       [vote_name, *Gitlab::Emoji::SkinTones.variants_for(vote_name)]
     end
   end

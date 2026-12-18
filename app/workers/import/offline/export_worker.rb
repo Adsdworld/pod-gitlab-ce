@@ -35,7 +35,9 @@ module Import
 
         Gitlab::ErrorTracking.track_exception(exception, offline_export_id: offline_export.id)
 
-        offline_export.fail_op!
+        offline_export.with_lock do
+          offline_export.fail_op! unless offline_export.completed?
+        end
       end
     end
   end

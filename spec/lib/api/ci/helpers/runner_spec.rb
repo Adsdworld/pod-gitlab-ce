@@ -196,7 +196,7 @@ RSpec.describe API::Ci::Helpers::Runner, feature_category: :runner_core do
 
     context 'when runner manager already exists' do
       let!(:existing_runner_manager) do
-        create(:ci_runner_machine, runner: runner, system_xid: 'bar', contacted_at: 1.hour.ago)
+        create(:ci_runner_manager, runner: runner, system_xid: 'bar', contacted_at: 1.hour.ago)
       end
 
       before do
@@ -257,62 +257,42 @@ RSpec.describe API::Ci::Helpers::Runner, feature_category: :runner_core do
         allow(::Gitlab::ApplicationRateLimiter).to receive(:log_request)
       end
 
-      shared_examples 'creates the runner manager without logging' do
-        it 'creates the runner manager without logging' do
-          expect { current_runner_manager }.to change { Ci::RunnerManager.count }.by(1)
+      it 'creates the runner manager without logging' do
+        expect { current_runner_manager }.to change { Ci::RunnerManager.count }.by(1)
 
-          expect(Gitlab::AppJsonLogger).not_to have_received(:info)
-        end
+        expect(Gitlab::AppJsonLogger).not_to have_received(:info)
       end
 
-      context 'when both feature flags are disabled' do
+      context 'when the limit is exceeded' do
         let(:throttled) { true }
 
         before do
-          stub_feature_flags(log_runner_manager_creation_limit: false, enforce_runner_manager_creation_limit: false)
+          allow(helper).to receive(:too_many_requests!).and_raise(StandardError, '429')
         end
 
-        it 'does not check the limit' do
-          current_runner_manager
+        it 'logs and responds with too many requests without creating the runner manager' do
+          expect { current_runner_manager }.to raise_error(StandardError, '429')
 
+          expect(Ci::RunnerManager.count).to eq(0)
+          expect(Gitlab::AppJsonLogger).to have_received(:info).with(
+            message: 'Runner manager creation limit exceeded',
+            runner_id: runner.id,
+            runner_type: runner.runner_type,
+            system_xid: system_id,
+            path: '/api/v4/runners/verify',
+            limit: Gitlab::CurrentSettings.runner_manager_creation_limit
+          )
           expect(::Gitlab::ApplicationRateLimiter)
-            .not_to have_received(:throttled?).with(:runner_manager_creation, anything)
-        end
-
-        it_behaves_like 'creates the runner manager without logging'
-      end
-
-      context 'when only log_runner_manager_creation_limit is enabled' do
-        before do
-          stub_feature_flags(enforce_runner_manager_creation_limit: false)
-        end
-
-        it_behaves_like 'creates the runner manager without logging'
-
-        context 'when the limit is exceeded' do
-          let(:throttled) { true }
-
-          it 'logs and still creates the runner manager' do
-            expect { current_runner_manager }.to change { Ci::RunnerManager.count }.by(1)
-
-            expect(Gitlab::AppJsonLogger).to have_received(:info).with(
-              message: 'Runner manager creation limit exceeded',
-              runner_id: runner.id,
-              runner_type: runner.runner_type,
-              system_xid: system_id,
-              path: '/api/v4/runners/verify',
-              limit: Gitlab::CurrentSettings.runner_manager_creation_limit,
-              enforced: false
-            )
-            expect(::Gitlab::ApplicationRateLimiter).not_to have_received(:log_request)
-          end
+            .to have_received(:log_request).with(request, :runner_manager_creation_request_limit, nil)
+          expect(helper).to have_received(:too_many_requests!).with(
+            { error: ::Gitlab::ApplicationRateLimiter.throttled_error_message },
+            retry_after: 10.minutes
+          )
         end
 
         context 'when the runner manager already exists' do
-          let(:throttled) { true }
-
           before do
-            create(:ci_runner_machine, runner: runner, system_xid: system_id)
+            create(:ci_runner_manager, runner: runner, system_xid: system_id)
           end
 
           it 'does not check the limit' do
@@ -322,47 +302,18 @@ RSpec.describe API::Ci::Helpers::Runner, feature_category: :runner_core do
               .not_to have_received(:throttled?).with(:runner_manager_creation, anything)
           end
         end
-      end
 
-      context 'when only enforce_runner_manager_creation_limit is enabled' do
-        before do
-          stub_feature_flags(log_runner_manager_creation_limit: false)
-        end
-
-        it_behaves_like 'creates the runner manager without logging'
-
-        context 'when the limit is exceeded' do
-          let(:throttled) { true }
-
+        context 'when system_id is not specified' do
           before do
-            allow(helper).to receive(:too_many_requests!).and_raise(StandardError, '429')
+            allow(helper).to receive(:params).and_return(token: runner.token)
           end
 
-          it 'logs and responds with too many requests without creating the runner manager' do
-            expect { current_runner_manager }.to raise_error(StandardError, '429')
+          it 'creates the <legacy> runner manager without checking the limit' do
+            expect { current_runner_manager }.to change { Ci::RunnerManager.count }.by(1)
 
-            expect(Ci::RunnerManager.count).to eq(0)
-            expect(Gitlab::AppJsonLogger).to have_received(:info).with(a_hash_including(enforced: true))
+            expect(current_runner_manager.system_xid).to eq(::API::Ci::Helpers::Runner::LEGACY_SYSTEM_XID)
             expect(::Gitlab::ApplicationRateLimiter)
-              .to have_received(:log_request).with(request, :runner_manager_creation_request_limit, nil)
-            expect(helper).to have_received(:too_many_requests!).with(
-              { error: ::Gitlab::ApplicationRateLimiter.throttled_error_message },
-              retry_after: 10.minutes
-            )
-          end
-
-          context 'when system_id is not specified' do
-            before do
-              allow(helper).to receive(:params).and_return(token: runner.token)
-            end
-
-            it 'creates the <legacy> runner manager without checking the limit' do
-              expect { current_runner_manager }.to change { Ci::RunnerManager.count }.by(1)
-
-              expect(current_runner_manager.system_xid).to eq(::API::Ci::Helpers::Runner::LEGACY_SYSTEM_XID)
-              expect(::Gitlab::ApplicationRateLimiter)
-                .not_to have_received(:throttled?).with(:runner_manager_creation, anything)
-            end
+              .not_to have_received(:throttled?).with(:runner_manager_creation, anything)
           end
         end
       end
@@ -373,7 +324,6 @@ RSpec.describe API::Ci::Helpers::Runner, feature_category: :runner_core do
       let(:reached) { true }
 
       before do
-        stub_feature_flags(log_runner_manager_creation_limit: false, enforce_runner_manager_creation_limit: false)
         allow(helper).to receive(:params).and_return(token: runner.token, system_id: system_id)
         allow(request).to receive(:path).and_return('/api/v4/runners/verify')
         allow(::Ci::Runners::RunnerManagerCreationCeiling).to receive(:reached?).with(runner).and_return(reached)
@@ -412,7 +362,7 @@ RSpec.describe API::Ci::Helpers::Runner, feature_category: :runner_core do
       end
 
       context 'when the runner manager already exists' do
-        let!(:existing_runner_manager) { create(:ci_runner_machine, runner: runner, system_xid: system_id) }
+        let!(:existing_runner_manager) { create(:ci_runner_manager, runner: runner, system_xid: system_id) }
 
         it 'returns it without checking the ceiling' do
           expect(current_runner_manager).to eq(existing_runner_manager)
@@ -472,7 +422,6 @@ RSpec.describe API::Ci::Helpers::Runner, feature_category: :runner_core do
 
       context 'when the creation limit is also exceeded' do
         before do
-          stub_feature_flags(enforce_runner_manager_creation_limit: true)
           allow(::Gitlab::ApplicationRateLimiter).to receive(:throttled?).and_return(true)
         end
 

@@ -110,8 +110,8 @@ RSpec.describe 'check.rake', :delete, :silence_stdout, feature_category: :gitaly
         allow(adapter).to receive(:users).and_return([user])
         stub_env('SANITIZE', 'true')
 
-        expect { subject }.to output(/User output sanitized/).to_stdout
-        expect { subject }.not_to output('fake_user1').to_stdout
+        expect { subject }
+          .to output(a_string_matching(/User output sanitized/).and(exclude('fake_user1'))).to_stdout
       end
     end
   end

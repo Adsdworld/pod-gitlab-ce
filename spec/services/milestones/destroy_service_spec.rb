@@ -15,7 +15,7 @@ RSpec.describe Milestones::DestroyService, feature_category: :team_planning do
         stub_const('Milestones::DestroyService::BATCH_SIZE', 2)
 
         issues = create_list(:issue, described_class::BATCH_SIZE + 1, project: project, milestone: milestone)
-        merge_request = create(:merge_request, source_project: project, milestone: milestone)
+        merge_request = create(:merge_request, :skip_diff_creation, source_project: project, milestone: milestone)
 
         expect(milestone).to receive(:run_after_commit).and_yield
 
@@ -117,7 +117,7 @@ RSpec.describe Milestones::DestroyService, feature_category: :team_planning do
       context 'when the milestone has more issues and merge requests than the threshold' do
         before_all do
           create(:issue, project: project, milestone: milestone)
-          create(:merge_request, source_project: project, milestone: milestone)
+          create(:merge_request, :skip_diff_creation, source_project: project, milestone: milestone)
         end
 
         it 'deletes the milestone when the user is under the limit' do
@@ -189,8 +189,8 @@ RSpec.describe Milestones::DestroyService, feature_category: :team_planning do
 
       context 'when the milestone only has merge requests over the threshold' do
         before_all do
-          create(:merge_request, source_project: project, milestone: milestone)
-          create(:merge_request, :simple, source_project: project, milestone: milestone)
+          create(:merge_request, :skip_diff_creation, source_project: project, milestone: milestone)
+          create(:merge_request, :skip_diff_creation, :simple, source_project: project, milestone: milestone)
         end
 
         it 'raises a rate limit error and keeps the milestone', :aggregate_failures do

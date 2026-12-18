@@ -1,5 +1,5 @@
 <script>
-import { __ } from '~/locale';
+import RebasedPromo from 'ee_component/vue_shared/components/rebased_promo/rebased_promo.vue';
 import IndexLayout from '~/vue_shared/components/index_layout.vue';
 import { markHomepageAppMounted } from '../utils/performance';
 import GreetingHeader from './greeting_header.vue';
@@ -21,6 +21,7 @@ export default {
     MergeRequestsWidget,
     PickUpWidget,
     UseGitlabLocallyWidget,
+    RebasedPromo,
   },
   props: {
     activityPath: {
@@ -37,6 +38,11 @@ export default {
       required: false,
       default: false,
     },
+    showRebasedPromo: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
   },
   computed: {
     shouldShowPickUpWidget() {
@@ -49,14 +55,11 @@ export default {
   mounted() {
     markHomepageAppMounted();
   },
-  i18n: {
-    pageTitle: __('Home'),
-  },
 };
 </script>
 
 <template>
-  <index-layout :page-heading-sr-only="true" :heading="$options.i18n.pageTitle">
+  <index-layout :page-heading-sr-only="true" :heading="__('Home')">
     <greeting-header />
     <div class="gl-grid gl-grid-cols-1 gl-gap-6 @md/panel:gl-grid-cols-3">
       <section class="gl-flex gl-flex-col gl-gap-6 @md/panel:gl-col-span-2">
@@ -65,6 +68,7 @@ export default {
         <activity-widget :activity-path="activityPath" />
       </section>
       <aside class="gl-flex gl-flex-col gl-gap-6">
+        <rebased-promo v-if="showRebasedPromo" placement="homepage" />
         <use-gitlab-locally-widget v-if="showUseGitlabLocallyWidget" />
         <merge-requests-widget />
         <quick-access-widget />

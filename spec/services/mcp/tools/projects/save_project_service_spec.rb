@@ -147,7 +147,8 @@ RSpec.describe Mcp::Tools::Projects::SaveProjectService, feature_category: :mcp_
       let(:arguments) { { name: 'My Project', description: 'A test project' } }
 
       it 'routes to the create tool' do
-        expect(create_tool).to receive(:execute).with(request: request, params: params).and_return(mock_response)
+        expect(create_tool).to receive(:execute)
+          .with(request: request, params: params, reject_unknown_arguments: false).and_return(mock_response)
 
         result = service.execute(request: request, params: params)
 

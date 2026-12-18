@@ -196,14 +196,22 @@ Example response:
 {{< history >}}
 
 - Introduced as an [experiment](../policy/development_stages_support.md) in GitLab 19.6.
+- In GitLab 19.7, the `id` response attribute was renamed to `user_id`, and the `order_by` value `id` was renamed to `user_id`.
+- Access for organization members [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/603284) in GitLab 19.7 with a [flag](../administration/feature_flags/_index.md) named `organization_members_read_users`. Disabled by default.
 
 {{< /history >}}
 
+> [!flag]
+> The availability of access for organization members is controlled by a feature flag.
+> For more information, see the history.
+
 Lists the users of an organization.
+Only instance and organization administrators see blocked, banned, and LDAP-blocked users.
 
 Prerequisites:
 
-- Instance or organization administrator access.
+- You must be an organization administrator or have instance administrator access.
+  When the `organization_members_read_users` feature flag is enabled, any member of the organization can also use this endpoint.
 
 ```plaintext
 GET /organizations/:id/users
@@ -215,7 +223,7 @@ Supported attributes:
 |-----------|---------|----------|-------------|
 | `id`      | integer | Yes      | The ID of the organization. |
 | `cursor`  | string  | No       | Cursor for the next page of results. |
-| `order_by` | string | No       | Field to sort by. Only `id` is supported. Default is `id`. |
+| `order_by` | string | No       | Field to sort by. Only `user_id` is supported. Default is `user_id`. |
 | `per_page` | integer | No      | Number of items per page, from 1 to 100. Default is 20. |
 | `sort`    | string  | No       | Sort order, either `asc` or `desc`. Default is `asc`. |
 
@@ -227,9 +235,9 @@ response attributes:
 
 | Attribute      | Type    | Description |
 |----------------|---------|-------------|
-| `access_level` | string  | Access level of the user in the organization, either `default` or `owner`. Users with the `owner` access level are organization administrators. |
+| `access_level` | string  | Access level of the user in the organization, either `default` or `owner`. Users with the `owner` access level are organization administrators. Returned only to instance administrators, auditors, and organization administrators. |
 | `bot`          | boolean | If `true`, the user is a bot. |
-| `id`           | integer | ID of the user. |
+| `user_id`      | integer | ID of the user. |
 | `username`     | string  | Username of the user. |
 
 Example request:
@@ -245,7 +253,7 @@ Example response:
 ```json
 [
   {
-    "id": 1001,
+    "user_id": 1001,
     "username": "jsmith",
     "bot": false,
     "access_level": "default"
@@ -258,6 +266,7 @@ Example response:
 {{< history >}}
 
 - Introduced as an [experiment](../policy/development_stages_support.md) in GitLab 19.6.
+- In GitLab 19.7, the `id` response attribute was renamed to `user_id`, and the `user_id` request attribute was added.
 
 {{< /history >}}
 
@@ -273,11 +282,12 @@ POST /organizations/:id/users
 
 Supported attributes:
 
-| Attribute      | Type    | Required | Description |
-|----------------|---------|----------|-------------|
-| `id`           | integer | Yes      | The ID of the organization. |
-| `username`     | string  | Yes      | The username of the user to add. |
-| `access_level` | string  | No       | The access level of the user, either `default` or `owner`. Users with the `owner` access level are organization administrators. Default is `default`. |
+| Attribute      | Type    | Required    | Description |
+|----------------|---------|-------------|-------------|
+| `id`           | integer | Yes         | The ID of the organization. |
+| `access_level` | string  | No          | The access level of the user, either `default` or `owner`. Users with the `owner` access level are organization administrators. Default is `default`. |
+| `user_id`      | integer | Conditional | The ID of the user to add. Required if `username` is not provided. Cannot be used with `username`. |
+| `username`     | string  | Conditional | The username of the user to add. Required if `user_id` is not provided. Cannot be used with `user_id`. |
 
 If successful, returns [`201 Created`](rest/troubleshooting.md#status-codes) and the
 attributes listed in [List organization users](#list-organization-users).
@@ -290,7 +300,7 @@ Example request:
 ```shell
 curl --request POST \
   --header "PRIVATE-TOKEN: <your_access_token>" \
-  --data "username=jsmith" \
+  --data "user_id=1001" \
   --data "access_level=owner" \
   --url "https://gitlab.example.com/api/v4/organizations/42/users"
 ```
@@ -299,10 +309,66 @@ Example response:
 
 ```json
 {
-  "id": 1001,
+  "user_id": 1001,
   "username": "jsmith",
   "bot": false,
   "access_level": "owner"
+}
+```
+
+## Retrieve an organization user
+
+{{< history >}}
+
+- Introduced as an [experiment](../policy/development_stages_support.md) in GitLab 19.7.
+- Access for organization members [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/603284) in GitLab 19.7 with a [flag](../administration/feature_flags/_index.md) named `organization_members_read_users`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of access for organization members is controlled by a feature flag.
+> For more information, see the history.
+
+Retrieves a user of an organization.
+
+Prerequisites:
+
+- You must be an organization administrator or have instance administrator access.
+  When the `organization_members_read_users` feature flag is enabled, any member of the organization can also use this endpoint.
+
+```plaintext
+GET /organizations/:id/users/:user_id
+```
+
+Supported attributes:
+
+| Attribute | Type              | Required | Description |
+|-----------|-------------------|----------|-------------|
+| `id`      | integer           | Yes      | The ID of the organization. |
+| `user_id` | integer or string | Yes      | The ID or username of the user. |
+
+If successful, returns [`200 OK`](rest/troubleshooting.md#status-codes) and the
+attributes listed in [List organization users](#list-organization-users).
+
+Returns `404 Not Found` if the user does not exist or is not a member of the organization.
+Members who are not administrators also get `404 Not Found` for blocked, banned, and LDAP-blocked users.
+
+Example request:
+
+```shell
+curl --request GET \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
+  --url "https://gitlab.example.com/api/v4/organizations/42/users/1001"
+```
+
+Example response:
+
+```json
+{
+  "user_id": 1001,
+  "username": "jsmith",
+  "bot": false,
+  "access_level": "default"
 }
 ```
 
@@ -311,6 +377,7 @@ Example response:
 {{< history >}}
 
 - Introduced as an [experiment](../policy/development_stages_support.md) in GitLab 19.6.
+- In GitLab 19.7, the `id` response attribute was renamed to `user_id`, and the `user_id` path attribute was changed to also accept a username.
 
 {{< /history >}}
 
@@ -326,18 +393,18 @@ PUT /organizations/:id/users/:user_id
 
 Supported attributes:
 
-| Attribute      | Type    | Required | Description |
-|----------------|---------|----------|-------------|
-| `id`           | integer | Yes      | The ID of the organization. |
-| `user_id`      | integer | Yes      | The ID of the user to update. |
-| `access_level` | string  | Yes      | The access level of the user, either `default` or `owner`. Users with the `owner` access level are organization administrators. |
+| Attribute      | Type              | Required | Description |
+|----------------|-------------------|----------|-------------|
+| `id`           | integer           | Yes      | The ID of the organization. |
+| `user_id`      | integer or string | Yes      | The ID or username of the user. |
+| `access_level` | string            | Yes      | The access level of the user, either `default` or `owner`. Users with the `owner` access level are organization administrators. |
 
 If successful, returns [`200 OK`](rest/troubleshooting.md#status-codes) and the
 attributes listed in [List organization users](#list-organization-users).
 
 Returns `400 Bad Request` if the change would leave the organization without an active organization administrator.
 
-Returns `404 Not Found` if the user is not a member of the organization.
+Returns `404 Not Found` if the user does not exist or is not a member of the organization.
 
 Example request:
 
@@ -352,7 +419,7 @@ Example response:
 
 ```json
 {
-  "id": 1001,
+  "user_id": 1001,
   "username": "jsmith",
   "bot": false,
   "access_level": "owner"
@@ -364,6 +431,7 @@ Example response:
 {{< history >}}
 
 - Introduced as an [experiment](../policy/development_stages_support.md) in GitLab 19.6.
+- In GitLab 19.7, the `user_id` path attribute was changed to also accept a username.
 
 {{< /history >}}
 
@@ -381,10 +449,10 @@ DELETE /organizations/:id/users/:user_id
 
 Supported attributes:
 
-| Attribute | Type    | Required | Description |
-|-----------|---------|----------|-------------|
-| `id`      | integer | Yes      | The ID of the organization. |
-| `user_id` | integer | Yes      | The ID of the user to remove. |
+| Attribute | Type              | Required | Description |
+|-----------|-------------------|----------|-------------|
+| `id`      | integer           | Yes      | The ID of the organization. |
+| `user_id` | integer or string | Yes      | The ID or username of the user. |
 
 If successful, returns [`204 No Content`](rest/troubleshooting.md#status-codes).
 

@@ -6,8 +6,9 @@ module Mcp
       class ListService < Base::GraphqlService
         STATE_VALUES = ::Types::MilestoneStateEnum.values.keys.freeze
 
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :core,
+          human_description: 'List milestones in a GitLab project or group.',
           description: 'List milestones in a GitLab project or group. Identify the project or group with ' \
             'exactly one of url, project_id, or group_id. Returns milestones of all states unless state is set.',
           annotations: {

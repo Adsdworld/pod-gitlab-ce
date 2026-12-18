@@ -1,6 +1,6 @@
 <script>
 import { GlAlert, GlButton, GlForm, GlFormGroup, GlFormInput } from '@gitlab/ui';
-import { __, s__, sprintf } from '~/locale';
+import { s__, sprintf } from '~/locale';
 import { visitUrl } from '~/lib/utils/url_utility';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import { semverRegex } from '~/lib/utils/regexp';
@@ -64,7 +64,7 @@ export default {
         return this.versionDescription;
       }
       if (!this.isSemver) {
-        return this.$options.i18n.versionInvalid;
+        return s__('MlExperimentTracking|Version is not a valid semantic version.');
       }
       return null;
     },
@@ -129,26 +129,6 @@ export default {
     id: 'model-version-description',
     name: 'model-version-description',
   },
-  i18n: {
-    actionPrimaryText: s__('MlExperimentTracking|Promote'),
-    actionSecondaryText: __('Cancel'),
-    versionDescription: s__('MlExperimentTracking|Enter a semantic version.'),
-    versionValid: s__('MlExperimentTracking|Version is valid semantic version.'),
-    versionInvalid: s__('MlExperimentTracking|Version is not a valid semantic version.'),
-    versionPlaceholder: s__('MlExperimentTracking|For example 1.0.0'),
-    descriptionPlaceholder: s__('MlExperimentTracking|Enter some description'),
-    title: s__('MlExperimentTracking|Promote run'),
-    description: s__(
-      'MlExperimentTracking|Complete the form below to promote run to a model version.',
-    ),
-    optionalText: s__('MlExperimentTracking|(Optional)'),
-    versionLabelText: s__('MlExperimentTracking|Version'),
-    versionDescriptionText: s__('MlExperimentTracking|Description'),
-    modelSelectionLabelText: s__('MlExperimentTracking|Model'),
-    modelDescription: s__(
-      'MlExperimentTracking|Select the model that will contain the new version. The run will move to the default experiment of that model.',
-    ),
-  },
 };
 </script>
 
@@ -163,18 +143,22 @@ export default {
       >{{ errorMessage }}
     </gl-alert>
 
-    <page-heading :heading="$options.i18n.title">
+    <page-heading :heading="s__('MlExperimentTracking|Promote run')">
       <template #description>
-        {{ $options.i18n.description }}
+        {{ s__('MlExperimentTracking|Complete the form below to promote run to a model version.') }}
       </template>
     </page-heading>
 
     <gl-form>
       <gl-form-group
         data-testid="modelSelectionDescriptionId"
-        :label="$options.i18n.modelSelectionLabelText"
+        :label="s__('MlExperimentTracking|Model')"
         state
-        :description="$options.i18n.modelDescription"
+        :description="
+          s__(
+            'MlExperimentTracking|Select the model that will contain the new version. The run will move to the default experiment of that model.',
+          )
+        "
       >
         <p v-if="candidate.modelGid">
           {{ candidate.modelName }}
@@ -187,11 +171,13 @@ export default {
       </gl-form-group>
       <gl-form-group
         data-testid="versionDescriptionId"
-        :label="$options.i18n.versionLabelText"
+        :label="s__('MlExperimentTracking|Version')"
         label-for="versionId"
         :state="isSemver"
         :invalid-feedback="!version ? '' : invalidFeedback"
-        :valid-feedback="isSemver ? $options.i18n.versionValid : ''"
+        :valid-feedback="
+          isSemver ? s__('MlExperimentTracking|Version is valid semantic version.') : ''
+        "
         :description="versionDescription"
       >
         <gl-form-input
@@ -200,16 +186,16 @@ export default {
           data-testid="versionId"
           type="text"
           required
-          :placeholder="$options.i18n.versionPlaceholder"
+          :placeholder="s__('MlExperimentTracking|For example 1.0.0')"
           autocomplete="off"
         />
       </gl-form-group>
       <gl-form-group
-        :label="$options.i18n.versionDescriptionText"
+        :label="s__('MlExperimentTracking|Description')"
         label-for="descriptionId"
         class="common-note-form gfm-form js-main-target-form new-note gl-grow"
         optional
-        :optional-text="$options.i18n.optionalText"
+        :optional-text="s__('MlExperimentTracking|(Optional)')"
       >
         <markdown-editor
           ref="markdownEditor"
@@ -222,7 +208,7 @@ export default {
           :render-markdown-path="candidate.markdownPreviewPath"
           :markdown-docs-path="markdownDocPath"
           :disable-attachments="false"
-          :placeholder="$options.i18n.descriptionPlaceholder"
+          :placeholder="s__('MlExperimentTracking|Enter some description')"
           :restricted-tool-bar-items="markdownEditorRestrictedToolBarItems"
           @input="setDescription"
         />
@@ -233,10 +219,10 @@ export default {
           data-testid="primary-button"
           variant="confirm"
           @click="create"
-          >{{ $options.i18n.actionPrimaryText }}
+          >{{ s__('MlExperimentTracking|Promote') }}
         </gl-button>
         <gl-button data-testid="secondary-button" variant="default" @click="cancel"
-          >{{ $options.i18n.actionSecondaryText }}
+          >{{ __('Cancel') }}
         </gl-button>
       </div>
     </gl-form>

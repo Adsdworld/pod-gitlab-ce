@@ -115,17 +115,15 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
     end
 
     describe 'as html' do
-      it 'sets the endpoint_metadata_url' do
+      it 'sets the suggestion commit message values' do
         go
 
-        expect(assigns["endpoint_metadata_url"]).to eq(
-          diffs_metadata_project_json_merge_request_path(
-            project,
-            merge_request,
-            'json',
-            diff_head: true,
-            view: 'inline',
-            w: '0'))
+        expect(assigns["suggestion_commit_message_values"]).to eq(
+          branch_name: merge_request.source_branch,
+          project_path: project.full_path,
+          project_name: project.name,
+          username: user.username,
+          user_full_name: user.name)
       end
 
       context 'when diff files were cleaned' do
@@ -173,7 +171,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
         expect(recent_merge_requests_double).to have_received(:log_view).with(merge_request)
       end
 
-      context "that is invalid" do
+      context "when merge request is invalid" do
         let(:merge_request) { create(:invalid_merge_request, target_project: project, source_project: project) }
 
         it "renders merge request page" do
@@ -285,7 +283,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
         end
       end
 
-      context "that is invalid" do
+      context "when merge request is invalid" do
         let(:merge_request) { create(:invalid_merge_request, target_project: project, source_project: project) }
 
         it "renders merge request page" do
@@ -464,7 +462,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
       put :update, params: params
     end
 
-    context 'changing the assignee' do
+    context 'when changing the assignee' do
       it 'limits the attributes exposed on the assignee' do
         assignee = create(:user)
         project.add_developer(assignee)
@@ -472,6 +470,29 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
         update_merge_request({ assignee_ids: [assignee.id] }, format: :json)
 
         expect(json_response['assignees']).to all(include(*%w[name username avatar_url id state web_url]))
+      end
+    end
+
+    context 'when adding labels past the merge request labels limit' do
+      let(:label_ids) { create_list(:label, 2, project: project).map(&:id) }
+
+      before do
+        stub_const('Issuable::MAX_NUMBER_OF_LABELS', 1)
+      end
+
+      it 'responds with the error as JSON', :aggregate_failures do
+        update_merge_request({ label_ids: label_ids }, format: :json)
+
+        expect(response).to have_gitlab_http_status(:unprocessable_entity)
+        expect(json_response['errors']).to eq(['Cannot add more than 1 labels to a merge request.'])
+        expect(merge_request.reload.labels).to be_empty
+      end
+
+      it 'redirects back with the error as an alert', :aggregate_failures do
+        update_merge_request(label_ids: label_ids)
+
+        expect(response).to redirect_to(project_merge_requests_path(project))
+        expect(flash[:alert]).to eq('Cannot add more than 1 labels to a merge request.')
       end
     end
 
@@ -489,7 +510,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
       end
     end
 
-    context 'there is no source project' do
+    context 'when there is no source project' do
       let(:forked_project) { fork_project_with_submodules(project) }
       let!(:merge_request) { create(:merge_request, source_project: forked_project, source_branch: 'add-submodule-version-bump', target_branch: 'master', target_project: project) }
 
@@ -524,7 +545,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
       it_behaves_like 'update invalid issuable', MergeRequest
     end
 
-    context 'two merge requests with the same source branch' do
+    context 'with two merge requests with the same source branch' do
       it 'does not allow a closed merge request to be reopened if another one is open' do
         merge_request.close!
         create(:merge_request, source_project: merge_request.source_project, source_branch: merge_request.source_branch)
@@ -865,7 +886,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
   end
 
   describe 'GET pipelines' do
-    context 'while being on last page' do
+    context 'when on last page' do
       before do
         2.times do
           create(
@@ -887,7 +908,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
       end
     end
 
-    context 'while being on first page' do
+    context 'when on first page' do
       before do
         create(
           :ci_pipeline,
@@ -946,7 +967,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
           end
         end
 
-        context 'from a project fork' do
+        context 'for a project fork' do
           let(:fork_user)      { create :user }
           let(:forked_project) { fork_project(project, fork_user, repository: true) } # Forked project carries over :builds_private
           let(:merge_request)  { create(:merge_request_with_diffs, target_project: project, source_project: forked_project) }
@@ -1090,7 +1111,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
       let(:report) { { status: :parsed, data: [] } }
       let(:job_options) { {} }
 
-      context 'while signed out' do
+      context 'when signed out' do
         before do
           sign_out(user)
         end
@@ -1103,7 +1124,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
         end
       end
 
-      context 'while signed in as an unrelated user' do
+      context 'when signed in as an unrelated user' do
         before do
           sign_in(create(:user))
         end
@@ -1226,7 +1247,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
       let(:project) { project_public_with_private_builds }
       let(:report) { { status: :parsed, data: [] } }
 
-      context 'while signed out' do
+      context 'when signed out' do
         before do
           sign_out(user)
         end
@@ -1239,7 +1260,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
         end
       end
 
-      context 'while signed in as an unrelated user' do
+      context 'when signed in as an unrelated user' do
         before do
           sign_in(create(:user))
         end
@@ -1344,11 +1365,11 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
         format: :json
     end
 
-    context 'permissions on a public project with private CI/CD' do
+    context 'for permissions on a public project with private CI/CD' do
       let(:project) { project_public_with_private_builds }
       let(:report) { { status: :parsed, data: { 'files' => {} } } }
 
-      context 'while signed out' do
+      context 'when signed out' do
         before do
           sign_out(user)
         end
@@ -1361,7 +1382,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
         end
       end
 
-      context 'while signed in as an unrelated user' do
+      context 'when signed in as an unrelated user' do
         before do
           sign_in(create(:user))
         end
@@ -1452,7 +1473,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
       let(:project) { project_public_with_private_builds }
       let(:report) { { status: :parsed, data: [] } }
 
-      context 'while signed out' do
+      context 'when signed out' do
         before do
           sign_out(user)
         end
@@ -1465,7 +1486,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
         end
       end
 
-      context 'while signed in as an unrelated user' do
+      context 'when signed in as an unrelated user' do
         before do
           sign_in(create(:user))
         end
@@ -1583,7 +1604,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
       let(:project) { project_public_with_private_builds }
       let(:comparison_status) { { status: :parsed, data: { summary: 1 } } }
 
-      context 'while signed out' do
+      context 'when signed out' do
         before do
           sign_out(user)
         end
@@ -1596,7 +1617,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
         end
       end
 
-      context 'while signed in as an unrelated user' do
+      context 'when signed in as an unrelated user' do
         before do
           sign_in(create(:user))
         end
@@ -1688,11 +1709,11 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
         format: :json
     end
 
-    context 'permissions on a public project with private CI/CD' do
+    context 'for permissions on a public project with private CI/CD' do
       let(:project) { project_public_with_private_builds }
       let(:accessibility_comparison) { { status: :parsed, data: { summary: 1 } } }
 
-      context 'while signed out' do
+      context 'when signed out' do
         before do
           sign_out(user)
         end
@@ -1705,7 +1726,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
         end
       end
 
-      context 'while signed in as an unrelated user' do
+      context 'when signed in as an unrelated user' do
         before do
           sign_in(create(:user))
         end
@@ -1813,11 +1834,11 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
         format: :json
     end
 
-    context 'permissions on a public project with private CI/CD' do
+    context 'for permissions on a public project with private CI/CD' do
       let(:project) { project_public_with_private_builds }
       let(:codequality_comparison) { { status: :parsed, data: { summary: 1 } } }
 
-      context 'while signed out' do
+      context 'when signed out' do
         before do
           sign_out(user)
         end
@@ -1830,7 +1851,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
         end
       end
 
-      context 'while signed in as an unrelated user' do
+      context 'when signed in as an unrelated user' do
         before do
           sign_in(create(:user))
         end
@@ -1945,7 +1966,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
         .and_return(auto_merge_service)
 
       allow(auto_merge_service).to receive(:available_strategies).with(merge_request)
-      expect(auto_merge_service).to receive(:cancel).with(merge_request)
+      expect(auto_merge_service).to receive(:cancel).with(merge_request).and_return({ status: :success })
 
       subject
     end
@@ -1956,6 +1977,16 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
       subject
 
       expect(json_response.keys).to include('id', 'iid', 'title', 'has_ci', 'current_user')
+    end
+
+    context 'when the user cannot cancel the auto-merge' do
+      let(:user) { create(:user, reporter_of: project) }
+
+      it 'does not cancel the auto-merge' do
+        expect(AutoMergeService).not_to receive(:new)
+
+        is_expected.to have_gitlab_http_status(:not_found)
+      end
     end
   end
 
@@ -2019,7 +2050,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
   end
 
   describe 'GET ci_environments_status' do
-    context 'the environment is from a forked project' do
+    context 'when the environment is from a forked project' do
       let(:forked)      { fork_project(project, user, repository: true) }
       let(:sha)         { forked.commit.sha }
       let(:environment) { create(:environment, project: forked) }
@@ -2239,7 +2270,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
       expect { post_rebase }.to start_user_experience(:ui_button_rebase)
     end
 
-    context 'successfully' do
+    context 'when successful' do
       shared_examples 'successful rebase scheduler' do
         it 'enqueues a RebaseWorker' do
           expect_rebase_worker_for(user, skip_ci: skip_ci)
@@ -2348,7 +2379,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
       let(:fork_owner) { create(:user) }
       let(:merge_request_source_project) { forked_project }
 
-      context 'user cannot push to source branch' do
+      context 'when user cannot push to source branch' do
         before do
           project.add_developer(fork_owner)
 
@@ -2365,7 +2396,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
         end
       end
 
-      context 'user can push to source branch' do
+      context 'when user can push to source branch' do
         before do
           project.add_reporter(fork_owner)
 
@@ -2398,7 +2429,7 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :code_review
         expect(response).to have_gitlab_http_status(:ok)
       end
 
-      context 'highlight preloading' do
+      context 'for highlight preloading' do
         context 'with commit diff notes' do
           let!(:first_commit_diff_note) do
             create(:diff_note_on_commit, project: merge_request.project)

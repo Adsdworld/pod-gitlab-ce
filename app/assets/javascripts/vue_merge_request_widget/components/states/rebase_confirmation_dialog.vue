@@ -1,15 +1,8 @@
 <script>
 import { GlModal, GlButton } from '@gitlab/ui';
-import { __ } from '~/locale';
 
 export default {
   name: 'RebaseConfirmationDialog',
-  i18n: {
-    primary: __('Rebase'),
-    cancel: __('Cancel'),
-    info: __('This will rebase all commits from the source branch onto the target branch.'),
-    title: __('Rebase source branch?'),
-  },
   components: {
     GlModal,
     GlButton,
@@ -45,19 +38,19 @@ export default {
     ref="modal"
     size="sm"
     modal-id="rebase-confirmation-dialog"
-    :title="$options.i18n.title"
+    :title="__('Rebase source branch?')"
     :visible="visible"
     data-testid="rebase-confirmation-dialog"
     @shown="focusCancelButton"
     @hide="$emit('cancel')"
   >
-    <p>{{ $options.i18n.info }}</p>
+    <p>{{ __('This will rebase all commits from the source branch onto the target branch.') }}</p>
     <template #modal-footer>
       <gl-button ref="cancelButton" data-testid="rebase-cancel-btn" @click="cancel">{{
-        $options.i18n.cancel
+        __('Cancel')
       }}</gl-button>
       <gl-button variant="confirm" data-testid="confirm-rebase" @click="confirmRebase">
-        {{ $options.i18n.primary }}
+        {{ __('Rebase') }}
       </gl-button>
     </template>
   </gl-modal>

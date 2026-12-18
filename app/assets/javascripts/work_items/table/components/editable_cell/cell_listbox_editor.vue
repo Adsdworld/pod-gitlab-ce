@@ -100,7 +100,7 @@ export default {
     this.debouncedSearch = debounce(this.search, DEFAULT_DEBOUNCE_AND_THROTTLE_MS);
     this.$emit('search', this.searchTerm);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.debouncedSearch?.cancel();
   },
   methods: {

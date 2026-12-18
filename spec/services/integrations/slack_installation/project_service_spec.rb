@@ -29,4 +29,18 @@ RSpec.describe Integrations::SlackInstallation::ProjectService, feature_category
       project.create_gitlab_slack_application_integration!
     end
   end
+
+  context 'without update_integration' do
+    before do
+      stub_application_setting(slack_app_enabled: true)
+      stub_ability(user, project, update_integration: false)
+    end
+
+    it 'returns an unauthorized error' do
+      result = service.execute
+
+      expect(result).to be_error
+      expect(result.message).to eq('Unauthorized')
+    end
+  end
 end

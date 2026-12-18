@@ -1,11 +1,6 @@
 // eslint-disable-next-line import-x/order
 const crypto = require('./helpers/patched_crypto');
 
-// eslint-disable-next-line import-x/order
-const vueVersion = require('./vue3migration/version');
-
-const { VUE_VERSION, USE_VUE3, USE_VUE3_COMPILER, VUE_LOADER_MODULE } = vueVersion;
-
 const fs = require('fs');
 const path = require('path');
 
@@ -15,10 +10,8 @@ const BABEL_LOADER_VERSION = require('babel-loader/package.json').version;
 const CompressionPlugin = require('compression-webpack-plugin');
 const TerserPlugin = require('terser-webpack-plugin');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
-// eslint-disable-next-line import-x/no-dynamic-require
-const { VueLoaderPlugin } = require(VUE_LOADER_MODULE);
-// eslint-disable-next-line import-x/no-dynamic-require
-const VUE_LOADER_VERSION = require(`${VUE_LOADER_MODULE}/package.json`).version;
+const { VueLoaderPlugin } = require('vue-loader-vue3');
+const VUE_LOADER_VERSION = require('vue-loader-vue3/package.json').version;
 const EXACT_VUE_VERSION = require('vue/package.json').version;
 
 const webpack = require('webpack');
@@ -45,15 +38,12 @@ const {
   DEV_SERVER_LIVERELOAD,
 } = require('./webpack.constants');
 const { PDF_JS_WORKER_PUBLIC_PATH, PDF_JS_CMAPS_PUBLIC_PATH } = require('./pdfjs.constants');
-const { generateEntries, applyVue3Migrations } = require('./webpack.helpers');
-const { loadVue3Migrations } = require('./vue3migration/migration');
+const { generateEntries } = require('./webpack.helpers');
 
 const createIncrementalWebpackCompiler = require('./helpers/incremental_webpack_compiler');
 const vendorDllHash = require('./helpers/vendor_dll_hash');
 
 const GraphqlKnownOperationsPlugin = require('./plugins/graphql_known_operations_plugin');
-const Vue3MigrationManifestPlugin = require('./vue3migration/plugins/manifest');
-const WebpackVue3InfectionPlugin = require('./vue3migration/plugins/webpack');
 const { supportedBrowsersHash } = require('./helpers/supported_browsers');
 const { aliases } = require('./helpers/aliases');
 const { baseEntryPoints } = require('./helpers/entry_points');
@@ -150,9 +140,6 @@ const defaultJsOptions = {
     // Ensure that changing supported browsers will refresh the cache
     // in order to not pull in outdated files that import core-js
     supportedBrowsersHash,
-    // A VUE_VERSION changes how we alias certain packages
-    // use a different cache to prevent issues when switching between versions
-    VUE_VERSION,
     // package.json, yarn.lock and patch-package patches: transpiled output of a
     // changed dependency must not be served from the cache of the old one.
     vendorDllHash(),
@@ -169,11 +156,22 @@ const vueLoaderOptions = {
     webpack.version,
     EXACT_VUE_VERSION,
     VUE_LOADER_VERSION,
-    VUE_VERSION,
     vendorDllHash(),
   ].join('|'),
+  compiler: path.join(ROOT_PATH, 'config/vue3migration/compilers/vue3_template.js'),
   compilerOptions: {
     whitespace: 'preserve',
+    compatConfig: {
+      MODE: 2,
+
+      COMPILER_V_BIND_OBJECT_ORDER: 'suppress-warning',
+      COMPILER_V_BIND_SYNC: 'suppress-warning',
+      COMPILER_V_IF_V_FOR_PRECEDENCE: 'suppress-warning',
+      COMPILER_V_ON_NATIVE: 'suppress-warning',
+    },
+    // Has no real effect here, since we're using thread-loader which serializes config passing to threads
+    // Implemented in custom compiler itself instead, kept here for future upgrade and consistency with vite
+    isCustomElement,
   },
 };
 
@@ -207,35 +205,6 @@ const shouldExcludeFromCompiling = (modulePath) => {
   );
 };
 
-// vue2_template.js wraps vue-template-compiler and injects distinct keys on same-tag
-// v-if/v-else branches (mirroring the Vue 3 compiler). It's the default for the Vue 2
-// build *and* for the `?vue3`-infected islands compiled here that run on @vue/compat:
-// without those keys the branches are patched in place, and @vue/compat crashes in
-// invokeDirectiveHook ("Cannot read properties of undefined (reading 'value')") when
-// they differ in directives (e.g. v-gl-tooltip on one branch only). The injected keys
-// are a no-op for the Vue 2 runtime. Only the full Vue 3 compiler build overrides it.
-vueLoaderOptions.compiler = path.join(ROOT_PATH, 'config/vue3migration/compilers/vue2_template.js');
-
-if (USE_VUE3) {
-  if (USE_VUE3_COMPILER) {
-    vueLoaderOptions.compiler = path.join(
-      ROOT_PATH,
-      'config/vue3migration/compilers/vue3_template.js',
-    );
-    vueLoaderOptions.compilerOptions.compatConfig = {
-      MODE: 2,
-
-      COMPILER_V_BIND_OBJECT_ORDER: 'suppress-warning',
-      COMPILER_V_BIND_SYNC: 'suppress-warning',
-      COMPILER_V_IF_V_FOR_PRECEDENCE: 'suppress-warning',
-      COMPILER_V_ON_NATIVE: 'suppress-warning',
-    };
-    // Has no real effect here, since we're using thread-loader which serializes config passing to threads
-    // Implemented in custom compiler itself instead, kept here for future upgrade and consistency with vite
-    vueLoaderOptions.compilerOptions.isCustomElement = isCustomElement;
-  }
-}
-
 let entriesState = {
   autoEntriesCount: 0,
   watchAutoEntries: [],
@@ -252,11 +221,10 @@ module.exports = {
   context: path.join(ROOT_PATH, 'app/assets/javascripts'),
 
   entry: () => {
-    const migrations = loadVue3Migrations();
-    const generated = generateEntries({ migrations });
+    const generated = generateEntries();
     entriesState = generated.entriesState;
     return {
-      ...applyVue3Migrations(baseEntryPoints, { migrations }),
+      ...baseEntryPoints,
       ...incrementalCompiler.filterEntryPoints(generated.entries),
     };
   },
@@ -453,7 +421,7 @@ module.exports = {
       },
       {
         test: /\.vue$/,
-        loader: VUE_LOADER_MODULE,
+        loader: 'vue-loader-vue3',
         options: vueLoaderOptions,
       },
       {
@@ -620,7 +588,6 @@ module.exports = {
   },
 
   plugins: [
-    !USE_VUE3 && new WebpackVue3InfectionPlugin(),
     // A custom function is needed because chunkIds: "named" alone only
     // affects chunks that already have names (entry points, chunks with
     // magic comments such as:
@@ -687,8 +654,6 @@ module.exports = {
     }),
 
     new GraphqlKnownOperationsPlugin({ filename: 'graphql_known_operations.yml' }),
-
-    new Vue3MigrationManifestPlugin({ filename: 'vue3_migration.json' }),
 
     // fix legacy jQuery plugins which depend on globals
     new webpack.ProvidePlugin({
@@ -915,9 +880,6 @@ module.exports = {
       }),
 
     new webpack.DefinePlugin({
-      // These are used to define window.gon.ee, window.gon.jh and other things properly in tests:
-      'process.env.IS_EE': JSON.stringify(IS_EE),
-      'process.env.IS_JH': JSON.stringify(IS_JH),
       // These are used to check against "EE" properly in application code
       IS_EE: IS_EE ? 'window.gon && window.gon.ee' : JSON.stringify(false),
       IS_JH: IS_JH ? 'window.gon && window.gon.jh' : JSON.stringify(false),
@@ -931,13 +893,9 @@ module.exports = {
       'process.env.PDF_JS_CMAPS_PUBLIC_PATH': JSON.stringify(PDF_JS_CMAPS_PUBLIC_PATH),
       // Vue 3 feature flags - https://link.vuejs.org/feature-flags
       // These are required for the esm-bundler build of Vue to enable proper tree-shaking
-      ...(USE_VUE3
-        ? {
-            __VUE_OPTIONS_API__: JSON.stringify(true),
-            __VUE_PROD_DEVTOOLS__: JSON.stringify(false),
-            __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: JSON.stringify(false),
-          }
-        : {}),
+      __VUE_OPTIONS_API__: JSON.stringify(true),
+      __VUE_PROD_DEVTOOLS__: JSON.stringify(false),
+      __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: JSON.stringify(false),
     }),
 
     /* Pikaday has a optional dependency to moment.

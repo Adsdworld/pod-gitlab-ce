@@ -13,10 +13,7 @@ module Gitlab
             count: diff_options&.delete(:count)
           )
 
-          super(compare,
-            project: project,
-            diff_options: diff_options,
-            diff_refs: diff_refs)
+          super
         end
 
         def unfold_diff_lines(positions)

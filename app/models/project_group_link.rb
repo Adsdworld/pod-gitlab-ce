@@ -25,20 +25,20 @@ class ProjectGroupLink < ApplicationRecord
   end
 
   def human_access
-    Gitlab::Access.human_access(self.group_access)
+    Gitlab::Access.human_access(group_access)
   end
 
   private
 
   def different_group
-    return unless self.group && self.project
+    return unless group && project
 
-    project_group = self.project.group
+    project_group = project.group
     return unless project_group
 
     group_ids = project_group.ancestors.map(&:id).push(project_group.id)
 
-    if group_ids.include?(self.group.id)
+    if group_ids.include?(group.id)
       errors.add(:base, _("Project cannot be shared with the group it is in or one of its ancestors."))
     end
   end

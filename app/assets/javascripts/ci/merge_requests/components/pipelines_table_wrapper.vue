@@ -1,25 +1,27 @@
 <script>
-import { GlLoadingIcon, GlLink, GlSprintf, GlKeysetPagination, GlAlert } from '@gitlab/ui';
+import { GlLink, GlSprintf, GlAlert } from '@gitlab/ui';
 
-import PipelinesEmptyState from '~/ci/common/empty_state/pipelines_empty_state.vue';
-import PipelinesErrorState from '~/ci/common/empty_state/pipelines_error_state.vue';
 import { createAlert } from '~/alert';
 import Api from '~/api';
 import { helpPagePath } from '~/helpers/help_page_helper';
-import PipelinesTable from '~/ci/common/pipelines_table.vue';
+import PipelinesList from '~/ci/common/pipelines_list/pipelines_list.vue';
+import {
+  cancelPipeline as requestPipelineCancel,
+  dispatchPipelinesCount,
+  retryPipeline as requestPipelineRetry,
+} from '~/ci/common/pipelines_list/utils';
 import RunPipelineButton from '~/ci/common/run_pipeline_button.vue';
 import LocalStorageSync from '~/vue_shared/components/local_storage_sync.vue';
-import { s__, __ } from '~/locale';
+import { __ } from '~/locale';
 
 import { getIdFromGraphQLId, setupQueryPollingByVisibility } from '~/graphql_shared/utils';
 import { HTTP_STATUS_UNAUTHORIZED } from '~/lib/utils/http_status';
 import { PIPELINES_PER_PAGE } from '~/ci/pipelines_page/constants';
 import { PIPELINE_ALIVE_STATUSES } from '~/ci/constants';
+import { createSubscriptionsCollection } from '~/ci/utils';
+import { MAX_RENDERED_DOWNSTREAM_PIPELINES } from '~/ci/pipeline_mini_graph/constants';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import { DEFAULT_DEBOUNCE_AND_THROTTLE_MS } from '~/lib/utils/constants';
-
-import cancelPipelineMutation from '~/ci/pipeline_details/graphql/mutations/cancel_pipeline.mutation.graphql';
-import retryPipelineMutation from '~/ci/pipeline_details/graphql/mutations/retry_pipeline.mutation.graphql';
 
 import getMergeRequestSinglePipeline from '../graphql/queries/get_merge_request_single_pipeline.query.graphql';
 import getMergeRequestPipelines from '../graphql/queries/get_merge_request_pipelines.query.graphql';
@@ -31,7 +33,6 @@ import downstreamPipelineStatusUpdatedSubscription from '../graphql/subscription
 import pipelineCreationRequestsUpdatedSubscription from '../graphql/subscriptions/pipeline_creation_requests_updated.subscription.graphql';
 
 import {
-  createSubscriptionsCollection,
   dismissedCreationAlertsStorageKey,
   hasAlertableFailureCountIncreased,
   nextDismissedCreationRequestIds,
@@ -43,7 +44,6 @@ import {
 } from '../constants';
 import ForkPipelineWarningModal from './fork_pipeline_warning_modal.vue';
 
-const MAX_DOWNSTREAM_SUBSCRIPTIONS = 3;
 const POLL_INTERVAL_MS = 60 * 1000;
 
 export default {
@@ -51,14 +51,10 @@ export default {
   components: {
     ForkPipelineWarningModal,
     GlAlert,
-    GlKeysetPagination,
     GlLink,
-    GlLoadingIcon,
     GlSprintf,
     LocalStorageSync,
-    PipelinesEmptyState,
-    PipelinesErrorState,
-    PipelinesTable,
+    PipelinesList,
     RunPipelineButton,
   },
   props: {
@@ -218,19 +214,6 @@ export default {
         skip() {
           return !this.mergeRequestGid;
         },
-        updateQuery: (previousResult, { subscriptionData }) => {
-          const updated = subscriptionData.data.ciPipelineCreationRequestsUpdated;
-          return {
-            ...previousResult,
-            project: {
-              ...previousResult.project,
-              mergeRequest: {
-                ...previousResult.project.mergeRequest,
-                pipelineCreationRequests: updated.pipelineCreationRequests,
-              },
-            },
-          };
-        },
       },
     },
   },
@@ -297,14 +280,8 @@ export default {
     pageInfo() {
       return this.pipelines.pageInfo || {};
     },
-    shouldRenderTable() {
-      return !this.isLoading && this.hasPipelines && !this.hasError;
-    },
-    shouldRenderErrorState() {
-      return this.hasError && !this.isLoading;
-    },
     shouldRenderEmptyState() {
-      return !this.hasPipelines && !this.shouldRenderErrorState;
+      return !this.hasPipelines && !(this.hasError && !this.isLoading);
     },
     /**
      * The "Run pipeline" button is rendered when the latest pipeline is a
@@ -345,13 +322,6 @@ export default {
         eventType === MR_PIPELINE_TYPE_MERGE_TRAIN
       );
     },
-    showPagination() {
-      return (
-        !this.isLoading &&
-        !this.hasError &&
-        (this.pageInfo?.hasNextPage || this.pageInfo?.hasPreviousPage)
-      );
-    },
     aliveParentIds() {
       const ids = new Set([
         ...this.displayedPipelinesWithDownstream
@@ -366,7 +336,7 @@ export default {
       for (const pipeline of this.displayedPipelinesWithDownstream) {
         const downstreamNodes = (pipeline.downstream?.nodes || []).slice(
           0,
-          MAX_DOWNSTREAM_SUBSCRIPTIONS,
+          MAX_RENDERED_DOWNSTREAM_PIPELINES,
         );
         for (const downstream of downstreamNodes) {
           if (
@@ -391,7 +361,7 @@ export default {
   },
   watch: {
     totalPipelineCount(count) {
-      this.updateBadgeCount(count);
+      dispatchPipelinesCount(this.$el, count);
     },
     pipelineCreationRequests: {
       handler(newRequests, oldRequests) {
@@ -417,11 +387,6 @@ export default {
         const { unsubscribe } = this.$apollo.queries.pipelines.subscribeToMore({
           document: mrPipelineStatusesUpdatedSubscription,
           variables: { pipelineId },
-          updateQuery: (previousData) => {
-            // The subscription payload normalizes into the cached Pipeline entity by id, so the row
-            // updates automatically — updateQuery only needs to leave the query result untouched.
-            return previousData;
-          },
           onError: (error) => {
             Sentry.captureException(error);
           },
@@ -434,11 +399,6 @@ export default {
         const { unsubscribe } = this.$apollo.queries.pipelines.subscribeToMore({
           document: downstreamPipelineStatusUpdatedSubscription,
           variables: { pipelineId },
-          updateQuery: (previousData) => {
-            // The subscription payload normalizes into the cached Pipeline entity by id, so the row
-            // updates automatically — updateQuery only needs to leave the query result untouched.
-            return previousData;
-          },
           onError: (error) => {
             Sentry.captureException(error);
           },
@@ -459,54 +419,20 @@ export default {
       setupQueryPollingByVisibility(this.$apollo.queries.downstreamPipelines, POLL_INTERVAL_MS),
     );
   },
-  beforeDestroy() {
+  beforeUnmount() {
     clearTimeout(this.loaderTimeout);
     this.pollingVisibilityCleanups.forEach((cleanup) => cleanup?.());
     this.clearAllSubscriptions();
   },
   methods: {
-    cancelPipeline(pipeline) {
-      this.executePipelineAction({
-        pipeline,
-        mutation: cancelPipelineMutation,
-        mutationType: 'pipelineCancel',
-        defaultErrorMessage: s__('Pipelines|The pipeline could not be canceled.'),
-      });
-    },
-    retryPipeline(pipeline) {
-      this.forcedAliveParentIds = [...new Set([...this.forcedAliveParentIds, pipeline.id])];
-      this.executePipelineAction({
-        pipeline,
-        mutation: retryPipelineMutation,
-        mutationType: 'pipelineRetry',
-        defaultErrorMessage: s__('Pipelines|The pipeline could not be retried.'),
-      });
-    },
-    async executePipelineAction({ pipeline, mutation, mutationType, defaultErrorMessage }) {
-      try {
-        const { data } = await this.$apollo.mutate({
-          mutation,
-          variables: {
-            id: pipeline.id,
-          },
-          context: {
-            featureCategory: 'continuous_integration',
-          },
-        });
-        const [errorMessage] = data[mutationType]?.errors ?? [];
-
-        if (errorMessage) {
-          throw new Error(errorMessage);
-        }
-
+    async cancelPipeline(pipeline) {
+      if (await requestPipelineCancel(this.$apollo, pipeline))
         this.refetchSinglePipeline(pipeline.id);
-      } catch (error) {
-        createAlert({
-          message: defaultErrorMessage,
-          captureError: true,
-          error,
-        });
-      }
+    },
+    async retryPipeline(pipeline) {
+      this.forcedAliveParentIds = [...new Set([...this.forcedAliveParentIds, pipeline.id])];
+      if (await requestPipelineRetry(this.$apollo, pipeline))
+        this.refetchSinglePipeline(pipeline.id);
     },
     clearAllSubscriptions() {
       this.parentSubscriptions.unsubscribeAll();
@@ -540,7 +466,7 @@ export default {
       this.forcedAliveParentIds = [...new Set([...this.forcedAliveParentIds, pipeline.id])];
 
       const downstreamIds = (pipeline.downstream?.nodes || [])
-        .slice(0, MAX_DOWNSTREAM_SUBSCRIPTIONS)
+        .slice(0, MAX_RENDERED_DOWNSTREAM_PIPELINES)
         .map((d) => d.id);
       if (downstreamIds.length) {
         this.forcedAliveDownstreamIds = [
@@ -601,16 +527,6 @@ export default {
         this.isForkPipelineWarningVisible = true;
       }
     },
-    updateBadgeCount(pipelineCount) {
-      const updatePipelinesEvent = new CustomEvent('update-pipelines-count', {
-        detail: { pipelineCount },
-      });
-
-      // Event to update the count in tabs in app/assets/javascripts/commit/pipelines/utils.js
-      if (this.$el?.parentElement) {
-        this.$el.parentElement.dispatchEvent(updatePipelinesEvent);
-      }
-    },
     nextPage() {
       this.forcedAliveParentIds = [];
       this.forcedAliveDownstreamIds = [];
@@ -659,14 +575,6 @@ export default {
       this.isCreatingPipeline = false;
     },
   },
-  i18n: {
-    runPipelinePopoverDescription: s__(
-      `Pipeline|To run a merge request pipeline, the jobs in the CI/CD configuration file %{ciDocsLinkStart}must be configured%{ciDocsLinkEnd} to run in merge request pipelines
-      and you must have %{permissionDocsLinkStart}sufficient permissions%{permissionDocsLinkEnd} in the source project.`,
-    ),
-    emptyStateTitle: s__('Pipelines|There are currently no pipelines.'),
-    pipelineCreationFailed: s__('Pipeline|Pipeline creation failed. Please try again.'),
-  },
   mrPipelinesDocsPath: helpPagePath('ci/pipelines/merge_request_pipelines.md', {
     anchor: 'prerequisites',
   }),
@@ -682,22 +590,29 @@ export default {
       :storage-key="dismissedCreationAlertsStorageKey"
     />
     <gl-alert v-if="showCreationFailedAlert" variant="danger" @dismiss="dismissCreationFailedAlert">
-      {{ $options.i18n.pipelineCreationFailed }}
+      {{ s__('Pipeline|Pipeline creation failed. Please try again.') }}
     </gl-alert>
-    <gl-loading-icon
-      v-if="isLoading"
-      :label="s__('Pipelines|Loading pipelines')"
-      size="lg"
-      class="gl-mt-6"
-    />
-
-    <pipelines-error-state v-else-if="shouldRenderErrorState" />
-    <pipelines-empty-state
-      v-else-if="shouldRenderEmptyState"
-      :title="$options.i18n.emptyStateTitle"
+    <pipelines-list
+      :pipelines="displayedPipelinesWithDownstream"
+      :page-info="pageInfo"
+      :is-loading="isLoading"
+      :has-error="hasError"
+      :is-creating-pipeline="isCreatingPipeline"
+      @cancel-pipeline="cancelPipeline"
+      @retry-pipeline="retryPipeline"
+      @job-action-executed="onJobActionExecuted"
+      @prev="prevPage"
+      @next="nextPage"
     >
-      <template #description>
-        <gl-sprintf :message="$options.i18n.runPipelinePopoverDescription">
+      <template #empty-state-description>
+        <gl-sprintf
+          :message="
+            s__(
+              `Pipeline|To run a merge request pipeline, the jobs in the CI/CD configuration file %{ciDocsLinkStart}must be configured%{ciDocsLinkEnd} to run in merge request pipelines
+      and you must have %{permissionDocsLinkStart}sufficient permissions%{permissionDocsLinkEnd} in the source project.`,
+            )
+          "
+        >
           <template #ciDocsLink="{ content }">
             <gl-link
               :href="$options.mrPipelinesDocsPath"
@@ -717,7 +632,7 @@ export default {
         </gl-sprintf>
       </template>
 
-      <template #actions>
+      <template #empty-state-actions>
         <div class="gl-align-middle">
           <run-pipeline-button
             variant="confirm"
@@ -727,47 +642,26 @@ export default {
           />
         </div>
       </template>
-    </pipelines-empty-state>
 
-    <div v-else-if="shouldRenderTable">
-      <div
-        v-if="canRenderPipelineButton"
-        class="gl-flex gl-w-full gl-justify-end gl-px-4 gl-pt-3 @md/panel:gl-hidden"
-      >
-        <run-pipeline-button
-          class="gl-mb-3 gl-mt-3 gl-w-full @md/panel:gl-w-auto"
-          :is-loading="showRunPipelineButtonLoader"
-          :merge-request-id="mergeRequestId"
-          @run-pipeline="tryRunPipeline"
-        />
-      </div>
-
-      <pipelines-table
-        :is-creating-pipeline="isCreatingPipeline"
-        :pipelines="displayedPipelinesWithDownstream"
-        :source-project-full-path="sourceProjectFullPath"
-        class="@lg/panel:-gl-mt-px"
-        @cancel-pipeline="cancelPipeline"
-        @retry-pipeline="retryPipeline"
-        @job-action-executed="onJobActionExecuted"
-      >
-        <template v-if="canRenderPipelineButton" #table-header-actions>
+      <template v-if="canRenderPipelineButton" #before-table>
+        <div class="gl-flex gl-w-full gl-justify-end gl-px-4 gl-pt-3 @md/panel:gl-hidden">
           <run-pipeline-button
+            class="gl-mb-3 gl-mt-3 gl-w-full @md/panel:gl-w-auto"
             :is-loading="showRunPipelineButtonLoader"
             :merge-request-id="mergeRequestId"
             @run-pipeline="tryRunPipeline"
           />
-        </template>
-      </pipelines-table>
-      <div class="gl-mt-5 gl-flex gl-justify-center">
-        <gl-keyset-pagination
-          v-if="showPagination"
-          v-bind="pageInfo"
-          @prev="prevPage"
-          @next="nextPage"
+        </div>
+      </template>
+
+      <template v-if="canRenderPipelineButton" #table-header-actions>
+        <run-pipeline-button
+          :is-loading="showRunPipelineButtonLoader"
+          :merge-request-id="mergeRequestId"
+          @run-pipeline="tryRunPipeline"
         />
-      </div>
-    </div>
+      </template>
+    </pipelines-list>
 
     <fork-pipeline-warning-modal
       v-if="canRenderPipelineButton || shouldRenderEmptyState"

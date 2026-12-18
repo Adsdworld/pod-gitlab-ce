@@ -98,12 +98,19 @@ identity credentials from the Azure Portal:
 1. Under `Certificates & secrets`, go to `Federated credentials` to review your
    Entra ID federated identity credentials.
 
-### Create credentials for any branch or any tag
+### Create credentials for branches or tags
 
 To create credentials for any branch or tag (wildcard matching), you can use
-[flexible federated identity credentials](https://learn.microsoft.com/en-us/entra/workload-id/workload-identities-flexible-federated-identity-credentials).
+[flexible federated identity credentials](https://learn.microsoft.com/en-us/entra/workload-id/workload-identities-flexible-federated-identity-credentials),
+which is a preview feature.
+The following application examples use the Microsoft Graph beta endpoint to create credentials for
+branches or tags that match the expression.
 
-For all branches in `<mygroup>/<myproject>`:
+GitLab project paths can change, so each expression must also match the immutable `project_id` claim.
+Replace `<project-id>` with the numeric project ID for `<mygroup>/<myproject>`.
+The `sub` and `project_id` claims must identify the same source project.
+
+For branches in `<mygroup>/<myproject>` that match the expression:
 
 ```shell
 objectId=$(az ad app show --id $appId --query id -otsv)
@@ -114,7 +121,7 @@ cat <<EOF > body.json
   "issuer": "https://gitlab.example.com",
   "subject": null,
   "claimsMatchingExpression": {
-    "value": "claims['sub'] matches 'project_path:<mygroup>/<myproject>:ref_type:branch:ref:*'",
+    "value": "claims['sub'] matches 'project_path:<mygroup>/<myproject>:ref_type:branch:ref:*' and claims['project_id'] eq '<project-id>'",
     "languageVersion": 1
   },
   "description": "GitLab service account federated identity",
@@ -127,7 +134,7 @@ EOF
 az rest --method POST --uri "https://graph.microsoft.com/beta/applications/$objectId/federatedIdentityCredentials" --body @body.json
 ```
 
-For all tags in `<mygroup>/<myproject>`:
+For tags in `<mygroup>/<myproject>` that match the expression:
 
 ```shell
 objectId=$(az ad app show --id $appId --query id -otsv)
@@ -138,7 +145,7 @@ cat <<EOF > body.json
   "issuer": "https://gitlab.example.com",
   "subject": null,
   "claimsMatchingExpression": {
-    "value": "claims['sub'] matches 'project_path:<mygroup>/<myproject>:ref_type:tag:ref:*'",
+    "value": "claims['sub'] matches 'project_path:<mygroup>/<myproject>:ref_type:tag:ref:*' and claims['project_id'] eq '<project-id>'",
     "languageVersion": 1
   },
   "description": "GitLab service account federated identity",
@@ -163,7 +170,7 @@ az role assignment create --assignee $appId --role Reader --scope /subscriptions
 You can find your subscription ID in:
 
 - The [Azure Portal](https://learn.microsoft.com/en-us/azure/azure-portal/get-subscription-tenant-id#find-your-azure-subscription).
-- The [Azure CLI](https://learn.microsoft.com/en-us/cli/azure/manage-azure-subscriptions-azure-cli#get-the-active-subscription).
+- The [Azure CLI](https://learn.microsoft.com/en-us/cli/azure/manage-azure-subscriptions-azure-cli?view=azure-cli-latest#get-subscription-information).
 
 The previous command grants read-only permissions to the entire subscription. For more information on applying the principle of least privilege in the context of your organization, read [Best practices for Entra ID roles](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/best-practices).
 
@@ -245,3 +252,17 @@ If you receive the error `ERROR: AADSTS700212: No matching federated identity re
 you should verify that your CI/CD job uses the correct `aud` value.
 
 The `aud` value should match the audience used to [create the federated identity credentials](#create-entra-id-federated-identity-credentials).
+
+### Error: `Expression is not supported for applications in this cloud`
+
+If you create a federated identity credential that uses `claimsMatchingExpression`
+and receive an error similar to
+`Rule exception: Expression is not supported for applications in this cloud 'Public' using issuer '<issuer>'`,
+Microsoft Entra ID does not support flexible federated identity credentials for your GitLab issuer URL.
+By default, the issuer URL is your GitLab instance URL.
+
+For the list of supported issuer URLs, see
+[issuer URLs, supported claims, and operators by platform](https://learn.microsoft.com/en-us/entra/workload-id/workload-identities-flexible-federated-identity-credentials#issuer-urls-supported-claims-and-operators-by-platform).
+
+If your issuer URL is not supported, [create a federated identity credential](#create-entra-id-federated-identity-credentials)
+for each branch or tag instead.

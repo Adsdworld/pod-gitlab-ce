@@ -22,7 +22,7 @@ module Mutations
           description: 'Number of records effectively updated. ' \
             'Only present if operation was performed synchronously.'
 
-        field :updated_runners, # rubocop:disable GraphQL/ExtractType -- Same as bulk_delete
+        field :updated_runners,
           [Types::Ci::RunnerType],
           null: true,
           description: 'Runners after mutation.'

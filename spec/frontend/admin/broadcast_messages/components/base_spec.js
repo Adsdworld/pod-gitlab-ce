@@ -87,7 +87,7 @@ describe('BroadcastMessagesBase', () => {
     ).not.toBeUndefined();
     expect(createAlert).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: BroadcastMessagesBase.i18n.deleteError,
+        message: 'There was an issue deleting this message, please try again later.',
       }),
     );
   });

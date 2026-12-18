@@ -43,7 +43,7 @@ module WebHooks
     end
 
     def hook_log
-      @hook_log ||= hook.web_hook_logs.find(params.permit(:id)[:id])
+      @hook_log ||= hook.web_hook_logs.recent(WebHookLog::MAX_RECENT_DAYS).find(params.permit(:id)[:id])
     end
 
     def execute_hook

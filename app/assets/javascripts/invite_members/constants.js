@@ -4,7 +4,7 @@ import { helpPagePath } from '~/helpers/help_page_helper';
 export const PROJECT_SELECT_LABEL_ID = 'project-select';
 export const SEARCH_DELAY = 200;
 export const VALID_TOKEN_BACKGROUND = 'gl-bg-green-100';
-export const WARNING_TOKEN_BACKGROUND = 'gl-bg-orange-100';
+export const WARNING_TOKEN_BACKGROUND = 'gl-bg-status-warning';
 export const INVALID_TOKEN_BACKGROUND = 'gl-bg-red-100';
 export const MEMBER_INVITE_LOCALSTORAGE_KEY = 'members_invited_successfully';
 export const GROUP_INVITE_LOCALSTORAGE_KEY = 'group_invited_successfully';
@@ -18,7 +18,6 @@ export const GROUP_FILTERS = {
 export const TRIGGER_ELEMENT_BUTTON = 'button';
 export const TOP_NAV_INVITE_MEMBERS_COMPONENT = 'invite_members';
 export const TRIGGER_ELEMENT_WITH_EMOJI = 'text-emoji';
-export const TRIGGER_ELEMENT_DROPDOWN_WITH_EMOJI = 'dropdown-text-emoji';
 export const TRIGGER_ELEMENT_DISCLOSURE_DROPDOWN = 'dropdown-text';
 export const INVITE_MEMBER_MODAL_TRACKING_CATEGORY = 'invite_members_modal';
 export const IMPORT_PROJECT_MEMBERS_MODAL_TRACKING_CATEGORY = 'invite_project_members_modal';
@@ -125,7 +124,6 @@ export const MEMBER_MODAL_LABELS = {
     },
   },
   searchField: MEMBERS_SEARCH_FIELD,
-  toastMessageSuccessful: MEMBER_INVITE_MESSAGE_SUCCESSFUL,
   memberErrorListText: MEMBER_ERROR_LIST_TEXT,
   collapsedErrors: COLLAPSED_ERRORS,
   expandedErrors: EXPANDED_ERRORS,

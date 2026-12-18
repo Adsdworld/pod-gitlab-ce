@@ -46,7 +46,7 @@ RSpec.describe CustomerRelations::IssueContact, feature_category: :team_planning
 
   describe 'validation' do
     it 'fails when the contact group is unrelated to the issue group' do
-      built = build(:issue_customer_relations_contact, issue: create(:issue), contact: create(:contact))
+      built = build(:issue_customer_relations_contact, issue: build_stubbed(:issue, project: project), contact: build_stubbed(:contact))
 
       expect(built).not_to be_valid
     end

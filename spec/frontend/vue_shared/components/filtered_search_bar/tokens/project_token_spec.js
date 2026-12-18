@@ -88,11 +88,11 @@ describe('ProjectToken', () => {
           expect(projectsQueryHandler).toHaveBeenCalledWith({ search: searchTerm });
         });
 
-        it('sets response to `projects` when request is successful', () => {
+        it('sets response to `projects`', () => {
           expect(findBaseToken().props('suggestions')).toEqual(mockProjects);
         });
 
-        it('sets `loading` to false when request completes', () => {
+        it('sets `loading` to false after the request completes', () => {
           expect(findBaseToken().props('suggestionsLoading')).toBe(false);
         });
       });
@@ -113,7 +113,7 @@ describe('ProjectToken', () => {
           });
         });
 
-        it('sets `loading` to false when request completes', () => {
+        it('sets `loading` to false after the request completes', () => {
           expect(findBaseToken().props('suggestionsLoading')).toBe(false);
         });
       });
@@ -152,7 +152,7 @@ describe('ProjectToken', () => {
       });
     });
 
-    it('renders token item when value is selected', () => {
+    it('renders the selected value as a token item', () => {
       createComponent({
         value: { data: 'gitlab-duo/test' },
         data: { projects: mockProjects },

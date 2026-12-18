@@ -77,12 +77,54 @@ include:
   variables:
     GITALY_NEW_REPO_MVCC_BACKEND: "true"
 
-.rspec-base-needs:
+.rspec-base-needs-without-assets:
   needs:
     - !reference [.repo-from-artifacts, needs]
     - job: "setup-test-env"
     - job: "retrieve-tests-metadata"
+
+.rspec-base-needs-without-assets-with-detect-tests:
+  needs:
+    - !reference [.rspec-base-needs-without-assets, needs]
+    - job: "detect-tests"
+      optional: true
+
+.rspec-base-pg17-needs-without-assets:
+  needs:
+    - !reference [.rspec-base-needs-without-assets, needs]
+    - job: "detect-tests"
+      optional: true
+    - job: "db:setup pg17"
+      optional: true
+
+.rspec-ee-base-pg17-needs-without-assets:
+  needs:
+    - !reference [.rspec-base-needs-without-assets, needs]
+    - job: "detect-tests"
+      optional: true
+    - job: "db:setup-ee pg17"
+      optional: true
+
+.rspec-base-needs:
+  needs:
+    - !reference [.rspec-base-needs-without-assets, needs]
     - job: "compile-test-assets"
+
+# Only unit and integration jobs read the file this job writes.
+.rspec-file-based-selection-needs:
+  needs:
+    - job: "rspec:file-based-selection"
+      optional: true
+
+.rspec-base-pg17-needs-with-trimmed-assets:
+  needs:
+    - !reference [.rspec-base-pg17-needs-without-assets, needs]
+    - job: "compile-test-assets-trimmed"
+
+.rspec-ee-base-pg17-needs-with-trimmed-assets:
+  needs:
+    - !reference [.rspec-ee-base-pg17-needs-without-assets, needs]
+    - job: "compile-test-assets-trimmed"
 
 .rspec-base:
   extends:
@@ -229,7 +271,9 @@ include:
       optional: true
   extends:
     - .rspec-base
-    - .use-pg17-es7-ee
+    - .use-pg17
+  variables:
+    RSPEC_TAGS: "${RSPEC_DEFAULT_TAGS} --tag ~es_service"
 
 .rspec-ee-base-pg17-es8:
   extends:
@@ -237,6 +281,10 @@ include:
     - .use-pg17-es8-ee
 
 .rspec-ee-base-pg17-es9:
+  needs:
+    - !reference [.rspec-base, needs]
+    - job: "db:setup-ee pg17"
+      optional: true
   extends:
     - .rspec-base
     - .use-pg17-es9-ee
@@ -270,12 +318,16 @@ include:
 .rspec-ee-base-pg16:
   extends:
     - .rspec-base
-    - .use-pg16-es7-ee
+    - .use-pg16
+  variables:
+    RSPEC_TAGS: "${RSPEC_DEFAULT_TAGS} --tag ~es_service"
 
 .rspec-ee-base-pg18:
   extends:
     - .rspec-base
-    - .use-pg18-es7-ee
+    - .use-pg18
+  variables:
+    RSPEC_TAGS: "${RSPEC_DEFAULT_TAGS} --tag ~es_service"
 
 .ci-config-validation-base:
   extends:

@@ -72,9 +72,7 @@ RSpec.describe Packages::Maven::FindOrCreatePackageService, feature_category: :p
         let(:file_name) { file_type == :maven_xml ? 'maven-metadata.xml' : 'test.jar' }
 
         let!(:existing_package) do
-          if package_exist
-            create(:maven_package, name: path, version: version, project: project)
-          end
+          create(:maven_package, name: path, version: version, project: project) if package_exist
         end
 
         it_behaves_like params[:shared_example_name]
@@ -113,7 +111,7 @@ RSpec.describe Packages::Maven::FindOrCreatePackageService, feature_category: :p
     context 'with a build' do
       let_it_be(:pipeline) { create(:ci_pipeline, user: user, project: project) }
 
-      let(:build) { double('build', pipeline: pipeline) }
+      let(:build) { instance_double(::Ci::Build, pipeline: pipeline) }
       let(:params) { { path: param_path, file_name: file_name, build: build } }
 
       it 'creates a build_info' do
@@ -283,9 +281,9 @@ RSpec.describe Packages::Maven::FindOrCreatePackageService, feature_category: :p
 
       it_behaves_like 'returning an error',
         with_message: "Validation failed: Name can't be blank, " \
-                      "Maven metadatum app group can't be blank, Maven metadatum app group is invalid, " \
-                      "Maven metadatum app name can't be blank, Maven metadatum app name is invalid, " \
-                      "Name is invalid"
+          "Maven metadatum app group can't be blank, Maven metadatum app group is invalid, " \
+          "Maven metadatum app name can't be blank, Maven metadatum app name is invalid, " \
+          "Name is invalid"
     end
 
     context 'with parallel execution' do

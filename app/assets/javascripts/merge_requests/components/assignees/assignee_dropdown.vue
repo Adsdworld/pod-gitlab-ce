@@ -160,7 +160,7 @@ export default {
       DEFAULT_DEBOUNCE_AND_THROTTLE_MS,
     );
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.fetchController?.abort();
     this.debouncedFetchAutocompleteUsers.cancel();
   },
@@ -278,17 +278,13 @@ export default {
     },
   },
   issuableType: TYPE_MERGE_REQUEST,
-  i18n: {
-    selectAssignee: __('Select assignee'),
-    edit: __('Edit'),
-  },
 };
 </script>
 
 <template>
   <gl-collapsible-listbox
     v-model="selectedAssigneesListboxModel"
-    :header-text="$options.i18n.selectAssignee"
+    :header-text="__('Select assignee')"
     :reset-button-label="unassignLabel"
     searchable
     :multiple="multipleSelectionEnabled"
@@ -305,7 +301,7 @@ export default {
   >
     <template #toggle="{ accessibilityAttributes }">
       <gl-button
-        v-gl-tooltip.viewport.html
+        v-gl-tooltip.html
         v-bind="accessibilityAttributes"
         class="shortcut-sidebar-dropdown-toggle *:!gl-text-default"
         category="tertiary"
@@ -319,7 +315,7 @@ export default {
         data-track-property="assignee"
         data-testid="assignees-edit-button"
       >
-        {{ $options.i18n.edit }}
+        {{ __('Edit') }}
       </gl-button>
     </template>
     <template #list-item="{ item }">

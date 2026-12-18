@@ -18,7 +18,7 @@ FactoryBot.define do
     end
 
     after(:create) do |organization, evaluator|
-      Array.wrap(evaluator.owners).each { |user| organization.add_owner(user) }
+      Array.wrap(evaluator.owners).each { |user| ::Organizations::OrganizationUser.create_owner(organization, user) }
     end
 
     # The default organization ID is for specs that specifically target the default organization.

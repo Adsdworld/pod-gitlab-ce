@@ -4,7 +4,7 @@
       = content_tag @title_tag, class: 'gl-mx-0 gl-my-2 gl-inline-flex gl-items-center gl-gap-3 gl-text-base gl-font-bold gl-leading-normal gl-text-heading', data: { testid: 'crud-title' } do
         = @title
         - if @count
-          %span.crud-count.gl-inline-flex.gl-items-center.gl-gap-2.gl-text-sm.gl-text-subtle.gl-font-normal{ data: { testid: 'crud-count' } }
+          %span.crud-count.gl-relative.gl-top-px.gl-inline-flex.gl-items-center.gl-gap-2.gl-text-sm.gl-text-subtle.gl-font-normal{ data: { testid: 'crud-count' } }
             - if @icon
               = sprite_icon(@icon, css_class: icon_classes)
               %span{ @count_options }

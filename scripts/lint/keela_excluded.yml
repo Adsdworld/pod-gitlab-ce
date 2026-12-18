@@ -44,6 +44,10 @@ methods:
     - expansion_pending?: Used by the project_authorizations verifier in https://gitlab.com/gitlab-org/gitlab/-/work_items/637562; remove when it lands
   app/models/authz/project_authorizations/verification_sample.rb:
     - pairs: Used by the project_authorizations verifier in https://gitlab.com/gitlab-org/gitlab/-/work_items/637594; remove when it lands
+  app/models/commit.rb:
+    - respond_to_missing?: Hook called implicitly by Ruby's respond_to?
+  app/models/commit_collection.rb:
+    - respond_to_missing?: Hook called implicitly by Ruby's respond_to?
   app/models/concerns/forced_email_confirmation.rb:
     - confirmation_period_expired?: Override of Devise::Models::Confirmable method; called internally by Devise during confirmation
   app/models/concerns/gitlab/encrypted_attribute.rb:
@@ -53,10 +57,17 @@ methods:
   app/models/concerns/organizations/isolatable.rb:
     - not_isolated?: Will be used in follow up MR
     - mark_as_isolated!: Will be used when setting Isolation Status
+  app/models/concerns/protected_ref_access.rb:
+    - humanize_role: Called dynamically from ProtectedRefAccess#humanize with send(:"humanize_#{type}") based on the access level type
+    - role_access_allowed?: Called dynamically from ProtectedRefAccess#check_access with send(:"#{type}_access_allowed?") based on the access level type
   app/models/concerns/protected_ref_deploy_key_access.rb:
+    - humanize_deploy_key: Called dynamically from ProtectedRefAccess#humanize with send(:"humanize_#{type}") based on the access level type
     - humanize_deploy_key_for_audit: Called dynamically from ProtectedRefAccess#humanize_for_audit with send(:"humanize_#{type}_for_audit") based on the access level type
+    - deploy_key_access_allowed?: Called dynamically from ProtectedRefAccess#check_access with send(:"#{type}_access_allowed?") based on the access level type
   app/models/concerns/transactions.rb:
     - reset_open_transactions_baseline: Used in spec_helper.rb to configure transaction behavior
+  app/models/deploy_key.rb:
+    - changed_for_autosave?: Override of an ActiveRecord internal method, called by the autosave association callbacks
   app/models/event.rb:
     - find_sti_class: Override of an ActiveRecord internal method
   app/models/jira_import_state.rb:
@@ -71,6 +82,8 @@ methods:
     - read_attribute_for_validation: Override of an ActiveModel internal method called by validators
   app/models/organizations/isolation_record.rb:
     - not_isolated?: Will be used in follow up MR
+  app/models/organizations/organization_user.rb:
+    - self.create_owner: Called by the development seed fixtures, the organization factory and specs
   app/models/project_statistics.rb:
     - update_wiki_size: Called dynamically, and cannot be removed unless column is removed
     - update_snippets_size: Called dynamically, and cannot be removed unless column is removed
@@ -90,6 +103,83 @@ methods:
     - will_save_change_to_login?: Override of Devise method
   app/models/work_item.rb:
     - descendant_ids_for: will be used in follow-up MR
+  app/services/mcp/tools/commits/get_commit_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/commits/list_commits_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/get_server_version_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/groups/get_group_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/groups/list_groups_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/jobs/save_pipeline_job_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/labels/search_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+    - perform_v0_2_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/merge_requests/accept_merge_request_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/merge_requests/get_merge_request_conflicts_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/merge_requests/get_merge_request_notes_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/merge_requests/get_merge_request_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/merge_requests/list_merge_requests_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/merge_requests/save_merge_request_review_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/milestones/list_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/notes/save_note_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/pipelines/get_pipeline_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/pipelines/save_pipeline_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/pipelines/validate_ci_file_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/projects/get_project_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/projects/list_project_members_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/projects/list_projects_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/repositories/add_commit_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/repositories/branches/add_branch_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/repositories/get_repository_file_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/repositories/list_repository_tree_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/todos/list_todos_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/todos/save_todo_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/users/get_user_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/wikis/get_wiki_page_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/wikis/list_wiki_pages_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/work_items/get_saved_view_work_items_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/work_items/get_work_item_notes_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/work_items/get_work_item_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/work_items/get_work_item_types_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/work_items/link_work_items_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/work_items/list_saved_views_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/work_items/list_work_items_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  app/services/mcp/tools/work_items/save_work_item_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
   ee/app/helpers/ee/gitlab_routing_helper.rb:
     - user_group_saml_omniauth_metadata_path: Used to dynamically generate a method via `#url_helper`
   ee/app/helpers/govern/policies_helper.rb:
@@ -97,6 +187,10 @@ methods:
   ee/app/helpers/secrets_management/enrollment_helper.rb:
     - allow_secrets_manager_namespace_enrollment?: Called from HAML views and controllers via EE::ApplicationHelper
     - allow_secrets_manager_instance_enrollment?: Called from HAML views and controllers via EE::ApplicationHelper
+  ee/app/models/ai/catalog/item_version.rb:
+    - respond_to_missing?: Hook called implicitly by Ruby's respond_to?
+  ee/app/models/ai/dap_factory/definition_state.rb:
+    - update_available?: Read by Enable and Update in https://gitlab.com/gitlab-org/gitlab/-/work_items/641244 and the AI Catalog API in https://gitlab.com/gitlab-org/gitlab/-/work_items/641247
   ee/app/models/cd/application_flow_definition.rb:
     - revert_to_previous_version: Will be called from the CD application flow definition revert API/mutation in a follow-up MR
   ee/app/models/ci/secrets/integration.rb:
@@ -109,8 +203,15 @@ methods:
     - declarative_policy_class: Called by the declarative_policy gem via respond_to? when resolving the policy class for a subject
   ee/app/models/concerns/ee/issuable_link.rb:
     - blocked_issuables_for_collection: Dynamically accessed by Gitlab::Graphql::Aggregations::Issuables::LazyLinksAggregate#load_queued_records
+  ee/app/models/concerns/ee/protected_branch_access.rb:
+    - humanize_member_role: Called dynamically from ProtectedRefAccess#humanize with send(:"humanize_#{type}") based on the access level type
+    - member_role_access_allowed?: Called dynamically from ProtectedRefAccess#check_access with send(:"#{type}_access_allowed?") based on the access level type
   ee/app/models/concerns/ee/protected_ref_access.rb:
+    - humanize_user: Called dynamically from ProtectedRefAccess#humanize with send(:"humanize_#{type}") based on the access level type
+    - humanize_group: Called dynamically from ProtectedRefAccess#humanize with send(:"humanize_#{type}") based on the access level type
     - humanize_group_for_audit: Called dynamically from ProtectedRefAccess#humanize_for_audit with send(:"humanize_#{type}_for_audit") based on the access level type
+    - user_access_allowed?: Called dynamically from ProtectedRefAccess#check_access with send(:"#{type}_access_allowed?") based on the access level type
+    - group_access_allowed?: Called dynamically from ProtectedRefAccess#check_access with send(:"#{type}_access_allowed?") based on the access level type
   ee/app/models/concerns/geo/blob_replicator_strategy.rb:
     - blob_location_records: Called by the Geo blob location backfill in the follow-up MR for https://gitlab.com/gitlab-org/gitlab/-/work_items/281430
     - consume_event_deleted: Called by Gitlab::Geo::Replicator#consume
@@ -122,6 +223,8 @@ methods:
     - self.batch_branch?: Will be called by the batch scheduler in https://gitlab.com/gitlab-org/gitlab/-/work_items/635920; remove this entry there
   ee/app/models/ee/user.rb:
     - security_policy_bot_project: Returns the bot's associated project; preserved for backward compatibility with bot-specific access flows
+  ee/app/models/elastic/migration_record.rb:
+    - respond_to_missing?: Hook called implicitly by Ruby's respond_to?
   ee/app/models/import/sync/external_object.rb:
     - self.for_local_record: Will be called by the initial-import adoption service in a follow-up MR
   ee/app/models/import/sync/repository.rb:
@@ -130,12 +233,31 @@ methods:
     - lagging?: Will be called by the reconciliation worker in a follow-up MR
   ee/app/models/merge_trains/car.rb:
     - self.locking_enabled?: Overrides ActiveRecord::Locking::Optimistic.locking_enabled?, called by Rails
+  ee/app/models/license.rb:
+    - respond_to_missing?: Hook called implicitly by Ruby's respond_to?
   ee/app/models/package_metadata/sync_configuration.rb:
     - self.advisories_pds_endpoint: Will be called from Location.for_advisories once advisories move to PDS in a follow-up MR (#631389)
+  ee/app/models/security/dependency_firewall_monitored_package.rb:
+    - self.counts_by_category: Called by Security::DependencyFirewall::MonitorStats::NamespaceRefreshService in https://gitlab.com/gitlab-org/gitlab/-/merge_requests/277912; remove this entry there
+  ee/app/models/workforce/sync_defect.rb:
+    - self.insert_for_hierarchy: Will be called by the sync run in https://gitlab.com/gitlab-org/gitlab/-/work_items/629839 when it finishes; remove this entry there
+  ee/app/services/dependency_management/security_update/merge_request_title.rb:
+    - self.build_batch: Will be called by the batch merge request service in https://gitlab.com/gitlab-org/gitlab/-/work_items/635920; remove this entry there
+  ee/app/services/mcp/tools/observability/list_fields_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  ee/app/services/mcp/tools/security/attach_scan_profile_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+  ee/app/services/mcp/tools/security/get_vulnerability_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
   ee/app/services/mcp/tools/security/get_vulnerability_tool.rb:
     - build_variables_v0_1_0: Dispatched dynamically via Mcp::Tools::Concerns::Versionable#build_variables_for_version
+  ee/app/services/mcp/tools/security/list_vulnerabilities_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
   ee/app/services/mcp/tools/security/list_vulnerabilities_tool.rb:
     - build_variables_v0_1_0: Dispatched dynamically via Mcp::Tools::Concerns::Versionable#build_variables_for_version
+  ee/app/services/mcp/tools/security/save_vulnerability_service.rb:
+    - perform_v0_1_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
+    - perform_v0_2_0: Dispatched dynamically by Mcp::Tools::Concerns::Versionable#perform (resolved by version name)
   ee/app/services/mcp/tools/security/save_vulnerability_tool.rb:
     - build_variables_v0_2_0: Dispatched dynamically via Mcp::Tools::Concerns::Versionable#build_variables_for_version
   app/services/import/gitlab_projects/create_project_service.rb:
@@ -150,6 +272,8 @@ methods:
   ee/app/services/ee/notification_service.rb:
     - notify_oncall_users_of_alert: Dispatched via send("notify_oncall_users_of_#{escalation.type}") in IncidentManagement::PendingEscalations::ProcessService
     - notify_oncall_users_of_incident: Dispatched via send("notify_oncall_users_of_#{escalation.type}") in IncidentManagement::PendingEscalations::ProcessService
+  ee/app/services/security/dependency_firewall/fetch_package_release_date_service.rb:
+    - too_new?: Called by the Dependency Firewall age rule in https://gitlab.com/gitlab-org/gitlab/-/work_items/637655; remove this entry there
   ee/app/services/security/security_orchestration_policies/project_create_service.rb:
     - scan_execution_policies_docs_link: Called from readme.md.tt, rendered via ERB.new(...).result(binding) in #readme_template; tt is not in keela extensions
     - group_level_branch_protection_docs_link: Called from readme.md.tt, rendered via ERB.new(...).result(binding) in #readme_template; tt is not in keela extensions
@@ -170,12 +294,28 @@ constants:
     - ROLE_NAMES: Used by ee/spec/lib/gitlab/llm/chain/utils/prompt_spec.rb; only flagged after an unrelated same-named constant was removed elsewhere in the codebase
   ee/lib/gitlab/ai/dap_factory/configuration.rb:
     - STATUS_KEYS: The keys allowed under the status block of .gitlab-dap-factory.yml; the first caller is the validator in https://gitlab.com/gitlab-org/gitlab/-/work_items/637190
+  app/models/onboarding/feature_library/catalog.rb:
+    - PANELS: Used by spec/models/onboarding/feature_library/catalog_spec.rb and the EE drift spec; only flagged after the same-named constant in CatalogBuilder was removed
+  lib/authz/validation.rb:
+    - COMMON_ACTIONS: Used by bin/permission, which has no extension and is outside Keela's directory_patterns
+  lib/gitlab/redis/queues.rb:
+    - MAILROOM_NAMESPACE: Used in the ERB of config/mail_room.yml; yml is not in Keela's extensions
+  lib/gitlab/mail_room.rb:
+    - DELIVERY_METHOD_WEBHOOK: Used in the ERB of config/mail_room.yml; yml is not in Keela's extensions
+  lib/gitlab/quick_actions/timeline_text_and_date_time_separator.rb:
+    - DATETIME_REGEX: Used as the receiver of =~ in #date_time_present?, which Keela does not detect
+    - MIXED_DELIMITER: Used as the receiver of =~ in #date_contains_mixed_delimiters?, which Keela does not detect
+    - TIME_REGEX: Used as the receiver of =~ in #date_time_present?, which Keela does not detect
+  ee/lib/security/scan_result_policies/policy_violation_comment.rb:
+    - VIOLATIONS_BLOCKING_TITLE: Interpolated in the <<~MARKDOWN heredoc of #enforced_violations_overview, which Keela does not detect
+    - VIOLATIONS_BYPASSABLE_TITLE: Interpolated in the <<~MARKDOWN heredoc of #warn_mode_violations_overview, which Keela does not detect
+  lib/gitlab/database.rb:
+    - MIN_BIGINT_VALUE: Pair of MAX_BIGINT_VALUE, used in the documented override example in app/models/concerns/relative_positioning.rb
 scopes:
   ee/app/models/ai/flow_trigger.rb:
     - not_factory_managed: Pair of factory_managed, which Keela only sees because this name contains it; the first caller is DAP Software Factory Sync in https://gitlab.com/gitlab-org/gitlab/-/work_items/637191
-  ee/app/models/workforce/person.rb:
-    - subtree_of: Read API for the workforce hierarchy store; first callers are the follow-ups of https://gitlab.com/groups/gitlab-org/-/work_items/23625
-    - direct_reports_of: Read API for the workforce hierarchy store; first callers are the follow-ups of https://gitlab.com/groups/gitlab-org/-/work_items/23625
+  ee/app/models/workforce/unit.rb:
+    - for_person: Read API for the workforce unit store; first callers are the follow-ups of https://gitlab.com/groups/gitlab-org/-/work_items/23625
 
 # Partials the partials strategy flags but which are rendered dynamically in a
 # way it cannot resolve statically. Each entry names its mechanism and render
@@ -303,6 +443,8 @@ partials:
   - projects/blob/viewers/download: 'PARTIAL_PATH: render viewer.partial_path in app/views/projects/blob/_viewer.html.haml:24'
   app/views/projects/blob/viewers/_empty.html.haml:
   - projects/blob/viewers/empty: 'PARTIAL_PATH: render viewer.partial_path in app/views/projects/blob/_viewer.html.haml:24'
+  app/views/projects/blob/viewers/_geo_json.html.haml:
+  - projects/blob/viewers/geo_json: 'PARTIAL_PATH: render viewer.partial_path in app/views/projects/blob/_viewer.html.haml:24'
   app/views/projects/blob/viewers/_graph.html.haml:
   - projects/blob/viewers/graph: 'PARTIAL_PATH: render viewer.partial_path in app/views/projects/blob/_viewer.html.haml:24'
   app/views/projects/blob/viewers/_image.html.haml:

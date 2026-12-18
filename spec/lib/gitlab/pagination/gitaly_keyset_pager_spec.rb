@@ -8,7 +8,7 @@ RSpec.describe Gitlab::Pagination::GitalyKeysetPager, feature_category: :source_
   let_it_be(:project) { create(:project, :small_repo) }
 
   let(:request_context) { double("request context") }
-  let(:finder) { double("branch finder") }
+  let(:finder) { instance_double(BranchesFinder) }
   let(:custom_port) { 8080 }
   let(:incoming_api_projects_url) { "#{Gitlab.config.gitlab.url}:#{custom_port}/api/v4/projects" }
 
@@ -126,7 +126,7 @@ RSpec.describe Gitlab::Pagination::GitalyKeysetPager, feature_category: :source_
           allow(request_context).to receive(:request).and_return(fake_request)
           allow(BranchesFinder).to receive(:===).with(finder).and_return(true)
           expect(finder).to receive(:execute).with(gitaly_pagination: true).and_return(branches)
-          allow(finder).to receive(:next_cursor)
+          allow(finder).to receive_messages(next_cursor: nil, per_page: 2)
         end
 
         context 'when next page could be available' do
@@ -147,6 +147,20 @@ RSpec.describe Gitlab::Pagination::GitalyKeysetPager, feature_category: :source_
 
         context 'when the current page is the last page' do
           let(:branches) { [branch1] }
+
+          it 'uses keyset pagination without link headers' do
+            expect(request_context).not_to receive(:header).with('Link', anything)
+
+            pager.paginate(finder)
+          end
+        end
+
+        context 'when the finder has no page size' do
+          let(:branches) { [branch1, branch2] }
+
+          before do
+            allow(finder).to receive_messages(next_cursor: branch2.name, per_page: nil)
+          end
 
           it 'uses keyset pagination without link headers' do
             expect(request_context).not_to receive(:header).with('Link', anything)
@@ -347,7 +361,7 @@ RSpec.describe Gitlab::Pagination::GitalyKeysetPager, feature_category: :source_
     end
 
     context 'with Gitlab::Git::Finders::BranchesFinder' do
-      let(:git_finder) { double("git branches finder") }
+      let(:git_finder) { instance_double(Gitlab::Git::Finders::BranchesFinder) }
       let(:fake_request) { double(url: "#{incoming_api_projects_url}?#{query.to_query}") }
       let(:branch1) { double 'branch', name: 'branch1' }
       let(:branch2) { double 'branch', name: 'branch2' }
@@ -362,7 +376,7 @@ RSpec.describe Gitlab::Pagination::GitalyKeysetPager, feature_category: :source_
 
         before do
           allow(request_context).to receive(:request).and_return(fake_request)
-          allow(git_finder).to receive(:next_cursor)
+          allow(git_finder).to receive_messages(next_cursor: nil, per_page: 2)
         end
 
         context 'when next page could be available' do
@@ -533,6 +547,7 @@ RSpec.describe Gitlab::Pagination::GitalyKeysetPager, feature_category: :source_
     end
 
     context 'with ::Repositories::CommitsFinder' do
+      let(:finder) { instance_double(::Repositories::CommitsFinder) }
       let(:commit1) { double 'commit', id: 'commit1' }
       let(:commit2) { double 'commit', id: 'commit2' }
 
@@ -542,7 +557,7 @@ RSpec.describe Gitlab::Pagination::GitalyKeysetPager, feature_category: :source_
 
       shared_examples 'falls back to offset pagination without calling total' do
         it 'uses offset pagination and does not call total', :aggregate_failures do
-          expect(finder).not_to receive(:total)
+          # CommitsFinder has no #total, so the verified double fails if the pager calls it.
           expect(finder).to receive(:execute).and_return([commit1])
           expect(Kaminari).to receive(:paginate_array).with([commit1]).and_return(double('paginated array'))
           expect_next_instance_of(Gitlab::Pagination::OffsetPagination) do |offset_pagination|
@@ -564,7 +579,7 @@ RSpec.describe Gitlab::Pagination::GitalyKeysetPager, feature_category: :source_
 
           before do
             allow(request_context).to receive(:request).and_return(fake_request)
-            allow(finder).to receive(:next_cursor)
+            allow(finder).to receive_messages(next_cursor: nil, per_page: 2)
           end
 
           context 'when next page could be available' do
@@ -591,6 +606,25 @@ RSpec.describe Gitlab::Pagination::GitalyKeysetPager, feature_category: :source_
 
               expect(finder).to receive(:execute).with(gitaly_pagination: true).and_return(commits)
               expect(request_context).not_to receive(:header).with('Link', anything)
+
+              pager.paginate(finder)
+            end
+          end
+
+          context 'when per_page exceeds the page size the finder used' do
+            let(:base_query) { { per_page: 150 } }
+            let(:next_cursor) { 'commit100' }
+            let(:expected_next_page_link) { %(<#{incoming_api_projects_url}?#{query.merge(page_token: next_cursor).to_query}>; rel="next") }
+
+            before do
+              allow(finder).to receive_messages(next_cursor: next_cursor, per_page: 100)
+            end
+
+            it 'adds link headers when the page is full at the capped size', :aggregate_failures do
+              commits = Array.new(100) { |i| double('commit', id: "commit#{i + 1}") }
+
+              expect(finder).to receive(:execute).with(gitaly_pagination: true).and_return(commits)
+              expect(request_context).to receive(:header).with('Link', expected_next_page_link)
 
               pager.paginate(finder)
             end
@@ -626,6 +660,106 @@ RSpec.describe Gitlab::Pagination::GitalyKeysetPager, feature_category: :source_
       end
     end
 
+    context 'with ::Repositories::TreeFinder' do
+      let(:fake_request) { double(url: "#{incoming_api_projects_url}?#{query.to_query}") }
+      let(:entries) { [double('entry'), double('entry')] }
+
+      let(:finder) { ::Repositories::TreeFinder.new(project) }
+
+      before do
+        allow(request_context).to receive(:request).and_return(fake_request)
+        allow(finder).to receive_messages(total: 9, next_cursor: 'next-token', omit_offset_counts?: false)
+      end
+
+      context 'when the first page is requested' do
+        let(:query) { { per_page: 2, page: 1 } }
+
+        it 'paginates via Gitaly' do
+          expect(finder).to receive(:execute).with(gitaly_pagination: true).and_return(entries)
+
+          expect(pager.paginate(finder)).to eq(entries)
+        end
+      end
+
+      context 'when a later page is requested' do
+        let(:query) { { per_page: 2, page: 3 } }
+
+        context 'when the finder reads it via Gitaly' do
+          before do
+            allow(finder).to receive(:later_page_via_gitaly?).and_return(true)
+          end
+
+          it 'paginates via Gitaly and sets offset headers', :aggregate_failures do
+            expect(finder).to receive(:execute).with(gitaly_pagination: true).and_return(entries)
+
+            expect(pager.paginate(finder)).to eq(entries)
+
+            expect(request_context).to have_received(:header).with('X-Page', '3')
+            expect(request_context).to have_received(:header).with('X-Prev-Page', '2')
+            expect(request_context).to have_received(:header).with('X-Next-Page', '4')
+            expect(request_context).to have_received(:header).with('X-Total', '9')
+            expect(request_context).to have_received(:header).with('X-Total-Pages', '5')
+          end
+
+          context 'when the finder omits the counts' do
+            before do
+              allow(finder).to receive_messages(
+                total: Kaminari::ActiveRecordRelationMethods::MAX_COUNT_LIMIT,
+                omit_offset_counts?: true
+              )
+            end
+
+            it 'leaves out the counts, like offset pagination', :aggregate_failures do
+              allow(finder).to receive(:execute).with(gitaly_pagination: true).and_return(entries)
+
+              pager.paginate(finder)
+
+              expect(request_context).to have_received(:header).with('X-Next-Page', '4')
+              expect(request_context).to have_received(:header).with('Link', satisfy { |link| link.exclude?('rel="last"') })
+              expect(request_context).not_to have_received(:header).with('X-Total', anything)
+              expect(request_context).not_to have_received(:header).with('X-Total-Pages', anything)
+            end
+
+            it 'sets the next page from the count when Gitaly returns no cursor' do
+              allow(finder).to receive_messages(execute: entries, next_cursor: nil)
+
+              pager.paginate(finder)
+
+              expect(request_context).to have_received(:header).with('X-Next-Page', '4')
+            end
+          end
+        end
+
+        context 'when the finder does not read it via Gitaly' do
+          before do
+            allow(finder).to receive_messages(later_page_via_gitaly?: false, past_last_page?: false)
+          end
+
+          it_behaves_like 'offset pagination'
+        end
+
+        context 'when the page is past the end of the tree' do
+          let(:query) { { per_page: 2, page: 6 } }
+
+          before do
+            allow(finder).to receive_messages(later_page_via_gitaly?: false, past_last_page?: true)
+          end
+
+          it 'returns no entries without reading the tree, with offset headers', :aggregate_failures do
+            expect(finder).not_to receive(:execute)
+
+            expect(pager.paginate(finder)).to be_empty
+
+            expect(request_context).to have_received(:header).with('X-Page', '6')
+            expect(request_context).to have_received(:header).with('X-Prev-Page', '')
+            expect(request_context).to have_received(:header).with('X-Next-Page', '')
+            expect(request_context).to have_received(:header).with('X-Total', '9')
+            expect(request_context).to have_received(:header).with('X-Total-Pages', '5')
+          end
+        end
+      end
+    end
+
     context "with 'none' pagination option" do
       let(:expected_result) { double(:result) }
       let(:query) { { pagination: 'none' } }
@@ -635,6 +769,8 @@ RSpec.describe Gitlab::Pagination::GitalyKeysetPager, feature_category: :source_
       end
 
       context "with a finder that is a TreeFinder" do
+        let(:finder) { instance_double(::Repositories::TreeFinder) }
+
         before do
           allow(finder).to receive(:is_a?).with(::Repositories::TreeFinder).and_return(true)
         end

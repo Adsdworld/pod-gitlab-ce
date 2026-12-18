@@ -440,13 +440,13 @@ describe('UserMenu component', () => {
         it('does not display the warning message when `show_with_subtext` is `false`', () => {
           setItem({ show_buy_pipeline_minutes: true });
 
-          expect(item.text()).not.toContain(UserMenu.i18n.oneOfGroupsRunningOutOfPipelineMinutes);
+          expect(item.text()).not.toContain('One of your groups is running out');
         });
 
         it('displays the text and warning message when `show_with_subtext` is true', () => {
           setItem({ show_buy_pipeline_minutes: true, show_with_subtext: true });
 
-          expect(item.text()).toContain(UserMenu.i18n.oneOfGroupsRunningOutOfPipelineMinutes);
+          expect(item.text()).toContain('One of your groups is running out');
         });
       });
     });
@@ -461,7 +461,7 @@ describe('UserMenu component', () => {
     });
 
     it('should render a link to the profile page', () => {
-      expect(item.text()).toBe(UserMenu.i18n.editProfile);
+      expect(item.text()).toBe('Edit profile');
       expect(item.find('a').attributes('href')).toBe('/-/user_settings/profile');
     });
 
@@ -490,7 +490,7 @@ describe('UserMenu component', () => {
     });
 
     it('should render a link to the profile page', () => {
-      expect(item.text()).toBe(UserMenu.i18n.preferences);
+      expect(item.text()).toBe('Preferences');
       expect(item.find('a').attributes('href')).toBe('/-/profile/preferences');
     });
 

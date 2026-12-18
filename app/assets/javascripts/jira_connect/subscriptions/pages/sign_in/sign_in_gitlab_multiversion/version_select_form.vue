@@ -56,9 +56,7 @@ export default {
       return this.selected === RADIO_OPTIONS.selfManaged;
     },
     submitText() {
-      return this.isSelfManagedSelected
-        ? this.$options.i18n.buttonNext
-        : this.$options.i18n.buttonSave;
+      return this.isSelfManagedSelected ? __('Next') : this.$options.i18n.buttonSave;
     },
     showVersionSelect() {
       return !this.showSetupInstructions && !this.showSelfManagedInstanceInput;
@@ -77,11 +75,11 @@ export default {
     },
     instanceUrlDescription() {
       if (this.showSchemeHint) {
-        return sprintf(this.$options.i18n.instanceURLSchemeHint, {
+        return sprintf(s__("JiraConnect|We'll use %{url}"), {
           url: this.normalizedSelfManagedBasePath,
         });
       }
-      return this.$options.i18n.instanceURLInputDescription;
+      return s__('JiraConnect|For example: https://gitlab.example.com');
     },
   },
   methods: {
@@ -110,15 +108,7 @@ export default {
   },
   radioOptions: RADIO_OPTIONS,
   i18n: {
-    title: s__('JiraConnect|What version of GitLab are you using?'),
-    saasRadioLabel: __('GitLab.com (SaaS)'),
-    saasRadioHelp: __('Most common'),
-    selfManagedRadioLabel: __('GitLab (self-managed)'),
-    buttonNext: __('Next'),
     buttonSave: __('Save'),
-    instanceURLInputLabel: s__('JiraConnect|GitLab instance URL'),
-    instanceURLInputDescription: s__('JiraConnect|For example: https://gitlab.example.com'),
-    instanceURLSchemeHint: s__("JiraConnect|We'll use %{url}"),
   },
 };
 </script>
@@ -126,16 +116,16 @@ export default {
 <template>
   <gl-form class="gl-mx-auto gl-max-w-62" @submit.prevent="onSubmit">
     <div v-if="showVersionSelect">
-      <h5 class="gl-mb-5">{{ $options.i18n.title }}</h5>
+      <h5 class="gl-mb-5">{{ s__('JiraConnect|What version of GitLab are you using?') }}</h5>
       <gl-form-radio-group v-model="selected" class="gl-mb-3" name="gitlab_version">
         <gl-form-radio :value="$options.radioOptions.saas">
-          {{ $options.i18n.saasRadioLabel }}
+          {{ __('GitLab.com (SaaS)') }}
           <template #help>
-            {{ $options.i18n.saasRadioHelp }}
+            {{ __('Most common') }}
           </template>
         </gl-form-radio>
         <gl-form-radio :value="$options.radioOptions.selfManaged">
-          {{ $options.i18n.selfManagedRadioLabel }}
+          {{ __('GitLab (self-managed)') }}
         </gl-form-radio>
       </gl-form-radio-group>
       <self-managed-alert v-if="isSelfManagedSelected" />
@@ -152,7 +142,7 @@ export default {
 
     <div v-else-if="showSelfManagedInstanceInput">
       <gl-form-group
-        :label="$options.i18n.instanceURLInputLabel"
+        :label="s__('JiraConnect|GitLab instance URL')"
         :description="instanceUrlDescription"
         label-for="self-managed-instance-input"
       >

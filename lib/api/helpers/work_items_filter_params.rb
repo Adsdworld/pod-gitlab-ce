@@ -14,6 +14,7 @@ module API
         return {} if params.blank?
 
         transformed = params.to_h.deep_symbolize_keys
+        ::Gitlab::WorkItems::RelativeDateFilters.apply!(transformed)
 
         rewrite_param_name(transformed, :assignee_usernames, :assignee_username)
         rewrite_param_name(transformed, :assignee_wildcard_id, :assignee_id)

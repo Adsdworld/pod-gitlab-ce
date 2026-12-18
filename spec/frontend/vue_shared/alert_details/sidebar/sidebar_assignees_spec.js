@@ -1,9 +1,9 @@
 import Vue from 'vue';
 import VueApollo from 'vue-apollo';
-import { GlAvatar, GlDropdownItem } from '@gitlab/ui';
+import { GlAvatar, GlCollapsibleListbox } from '@gitlab/ui';
 import MockAdapter from 'axios-mock-adapter';
 import axios from '~/lib/utils/axios_utils';
-import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
+import { mountExtended, shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import { HTTP_STATUS_OK } from '~/lib/utils/http_status';
 import SidebarAssignee from '~/vue_shared/alert_details/components/sidebar/sidebar_assignee.vue';
 import SidebarAssignees from '~/vue_shared/alert_details/components/sidebar/sidebar_assignees.vue';
@@ -44,8 +44,9 @@ describe('Alert Details Sidebar Assignees', () => {
   ];
 
   const findAssigned = () => wrapper.findByTestId('assigned-users');
-  const findDropdown = () => wrapper.findComponent(GlDropdownItem);
-  const findUnassigned = () => wrapper.findByTestId('unassigned-users');
+  const findListbox = () => wrapper.findComponent(GlCollapsibleListbox);
+  const findEditButton = () => wrapper.findComponentByTestId('edit-button');
+  const findUnassigned = () => wrapper.findComponentByTestId('unassigned-users');
 
   const mockDefaultHandler = (errors = []) =>
     jest.fn().mockResolvedValue({
@@ -72,8 +73,12 @@ describe('Alert Details Sidebar Assignees', () => {
     return createMockApollo([[AlertSetAssignees, handlers]]);
   };
 
-  function createComponent({ props, handlers = mockDefaultHandler() } = {}) {
-    wrapper = shallowMountExtended(SidebarAssignees, {
+  function createComponent({
+    props,
+    handlers = mockDefaultHandler(),
+    mountFn = shallowMountExtended,
+  } = {}) {
+    wrapper = mountFn(SidebarAssignees, {
       apolloProvider: createMockApolloProvider(handlers),
       propsData: {
         alert: { ...mockAlert },
@@ -95,14 +100,84 @@ describe('Alert Details Sidebar Assignees', () => {
     });
   });
 
-  it('renders a unassigned option', async () => {
+  it('renders a listbox with an unassigned option and an assignee group', async () => {
     await waitForPromises();
-    expect(findDropdown().text()).toBe('Unassigned');
+
+    expect(findListbox().props()).toMatchObject({
+      selected: '',
+      searchable: true,
+      headerText: 'Select assignees',
+      toggleText: 'Select assignee',
+      positioningStrategy: 'fixed',
+    });
+    expect(findListbox().props('items')).toEqual([
+      {
+        text: 'Unassigned',
+        textSrOnly: true,
+        options: [{ value: '', text: 'Unassigned' }],
+      },
+      {
+        text: 'Assignee',
+        options: mockUsers.map((user) => ({
+          value: user.username,
+          text: user.name,
+          user: { ...user, active: false },
+        })),
+      },
+    ]);
+  });
+
+  it('renders users with the assignee item', async () => {
+    createComponent({ mountFn: mountExtended });
+    await waitForPromises();
+
+    expect(wrapper.findAllComponents(SidebarAssignee)).toHaveLength(mockUsers.length);
+    expect(wrapper.findAllComponents(SidebarAssignee).at(0).props('user')).toMatchObject(
+      mockUsers[0],
+    );
+  });
+
+  it('is hidden until the edit button is clicked', async () => {
+    expect(findListbox().classes()).toContain('gl-hidden');
+
+    await findEditButton().vm.$emit('click');
+
+    expect(findListbox().classes()).not.toContain('gl-hidden');
+  });
+
+  it('opens the listbox when the edit button is clicked', async () => {
+    createComponent({ mountFn: mountExtended });
+    await waitForPromises();
+
+    const toggle = findListbox().find('button[aria-haspopup]');
+    expect(toggle.attributes('aria-expanded')).toBe('false');
+
+    await findEditButton().trigger('click');
+    await waitForPromises();
+
+    expect(findListbox().classes()).not.toContain('gl-hidden');
+    expect(toggle.attributes('aria-expanded')).toBe('true');
+  });
+
+  it('hides the listbox when it is closed', async () => {
+    await findEditButton().vm.$emit('click');
+    await findListbox().vm.$emit('hidden');
+
+    expect(findListbox().classes()).toContain('gl-hidden');
+  });
+
+  it('searches users when the listbox search changes', async () => {
+    await waitForPromises();
+    findListbox().vm.$emit('search', ' not-root ');
+    jest.advanceTimersByTime(250);
+    await waitForPromises();
+
+    expect(mock.history.get.at(-1).params).toMatchObject({ search: 'not-root' });
   });
 
   it('calls `AlertSetAssignees` mutation and variables containing `iid`, `assigneeUsernames`, & `projectPath`', async () => {
     await waitForPromises();
-    wrapper.findComponent(SidebarAssignee).vm.$emit('update-alert-assignees', 'root');
+    findListbox().vm.$emit('select', 'root');
 
     expect(requestHandlers).toHaveBeenCalledWith({
       iid: '1527542',
@@ -117,15 +192,37 @@ describe('Alert Details Sidebar Assignees', () => {
     });
     await waitForPromises();
 
-    const SideBarAssigneeItem = wrapper.findAllComponents(SidebarAssignee).at(0);
-    await SideBarAssigneeItem.vm.$emit('update-alert-assignees');
+    findListbox().vm.$emit('select', 'root');
 
     await waitForPromises();
     expect(wrapper.emitted('alert-error')).toHaveLength(1);
   });
 
+  it('unassigns when the unassigned option is selected', async () => {
+    createComponent({ props: { alert: mockAlerts[1] } });
+    await waitForPromises();
+    findListbox().vm.$emit('select', '');
+
+    expect(requestHandlers).toHaveBeenCalledWith({
+      iid: mockAlerts[1].iid,
+      assigneeUsernames: [''],
+      fullPath: 'projectPath',
+    });
+  });
+
   it('stops updating and cancels loading when the request fails', () => {
     expect(findUnassigned().text()).toBe('assign yourself');
+  });
+
+  it('assigns the current user when "assign yourself" is clicked', () => {
+    gon.current_username = 'current-user';
+    findUnassigned().vm.$emit('click');
+
+    expect(requestHandlers).toHaveBeenCalledWith({
+      iid: '1527542',
+      assigneeUsernames: ['current-user'],
+      fullPath: 'projectPath',
+    });
   });
 
   it('shows a user avatar, username and full name when a user is set', () => {

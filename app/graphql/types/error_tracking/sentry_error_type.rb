@@ -9,6 +9,8 @@ module Types
 
       present_using SentryErrorPresenter
 
+      authorize_granular_token parent_authorizes: :read_sentry_issue
+
       field :count, GraphQL::Types::Int,
         null: false,
         description: 'Count of occurrences.'

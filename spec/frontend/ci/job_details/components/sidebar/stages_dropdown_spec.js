@@ -176,22 +176,25 @@ describe('Stages Dropdown', () => {
   });
 
   describe('mousetrap', () => {
-    it.each([
+    describe.each([
       ['copy-source-ref-link', mockPipelineWithoutMR],
       ['copy-source-branch-link', mockPipelineWithAttachedMR],
-    ])(
-      'calls clickCopyToClipboardButton with `%s` button when `b` is pressed',
-      (button, pipeline) => {
-        const copyToClipboardMock = jest.spyOn(copyToClipboard, 'clickCopyToClipboardButton');
+    ])('when `b` is pressed and the `%s` button exists', (button, pipeline) => {
+      let copyToClipboardMock;
+
+      beforeEach(() => {
+        copyToClipboardMock = jest.spyOn(copyToClipboard, 'clickCopyToClipboardButton');
         createComponent({
           props: { pipeline },
           stubs: { ClipboardButton },
         });
 
         Mousetrap.trigger('b');
+      });
 
+      it(`calls clickCopyToClipboardButton with the \`${button}\` button`, () => {
         expect(copyToClipboardMock).toHaveBeenCalledWith(wrapper.findByTestId(button).element);
-      },
-    );
+      });
+    });
   });
 });

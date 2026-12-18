@@ -1,25 +1,38 @@
 # frozen_string_literal: true
 
+require 'yaml'
+
 module Keeps
   module Helpers
     module RubocopFixer
       # Handles file manipulation for Rubocop todos
-      # Specifically removing the first `remove_count` exclusions from a given file
       class FileHelper
-        def remove_first_exclusions(file, remove_count)
-          content = File.read(file)
-          skipped = 0
+        SKIPPED_COPS_HEADER = <<~YAML
+          # Cops Keeps::RubocopFixer skips, because RuboCop can't fully fix any file in their todo list.
+          # Remove a cop to let the keep pick it again.
+        YAML
 
-          output = content.each_line.filter do |line|
-            if skipped < remove_count && line.match?(/\s+-\s+/)
-              skipped += 1
-              false
-            else
-              true
-            end
-          end
+        # @note Returns the number of exclusions left in the file.
+        def remove_exclusions(file, paths)
+          lines = File.readlines(file)
+          kept = lines.reject { |line| paths.include?(exclusion_path(line)) }
 
-          File.write(file, output.join)
+          File.write(file, kept.join)
+          kept.count { |line| exclusion_path(line) }
+        end
+
+        def skip_cop(file, cop)
+          File.write(file, SKIPPED_COPS_HEADER + (skipped_cops(file) | [cop]).sort.to_yaml)
+        end
+
+        def skipped_cops(file)
+          File.exist?(file) ? Array(YAML.safe_load_file(file)) : []
+        end
+
+        private
+
+        def exclusion_path(line)
+          line[/\A\s+-\s+['"]?([^'"\s]+)['"]?\s*\z/, 1]
         end
       end
     end

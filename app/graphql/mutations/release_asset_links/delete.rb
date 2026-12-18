@@ -5,7 +5,7 @@ module Mutations
     class Delete < BaseMutation
       graphql_name 'ReleaseAssetLinkDelete'
 
-      authorize :destroy_release
+      authorize :delete_release
       authorize_granular_token permissions: :delete_release_link,
         boundary_argument: :id, boundary: :project, boundary_type: :project
 

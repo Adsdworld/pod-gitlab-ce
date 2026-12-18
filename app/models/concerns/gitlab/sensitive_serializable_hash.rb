@@ -32,7 +32,7 @@ module Gitlab
 
       options[:except].concat self.class.sensitive_attributes
 
-      super(options)
+      super
     end
   end
 end

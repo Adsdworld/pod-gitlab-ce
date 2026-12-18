@@ -437,6 +437,15 @@ RSpec.describe Projects::Settings::CiCdController, feature_category: :continuous
         expect(response).to render_template(:show)
       end
 
+      it 'assigns the variable limit enforced for the project' do
+        stub_feature_flags(ci_variable_count_limit_override: false)
+        project.actual_limits.update!(project_ci_variables: 10, ci_project_variables_count: 5)
+
+        request
+
+        expect(assigns(:variable_limit)).to eq(5)
+      end
+
       context 'with CI/CD disabled' do
         before do
           project.project_feature.update_attribute(:builds_access_level, ProjectFeature::DISABLED)

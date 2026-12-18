@@ -18,13 +18,18 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemNotesTool, feature_category: :m
     project.add_developer(user)
   end
 
+  describe 'cursor-only backward pagination' do
+    let(:params) { super().merge(before: 'previous_page') }
+
+    it 'uses the notes page size and retains the backward cursor' do
+      expect(tool.build_variables.slice(:first, :after, :last, :before))
+        .to eq(last: 100, before: 'previous_page')
+    end
+  end
+
   describe 'versioning' do
     it 'registers version 0.1.0' do
-      expect(tool.version).to eq(Mcp::Tools::Concerns::Constants::VERSIONS[:v0_1_0])
-    end
-
-    it 'has correct operation name for version 0.1.0' do
-      expect(tool.operation_name).to eq('workItem')
+      expect(tool.version).to eq('0.1.0')
     end
 
     it 'has correct GraphQL operation for version 0.1.0' do
@@ -123,7 +128,7 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemNotesTool, feature_category: :m
       let(:result) do
         {
           'errors' => ['Some error occurred'],
-          'data' => { 'workItem' => { 'widgets' => [] } }
+          'data' => { 'workItem' => { 'features' => { 'notes' => nil } } }
         }
       end
 
@@ -153,7 +158,7 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemNotesTool, feature_category: :m
     context 'when no notes are found' do
       let(:result) do
         {
-          'data' => { 'workItem' => { 'widgets' => [] } }
+          'data' => { 'workItem' => { 'features' => { 'notes' => nil } } }
         }
       end
 
@@ -168,7 +173,7 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemNotesTool, feature_category: :m
   end
 
   describe '#extract_notes' do
-    context 'when widgets contain notes with count' do
+    context 'when the notes feature has notes with count' do
       let(:notes_data) do
         {
           'count' => 5,
@@ -177,17 +182,9 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemNotesTool, feature_category: :m
         }
       end
 
-      let(:structured_content) do
-        {
-          'widgets' => [
-            { 'type' => 'DESCRIPTION' },
-            { 'notes' => notes_data },
-            { 'type' => 'ASSIGNEES' }
-          ]
-        }
-      end
+      let(:structured_content) { { 'features' => { 'notes' => { 'notes' => notes_data } } } }
 
-      it 'extracts notes with count from widgets array' do
+      it 'extracts notes with count from the notes feature' do
         result = tool.send(:extract_notes, structured_content)
 
         expect(result).to eq(notes_data)
@@ -195,15 +192,8 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemNotesTool, feature_category: :m
       end
     end
 
-    context 'when widgets do not contain notes' do
-      let(:structured_content) do
-        {
-          'widgets' => [
-            { 'type' => 'DESCRIPTION' },
-            { 'type' => 'ASSIGNEES' }
-          ]
-        }
-      end
+    context 'when the notes feature is null' do
+      let(:structured_content) { { 'features' => { 'notes' => nil } } }
 
       it 'returns nil' do
         result = tool.send(:extract_notes, structured_content)
@@ -212,8 +202,8 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemNotesTool, feature_category: :m
       end
     end
 
-    context 'when widgets is nil' do
-      let(:structured_content) { { 'widgets' => nil } }
+    context 'when features is nil' do
+      let(:structured_content) { { 'features' => nil } }
 
       it 'returns nil' do
         result = tool.send(:extract_notes, structured_content)
@@ -225,16 +215,6 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemNotesTool, feature_category: :m
     context 'when structured_content is nil' do
       it 'returns nil' do
         result = tool.send(:extract_notes, nil)
-
-        expect(result).to be_nil
-      end
-    end
-
-    context 'when widgets is empty array' do
-      let(:structured_content) { { 'widgets' => [] } }
-
-      it 'returns nil' do
-        result = tool.send(:extract_notes, structured_content)
 
         expect(result).to be_nil
       end
@@ -301,6 +281,19 @@ RSpec.describe Mcp::Tools::WorkItems::GetWorkItemNotesTool, feature_category: :m
           context: anything
         )
       end
+    end
+
+    it 'continues backward using only the returned start cursor', :aggregate_failures do
+      result = described_class.new(current_user: user, params: params.merge(last: 1), access_token: nil).execute
+      last_page = result[:structuredContent]
+      cursor = last_page['pageInfo']['startCursor']
+
+      result = described_class.new(current_user: user, params: params.merge(before: cursor), access_token: nil).execute
+      previous_page = result[:structuredContent]
+
+      expect(result[:isError]).to be(false)
+      expect(previous_page['nodes'].pluck('id')).to include(note1.to_global_id.to_s)
+      expect(previous_page['nodes'].pluck('id')).not_to include(last_page['nodes'].first['id'])
     end
 
     context 'when both first and last are provided' do

@@ -35,7 +35,7 @@ describe('DiscussionNotes', () => {
 
   const createComponent = (props, mountingMethod = shallowMount) => {
     wrapper = mountingMethod(DiscussionNotes, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         discussion: discussionMock,
         isExpanded: false,

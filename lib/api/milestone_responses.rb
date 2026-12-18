@@ -18,9 +18,9 @@ module API
           optional :state, type: String, values: %w[active closed all], default: 'all',
             desc: 'Return "active", "closed", or "all" milestones'
           optional :iids, type: Array[Integer], coerce_with: ::API::Validations::Types::CommaSeparatedToIntegerArray.coerce, desc: 'Return only the milestones having the given `iid`. Ignored if `include_ancestors` is `true`.'
-          optional :title, type: String, desc: 'The title of the milestones'
-          optional :search, type: String, desc: 'The search criteria for the title or description of the milestone'
-          optional :search_title, type: String, desc: 'The search criteria for the title of the milestone'
+          optional :title, type: String, desc: 'Return only the milestones that have the given `title`. The match is case-sensitive.'
+          optional :search, type: String, desc: 'The search criteria for the title or description of the milestone. The match is case-insensitive.'
+          optional :search_title, type: String, desc: 'The search criteria for the title of the milestone. The match is case-insensitive. To search for multiple terms, separate them with an escaped space, either `+` or `%20`. Results must match all terms.'
           optional :include_parent_milestones, type: Grape::API::Boolean, desc: 'If `true`, includes milestones from all parent groups. [Deprecated](https://gitlab.com/gitlab-org/gitlab/-/issues/433298). Use `include_ancestors` instead.'
           optional :include_ancestors, type: Grape::API::Boolean, desc: 'Include milestones from all parent groups'
           optional :updated_before, type: DateTime, desc: 'Return milestones updated before the specified datetime. Format: ISO 8601 YYYY-MM-DDTHH:MM:SSZ'

@@ -26,10 +26,7 @@ module Pages
 
         domain.save
 
-        if domain.persisted?
-          publish_event(domain)
-          log_audit_event(domain, 'created')
-        end
+        log_audit_event(domain, 'created') if domain.persisted?
 
         domain
       end
@@ -65,20 +62,6 @@ module Pages
         PagesDomain.new(domain: params[:domain]).tap do |domain|
           domain.errors.add(:base, :rate_limited, message: Gitlab::ApplicationRateLimiter.throttled_error_message)
         end
-      end
-
-      def publish_event(domain)
-        event = PagesDomainCreatedEvent.new(
-          data: {
-            project_id: project.id,
-            namespace_id: project.namespace_id,
-            root_namespace_id: project.root_namespace.id,
-            domain_id: domain.id,
-            domain: domain.domain
-          }
-        )
-
-        Gitlab::EventStore.publish(event)
       end
     end
   end

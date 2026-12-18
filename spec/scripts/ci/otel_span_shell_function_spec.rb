@@ -30,7 +30,7 @@ RSpec.describe 'otel_span shell function', feature_category: :tooling do
           exit 0 if ENV['FAKE_PREPARATION_DISABLED'] == 'true'
           OtelSpanExporter.run(ARGV)
         else
-          File.open(ENV.fetch('FAKE_EXPORTER_LOG'), 'a') { |f| f.puts(ARGV.join(' ')) }
+          File.open(ENV.fetch('FAKE_EXPORTER_LOG'), 'a') { |f| f.puts(JSON.generate(ARGV)) }
         end
       RUBY
     end
@@ -55,8 +55,10 @@ RSpec.describe 'otel_span shell function', feature_category: :tooling do
   def exported_spans
     return [] unless File.exist?(exporter_log)
 
+    # The exporter receives every option, with an empty value when unset, so drop those like missing options.
     File.readlines(exporter_log, chomp: true).map do |line|
-      line.scan(/--([a-z-]+) (\S+)/).to_h
+      Gitlab::Json::SafeParser.parse(line).each_slice(2).to_h { |key, value| [key.delete_prefix('--'), value] }
+        .reject { |_, value| value.empty? }
     end
   end
 
@@ -128,6 +130,13 @@ RSpec.describe 'otel_span shell function', feature_category: :tooling do
         expect(status.exitstatus).to eq(0)
         expect(stdout).to eq("ran\n")
         expect(exported_spans.first).to include('name' => '--kind')
+      end
+
+      it 'exports a span name that contains spaces' do
+        _, _, status = run_script(shell_command, "otel_span 'two words' -- true")
+
+        expect(status.exitstatus).to eq(0)
+        expect(exported_spans).to contain_exactly(a_hash_including('name' => 'two words', 'command' => 'true'))
       end
 
       it 'does not inherit outer metadata into an unannotated nested command' do
@@ -545,6 +554,17 @@ RSpec.describe 'otel_span shell function', feature_category: :tooling do
           expect(stdout).to be_empty
           expect(stderr).to include('WARNING: otel_span: Ruby or the span exporter is unavailable, ' \
             'running verify-tff-mapping without a span')
+        end
+
+        it 'leaves control characters in the span name out of the warning', :aggregate_failures do
+          stdout, stderr, status = run_script(shell_command, <<~SCRIPT)
+            otel_span "$(printf 'verify\\n-tff\\r-mapping\\033')" -- sh -c 'echo ran; exit 3'
+          SCRIPT
+
+          expect(status.exitstatus).to eq(3)
+          expect(stdout).to eq("ran\n")
+          expect(stderr).to eq('WARNING: otel_span: Ruby or the span exporter is unavailable, ' \
+            "running verify-tff-mapping without a span\n")
         end
       end
 

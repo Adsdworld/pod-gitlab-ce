@@ -52,18 +52,19 @@ RSpec.describe DesignManagement::GenerateImageVersionsService, feature_category:
     end
 
     context 'when an error is encountered when generating the image versions' do
-      context "CarrierWave::IntegrityError" do
+      shared_examples 'logs the exception without tracking it' do |error_class|
         before do
           expect_next_instance_of(DesignManagement::DesignV432x230Uploader) do |uploader|
-            expect(uploader).to receive(:cache!).and_raise(CarrierWave::IntegrityError, 'foo')
+            expect(uploader).to receive(:cache!).and_raise(error_class, 'foo')
           end
         end
 
-        it 'logs the exception' do
+        it 'logs the exception', :aggregate_failures do
           expect(Gitlab::ErrorTracking).to receive(:log_exception).with(
-            instance_of(CarrierWave::IntegrityError),
+            instance_of(error_class),
             project_id: project.id, version_id: version.id, design_id: version.designs.first.id
           )
+          expect(Gitlab::ErrorTracking).not_to receive(:track_exception)
 
           described_class.new(version).execute
         end
@@ -73,6 +74,14 @@ RSpec.describe DesignManagement::GenerateImageVersionsService, feature_category:
 
           described_class.new(version).execute
         end
+      end
+
+      context 'CarrierWave::IntegrityError' do
+        it_behaves_like 'logs the exception without tracking it', CarrierWave::IntegrityError
+      end
+
+      context 'CarrierWave::ProcessingError' do
+        it_behaves_like 'logs the exception without tracking it', CarrierWave::ProcessingError
       end
 
       context "CarrierWave::UploadError" do

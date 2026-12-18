@@ -416,7 +416,7 @@ RSpec.shared_examples 'trace with disabled live trace feature' do
     subject { trace.archive! }
 
     shared_examples 'archive trace file' do
-      it do
+      it 'archives the trace file' do
         expect { subject }.to change { Ci::JobArtifact.count }.by(1)
 
         build.reload
@@ -431,7 +431,7 @@ RSpec.shared_examples 'trace with disabled live trace feature' do
     end
 
     shared_examples 'source trace file stays intact' do |error:|
-      it do
+      it 'keeps the source trace file intact' do
         expect { subject }.to raise_error(error)
 
         build.reload
@@ -442,7 +442,7 @@ RSpec.shared_examples 'trace with disabled live trace feature' do
     end
 
     shared_examples 'archive trace in database' do
-      it do
+      it 'archives the trace from the database' do
         expect { subject }.to change { Ci::JobArtifact.count }.by(1)
 
         build.reload
@@ -712,7 +712,7 @@ RSpec.shared_examples 'trace with enabled live trace feature' do
     subject { trace.archive! }
 
     shared_examples 'archive trace file in ChunkedIO' do
-      it do
+      it 'archives the trace file from ChunkedIO' do
         expect { subject }.to change { Ci::JobArtifact.count }.by(1)
 
         build.reload
@@ -727,7 +727,7 @@ RSpec.shared_examples 'trace with enabled live trace feature' do
     end
 
     shared_examples 'source trace in ChunkedIO stays intact' do |error:|
-      it do
+      it 'keeps the source trace in ChunkedIO intact' do
         expect { subject }.to raise_error(error)
 
         build.reload

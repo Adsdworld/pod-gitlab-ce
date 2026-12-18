@@ -7,6 +7,7 @@ module Import
     # (see Import::Clients::ObjectStorage::Adapters).
     class ObjectStorage
       DownloadError = Class.new(StandardError)
+      NotFoundError = Class.new(DownloadError)
       UploadError = Class.new(StandardError)
       ConnectionError = Class.new(StandardError)
 

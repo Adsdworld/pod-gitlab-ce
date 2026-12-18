@@ -107,42 +107,40 @@ describe('BulkImportsHistoryApp', () => {
   });
 
   describe('general behavior', () => {
-    it('renders loading state when loading', () => {
-      createComponent();
-      expect(wrapper.findComponent(GlLoadingIcon).exists()).toBe(true);
+    describe('when loading', () => {
+      beforeEach(() => {
+        createComponent();
+      });
+
+      it('renders loading state', () => {
+        expect(wrapper.findComponent(GlLoadingIcon).exists()).toBe(true);
+      });
     });
 
-    it('renders empty state when no data is available', async () => {
-      mock.onGet(BULK_IMPORTS_API_URL).reply(HTTP_STATUS_OK, [], DEFAULT_HEADERS);
-      createComponent();
-      await waitForPromises();
+    describe('when no data is available', () => {
+      beforeEach(async () => {
+        mock.onGet(BULK_IMPORTS_API_URL).reply(HTTP_STATUS_OK, [], DEFAULT_HEADERS);
+        createComponent();
+        await waitForPromises();
+      });
 
-      expect(wrapper.findComponent(GlLoadingIcon).exists()).toBe(false);
-      expect(wrapper.findComponent(GlEmptyState).exists()).toBe(true);
+      it('renders empty state', () => {
+        expect(wrapper.findComponent(GlLoadingIcon).exists()).toBe(false);
+        expect(wrapper.findComponent(GlEmptyState).exists()).toBe(true);
+      });
     });
 
-    it('renders table with data when history is available', async () => {
-      createComponent();
-      await waitForPromises();
+    describe('when history is available', () => {
+      beforeEach(async () => {
+        createComponent();
+        await waitForPromises();
+      });
 
-      const table = wrapper.findComponent(GlTableLite);
-      expect(table.exists()).toBe(true);
-      // can't use .props() or .attributes() here
-      expect(table.props('items')).toHaveLength(DUMMY_RESPONSE.length);
-    });
-
-    it('changes page when requested by pagination bar', async () => {
-      const NEW_PAGE = 4;
-
-      createComponent();
-      await waitForPromises();
-      mock.resetHistory();
-
-      findPaginationBar().vm.$emit('set-page', NEW_PAGE);
-      await waitForPromises();
-
-      expect(mock.history.get).toHaveLength(1);
-      expect(mock.history.get[0].params).toStrictEqual(expect.objectContaining({ page: NEW_PAGE }));
+      it('renders table with data', () => {
+        const table = wrapper.findComponent(GlTableLite);
+        expect(table.exists()).toBe(true);
+        expect(table.props('items')).toHaveLength(DUMMY_RESPONSE.length);
+      });
     });
   });
 
@@ -168,38 +166,56 @@ describe('BulkImportsHistoryApp', () => {
     });
   });
 
-  it('changes page size when requested by pagination bar', async () => {
-    const NEW_PAGE_SIZE = 4;
+  describe('when requested by pagination bar', () => {
+    beforeEach(async () => {
+      createComponent();
+      await waitForPromises();
+      mock.resetHistory();
+    });
 
-    createComponent();
-    await waitForPromises();
-    mock.resetHistory();
+    it('changes page', async () => {
+      const NEW_PAGE = 4;
 
-    findPaginationBar().vm.$emit('set-page-size', NEW_PAGE_SIZE);
-    await waitForPromises();
+      findPaginationBar().vm.$emit('set-page', NEW_PAGE);
+      await waitForPromises();
 
-    expect(mock.history.get).toHaveLength(1);
-    expect(mock.history.get[0].params).toStrictEqual(
-      expect.objectContaining({ per_page: NEW_PAGE_SIZE }),
-    );
+      expect(mock.history.get).toHaveLength(1);
+      expect(mock.history.get[0].params).toStrictEqual(expect.objectContaining({ page: NEW_PAGE }));
+    });
+
+    it('changes page size', async () => {
+      const NEW_PAGE_SIZE = 4;
+
+      findPaginationBar().vm.$emit('set-page-size', NEW_PAGE_SIZE);
+      await waitForPromises();
+
+      expect(mock.history.get).toHaveLength(1);
+      expect(mock.history.get[0].params).toStrictEqual(
+        expect.objectContaining({ per_page: NEW_PAGE_SIZE }),
+      );
+    });
   });
 
-  it('resets page to 1 when page size is changed', async () => {
+  describe('when page size is changed', () => {
     const NEW_PAGE_SIZE = 4;
 
-    createComponent();
-    await waitForPromises();
-    findPaginationBar().vm.$emit('set-page', 2);
-    await waitForPromises();
-    mock.resetHistory();
+    beforeEach(async () => {
+      createComponent();
+      await waitForPromises();
+      findPaginationBar().vm.$emit('set-page', 2);
+      await waitForPromises();
+      mock.resetHistory();
 
-    findPaginationBar().vm.$emit('set-page-size', NEW_PAGE_SIZE);
-    await waitForPromises();
+      findPaginationBar().vm.$emit('set-page-size', NEW_PAGE_SIZE);
+      await waitForPromises();
+    });
 
-    expect(mock.history.get).toHaveLength(1);
-    expect(mock.history.get[0].params).toStrictEqual(
-      expect.objectContaining({ per_page: NEW_PAGE_SIZE, page: 1 }),
-    );
+    it('resets page to 1', () => {
+      expect(mock.history.get).toHaveLength(1);
+      expect(mock.history.get[0].params).toStrictEqual(
+        expect.objectContaining({ per_page: NEW_PAGE_SIZE, page: 1 }),
+      );
+    });
   });
 
   it('sets up the local storage sync correctly', async () => {
@@ -215,6 +231,23 @@ describe('BulkImportsHistoryApp', () => {
     expect(findLocalStorageSync().props('value')).toBe(NEW_PAGE_SIZE);
   });
 
+  describe('when destination_full_path is not defined', () => {
+    beforeEach(async () => {
+      const RESPONSE = [{ ...DUMMY_RESPONSE[0], destination_full_path: null }];
+
+      mock.onGet(BULK_IMPORTS_API_URL).reply(HTTP_STATUS_OK, RESPONSE, DEFAULT_HEADERS);
+      createComponent({ shallow: false });
+      await waitForPromises();
+    });
+
+    it('renders destination as text', () => {
+      expect(wrapper.find('tbody tr a').exists()).toBe(false);
+      expect(wrapper.find('tbody tr span').text()).toBe(
+        `${DUMMY_RESPONSE[0].destination_namespace}/${DUMMY_RESPONSE[0].destination_slug}/`,
+      );
+    });
+  });
+
   describe('table rendering', () => {
     beforeEach(async () => {
       createComponent({ shallow: false });
@@ -224,19 +257,6 @@ describe('BulkImportsHistoryApp', () => {
     it('renders link to destination_full_path for destination group', () => {
       expect(wrapper.find('tbody tr a').attributes().href).toBe(
         `/${DUMMY_RESPONSE[0].destination_full_path}`,
-      );
-    });
-
-    it('renders destination as text when destination_full_path is not defined', async () => {
-      const RESPONSE = [{ ...DUMMY_RESPONSE[0], destination_full_path: null }];
-
-      mock.onGet(BULK_IMPORTS_API_URL).reply(HTTP_STATUS_OK, RESPONSE, DEFAULT_HEADERS);
-      createComponent({ shallow: false });
-      await waitForPromises();
-
-      expect(wrapper.find('tbody tr a').exists()).toBe(false);
-      expect(wrapper.find('tbody tr span').text()).toBe(
-        `${DUMMY_RESPONSE[0].destination_namespace}/${DUMMY_RESPONSE[0].destination_slug}/`,
       );
     });
 
@@ -273,8 +293,10 @@ describe('BulkImportsHistoryApp', () => {
       );
     });
 
-    it('does not render import stats when not available', () => {
-      expect(findTableRow(1).findComponent(ImportStats).exists()).toBe(false);
+    describe('when the import has no stats', () => {
+      it('does not render import stats', () => {
+        expect(findTableRow(1).findComponent(ImportStats).exists()).toBe(false);
+      });
     });
 
     describe('entity attributes stat', () => {
@@ -354,19 +376,24 @@ describe('BulkImportsHistoryApp', () => {
         expect(findTableRow(0).text()).toContain('Pending');
       });
 
-      it('stops polling when import is finished', async () => {
-        jest.advanceTimersByTime(pollInterval);
-        await waitForPromises();
-        // Wait an extra interval to make sure we've stopped polling
-        jest.advanceTimersByTime(pollInterval);
-        await waitForPromises();
+      describe('when import is finished', () => {
+        beforeEach(async () => {
+          jest.advanceTimersByTime(pollInterval);
+          await waitForPromises();
+        });
 
-        expect(mock.history.get.map((x) => x.url)).toEqual([
-          BULK_IMPORTS_API_URL,
-          mockRealtimeChangesPath,
-          mockRealtimeChangesPath,
-        ]);
-        expect(findTableRow(0).text()).toContain('Complete');
+        it('stops polling', async () => {
+          // Wait an extra interval to make sure we've stopped polling
+          jest.advanceTimersByTime(pollInterval);
+          await waitForPromises();
+
+          expect(mock.history.get.map((x) => x.url)).toEqual([
+            BULK_IMPORTS_API_URL,
+            mockRealtimeChangesPath,
+            mockRealtimeChangesPath,
+          ]);
+          expect(findTableRow(0).text()).toContain('Complete');
+        });
       });
     });
   });

@@ -3,7 +3,7 @@ key_path: counts.projects_with_monitor_enabled
 description: The number of projects with Monitor turned on.
 product_group: platform_insights
 product_categories:
-- observability
+- incident_management
 value_type: number
 status: active
 milestone: "15.9"

@@ -61,7 +61,7 @@ RSpec.describe Import::ImportRecordPreparer, feature_category: :importers do
           expect(returned_record.discussion_id).to eq(discussion_id)
           expect(returned_record.author_id).to eq(author.id)
           expect(returned_record.project_id).to eq(project.id)
-          expect(returned_record.resolved_at).to be(resolved_at)
+          expect(returned_record.resolved_at).to be_like_time(resolved_at)
 
           expect(returned_record.importing).to be(true)
 

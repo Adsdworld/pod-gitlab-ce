@@ -53,11 +53,15 @@ describe('Kubernetes dashboard services page', () => {
       expect(findWorkloadLayout().props('loading')).toBe(true);
     });
 
-    it('removes loading prop from the WorkloadLayout when the list of services loaded', async () => {
-      createWrapper();
-      await waitForPromises();
+    describe('when the list of services is loaded', () => {
+      beforeEach(async () => {
+        createWrapper();
+        await waitForPromises();
+      });
 
-      expect(findWorkloadLayout().props('loading')).toBe(false);
+      it('removes loading prop from the WorkloadLayout', () => {
+        expect(findWorkloadLayout().props('loading')).toBe(false);
+      });
     });
   });
 

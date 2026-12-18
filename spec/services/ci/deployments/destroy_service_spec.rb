@@ -61,5 +61,14 @@ RSpec.describe ::Ci::Deployments::DestroyService, feature_category: :continuous_
       expect(response).to be_an_error
       expect(response.message).to eq("Deployment currently deployed to environment")
     end
+
+    context 'when the user cannot delete deployments' do
+      let(:user) { create(:user, developer_of: project) }
+
+      it 'raises an access denied error and keeps the deployment' do
+        expect { subject.execute(old_deploy) }.to raise_error(Gitlab::Access::AccessDeniedError)
+        expect(Deployment.exists?(old_deploy.id)).to be(true)
+      end
+    end
   end
 end

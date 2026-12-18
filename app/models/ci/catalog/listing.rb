@@ -11,13 +11,14 @@ module Ci
       end
 
       def resources(
-        sort: nil, search: nil, scope: :all, verification_level: nil, topics: nil,
-        min_access_level: nil, group_ids: nil
+        sort: nil, search: nil, scope: :all, verification_level: nil, exclude_verification_level: nil,
+        topics: nil, min_access_level: nil, group_ids: nil
       )
         relation = Ci::Catalog::Resource.published.includes(:project)
         relation = by_scope(relation, scope, min_access_level)
         relation = by_search(relation, search)
         relation = by_verification_level(relation, verification_level)
+        relation = by_excluded_verification_level(relation, exclude_verification_level)
         relation = by_topics(relation, topics)
         relation = by_group_ids(relation, group_ids)
 
@@ -33,6 +34,19 @@ module Ci
         when 'star_count_asc' then relation.order_by_star_count(:asc)
         else
           relation.order_by_star_count(:desc)
+        end
+      end
+
+      def bundled_resources(sort: nil, search: nil)
+        relation = by_search(Ci::Catalog::BundledResource.all, search)
+
+        case sort.to_s
+        when 'name_asc' then relation.order_by_name_asc
+        when 'name_desc' then relation.order_by_name_desc
+        when 'latest_released_at_asc' then relation.order_by_latest_released_at_asc
+        when 'latest_released_at_desc' then relation.order_by_latest_released_at_desc
+        else
+          relation.ordered_by_id
         end
       end
 
@@ -69,6 +83,12 @@ module Ci
         return relation unless level
 
         relation.for_verification_level(level)
+      end
+
+      def by_excluded_verification_level(relation, level)
+        return relation unless level
+
+        relation.excluding_verification_level(level)
       end
 
       def by_topics(relation, topics)

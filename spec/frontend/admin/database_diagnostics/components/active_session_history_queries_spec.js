@@ -12,8 +12,8 @@ describe('ActiveSessionHistoryQueries component', () => {
   const findCells = (row) =>
     row.findAll('td').wrappers.map((cell) => cell.text().replace(/\s+/g, ' '));
 
-  const createComponent = ({ queries = activeSessionHistoryQueries } = {}) => {
-    wrapper = mountExtended(ActiveSessionHistoryQueries, { propsData: { queries } });
+  const createComponent = ({ queries = activeSessionHistoryQueries, list = false } = {}) => {
+    wrapper = mountExtended(ActiveSessionHistoryQueries, { propsData: { queries, list } });
   };
 
   describe('with attributed and unattributed queries', () => {
@@ -112,6 +112,36 @@ describe('ActiveSessionHistoryQueries component', () => {
           'SELECT "<img src=x onerror=alert(1)>" FROM "projects"',
         );
       });
+    });
+  });
+
+  describe('as a list, for narrow containers', () => {
+    beforeEach(() => {
+      createComponent({ list: true });
+    });
+
+    it('lists each query with its load in one line, and the unattributed load last', () => {
+      expect(wrapper.find('table').exists()).toBe(false);
+      const loads = wrapper
+        .findAllByTestId('query-list-item')
+        .wrappers.map((item) =>
+          item
+            .findAll('[data-testid="query-load"] > div')
+            .wrappers.map((pair) => pair.text().replace(/\s+/g, ' ')),
+        );
+
+      expect(loads).toEqual([
+        ['Share of load 41.5%', 'Average active sessions 0.40', 'Peak active sessions 4.00'],
+        [
+          'Share of load 10.4%',
+          'Average active sessions 0.12',
+          'Peak active sessions Not available',
+        ],
+        ['Share of load 48.1%', 'Average active sessions 0.60', 'Peak active sessions 1.00'],
+      ]);
+      expect(wrapper.findAllByTestId('query-list-item').at(2).text()).toContain(
+        'Not attributed to a query',
+      );
     });
   });
 });

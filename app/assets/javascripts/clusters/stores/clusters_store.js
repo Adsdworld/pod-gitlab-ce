@@ -1,8 +1,10 @@
+import { reactive } from 'vue';
 import { parseBoolean } from '@gitlab/frontend-utils';
 
 export default class ClusterStore {
   constructor() {
-    this.state = {
+    // Vue 3 only sees writes made through the reactive proxy, not the raw object
+    this.state = reactive({
       helpPath: null,
       environmentsHelpPath: null,
       clustersHelpPath: null,
@@ -13,7 +15,7 @@ export default class ClusterStore {
       statusReason: null,
       environments: [],
       fetchingEnvironments: false,
-    };
+    });
   }
 
   setHelpPaths(helpPaths) {

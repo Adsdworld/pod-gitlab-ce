@@ -11,6 +11,8 @@
   data: {
     run_collation_check_url: run_collation_check_admin_database_diagnostics_path(format: :json),
     collation_check_results_url: collation_check_results_admin_database_diagnostics_path(format: :json),
+    run_lfk_backlog_check_url: run_lfk_backlog_check_admin_database_diagnostics_path(format: :json),
+    lfk_backlog_check_results_url: lfk_backlog_check_results_admin_database_diagnostics_path(format: :json),
     database_information: @database_information.to_json
   }
 }

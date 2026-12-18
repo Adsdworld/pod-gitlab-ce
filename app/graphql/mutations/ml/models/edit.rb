@@ -20,10 +20,10 @@ module Mutations
           description: 'Name of the model.'
 
         argument :description, GraphQL::Types::String,
-          required: false,
+          required: :nullable,
           description: 'Description of the model.'
 
-        def resolve(project_path:, name:, model_id:, description:)
+        def resolve(project_path:, name:, description:, model_id: nil)
           project = authorized_find!(project_path)
           model = ::Ml::FindModelService.new(project, name, model_id).execute
           service_response = ::Ml::UpdateModelService.new(model, description).execute

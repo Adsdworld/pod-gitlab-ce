@@ -253,7 +253,7 @@ module BulkImports
     class Stage < ::BulkImports::Stage
       private
 
-       def config
+      def config
         {
           project: {
             pipeline: BulkImports::Projects::Pipelines::ProjectPipeline,
@@ -269,7 +269,8 @@ module BulkImports
             minimum_source_version: '19.3.0',
             stage: 2
           }
-       end
+        }
+      end
     end
   end
 end

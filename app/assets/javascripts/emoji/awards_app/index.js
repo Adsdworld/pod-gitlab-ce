@@ -1,9 +1,9 @@
-import Vue from 'vue';
 import { mapActions, mapState } from 'pinia';
 import { parseBoolean } from '@gitlab/frontend-utils';
 import AwardsList from '~/vue_shared/components/awards_list.vue';
 import { EMOJI_THUMBS_UP, EMOJI_THUMBS_DOWN } from '~/emoji/constants';
 import { pinia } from '~/pinia/instance';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import { useAwardsApp } from './store';
 
 export default (el) => {
@@ -21,35 +21,38 @@ export default (el) => {
     canAwardEmoji,
   });
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'AwardsListRoot',
     pinia,
     provide: {
       newCustomEmojiPath,
     },
-    computed: {
-      ...mapState(useAwardsApp, ['currentUserId', 'canAwardEmoji', 'awards']),
-    },
-    mounted() {
-      this.fetchAwards();
-    },
-    methods: {
-      ...mapActions(useAwardsApp, ['fetchAwards', 'toggleAward']),
-    },
-    render(createElement) {
-      return createElement(AwardsList, {
-        props: {
-          awards: this.awards,
-          canAwardEmoji: this.canAwardEmoji,
-          currentUserId: this.currentUserId,
-          defaultAwards: showDefaultAwardEmojis ? [EMOJI_THUMBS_UP, EMOJI_THUMBS_DOWN] : [],
-          selectedClass: 'selected',
-        },
-        on: {
-          award: this.toggleAward,
-        },
-      });
+    component: {
+      name: 'AwardsListApp',
+      computed: {
+        ...mapState(useAwardsApp, ['currentUserId', 'canAwardEmoji', 'awards']),
+      },
+      mounted() {
+        this.fetchAwards();
+      },
+      methods: {
+        ...mapActions(useAwardsApp, ['fetchAwards', 'toggleAward']),
+      },
+      render(createElement) {
+        return createElement(AwardsList, {
+          props: {
+            awards: this.awards,
+            canAwardEmoji: this.canAwardEmoji,
+            currentUserId: this.currentUserId,
+            defaultAwards: showDefaultAwardEmojis ? [EMOJI_THUMBS_UP, EMOJI_THUMBS_DOWN] : [],
+            selectedClass: 'selected',
+          },
+          on: {
+            award: this.toggleAward,
+          },
+        });
+      },
     },
   });
 };

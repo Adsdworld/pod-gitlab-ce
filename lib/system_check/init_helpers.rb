@@ -8,15 +8,11 @@ module SystemCheck
     def systemd_get_wants(unitname)
       stdout, _stderr, status = Open3.capture3("systemctl", "--no-pager", "show", unitname)
 
-      unless status
-        return []
-      end
+      return [] unless status
 
       wantsline = stdout.lines.find { |line| line.start_with?("Wants=") }
 
-      unless wantsline
-        return []
-      end
+      return [] unless wantsline
 
       wantsline.delete_prefix("Wants=").strip.split
     end

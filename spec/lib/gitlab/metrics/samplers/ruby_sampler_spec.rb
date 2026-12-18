@@ -172,7 +172,7 @@ RSpec.describe Gitlab::Metrics::Samplers::RubySampler do
     end
 
     it 'adds a metric containing garbage collection statistics' do
-      GC.stat.keys.each do |key|
+      GC.stat.each_key do |key|
         expect(sampler.metrics[key]).to receive(:set).with({}, anything)
       end
 

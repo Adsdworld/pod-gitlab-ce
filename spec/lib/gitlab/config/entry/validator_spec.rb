@@ -53,4 +53,31 @@ RSpec.describe Gitlab::Config::Entry::Validator, feature_category: :pipeline_com
       end
     end
   end
+
+  describe '.composed_validations?' do
+    it 'is false without a composed validation' do
+      validator.class_eval do
+        validates :test_attribute, presence: true
+        validate(on: :new) { nil }
+      end
+
+      expect(validator.composed_validations?).to be(false)
+    end
+
+    it 'is true with a validate block on composed' do
+      validator.class_eval do
+        validate(on: :composed) { nil }
+      end
+
+      expect(validator.composed_validations?).to be(true)
+    end
+
+    it 'is true with validates on composed' do
+      validator.class_eval do
+        validates :test_attribute, presence: true, on: %i[new composed]
+      end
+
+      expect(validator.composed_validations?).to be(true)
+    end
+  end
 end

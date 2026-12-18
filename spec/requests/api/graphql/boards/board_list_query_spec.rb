@@ -40,6 +40,12 @@ RSpec.describe 'Querying a Board list', feature_category: :planning_views do
 
     it { is_expected.to include({ 'issuesCount' => 2, 'title' => list.title }) }
 
+    it_behaves_like 'authorizing granular token permissions for GraphQL', :read_issue_board_list do
+      let(:user) { current_user }
+      let(:boundary_object) { project }
+      let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+    end
+
     describe 'issue filters' do
       context 'with matching assignee username issue filters' do
         let(:filters) { { assigneeUsername: current_user.username } }
@@ -85,6 +91,24 @@ RSpec.describe 'Querying a Board list', feature_category: :planning_views do
 
   context 'when the user does not have access to the list' do
     it { is_expected.to be_nil }
+  end
+
+  context 'with a list of a group board' do
+    let_it_be(:group) { create(:group, :private) }
+    let_it_be(:group_label) { create(:group_label, group: group) }
+    let_it_be(:group_list) { create(:list, board: create(:board, group: group), label: group_label) }
+
+    let(:query) { graphql_query_for(:board_list, { id: group_list.to_global_id.to_s }, 'title') }
+
+    before_all do
+      group.add_guest(current_user)
+    end
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL', :read_issue_board_list do
+      let(:user) { current_user }
+      let(:boundary_object) { group }
+      let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+    end
   end
 
   context 'when ID argument is missing' do

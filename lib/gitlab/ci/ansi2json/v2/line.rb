@@ -23,6 +23,7 @@ module Gitlab
             @timestamps = timestamps
             @segments = []
             @current_text = +''
+            @current_url = nil
             @section_header = false
             @section_footer = false
             @section_duration = nil
@@ -46,14 +47,26 @@ module Gitlab
 
             seg = { text: encode_utf8_no_detect(@current_text) }
             seg[:style] = @style.to_class_string if @style.set?
+            seg[:url] = @current_url if @current_url
             @segments << seg
             @current_text = +''
+          end
+
+          def set_hyperlink_url(url)
+            flush_current_segment!
+            @current_url = url
+          end
+
+          def clear_hyperlink_url
+            flush_current_segment!
+            @current_url = nil
           end
 
           def clear!
             @at_line_start = true
             @segments.clear
             @current_text = +''
+            @current_url = nil
           end
 
           def empty?

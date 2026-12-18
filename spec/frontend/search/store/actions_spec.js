@@ -1,7 +1,4 @@
 import MockAdapter from 'axios-mock-adapter';
-import { mapValues } from 'lodash-es';
-// rspec spec/frontend/fixtures/search_navigation.rb to generate this file
-import noActiveItems from 'test_fixtures/search_navigation/no_active_items.json';
 import testAction from 'helpers/vuex_action_helper';
 import { setUrlParams, updateHistory } from '~/lib/utils/url_utility';
 import Api from '~/api';
@@ -36,10 +33,7 @@ import {
   MOCK_FRESH_DATA_RES,
   PRELOAD_EXPECTED_MUTATIONS,
   PROMISE_ALL_EXPECTED_MUTATIONS,
-  MOCK_NAVIGATION_DATA,
   MOCK_NAVIGATION,
-  MOCK_NAVIGATION_ACTION_MUTATION,
-  MOCK_ENDPOINT_RESPONSE,
   MOCK_RECEIVE_AGGREGATIONS_SUCCESS_MUTATION,
   MOCK_RECEIVE_AGGREGATIONS_ERROR_MUTATION,
   MOCK_AGGREGATIONS,
@@ -182,15 +176,10 @@ describe('Global Search Store Actions', () => {
       const payload = { key: 'some-key', value: 'some-value' };
       let originalGon;
       let commit;
-      let fetchSidebarCountSpy;
 
       beforeEach(() => {
         originalGon = window.gon;
         commit = jest.fn();
-
-        fetchSidebarCountSpy = jest
-          .spyOn(actions, 'fetchSidebarCount')
-          .mockImplementation(() => Promise.resolve());
 
         window.gon = { features: {} };
 
@@ -203,7 +192,6 @@ describe('Global Search Store Actions', () => {
 
       afterEach(() => {
         window.gon = originalGon;
-        fetchSidebarCountSpy.mockRestore();
       });
 
       it('should update URL, document title, and history', () => {
@@ -214,14 +202,13 @@ describe('Global Search Store Actions', () => {
         ]);
       });
 
-      it('does not update URL or fetch sidebar counts outside Zoekt code search', async () => {
+      it('does not update URL outside Zoekt code search', async () => {
         const getters = { isZoektCodeSearch: false };
 
         await actions.setQuery({ state, commit, getters }, payload);
 
         expect(setUrlParams).not.toHaveBeenCalled();
         expect(updateHistory).not.toHaveBeenCalled();
-        expect(fetchSidebarCountSpy).not.toHaveBeenCalled();
       });
     });
 
@@ -247,16 +234,11 @@ describe('Global Search Store Actions', () => {
     describe('zoekt search type with blob scope - page handling scenarios', () => {
       let originalGon;
       let commit;
-      let fetchSidebarCountSpy;
       let modifySearchQuerySpy;
 
       beforeEach(() => {
         originalGon = window.gon;
         commit = jest.fn();
-
-        fetchSidebarCountSpy = jest
-          .spyOn(actions, 'fetchSidebarCount')
-          .mockImplementation(() => Promise.resolve());
 
         modifySearchQuerySpy = jest
           .spyOn(storeUtils, 'modifySearchQuery')
@@ -274,12 +256,11 @@ describe('Global Search Store Actions', () => {
 
       afterEach(() => {
         window.gon = originalGon;
-        fetchSidebarCountSpy.mockRestore();
         modifySearchQuerySpy.mockRestore();
       });
 
       describe('when only "page" attribute changes', () => {
-        it('should only update history without fetching sidebar counts', async () => {
+        it('should only update history', async () => {
           const getters = { isZoektCodeSearch: true };
           const payload = { key: 'page', value: 2 };
 
@@ -297,18 +278,12 @@ describe('Global Search Store Actions', () => {
             replace: true,
           });
 
-          expect(fetchSidebarCountSpy).not.toHaveBeenCalled();
           expect(commit).toHaveBeenCalledWith(types.SET_QUERY, payload);
         });
       });
 
       describe('when "search" attribute changes and page attribute is not present', () => {
-        beforeEach(() => {
-          const res = { count: 666 };
-          mock.onGet().replyOnce(HTTP_STATUS_OK, res);
-        });
-
-        it('should update URL, title, history and fetch sidebar counts', async () => {
+        it('should update URL, title, history and fetch aggregations', async () => {
           const getters = { isZoektCodeSearch: true };
           const payload = { key: 'search', value: 'new-search' };
 
@@ -322,13 +297,13 @@ describe('Global Search Store Actions', () => {
             payload,
             { ...state, ...getters },
             [{ type: types.SET_QUERY, payload: { key: 'search', value: 'new-search' } }],
-            [{ type: 'fetchSidebarCount' }, { type: 'fetchAllAggregation' }],
+            [{ type: 'fetchAllAggregation' }],
           );
         });
       });
 
       describe('when "search" attribute changes but page is present and not equal to 1', () => {
-        it('should reset page to 1, update URL with clean URL, and fetch sidebar counts', () => {
+        it('should reset page to 1, update URL with clean URL, and fetch aggregations', () => {
           const getters = { isZoektCodeSearch: true };
           const payload = { key: 'search', value: 'new-search' };
 
@@ -343,7 +318,7 @@ describe('Global Search Store Actions', () => {
               { type: types.SET_QUERY, payload: { key: 'search', value: 'new-search' } },
               { type: types.SET_QUERY, payload: { key: 'page', value: 1 } },
             ],
-            [{ type: 'fetchSidebarCount' }, { type: 'fetchAllAggregation' }],
+            [{ type: 'fetchAllAggregation' }],
           );
         });
       });
@@ -361,7 +336,7 @@ describe('Global Search Store Actions', () => {
             payload,
             { ...state, ...getters },
             [{ type: types.SET_QUERY, payload: { key: 'search', value: 'new-search' } }],
-            [{ type: 'fetchSidebarCount' }, { type: 'fetchAllAggregation' }],
+            [{ type: 'fetchAllAggregation' }],
           );
 
           expect(updateHistory).toHaveBeenCalled();
@@ -385,7 +360,7 @@ describe('Global Search Store Actions', () => {
               { type: types.SET_QUERY, payload: { key: 'search', value: 'new-search' } },
               { type: types.SET_QUERY, payload: { key: 'page', value: 1 } },
             ],
-            [{ type: 'fetchSidebarCount' }, { type: 'fetchAllAggregation' }],
+            [{ type: 'fetchAllAggregation' }],
           );
         });
       });
@@ -512,77 +487,6 @@ describe('Global Search Store Actions', () => {
         state.frequentItems,
         MOCK_PROJECT,
       );
-    });
-  });
-
-  describe.each`
-    action                       | axiosMock                                                       | type         | scope         | expectedMutations                    | errorLogs
-    ${actions.fetchSidebarCount} | ${{ method: 'onGet', code: HTTP_STATUS_OK }}                    | ${'success'} | ${'issues'}   | ${[MOCK_NAVIGATION_ACTION_MUTATION]} | ${0}
-    ${actions.fetchSidebarCount} | ${{ method: null, code: 0 }}                                    | ${'error'}   | ${'projects'} | ${[]}                                | ${1}
-    ${actions.fetchSidebarCount} | ${{ method: 'onGet', code: HTTP_STATUS_INTERNAL_SERVER_ERROR }} | ${'error'}   | ${'issues'}   | ${[]}                                | ${1}
-    ${actions.fetchSidebarCount} | ${{ method: 'onGet', code: HTTP_STATUS_REQUEST_TIMEOUT }}       | ${'timeout'} | ${'issues'}   | ${[]}                                | ${0}
-  `('fetchSidebarCount', ({ action, axiosMock, type, expectedMutations, scope, errorLogs }) => {
-    describe(`on ${type}`, () => {
-      beforeEach(() => {
-        state.navigation = MOCK_NAVIGATION_DATA;
-        state.urlQuery = {
-          scope,
-        };
-        state.query = {
-          search: 'et',
-        };
-
-        if (axiosMock.method) {
-          mock[axiosMock.method]().reply(axiosMock.code, MOCK_ENDPOINT_RESPONSE);
-        }
-      });
-
-      it(`should ${expectedMutations.length === 0 ? 'NOT' : ''} dispatch ${
-        expectedMutations.length === 0 ? '' : 'the correct'
-      } mutations for ${scope}`, () => {
-        return testAction(action, undefined, state, expectedMutations, []).then(() => {
-          expect(logger.logError).toHaveBeenCalledTimes(errorLogs);
-        });
-      });
-    });
-  });
-
-  describe('fetchSidebarCount with no count_link', () => {
-    beforeEach(() => {
-      state.navigation = mapValues(MOCK_NAVIGATION_DATA, (navItem) => ({
-        ...navItem,
-        count_link: null,
-      }));
-    });
-
-    it('should not request anything', async () => {
-      await testAction({ action: actions.fetchSidebarCount, state, expectedMutations: [] });
-
-      expect(mock.history.get).toHaveLength(0);
-    });
-  });
-
-  describe('fetchSidebarCount uses wild card search', () => {
-    beforeEach(() => {
-      state.navigation = noActiveItems;
-      state.query = { search: '' };
-      state.urlQuery = { search: '' };
-
-      jest.spyOn(urlUtils, 'setUrlParams').mockImplementation((params) => {
-        return `http://test.host/search/count?search=${params.search || '*'}`;
-      });
-
-      mock.onGet().reply(HTTP_STATUS_OK, MOCK_ENDPOINT_RESPONSE);
-    });
-
-    it('should use wild card', async () => {
-      const commit = jest.fn();
-
-      await actions.fetchSidebarCount({ commit, state });
-
-      expect(urlUtils.setUrlParams).toHaveBeenCalledWith(expect.objectContaining({ search: '*' }), {
-        url: expect.anything(),
-      });
     });
   });
 
@@ -718,46 +622,60 @@ describe('Global Search Store Actions', () => {
       urlUtils.updateHistory.mockClear();
     });
 
-    it.each(['include_archived', 'exclude_forks'])(
-      'updates the URL when %s is toggled',
-      async (key) => {
+    describe.each(['include_archived', 'exclude_forks'])('when %s is toggled', (key) => {
+      let dispatch;
+
+      beforeEach(async () => {
         const commit = jest.fn();
         const getters = { isZoektCodeSearch: true };
-        const dispatch = jest.fn();
+        dispatch = jest.fn();
 
         await actions.setQuery({ state, commit, getters, dispatch }, { key, value: 'true' });
+      });
 
+      it('updates the URL', () => {
         expect(urlUtils.updateHistory).toHaveBeenCalled();
-        expect(dispatch).toHaveBeenCalledWith('fetchSidebarCount');
         expect(dispatch).toHaveBeenCalledWith('fetchAllAggregation');
-      },
-    );
-
-    it('does not refetch aggregations when only the language filter changes', async () => {
-      const commit = jest.fn();
-      const getters = { isZoektCodeSearch: true };
-      const dispatch = jest.fn();
-
-      await actions.setQuery(
-        { state, commit, getters, dispatch },
-        { key: 'language', value: ['Ruby'] },
-      );
-
-      // Buckets are faceted (stable across language ticks), so no fetch.
-      expect(dispatch).not.toHaveBeenCalledWith('fetchAllAggregation');
+      });
     });
 
-    it('dispatches fetchAllAggregation when the search term changes', async () => {
-      const commit = jest.fn();
-      const getters = { isZoektCodeSearch: true };
-      const dispatch = jest.fn();
+    describe('when only the language filter changes', () => {
+      let dispatch;
 
-      await actions.setQuery(
-        { state, commit, getters, dispatch },
-        { key: 'search', value: 'new-term' },
-      );
+      beforeEach(async () => {
+        const commit = jest.fn();
+        const getters = { isZoektCodeSearch: true };
+        dispatch = jest.fn();
 
-      expect(dispatch).toHaveBeenCalledWith('fetchAllAggregation');
+        await actions.setQuery(
+          { state, commit, getters, dispatch },
+          { key: 'language', value: ['Ruby'] },
+        );
+      });
+
+      it('does not refetch aggregations', () => {
+        // Buckets are faceted (stable across language ticks), so no fetch.
+        expect(dispatch).not.toHaveBeenCalledWith('fetchAllAggregation');
+      });
+    });
+
+    describe('when the search term changes', () => {
+      let dispatch;
+
+      beforeEach(async () => {
+        const commit = jest.fn();
+        const getters = { isZoektCodeSearch: true };
+        dispatch = jest.fn();
+
+        await actions.setQuery(
+          { state, commit, getters, dispatch },
+          { key: 'search', value: 'new-term' },
+        );
+      });
+
+      it('dispatches fetchAllAggregation', () => {
+        expect(dispatch).toHaveBeenCalledWith('fetchAllAggregation');
+      });
     });
   });
 });

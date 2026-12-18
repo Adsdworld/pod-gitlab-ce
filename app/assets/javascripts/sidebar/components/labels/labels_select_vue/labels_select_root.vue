@@ -195,7 +195,7 @@ export default {
 
     this.updateLabelsSetState();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     document.removeEventListener('mousedown', this.handleDocumentMousedown);
     document.removeEventListener('click', this.handleDocumentClick);
   },

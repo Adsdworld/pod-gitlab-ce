@@ -81,8 +81,13 @@ module Gitlab
 
         custom_properties.each_key do |key|
           unless declared_properties.include?(key)
+            # Undeclared properties are dropped, so skip all checks on self-managed, where a newer client
+            # (for example, glab) can send properties this instance has no definition for. The warning above covers it.
+            next unless Gitlab.dev_or_test_env? || Gitlab.com? # rubocop:disable Gitlab/AvoidGitlabInstanceChecks -- not a feature, GitLab.com can't lag behind clients
+
             error = InvalidPropertyError.new("Unknown additional property: #{key} for event_name: #{event_name}")
             log_invalid_property(error)
+            next
           end
 
           next if extra_tracking_properties.include?(key)

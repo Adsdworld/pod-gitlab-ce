@@ -1,8 +1,7 @@
 <script>
-import { GlTooltipDirective, GlButton, GlLoadingIcon, GlIcon } from '@gitlab/ui';
+import { GlTooltipDirective, GlButton, GlLoadingIcon, GlIcon, hideGlTooltip } from '@gitlab/ui';
 import { createAlert } from '~/alert';
 import axios from '~/lib/utils/axios_utils';
-import { hideGlTooltip } from '~/vue_shared/utils/tooltips';
 import { dasherize } from '~/lib/utils/text_utility';
 import { __ } from '~/locale';
 import { reportToSentry } from '~/ci/utils';
@@ -94,7 +93,7 @@ export default {
       }
     },
     executeAction() {
-      hideGlTooltip(this, `js-ci-action-${this.link}`);
+      hideGlTooltip(`js-ci-action-${this.link}`);
       this.isDisabled = true;
       this.isLoading = true;
 
@@ -124,7 +123,7 @@ export default {
   <gl-button
     :id="`js-ci-action-${link}`"
     ref="button"
-    v-gl-tooltip.viewport.right
+    v-gl-tooltip.right
     :title="tooltipText"
     :class="cssClass"
     :disabled="isDisabled"

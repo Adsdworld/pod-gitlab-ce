@@ -78,18 +78,26 @@ describe('Pagination links component', () => {
     });
 
     describe('heading levels', () => {
-      it('renders heading as h2 when headingTag prop is h2', () => {
-        createWrapper({ propsData: { headingTag: 'h2' } });
+      describe('when headingTag prop is h2', () => {
+        beforeEach(() => {
+          createWrapper({ propsData: { headingTag: 'h2' } });
+        });
 
-        expect(heading().element.tagName.toLowerCase()).toBe('h2');
-        expect(heading().text()).toBe('Page heading');
-        expect(heading().classes()).toEqual(expect.arrayContaining(['gl-heading-1', '!gl-m-0']));
+        it('renders heading as h2', () => {
+          expect(heading().element.tagName.toLowerCase()).toBe('h2');
+          expect(heading().text()).toBe('Page heading');
+          expect(heading().classes()).toEqual(expect.arrayContaining(['gl-heading-1', '!gl-m-0']));
+        });
       });
 
-      it('renders heading as h2 when headingTag is injected as h2', () => {
-        createWrapper({ provide: { panelHeadingTag: 'h2' } });
+      describe('when headingTag is injected as h2', () => {
+        beforeEach(() => {
+          createWrapper({ provide: { panelHeadingTag: 'h2' } });
+        });
 
-        expect(heading().element.tagName.toLowerCase()).toBe('h2');
+        it('renders heading as h2', () => {
+          expect(heading().element.tagName.toLowerCase()).toBe('h2');
+        });
       });
 
       it('prop headingTag overrides injected headingTag', () => {

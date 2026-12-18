@@ -10,6 +10,11 @@ module Gitlab
           MAX_WORKERS_WARN_THRESHOLD = 3
           DEFAULT_COST_LIMIT = 200
 
+          # The memory each autovacuum worker gets to track dead tuples is only flagged
+          # below the PostgreSQL default of 64 MB for maintenance_work_mem. pg_settings
+          # reports both memory settings in kB.
+          MIN_WORK_MEM_KB = 64 * 1024
+
           # A global scale factor at or above this threshold is impractical for
           # large tables: they accumulate a large amount of dead-tuple debt
           # before autovacuum even triggers.
@@ -41,6 +46,7 @@ module Gitlab
             vacuum_cost_limit
             autovacuum_work_mem
             maintenance_work_mem
+            log_autovacuum_min_duration
             autovacuum_freeze_max_age
             autovacuum_multixact_freeze_max_age
           ].freeze
@@ -230,7 +236,9 @@ module Gitlab
               throttling_disabled_finding,
               max_workers_finding,
               cost_limit_finding,
-              work_mem_finding
+              work_mem_finding,
+              work_mem_low_finding,
+              logging_disabled_finding
             ].compact
           end
 
@@ -330,6 +338,58 @@ module Gitlab
               message: s_('DatabaseDiagnostics|The autovacuum_work_mem setting is unset and inherits ' \
                 'maintenance_work_mem. Consider setting it explicitly to bound per-worker memory.')
             }
+          end
+
+          # Reported on the setting that supplies the memory, so the finding lands on
+          # the row an administrator can change: maintenance_work_mem when
+          # autovacuum_work_mem inherits it, autovacuum_work_mem when it is set.
+          def work_mem_low_finding
+            setting_name = work_mem_source
+            memory_kb = numeric_value(setting_name)
+            return unless memory_kb && memory_kb < MIN_WORK_MEM_KB
+
+            {
+              severity: Findings::WARNING,
+              code: 'autovacuum_work_mem_low',
+              setting_name: setting_name,
+              message: work_mem_low_message(setting_name)
+            }
+          end
+
+          # The advice depends on which setting supplies the memory. Autovacuum ignores
+          # maintenance_work_mem once autovacuum_work_mem is set, so raising it would
+          # not clear the finding.
+          def work_mem_low_message(setting_name)
+            if setting_name == 'autovacuum_work_mem'
+              s_('DatabaseDiagnostics|Each autovacuum worker has less than 64 MB to track dead ' \
+                'tuples, so it can scan the indexes of a large table more than once. Raise ' \
+                'autovacuum_work_mem.')
+            else
+              s_('DatabaseDiagnostics|Each autovacuum worker has less than 64 MB to track dead ' \
+                'tuples, so it can scan the indexes of a large table more than once. On a Linux package ' \
+                'installation, raise maintenance_work_mem. On an external PostgreSQL instance, set ' \
+                'autovacuum_work_mem.')
+            end
+          end
+
+          def logging_disabled_finding
+            return unless raw_value('log_autovacuum_min_duration') == '-1'
+
+            {
+              severity: Findings::WARNING,
+              code: 'autovacuum_logging_disabled',
+              setting_name: 'log_autovacuum_min_duration',
+              message: s_('DatabaseDiagnostics|Autovacuum logging is disabled, so the logs do not show how ' \
+                'often autovacuum runs or how long it takes. Set log_autovacuum_min_duration to 0 or to ' \
+                'a duration.')
+            }
+          end
+
+          # autovacuum_work_mem = -1 means "inherit maintenance_work_mem". A missing
+          # autovacuum_work_mem is not treated as inherited, so the check does not
+          # misfire when the setting could not be read.
+          def work_mem_source
+            raw_value('autovacuum_work_mem') == '-1' ? 'maintenance_work_mem' : 'autovacuum_work_mem'
           end
 
           def effective_cost_limit

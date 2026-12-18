@@ -77,6 +77,56 @@ RSpec.describe WorkItems::DataSync::Handlers::Notes::CopyService, feature_catego
       expect(notes_details).not_to match_array(expected_notes_details)
     end
 
+    describe 'returned IDs' do
+      shared_examples 'returns the old-to-new IDs' do
+        it 'maps each original note and discussion to its copy', :aggregate_failures do
+          payload = execute_service.payload
+          copies = target_work_item.reload.notes.index_by(&:id)
+          originals = work_item.notes.to_a
+
+          expect(payload[:note_ids].keys).to match_array(originals.map(&:id))
+
+          originals.each do |original|
+            copy = copies.fetch(payload[:note_ids][original.id])
+
+            expect(copy.slice(:note, :author_id, :created_at)).to eq(original.slice(:note, :author_id, :created_at))
+            expect(payload[:discussion_ids][original.discussion_id]).to eq(copy.discussion_id)
+          end
+
+          expect(payload[:discussion_ids].keys).to match_array(originals.map(&:discussion_id).uniq)
+        end
+
+        it 'maps the original description version to its copy', :aggregate_failures do
+          description_version_ids = execute_service.payload[:description_version_ids]
+          original = system_note_with_description_version_metadata.system_note_metadata.description_version
+          copy = DescriptionVersion.find(description_version_ids.fetch(original.id))
+
+          expect(description_version_ids.keys).to eq([original.id])
+          expect(copy).to have_attributes(issue_id: target_work_item.id, description: original.description)
+        end
+      end
+
+      it_behaves_like 'returns the old-to-new IDs'
+
+      context 'when the notes are copied in several batches' do
+        # The reply is the sixth note, so it is copied one batch after the note it replies to
+        let_it_be(:reply) do
+          create(:note,
+            project: work_item.project,
+            noteable: work_item,
+            discussion_id: user_notes.first.discussion_id,
+            in_reply_to: user_notes.first
+          )
+        end
+
+        before do
+          stub_const("#{described_class}::BATCH_SIZE", 2)
+        end
+
+        it_behaves_like 'returns the old-to-new IDs'
+      end
+    end
+
     context 'when target is project-scoped' do
       it 'sets only project_id sharding key on copied notes', :aggregate_failures do
         execute_service

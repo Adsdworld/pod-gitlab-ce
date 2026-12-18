@@ -76,6 +76,13 @@ class Appearance < ApplicationRecord
     first
   end
 
+  # Overrides CacheableAttributes.cache_absence?
+  # Most instances never save an appearance, and every HTML page and notification email
+  # asks for it, so remember that there is none instead of querying the table every time.
+  def self.cache_absence?
+    true
+  end
+
   def single_appearance_row
     errors.add(:base, _('Only 1 appearances row can exist')) if self.class.any?
   end

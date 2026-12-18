@@ -13,7 +13,14 @@ module Types
             { boundary: :resource_parent, boundary_type: :group }
           ]
 
-        expose_permissions Types::PermissionTypes::WorkItems::SavedView
+        expose_permissions Types::PermissionTypes::WorkItems::SavedView,
+          directives: granular_scope_directive(
+            permissions: :read_work_item_saved_view,
+            boundaries: [
+              { boundary: :resource_parent, boundary_type: :project },
+              { boundary: :resource_parent, boundary_type: :group }
+            ]
+          )
 
         field :id,
           Types::GlobalIDType[::WorkItems::SavedViews::SavedView],

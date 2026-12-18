@@ -29,8 +29,8 @@ module Mutations
 
         private
 
-        def configure_analyzer(project, **args)
-          raise NotImplementedError
+        def configure_analyzer(_project, **_args)
+          raise Gitlab::AbstractMethodError
         end
 
         def prepare_response(result)

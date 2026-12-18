@@ -10,7 +10,9 @@ RSpec.describe Gitlab::Ci::Artifacts::DecompressedArtifactSizeValidator, feature
   let(:file_format) { :gzip }
   let(:max_bytes) { 20 }
   let(:gzip_valid?) { true }
-  let(:validator) { instance_double(::Gitlab::Ci::DecompressedGzipSizeValidator, valid?: gzip_valid?) }
+  let(:validator) do
+    instance_double(::Gitlab::Ci::DecompressedGzipSizeValidator, valid?: gzip_valid?, decompressed_size: 12)
+  end
 
   before_all do
     Zlib::GzipWriter.open(file_path) do |gz|
@@ -35,6 +37,10 @@ RSpec.describe Gitlab::Ci::Artifacts::DecompressedArtifactSizeValidator, feature
 
     it 'passes validation' do
       expect { subject.validate! }.not_to raise_error
+    end
+
+    it 'returns the decompressed size' do
+      expect(subject.validate!).to eq(12)
     end
   end
 

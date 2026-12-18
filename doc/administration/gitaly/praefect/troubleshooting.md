@@ -118,7 +118,7 @@ Here are common errors and potential causes:
     - `gitlab_rails['repositories_storages']` storage configuration is missing on the Sidekiq server.
   - `Unable to save project. Error: 7:permission denied`
     - Secret token in `praefect['configuration'][:virtual_storage]` on GitLab server does not match the
-      value in `gitaly['auth_token']` on one or more Gitaly servers.
+      value in `gitaly['configuration'][:auth][:token]` on one or more Gitaly servers.
 - 503 response code
   - `GRPC::Unavailable (14:failed to connect to all addresses)`
     - GitLab was unable to reach Praefect.
@@ -156,7 +156,7 @@ You can retrieve a repository's metadata by either:
 To retrieve a repository's metadata by its virtual storage and relative path:
 
 1. In the upper-right corner, select **Admin**.
-1. In the left sidebar, select **Overview** > **Projects** and select the project.
+1. In the left sidebar, select **Instance overview** > **Projects** and select the project.
 1. Note the values of **Storage name** and **Relative path** for the project.
 1. With these values, run the following command:
 
@@ -341,7 +341,9 @@ If `gitlab-ctl reconfigure` fails, you might see this error:
 STDOUT: praefect: configuration error: error reading config file: toml: cannot store TOML string into a Go int
 ```
 
-This error occurs when `praefect['database_port']` or `praefect['database_direct_port']` are configured as a string instead of an integer.
+This error occurs when `praefect['configuration'][:database][:port]` or
+`praefect['configuration'][:database][:session_pooled][:port]` is configured
+as a string instead of an integer.
 
 ## Common replication errors
 

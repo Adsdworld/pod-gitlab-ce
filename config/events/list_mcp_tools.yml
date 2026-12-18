@@ -6,8 +6,11 @@ identifiers:
 - user
 product_group: agent_execution
 product_categories:
-- mcp_server
+- agent_tools
 additional_properties:
+  read_only:
+    description: >-
+      Whether X-Gitlab-Mcp-Server-Read-Only restricts listing and calls, as 'true' or 'false'
   toolset_source:
     description: >-
       How toolsets were selected, from the X-Gitlab-Enabled-Mcp-Server-Toolsets header.

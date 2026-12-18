@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'fast_spec_helper'
+require 'tmpdir'
 require_relative '../../scripts/post_rspec_test_summary'
 
 RSpec.describe 'post_rspec_test_summary', feature_category: :tooling do
@@ -538,11 +539,229 @@ RSpec.describe 'post_rspec_test_summary', feature_category: :tooling do
       expect(result[:msw_changes]).to be(true)
     end
 
+    context 'when the MR changes a shared examples file' do
+      before do
+        allow(self).to receive(:api_request).and_return([
+          mr_diff(new_path: 'spec/support/shared_examples/widget_shared_examples.rb', deleted_file: true)
+            .merge('diff' => "@@ -1,2 +0,0 @@\n-RSpec.shared_examples 'widget' do\n-end\n")
+        ])
+        allow(self).to receive(:specs_including).with(['widget'], root: Dir.pwd)
+          .and_return(['spec/features/widget_spec.rb'])
+      end
+
+      it 'adds the specs that include it' do
+        expect(fetch_changed_spec_files('1', '2')[:files]).to eq([
+          { path: 'spec/features/widget_spec.rb', is_new: false, is_deleted: false,
+            old_path: 'spec/features/widget_spec.rb', via_shared_examples: true }
+        ])
+      end
+    end
+
     it 'warns, reports no changed files, and assumes MSW changes when the diffs endpoint fails' do
       allow(self).to receive(:api_request).and_raise(StandardError, 'boom')
 
       expect { expect(fetch_changed_spec_files('1', '2')).to eq(files: [], truncated: false, msw_changes: true) }
         .to output(/Could not fetch MR changed files/).to_stderr
+    end
+  end
+
+  describe '#changed_lines' do
+    it 'returns the new-file lines a diff adds and the line after each removal' do
+      diff = "@@ -1,3 +1,4 @@\n a\n-b\n+c\n+d\n e\n\\ No newline at end of file\n"
+
+      expect(changed_lines(diff)).to eq(added: [2, 3], removed: [2])
+    end
+  end
+
+  describe '#shared_example_blocks' do
+    it 'returns each shared examples block with the lines it spans' do
+      source = <<~RUBY
+        RSpec.shared_examples 'first' do
+          it { is_expected.to be_valid }
+        end
+
+        shared_context "second" do
+        end
+      RUBY
+
+      expect(shared_example_blocks(source)).to eq([{ name: 'first', range: 1..3 }, { name: 'second', range: 5..6 }])
+    end
+
+    context 'when a block has no closing end at its indentation' do
+      it 'runs the block to the last line' do
+        source = "RSpec.shared_examples 'open' do\n  it { is_expected.to be_valid }\n"
+
+        expect(shared_example_blocks(source)).to eq([{ name: 'open', range: 1..2 }])
+      end
+    end
+  end
+
+  describe 'shared example resolution' do
+    let(:root) { Dir.mktmpdir }
+    let(:shared_path) { 'spec/support/shared_examples/widget_shared_examples.rb' }
+
+    def write_file(path, content)
+      FileUtils.mkdir_p(File.dirname(File.join(root, path)))
+      File.write(File.join(root, path), content)
+    end
+
+    before do
+      stub_env('CI_MERGE_REQUEST_SOURCE_BRANCH_SHA', '')
+      write_file(shared_path, <<~RUBY)
+        RSpec.shared_examples 'widget title' do
+          it { is_expected.to be_valid }
+        end
+
+        RSpec.shared_examples 'widget body' do
+          it { is_expected.to be_valid }
+        end
+      RUBY
+      write_file('spec/features/title_spec.rb', "it_behaves_like 'widget title'\n")
+      write_file('ee/spec/features/body_spec.rb', "include_examples('widget body')\n")
+      write_file('spec/features/other_spec.rb', "it_behaves_like 'something else'\n")
+      write_file('spec/support/shared_examples/page_shared_examples.rb', <<~RUBY)
+        RSpec.shared_examples 'widget page' do
+          it_behaves_like 'widget title'
+        end
+
+        RSpec.shared_examples 'widget footer' do
+          it { is_expected.to be_valid }
+        end
+      RUBY
+      write_file('spec/features/page_spec.rb', "it_behaves_like 'widget page'\n")
+      write_file('spec/features/footer_spec.rb', "it_behaves_like 'widget footer'\n")
+    end
+
+    after do
+      FileUtils.rm_rf(root)
+    end
+
+    describe '#changed_shared_example_names' do
+      context 'when the diff changes one block' do
+        let(:diff) { { 'new_path' => shared_path, 'diff' => "@@ -6,1 +6,1 @@\n-  it { old }\n+  it { new }\n" } }
+
+        it 'returns only that block' do
+          expect(changed_shared_example_names(diff, root: root)).to eq(['widget body'])
+        end
+      end
+
+      context 'when the diff removes the lines just before a block definition' do
+        let(:diff) { { 'new_path' => shared_path, 'diff' => "@@ -5,2 +5,0 @@\n-# old comment\n-require 'x'\n" } }
+
+        it 'does not count the block that follows' do
+          expect(changed_shared_example_names(diff, root: root)).to eq([])
+        end
+      end
+
+      context 'when the diff removes a line inside a block body' do
+        let(:diff) { { 'new_path' => shared_path, 'diff' => "@@ -2,2 +2,1 @@\n   it { a }\n-  it { b }\n" } }
+
+        it 'returns that block' do
+          expect(changed_shared_example_names(diff, root: root)).to eq(['widget title'])
+        end
+      end
+
+      context 'when the API sends no diff text' do
+        let(:diff) { { 'new_path' => shared_path, 'diff' => '' } }
+
+        it 'returns every block in the file' do
+          expect(changed_shared_example_names(diff, root: root)).to eq(['widget title', 'widget body'])
+        end
+      end
+
+      context 'when the diff renames the file without edits' do
+        let(:diff) { { 'new_path' => shared_path, 'renamed_file' => true, 'diff' => '' } }
+
+        it 'returns no names' do
+          expect(changed_shared_example_names(diff, root: root)).to eq([])
+        end
+      end
+
+      context 'when the diff renames the file and edits one block' do
+        let(:diff) do
+          { 'new_path' => shared_path, 'renamed_file' => true,
+            'diff' => "@@ -6,1 +6,1 @@\n-  it { old }\n+  it { new }\n" }
+        end
+
+        it 'returns only that block' do
+          expect(changed_shared_example_names(diff, root: root)).to eq(['widget body'])
+        end
+      end
+
+      context 'when the merge commit has master lines above the edited block' do
+        let(:diff) { { 'new_path' => shared_path, 'diff' => "@@ -6,1 +6,1 @@\n-  it { old }\n+  it { new }\n" } }
+        let(:head_sha) { git('rev-parse', 'HEAD').strip }
+
+        def git(*args)
+          IO.popen(['git', '-C', root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
+            '-c', 'commit.gpgsign=false', *args], err: File::NULL, &:read)
+        end
+
+        before do
+          git('init', '--quiet')
+          git('add', '.')
+          git('commit', '--quiet', '-m', 'MR head')
+          write_file(shared_path, ("# master\n" * 4) + File.read(File.join(root, shared_path)))
+        end
+
+        it 'reads the working tree when the MR head is unknown' do
+          expect(changed_shared_example_names(diff, root: root)).to eq(['widget title'])
+        end
+
+        context 'when the pipeline knows the MR head' do
+          before do
+            stub_env('CI_MERGE_REQUEST_SOURCE_BRANCH_SHA', head_sha)
+          end
+
+          it 'returns the block the MR changed' do
+            expect(changed_shared_example_names(diff, root: root)).to eq(['widget body'])
+          end
+        end
+      end
+
+      context 'when the diff deletes the file' do
+        let(:diff) do
+          { 'new_path' => 'spec/support/gone.rb', 'deleted_file' => true,
+            'diff' => "@@ -1,2 +0,0 @@\n-RSpec.shared_examples 'gone widget' do\n-end\n" }
+        end
+
+        it 'returns the removed names' do
+          expect(changed_shared_example_names(diff, root: root)).to eq(['gone widget'])
+        end
+      end
+    end
+
+    describe '#specs_including' do
+      it 'returns the specs that include any of the names, directly or through another shared example' do
+        expect(specs_including(['widget title', 'widget body'], root: root))
+          .to eq(['ee/spec/features/body_spec.rb', 'spec/features/page_spec.rb', 'spec/features/title_spec.rb'])
+      end
+    end
+
+    describe '#shared_example_spec_entries' do
+      let(:shared_diffs) { [{ 'new_path' => shared_path, 'diff' => '' }] }
+
+      it 'skips specs the MR already changes and tags the rest', :aggregate_failures do
+        entries = shared_example_spec_entries(shared_diffs, ['spec/features/title_spec.rb'], root: root)
+
+        expect(entries).to eq([
+          { path: 'ee/spec/features/body_spec.rb', is_new: false, is_deleted: false,
+            old_path: 'ee/spec/features/body_spec.rb', via_shared_examples: true },
+          { path: 'spec/features/page_spec.rb', is_new: false, is_deleted: false,
+            old_path: 'spec/features/page_spec.rb', via_shared_examples: true }
+        ])
+      end
+
+      context 'when resolution fails' do
+        before do
+          allow(self).to receive(:specs_including).and_raise(Errno::EACCES)
+        end
+
+        it 'warns and returns no entries' do
+          expect { expect(shared_example_spec_entries(shared_diffs, [], root: root)).to eq([]) }
+            .to output(/Could not resolve changed shared examples/).to_stderr
+        end
+      end
     end
   end
 
@@ -704,7 +923,7 @@ RSpec.describe 'post_rspec_test_summary', feature_category: :tooling do
       expect(result[:added_examples]).to eq(0)
     end
 
-    it 'ignores changed files that did not run in this job' do
+    it 'lists a changed file that is not in the reports as unmeasured', :aggregate_failures do
       changed_files = [{
         path: 'spec/models/not_in_report_spec.rb',
         is_new: false,
@@ -712,7 +931,19 @@ RSpec.describe 'post_rspec_test_summary', feature_category: :tooling do
       }]
 
       result = compute_actionable(changed_files: changed_files, report: report, baseline: baseline)
+
       expect(result[:files]).to be_empty
+      expect(result[:unmeasured]).to eq(['spec/models/not_in_report_spec.rb'])
+    end
+
+    it 'does not list a changed spec file that the RSpec jobs never run' do
+      changed_files = %w[gems/gitlab-utils/spec/a_spec.rb vendor/gems/b/spec/b_spec.rb qa/spec/c_spec.rb].map do |path|
+        { path: path, is_new: false, old_path: path }
+      end
+
+      result = compute_actionable(changed_files: changed_files, report: report, baseline: baseline)
+
+      expect(result[:unmeasured]).to be_empty
     end
 
     it 'aggregates across multiple files into a single per-example number' do
@@ -743,6 +974,48 @@ RSpec.describe 'post_rspec_test_summary', feature_category: :tooling do
       # No baseline: master counts as 0, so all examples are "new".
       expect(result[:added_examples]).to eq(4)
       expect(result[:files].first[:is_new]).to be(true)
+    end
+
+    context 'when a spec runs a changed shared example' do
+      let(:changed_files) do
+        [
+          { path: 'spec/models/slow_spec.rb', is_new: false, old_path: 'spec/models/slow_spec.rb',
+            via_shared_examples: true },
+          { path: 'spec/models/untouched_spec.rb', is_new: false, old_path: 'spec/models/untouched_spec.rb',
+            via_shared_examples: true }
+        ]
+      end
+
+      let(:baseline) do
+        {
+          per_file: {
+            'spec/models/slow_spec.rb' => { runtime_s: 40.0, example_count: 8 },
+            'spec/models/untouched_spec.rb' => { runtime_s: 98.0, example_count: 3 }
+          }
+        }
+      end
+
+      it 'counts its runtime delta only when it is outside the noise', :aggregate_failures do
+        result = compute_actionable(changed_files: changed_files, report: report, baseline: baseline)
+
+        expect(result[:files].size).to eq(2)
+        expect(result[:added_runtime_s]).to eq(130.0)
+      end
+    end
+
+    context 'when a spec runs a changed shared example but did not run in this pipeline' do
+      let(:changed_files) do
+        [{ path: 'spec/models/skipped_spec.rb', is_new: false, old_path: 'spec/models/skipped_spec.rb',
+           via_shared_examples: true }]
+      end
+
+      it 'counts it as skipped and adds no row', :aggregate_failures do
+        result = compute_actionable(changed_files: changed_files, report: report, baseline: baseline)
+
+        expect(result[:files]).to be_empty
+        expect(result[:unmeasured]).to be_empty
+        expect(result[:skipped_shared_specs]).to eq(1)
+      end
     end
 
     context 'when a file modified by the MR has no baseline row' do
@@ -855,7 +1128,7 @@ RSpec.describe 'post_rspec_test_summary', feature_category: :tooling do
       expect(comment).to include('| 39s -> 41s | within noise |')
     end
 
-    it 'renders an unknown runtime delta as an em dash and omits the new tag' do
+    it 'marks a modified file with no master baseline and omits the new tag' do
       actionable = {
         files: [{
           path: 'spec/features/projects/labels/search_labels_spec.rb',
@@ -874,7 +1147,7 @@ RSpec.describe 'post_rspec_test_summary', feature_category: :tooling do
       comment = build_comment(**base_args, actionable: actionable)
 
       expect(comment).to include(
-        '| `spec/features/projects/labels/search_labels_spec.rb` | — -> 35s | — |'
+        '| `spec/features/projects/labels/search_labels_spec.rb` | — -> 35s | no master baseline |'
       )
       expect(comment).not_to include('search_labels_spec.rb` (new)')
     end
@@ -1042,6 +1315,79 @@ RSpec.describe 'post_rspec_test_summary', feature_category: :tooling do
 
       expect(comment).to include('`spec/models/user_spec.rb` (deleted)')
       expect(comment).to include('| 40s -> 0s | −40s |')
+    end
+
+    context 'when changed spec files are not in the reports' do
+      let(:actionable) do
+        { files: [], unmeasured: ['ee/spec/requests/a_spec.rb', 'spec/b_spec.rb'], added_runtime_s: 0.0,
+          added_examples: 0 }
+      end
+
+      subject(:comment) { build_comment(**base_args, actionable: actionable) }
+
+      it 'says their time is not counted' do
+        expect(comment).to include("2 changed spec files are not in this pipeline's RSpec reports")
+      end
+
+      it 'lists each of them in the per-file breakdown', :aggregate_failures do
+        expect(comment).to include('| `ee/spec/requests/a_spec.rb` | not found in reports | — |')
+        expect(comment).to include('| `spec/b_spec.rb` | not found in reports | — |')
+      end
+
+      it 'does not say that the MR changes no spec files', :aggregate_failures do
+        expect(comment).to include('No changed RSpec spec file is in the reports of this pipeline.')
+        expect(comment).not_to include('No changed RSpec spec files detected in this MR.')
+      end
+    end
+
+    context 'when one changed spec file is not in the reports' do
+      let(:actionable) { { files: [], unmeasured: ['spec/b_spec.rb'], added_runtime_s: 0.0, added_examples: 0 } }
+
+      it 'uses the singular' do
+        expect(build_comment(**base_args, actionable: actionable))
+          .to include("1 changed spec file is not in this pipeline's RSpec reports, so its time is not counted.")
+      end
+    end
+
+    context 'when specs that run a changed shared example did not run' do
+      let(:actionable) { { files: [], added_runtime_s: 0.0, added_examples: 0, skipped_shared_specs: 2 } }
+
+      it 'says their time is not counted' do
+        expect(build_comment(**base_args, actionable: actionable))
+          .to include('2 specs run the changed shared examples but did not run in this pipeline')
+      end
+    end
+
+    context 'when one spec that runs a changed shared example did not run' do
+      let(:actionable) { { files: [], added_runtime_s: 0.0, added_examples: 0, skipped_shared_specs: 1 } }
+
+      it 'uses the singular' do
+        expect(build_comment(**base_args, actionable: actionable))
+          .to include('1 spec runs the changed shared examples but did not run in this pipeline')
+      end
+    end
+
+    it 'tags a file measured for a changed shared example' do
+      actionable = {
+        files: [{
+          path: 'spec/features/widget_spec.rb',
+          is_new: false,
+          is_deleted: false,
+          via_shared_examples: true,
+          current_runtime_s: 10.0,
+          master_runtime_s: 70.0,
+          delta_runtime_s: -60.0,
+          current_examples: 1,
+          master_examples: 4,
+          delta_examples: -3
+        }],
+        added_runtime_s: -60.0,
+        added_examples: -3
+      }
+
+      comment = build_comment(**base_args, actionable: actionable)
+
+      expect(comment).to include('`spec/features/widget_spec.rb` (via shared examples) | 1m 10s -> 10s | −1m 0s |')
     end
 
     it 'includes the per-file breakdown table when files are present' do

@@ -31,8 +31,8 @@ module Users
       reason = Gitlab::Auth::TwoFactorAuthVerifier.new(self).two_factor_authentication_reason
       return :"#{reason}_enforcement" if reason
 
-      return :future_enforcement          if email_otp_required_after&.future?
-      return :email_otp_required          if must_require_email_otp?
+      return :future_enforcement if email_otp_required_after&.future?
+      return :email_otp_required if must_require_email_otp?
 
       nil
     end

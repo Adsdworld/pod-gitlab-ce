@@ -1,6 +1,6 @@
 ---
-source_checksum: 2c7850f7db74d12e
-distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
+source_checksum: 7887d9cce99525e4
+distilled_at_sha: aaf3967a4fe590e54615cf25852b208757c3a290
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -22,6 +22,8 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - When an argument names a record rather than a project or group directly, declare it under the `record:` kind with a lookup lambda (e.g., `container_arguments record: { vulnerability_id: ->(id) { ::Vulnerability.find_by_id(id)&.project } }`); the lookup may return a project, group, or namespace (a project namespace becomes its project; a personal namespace is not counted). A lookup returning `nil` adds no container, so the call is not governed by that argument and the tool returns its own error.
 - DO NOT add a separate authorization check after calling `ResourceFinder#find_project!` or `#find_group!`; both finders fold authorization into the DB lookup and raise `"'<id>' not found or inaccessible"` on failure to prevent resource enumeration. Pass a non-default ability with the `ability:` keyword.
 - Ensure `ee/spec/lib/ai/tool_rules/governable_tools_container_spec.rb` passes: every governed tool must declare a container argument or be marked `ungovernable!`, the declared argument must exist in the tool's input schema, the declaration must use a recognized container kind (`:project`, `:group`, `:project_or_group`, or `record:`), and every input property must be either declared or listed for that tool as never naming a project or group.
+- DO NOT add an MCP tool to `Ai::ToolRules::Registry::UNGOVERNED_TOOLS`, which holds only GitLab Duo Agent Platform tools; a tool listed there gets no row on the **Tool management** tab, so an administrator cannot set any rule on it, including **Always Deny**.
+- Implement `governed_containers` on every `GraphqlTool`, returning the projects or groups it acts on from the same lookups `build_variables` uses (it raises `NotImplementedError` by default); for custom or aggregated services, override `governed_containers(arguments)` and wrap the project lookup in `tool_governed_containers`. Still declare `container_arguments` on these classes, because telemetry and the guardrail spec read that declaration.
 
 ### Tool Naming and Consolidation
 
@@ -53,6 +55,8 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 ### REST API Tool Implementation
 
 - Add `route_setting :mcp, tool_name: :name, params: [...], resource_name: "resource"` to an API route to expose it as an MCP tool; use a lowercase `resource_name` string for resource-specific 404 messages.
+- Declare every tool argument in `route_setting :mcp` under `params:`. Calls with undeclared arguments fail validation.
+- Use the declared arguments as route input. Do not read the MCP request body or depend on query-string values other than the authentication token and `sudo`.
 - Add the matching `allow_mcp_access_*` call (`allow_mcp_access_read`, `allow_mcp_access_create`, `allow_mcp_access_update`, `allow_mcp_access_delete`) to the API class for each HTTP method used by its MCP routes; include `::API::Concerns::McpAccess` in the class.
 - Use `Base::AggregatedService` for aggregated REST tools that consolidate multiple related API endpoints (e.g., global, group, and project search into one tool); register underlying API tools with `aggregators: [AggregatorClass]` in their route settings.
 - Record the dispatched sub-tool in aggregated tools: if the aggregator overrides `perform_default` without calling `super`, pass the response through `record_dispatch(response, tool)`; if it calls `super` and builds a new response, copy the `DISPATCH_KEY` entry onto the new response. Add dispatch arguments for a new aggregator to `spec/services/mcp/tools/base/aggregated_service_descendants_spec.rb`, which fails for any aggregator that does not record the dispatched sub-tool.
@@ -66,25 +70,29 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - Name `.graphql` files with a `.query.graphql` or `.mutation.graphql` suffix; use a verb-first name for queries (e.g., `getWorkItemTypes`) and mutations already use verb-first names (e.g., `createNote`).
 - Start every `.graphql` file with a `# @feature_category:` comment; the `graphql_require_feature_category` lint rule fails CI without it.
 - DO NOT embed GraphQL operations as inline strings or HEREDOCs; the `Mcp/UseGraphqlQueryFile` RuboCop rule flags inline strings or HEREDOCs passed as `graphql_operation:`, and `spec/graphql/all_queries_spec.rb` validates `.graphql` files against `GitlabSchema` in CI.
+- When a query can return multiple root response keys, set `operation_name` in the version metadata to the desired key in `data` (use the alias if the field is aliased), not the GraphQL operation name. If `operation_name` is unset, `GraphqlTool` uses the single key in `data` and raises `GraphqlTool::MultipleRootFieldsError` during payload extraction if `data` has multiple keys. DO NOT rescue `GraphqlTool::MultipleRootFieldsError` as an argument validation error because it indicates a tool configuration error.
 - Register GraphQL tools in `Mcp::Tools::Manager` under `GRAPHQL_TOOLS` with the tool name as key and the service class as value.
 - Override `graphql_tool_class` in the service wrapper to return the corresponding `GraphqlTool` subclass; call `execute_graphql_tool(arguments)` in version-specific `perform_v<X>_<Y>_<Z>` methods.
 - DO NOT add `additionalProperties: false` to `input_schema`; the shared tool abstraction rejects unrecognized arguments by default. Set `additionalProperties: true` only to accept arbitrary arguments. Schemas using `oneOf`, `anyOf`, `allOf`, or `$ref` keep their own behavior.
 - Call the `container_arguments` macro on GraphQL service classes to declare which input argument names the project or group (see Tool Proposal and Governance).
 - Add unit tests for the GraphQL tool (construct it with the `access_token:` keyword, e.g. `described_class.new(current_user:, params:, version:, access_token: nil)`), integration tests for the service, and update `ee/spec/services/ee/mcp/tools/manager_spec.rb`, `spec/requests/api/mcp/handlers/list_tools_spec.rb`, and `ee/spec/requests/api/mcp/handlers/list_tools_spec.rb`.
 - Add an N+1 test with the `'an MCP tool that avoids N+1 queries'` shared example for a tool that returns more than one record; copy the setup from `spec/services/mcp/tools/merge_requests/list_merge_requests_service_spec.rb` (one record before the control call, each added record in its own new subgroup and project). If the extra queries come from existing GraphQL code, set `threshold:` to the exact increase and link an issue in a `# TODO:` comment above the `it_behaves_like` line. Measure in EE and with `FOSS_ONLY=1`; if the counts differ, gate the CE example with `context 'when CE edition', unless: Gitlab.ee?` and put the EE example under `ee/spec/services/ee/mcp/tools/`.
+- Declare a key from the rate-limit registry (`SupportedRateLimits`) with `rate_limit :key` on a GraphQL service class to limit per-user calls; `GraphqlService` checks it before building the tool and returns a `rate_limited` error. Gate the limit (e.g., behind a feature flag) by overriding the private `rate_limit_enabled?` method.
+- Use `Mcp::Tools::Security::RateLimited` for security tools. Its `rate_limit_enabled?` applies the limit only when `mcp_security_rate_limits` is enabled for the user. Do not apply this flag to other tools that declare `rate_limit`.
 
 ### Tool Versioning
 
-- Register versions using `register_version '<semver>', { description:, input_schema: }` for aggregated, custom, and GraphQL tools; implement a corresponding `perform_v<X>_<Y>_<Z>` method and update `perform_default` to delegate to the latest version. API tools default to version `0.1.0`.
-- DO NOT register a new version to change an existing tool, and DO NOT register a later version until MCP clients can select one; `tools/list` does not advertise a version, and `tools/call` always runs the latest registered version, so earlier versions become unreachable.
+- Register versions using a version from `Mcp::Tools::Concerns::Versionable::VERSIONS`, for example `register_version VERSIONS[:v0_1_0], { ... }` for aggregated, custom, and GraphQL tools; implement a corresponding `perform_v<X>_<Y>_<Z>` method and update `perform_default` to delegate to the latest version. API tools default to version `0.1.0`. The `Mcp/VersionedMethodNaming` RuboCop rule flags legacy names such as `perform_0_1_0` and `build_variables_0_1_0` (`rubocop -A` corrects them).
+- DO NOT register a new version to change an existing tool; clients can pin an exact version through `com.gitlab/tool_requirements` in the `_meta` of `tools/call` (ranges are rejected), but clients that do not pin get the newest registered version, so a new version changes the tool for them as soon as it is deployed.
 - Make additive changes to existing tools (a new optional parameter or output field); treat any other change (removing a parameter, making a parameter required, changing what an existing parameter, default, or output field does) as a breaking change, and add an opt-in parameter to change behavior without a break (see [deprecation guidelines](https://docs.gitlab.com/development/deprecation_guidelines/)).
-- Define `build_variables_v<X>_<Y>_<Z>` methods for version-specific variable building; `build_variables_for_version` calls the version-specific method when it exists and falls back to `build_variables`.
+- Define `build_variables_v<X>_<Y>_<Z>` methods for version-specific variable building; `build_variables_for_version` calls the version-specific method when it exists and falls back to `build_variables`. DO NOT give `build_variables_v*` methods parameters; `build_variables_for_version` calls them with no arguments.
 
 ### Tool Renaming and Aliases
 
 - Override `tool_aliases` on the tool class (or use `tool_aliases:` in the route setting for API tools) to include the old name when renaming a tool; DO NOT remove aliases until a dedicated identity mechanism decouples governance from rename aliases (tracked in [work item 609451](https://gitlab.com/gitlab-org/gitlab/-/work_items/609451)).
 - Update all references to the new tool name in route settings, test files, documentation, and hardcoded references when renaming.
 - DO NOT use `tool_aliases:` on a route that also sets `aggregators:`; aliases for aggregated tools come from the aggregator class's `self.tool_aliases`.
+- Declare the name of an existing GitLab Duo Agent Platform tool in `tool_aliases` when a new MCP tool does the same thing (e.g., `save_merge_request` declares `create_merge_request` and `update_merge_request`); otherwise the MCP tool gets its own row on the **Tool management** tab and an administrator must configure it separately.
 
 ### Tool Availability and Discovery
 
@@ -104,7 +112,7 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 
 - Declare the `title` (sentence case), `readOnlyHint`, `idempotentHint`, and `openWorldHint` annotations on every tool, and also `destructiveHint` on write tools; add them in `annotations:` in the `register_version` metadata for custom, GraphQL, and aggregated tools, or in `route_setting :mcp` for API tools. `ApiTool` does not infer `readOnlyHint` from the HTTP method, and `spec/services/mcp/tools/annotation_coverage_spec.rb` fails CI when `title`, `readOnlyHint`, `idempotentHint`, or `openWorldHint` is missing.
 - Set `readOnlyHint` to `true` for tools that only read data and `false` for tools that write it; governance (`Ai::ToolRules::GovernedMcpTools`) reads `readOnlyHint` and `destructiveHint` to classify a tool, and a tool without `readOnlyHint` falls back to the most restrictive classification. Treat `title`, `idempotentHint`, and `openWorldHint` as client information only, with no effect on governance or pre-approval.
-- Set `destructiveHint` to `true` if any action closes, deletes, replaces, or clears state, or lets an agent continue without further confirmation (governance then classifies the tool as Delete instead of Write); set it to `false` only when every action is additive, like creating a branch or forking a project. If the tool's `tool_aliases` name AI Catalog tools, governance uses the action types of those catalog tools instead.
+- Set `destructiveHint` to `true` if any action closes, deletes, replaces, or clears state, or lets an agent continue without further confirmation (governance then classifies the tool as Destroy, even when it also declares `readOnlyHint: true`); set it to `false` only when every action is additive, like creating a branch or forking a project. If the tool's `tool_aliases` name GitLab Duo Agent Platform tools, the rules on those tools govern it instead (e.g., `save_merge_request` declares `destructiveHint: true` but is governed as Write).
 - Set `idempotentHint` to `true` for read-only tools, and for write tools only when a repeated call has no extra effect. Set `openWorldHint` to `true` only when one call can start or complete a CI pipeline or an agent session.
 
 ### Declaring a Toolset
@@ -112,9 +120,13 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - Declare exactly one toolset from `Mcp::Tools::Toolsets::ALL` on every tool; add `toolset: :symbol` to the `register_version` metadata for custom, GraphQL, and aggregated tools, or to `route_setting :mcp` for API tools (enforced in CI by `spec/services/mcp/tools/toolset_coverage_spec.rb` — a missing or invalid declaration fails CI).
 - Return HTTP 400 for unknown toolset names in `X-Gitlab-Enabled-Mcp-Server-Toolsets`; warn and ignore unknown tool names in `X-Gitlab-Enabled-Mcp-Server-Tools` to support clients across GitLab editions and versions.
 
+### Declaring a Human-Readable Description
+
+- Declare a human-readable description on every listed tool (the AI Catalog tool picker shows it as a tooltip), separate from the LLM-facing `description`; keep it to one short sentence of at most 160 characters (`Ai::Catalog::ToolDescription::MAX_LENGTH`). Add `human_description:` to the `register_version` metadata for custom, GraphQL, and aggregated tools; for REST API tools, the summary in the route's `desc` block serves as both. Exception: unlisted tools do not need one.
+
 ### Splitting Actions Out of Aggregated Tools
 
-- When splitting a collection-reading action out of an aggregated tool into a dedicated `list_` tool, document the change with a `[Removed]` entry in the old tool's history block in [MCP server tools](https://docs.gitlab.com/user/model_context_protocol/mcp_server_tools/) noting which action moved and to which tool, alongside the `[Introduced]` entry for the new tool.
+- When splitting a collection-reading action out of an aggregated tool into a dedicated `list_` tool, add a `[Removed]` entry to the old tool's history block on its toolset page. Find that page in the [MCP server tools index](https://docs.gitlab.com/user/model_context_protocol/mcp_server_tools/). Name the action and its destination. Add an `[Introduced]` entry for the new tool.
 
 ### Custom Tool Implementation
 

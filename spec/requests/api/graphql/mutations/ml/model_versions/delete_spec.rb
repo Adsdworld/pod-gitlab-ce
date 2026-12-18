@@ -94,6 +94,14 @@ RSpec.describe 'Destroying a model version', feature_category: :mlops do
         it_behaves_like 'model version was not found'
       end
 
+      context 'when the model is marked for deletion' do
+        before do
+          model_version.model.update_column(:deleted_on, Time.current)
+        end
+
+        it_behaves_like 'model version was not found'
+      end
+
       context 'when an error occurs' do
         it 'returns the errors in the response' do
           allow_next_found_instance_of(::Ml::ModelVersion) do |model|

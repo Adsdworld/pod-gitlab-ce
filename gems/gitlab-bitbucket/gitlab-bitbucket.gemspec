@@ -28,7 +28,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "omniauth-oauth2", "~> 1.8"
   spec.add_dependency "rack", ">= 2.2"
 
-  spec.add_development_dependency "gitlab-styles", "~> 13.0"
+  spec.add_development_dependency "gitlab-styles", "~> 15.0"
   spec.add_development_dependency "rspec", "~> 3.12"
   spec.add_development_dependency "rspec-parameterized", "~> 1.0"
   spec.add_development_dependency "webmock", "~> 3.18"

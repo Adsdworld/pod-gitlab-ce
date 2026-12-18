@@ -26,4 +26,26 @@ RSpec.describe EnvironmentsHelper, feature_category: :environment_management do
       )
     end
   end
+
+  describe '#can_destroy_environment?' do
+    let(:environment) { build_stubbed(:environment, project: project) }
+
+    subject { helper.can_destroy_environment?(environment) }
+
+    before do
+      allow(helper).to receive(:current_user).and_return(user)
+    end
+
+    it 'follows delete_environment' do
+      allow(helper).to receive(:can?).with(user, :delete_environment, environment).and_return(true)
+
+      is_expected.to be(true)
+    end
+
+    it 'is false without delete_environment' do
+      allow(helper).to receive(:can?).with(user, :delete_environment, environment).and_return(false)
+
+      is_expected.to be(false)
+    end
+  end
 end

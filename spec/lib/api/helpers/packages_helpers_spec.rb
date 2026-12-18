@@ -3,10 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe API::Helpers::PackagesHelpers, feature_category: :package_registry do
-  # `freeze: false` is required in this spec: one or more `let_it_be` subjects
-  # cannot be frozen by default (deep_freeze traversal failure, a non-AR
-  # subject, or an in-memory mutation that survives reload/refind). Do not
-  # drop these opt-outs or convert them to `let_it_be_with_reload`/`refind`
+  # `freeze: false` is required: some `let_it_be` subjects can't be frozen by default.
+  # Don't drop these opt-outs or convert them to `let_it_be_with_reload`/`refind`
   # (see gitlab-org/gitlab#602925).
   let_it_be(:helper, freeze: false) { Class.new.include(API::Helpers).include(described_class).new }
   let_it_be(:project) { create(:project) }
@@ -14,29 +12,29 @@ RSpec.describe API::Helpers::PackagesHelpers, feature_category: :package_registr
   let_it_be(:package) { create(:generic_package) }
 
   describe 'authorize_packages_access!' do
-    subject { helper.authorize_packages_access!(project) }
+    subject(:authorize_access) { helper.authorize_packages_access!(project) }
 
     it 'authorizes packages access' do
       expect(helper).to receive(:require_packages_enabled!)
       expect(helper).to receive(:authorize_read_package!).with(project)
 
-      expect(subject).to be_nil
+      expect(authorize_access).to be_nil
     end
 
     context 'with an allowed required permission' do
-      subject { helper.authorize_packages_access!(project, :read_group) }
+      subject(:authorize_access) { helper.authorize_packages_access!(project, :read_group) }
 
       it 'authorizes packages access' do
         expect(helper).to receive(:require_packages_enabled!)
         expect(helper).not_to receive(:authorize_read_package!)
         expect(helper).to receive(:authorize!).with(:read_group, project)
 
-        expect(subject).to be_nil
+        expect(authorize_access).to be_nil
       end
     end
 
     context 'with a not allowed permission' do
-      subject { helper.authorize_packages_access!(project, :read_permission) }
+      subject(:authorize_access) { helper.authorize_packages_access!(project, :read_permission) }
 
       it 'rejects packages access' do
         expect(helper).to receive(:require_packages_enabled!)
@@ -44,18 +42,19 @@ RSpec.describe API::Helpers::PackagesHelpers, feature_category: :package_registr
         expect(helper).not_to receive(:authorize!).with(:test_permission, project)
         expect(helper).to receive(:forbidden!)
 
-        expect(subject).to be_nil
+        expect(authorize_access).to be_nil
       end
     end
 
     context 'with read_public_package_registry permission' do
-      subject { helper.authorize_packages_access!(group, :read_package_within_public_registries) }
+      subject(:authorize_access) { helper.authorize_packages_access!(group, :read_package_within_public_registries) }
 
       it 'authorizes packages access' do
         expect(helper).to receive(:require_packages_enabled!)
-        expect(helper).to receive(:authorize!).with(:read_package_within_public_registries, instance_of(::Packages::Policies::Group))
+        expect(helper)
+          .to receive(:authorize!).with(:read_package_within_public_registries, instance_of(::Packages::Policies::Group))
 
-        expect(subject).to be_nil
+        expect(authorize_access).to be_nil
       end
     end
   end
@@ -63,7 +62,7 @@ RSpec.describe API::Helpers::PackagesHelpers, feature_category: :package_registr
   describe 'authorize_read_package!' do
     using RSpec::Parameterized::TableSyntax
 
-    where(:subject, :expected_class) do
+    where(:resource, :expected_class) do
       ref(:project) | ::Packages::Policies::Project
       ref(:group)   | ::Packages::Policies::Group
       ref(:package) | ::Packages::Generic::Package
@@ -71,21 +70,22 @@ RSpec.describe API::Helpers::PackagesHelpers, feature_category: :package_registr
 
     with_them do
       it 'calls authorize! with correct subject' do
-        expect(helper).to receive(:authorize!).with(:read_package, have_attributes(id: subject.id, class: expected_class))
+        expect(helper)
+          .to receive(:authorize!).with(:read_package, have_attributes(id: resource.id, class: expected_class))
 
-        expect(helper.send(:authorize_read_package!, subject)).to be_nil
+        expect(helper.send(:authorize_read_package!, resource)).to be_nil
       end
     end
   end
 
-  %i[create_package destroy_package admin_package].each do |action|
+  %i[create_package delete_package admin_package].each do |action|
     describe "authorize_#{action}!" do
-      subject { helper.send("authorize_#{action}!", project) }
+      subject(:authorize_action) { helper.send("authorize_#{action}!", project) }
 
       it 'calls authorize!' do
         expect(helper).to receive(:authorize!).with(action, project)
 
-        expect(subject).to be_nil
+        expect(authorize_action).to be_nil
       end
     end
   end
@@ -93,7 +93,7 @@ RSpec.describe API::Helpers::PackagesHelpers, feature_category: :package_registr
   describe 'require_packages_enabled!' do
     let(:packages_enabled) { true }
 
-    subject { helper.require_packages_enabled! }
+    subject(:require_enabled) { helper.require_packages_enabled! }
 
     before do
       allow(::Gitlab.config.packages).to receive(:enabled).and_return(packages_enabled)
@@ -103,7 +103,7 @@ RSpec.describe API::Helpers::PackagesHelpers, feature_category: :package_registr
       it "doesn't call not_found!" do
         expect(helper).not_to receive(:not_found!)
 
-        expect(subject).to be_nil
+        expect(require_enabled).to be_nil
       end
     end
 
@@ -113,7 +113,7 @@ RSpec.describe API::Helpers::PackagesHelpers, feature_category: :package_registr
       it 'calls not_found!' do
         expect(helper).to receive(:not_found!).once
 
-        subject
+        require_enabled
       end
     end
   end
@@ -190,16 +190,6 @@ RSpec.describe API::Helpers::PackagesHelpers, feature_category: :package_registr
       end
     end
 
-    context 'when packages_workhorse_maximum_size_for_all_uploads is disabled' do
-      before do
-        stub_feature_flags(packages_workhorse_maximum_size_for_all_uploads: false)
-      end
-
-      it_behaves_like 'workhorse authorize' do
-        let(:workhorse_authorize_params) { { has_length: true, use_final_store_path: false } }
-      end
-    end
-
     shared_examples 'final store path rate limit check' do |checked:|
       it "#{checked ? 'checks' : 'does not check'} the final store path rate limit" do
         allow(helper).to receive_messages(request: request, env: env, authorize_create_package!: nil, status: nil,
@@ -243,13 +233,13 @@ RSpec.describe API::Helpers::PackagesHelpers, feature_category: :package_registr
   end
 
   describe '#authorize_upload!' do
-    subject { helper.authorize_upload!(project) }
+    subject(:authorize_upload) { helper.authorize_upload!(project) }
 
     it 'authorizes the upload' do
       expect(helper).to receive(:authorize_create_package!).with(project)
       expect(helper).to receive(:require_gitlab_workhorse!)
 
-      expect(subject).to be_nil
+      expect(authorize_upload).to be_nil
     end
   end
 
@@ -277,7 +267,8 @@ RSpec.describe API::Helpers::PackagesHelpers, feature_category: :package_registr
     end
 
     it 'throws ArgumentError on unexpected action' do
-      expect { helper.user_project(action: :other_action) }.to raise_error(ArgumentError, 'unexpected action: other_action')
+      expect { helper.user_project(action: :other_action) }
+        .to raise_error(ArgumentError, 'unexpected action: other_action')
     end
   end
 
@@ -326,7 +317,7 @@ RSpec.describe API::Helpers::PackagesHelpers, feature_category: :package_registr
         let_it_be(:user) { create(:user) }
 
         context 'as developer member' do
-          before do
+          before_all do
             project.add_developer(user)
           end
 
@@ -336,7 +327,7 @@ RSpec.describe API::Helpers::PackagesHelpers, feature_category: :package_registr
         end
 
         context 'as guest member' do
-          before do
+          before_all do
             project.add_guest(user)
           end
 
@@ -552,7 +543,7 @@ RSpec.describe API::Helpers::PackagesHelpers, feature_category: :package_registr
       let(:package_name) { package.name }
       let(:package_type) { :maven }
 
-      subject { helper.protect_package!(package_name, package_type, project: other_project) }
+      subject(:protect_package) { helper.protect_package!(package_name, package_type, project: other_project) }
 
       before_all do
         other_project.add_developer(project_developer)
@@ -565,7 +556,7 @@ RSpec.describe API::Helpers::PackagesHelpers, feature_category: :package_registr
           params: { package_name: package_name, package_type: package_type }
         ).and_call_original
 
-        subject
+        protect_package
       end
     end
   end

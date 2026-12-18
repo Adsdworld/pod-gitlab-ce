@@ -369,6 +369,8 @@ RSpec.describe Gitlab::Email::Handler::CreateNoteHandler, feature_category: :sha
             expect(reopen_note).to be_confidential
             expect(reopen_note.author).to eq(support_bot)
             expect(reopen_note.note).to include(reopen_comment_body)
+            expect(reopen_note.note).not_to include('/reopen')
+            expect(noteable.resource_state_events.last).to have_attributes(state: 'reopened', user: support_bot)
           end
         end
 
@@ -397,6 +399,21 @@ RSpec.describe Gitlab::Email::Handler::CreateNoteHandler, feature_category: :sha
               .and not_change { noteable.notes.count }
 
             expect(noteable.reset).to be_closed
+          end
+        end
+
+        context 'when the issue stays closed after the reopen attempt' do
+          before do
+            allow_next_instance_of(Issues::ReopenService) do |service|
+              allow(service).to receive(:execute)
+            end
+          end
+
+          it 'adds the comment but no reopen note' do
+            expect { receiver.execute }.to change { noteable.notes.count }.by(1)
+
+            expect(noteable.reset).to be_closed
+            expect(noteable.notes.last.note).not_to include(reopen_comment_body)
           end
         end
 

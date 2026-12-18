@@ -1,9 +1,52 @@
+import { screen } from '@testing-library/dom';
+import { resetHTMLFixture, setHTMLFixture } from 'helpers/fixtures';
+import { resetObservable } from '~/lib/utils/observable';
 import { loadingIconForLegacyJS } from '~/loading_icon_for_legacy_js';
-import { initCompareButtonLoading } from '~/merge_requests/init_compare_app';
+import { initCompareApp, initCompareButtonLoading } from '~/merge_requests/init_compare_app';
 
 jest.mock('~/loading_icon_for_legacy_js');
 
 describe('init_compare_app', () => {
+  describe('initCompareApp', () => {
+    beforeEach(() => {
+      setHTMLFixture(`
+        <div class="js-merge-request-new-compare">
+          <div id="js-source-project-dropdown"
+            data-current-project='{"value":"1","text":"gitlab-org/gitlab"}'
+            data-current-branch='{"value":null,"text":null}'></div>
+          <div id="js-target-project-dropdown"
+            data-current-project='{"value":"1","text":"gitlab-org/gitlab"}'
+            data-current-branch='{"value":null,"text":null}'></div>
+        </div>
+      `);
+
+      initCompareApp();
+    });
+
+    afterEach(() => {
+      resetHTMLFixture();
+      resetObservable('mr_new_source_branch');
+      resetObservable('mr_new_target_branch');
+    });
+
+    describe('selector labels', () => {
+      it.each(['Source project', 'Source branch', 'Target project', 'Target branch'])(
+        'exposes the accessible label %s',
+        (name) => {
+          expect(screen.queryAllByRole('button', { name })).toHaveLength(1);
+        },
+      );
+    });
+
+    describe('when no source branch is selected', () => {
+      it('disables the target branch selector', () => {
+        expect(
+          screen.getByRole('button', { name: 'Target branch' }).getAttribute('aria-disabled'),
+        ).toBe('true');
+      });
+    });
+  });
+
   describe('initCompareButtonLoading', () => {
     let form;
     let submitButton;

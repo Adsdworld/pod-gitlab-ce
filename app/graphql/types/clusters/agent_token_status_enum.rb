@@ -6,7 +6,7 @@ module Types
       graphql_name 'AgentTokenStatus'
       description 'Agent token statuses'
 
-      ::Clusters::AgentToken.statuses.keys.each do |status|
+      ::Clusters::AgentToken.statuses.each_key do |status|
         value status.upcase, value: status, description: "#{status.titleize} agent token."
       end
     end

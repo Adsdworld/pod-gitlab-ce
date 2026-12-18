@@ -57,7 +57,7 @@ RSpec.describe 'projects/tags/show.html.haml', feature_category: :source_code_ma
     it 'does not render the pipeline status icon if no pipelines exist' do
       render
 
-      expect(rendered).not_to have_css('[data-testid="status_success_borderless-icon"]')
+      expect(rendered).to have_no_testid('status_success_borderless-icon')
     end
   end
 
@@ -72,7 +72,7 @@ RSpec.describe 'projects/tags/show.html.haml', feature_category: :source_code_ma
       allow(git_tag).to receive_messages(has_signature?: false, signature: nil)
       render
 
-      expect(rendered).not_to have_css('.signature-badge')
+      expect(rendered).to have_no_css('.signature-badge')
     end
   end
 
@@ -96,7 +96,7 @@ RSpec.describe 'projects/tags/show.html.haml', feature_category: :source_code_ma
       assign(:release, release)
       render
 
-      expect(rendered).not_to have_link('Edit release')
+      expect(rendered).to have_no_link('Edit release')
     end
 
     it 'create release button is rendered when release is not present and user can create one' do
@@ -112,7 +112,7 @@ RSpec.describe 'projects/tags/show.html.haml', feature_category: :source_code_ma
       assign(:release, nil)
       render
 
-      expect(rendered).not_to have_link('Create release')
+      expect(rendered).to have_no_link('Create release')
     end
   end
 
@@ -132,7 +132,7 @@ RSpec.describe 'projects/tags/show.html.haml', feature_category: :source_code_ma
       allow(view).to receive(:can?).with(user, :delete_repository_tag, project).and_return(false)
       render
 
-      expect(rendered).not_to have_css('button[title="Delete tag"]')
+      expect(rendered).to have_no_css('button[title="Delete tag"]')
     end
 
     context 'when tag is protected' do

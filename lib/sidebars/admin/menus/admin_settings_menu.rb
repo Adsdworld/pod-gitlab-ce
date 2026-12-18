@@ -26,6 +26,11 @@ module Sidebars
           s_('Admin|Settings')
         end
 
+        override :disclosure_title
+        def disclosure_title
+          s_('Admin|Admin settings')
+        end
+
         override :sprite_icon
         def sprite_icon
           'settings'

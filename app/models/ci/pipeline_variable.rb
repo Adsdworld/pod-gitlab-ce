@@ -12,16 +12,19 @@ module Ci
     before_validation :ensure_project_id
 
     belongs_to :pipeline,
-      ->(pipeline_variable) { in_partition(pipeline_variable) },
-      partition_foreign_key: :partition_id,
+      class_name: 'Ci::Pipeline',
+      foreign_key: [:pipeline_id, :partition_id],
+      primary_key: [:id, :partition_id],
       inverse_of: :variables
+
+    delegate :project, to: :pipeline
 
     self.primary_key = :id
     self.table_name = :p_ci_pipeline_variables
     self.sequence_name = :ci_pipeline_variables_id_seq
 
     query_constraints :id, :partition_id
-    partitionable scope: :pipeline, partitioned: true
+    partitionable partitioned: true
 
     validates :key, :pipeline, presence: true
     validates :project_id, presence: true

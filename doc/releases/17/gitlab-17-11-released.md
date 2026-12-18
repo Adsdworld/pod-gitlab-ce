@@ -109,7 +109,7 @@ You can now use more [GitLab Duo](https://about.gitlab.com/gitlab-duo/) features
 - [Discussion Summary](../../user/discussions/_index.md#summarize-issue-discussions-with-gitlab-duo-chat)
 - [Merge Request Commit Message](../../user/project/merge_requests/duo_in_merge_requests.md#generate-a-merge-commit-message)
 - [Merge Request Summary](../../user/project/merge_requests/duo_in_merge_requests.md#generate-a-description-by-summarizing-code-changes)
-- [GitLab Duo for the CLI](https://docs.gitlab.com/editor_extensions/gitlab_cli/#gitlab-duo-for-the-cli)
+- [GitLab Duo for the CLI](https://docs.gitlab.com/cli/duo/)
 
 [Code Review Summary](../../user/project/merge_requests/duo_in_merge_requests.md#summarize-a-code-review) is also available on GitLab Duo Self-Hosted as an experiment.
 
@@ -672,7 +672,7 @@ With this enhancement, you can now configure Docker Hub authentication directly 
 
 - Avoid pipeline failures due to rate limits.
 - Access private Docker Hub images.
-- Store your Docker Hub credentials, [personal access token](https://docs.docker.com/security/for-developers/access-tokens/), or [organization access tokens](https://docs.docker.com/security/for-admins/access-tokens/) securely.
+- Store your Docker Hub credentials, [personal access token](https://docs.docker.com/security/access-tokens/personal-access-tokens/), or [organization access tokens](https://docs.docker.com/security/access-tokens/organization-access-tokens/) securely.
 
 This streamlined approach makes it easier to maintain uninterrupted access to Docker Hub images in your CI/CD pipelines without using the GraphQL API.
 

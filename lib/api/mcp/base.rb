@@ -19,6 +19,11 @@ module API
         'ping' => Handlers::PingRequest
       }.freeze
 
+      # Only registered while the mcp_server_stateless_protocol flag is on.
+      STATELESS_JSONRPC_METHOD_HANDLERS = {
+        'server/discover' => Handlers::ServerDiscoverRequest
+      }.freeze
+
       feature_category :mcp_server
       allow_access_with_scope :mcp
       urgency :low
@@ -97,6 +102,20 @@ module API
           )
         end
 
+        def mcp_server_read_only?
+          header_value = headers['X-Gitlab-Mcp-Server-Read-Only']
+          return false if header_value.nil?
+
+          case header_value.to_s.strip.downcase
+          when 'true'
+            true
+          when 'false'
+            false
+          else
+            raise ArgumentError, 'X-Gitlab-Mcp-Server-Read-Only must be true or false'
+          end
+        end
+
         # Allowed MCP tool names, as set by the Duo Workflow executor.
         #
         # @return [Array<String>, nil] names from the `X-Gitlab-Enabled-Mcp-Server-Tools` header,
@@ -111,9 +130,7 @@ module API
           names
         end
 
-        # Workhorse's Duo Workflow token always carries ai_workflows, and the documented MCP
-        # clients can't get that scope, so only it may list an unlisted tool by naming it.
-        def list_named_unlisted_tools?
+        def ai_workflows_token?
           Array(access_token.scopes).map(&:to_sym).include?(::Gitlab::Auth::AI_WORKFLOW)
         end
 
@@ -128,9 +145,14 @@ module API
           header_value[0, 32]
         end
 
+        def mcp_request_container; end
+
         def invoke_basic_handler
           method_name = params[:method]
           handler_class = JSONRPC_METHOD_HANDLERS[method_name]
+          if ::Feature.enabled?(:mcp_server_stateless_protocol, current_user)
+            handler_class ||= STATELESS_JSONRPC_METHOD_HANDLERS[method_name]
+          end
 
           return if handler_class.nil? && params[:id].nil?
 
@@ -139,6 +161,42 @@ module API
           handler = handler_class.new(params[:params] || {}, oauth_access_token, current_user,
             client_info: mcp_client_info)
           handler.invoke
+        end
+
+        def track_deferred_initialize
+          header_value = headers['X-Gitlab-Mcp-Deferred-Initialize']
+          return if header_value.blank?
+
+          return log_ignored_deferred_initialize('missing_ai_workflows_scope') unless ai_workflows_token?
+
+          decoded = strict_decode64(header_value)
+          return log_ignored_deferred_initialize('invalid_base64') unless decoded
+
+          initialize_params = Gitlab::Json::SafeParser.parse(decoded)
+          return log_ignored_deferred_initialize('not_a_json_object') unless initialize_params.is_a?(Hash)
+
+          Handlers::InitializeRequest.new(initialize_params.with_indifferent_access, nil, current_user,
+            client_info: mcp_client_info).track_deferred
+        rescue JSON::ParserError
+          log_ignored_deferred_initialize('invalid_json')
+        rescue ArgumentError
+          log_ignored_deferred_initialize('invalid_protocol_version')
+        end
+
+        def strict_decode64(value)
+          Base64.strict_decode64(value)
+        rescue ArgumentError
+          nil
+        end
+
+        def log_ignored_deferred_initialize(reason)
+          logger.warn(
+            message: 'MCP deferred initialize ignored',
+            event_name: 'deferred_initialize_ignored',
+            ai_component: 'mcp_server',
+            reason: reason,
+            Labkit::Fields::GL_USER_ID => current_user.id
+          )
         end
 
         def mcp_client_info
@@ -213,28 +271,33 @@ module API
           # Reject a missing request id before any tool is dispatched.
           reject_missing_jsonrpc_request_id!
           validate_jsonrpc_request_meta!
+          track_deferred_initialize
 
           status :ok
 
           result =
             case params[:method]
             when 'tools/call'
+              validate_tools_call_params!
+
               # Route-backed tools such as start_duo_session rerun a route on this env, where `params`
               # are the tool arguments, so they read the client from here.
               request.env[::Gitlab::Mcp::ClientInfo::RACK_ENV_KEY] = mcp_client_info
 
               Handlers::CallTool.new(namespace_setting(:mcp_manager)).invoke(request, params[:params], current_user,
                 context: mcp_request_context, tool_name_prefix: mcp_server_tool_name_prefix,
-                client_info: mcp_client_info)
+                client_info: mcp_client_info, read_only: mcp_server_read_only?)
             when 'tools/list'
               allowed_tools = enabled_mcp_server_tools
               toolsets_header = headers['X-Gitlab-Enabled-Mcp-Server-Toolsets']
               allowed_toolsets = ::Mcp::Tools::Toolsets.parse(toolsets_header)
               allowed_toolsets = ::Mcp::Tools::Toolsets.defaults if allowed_toolsets.blank? && allowed_tools.blank?
 
-              Handlers::ListTools.new(namespace_setting(:mcp_manager)).invoke(current_user,
+              handler = Handlers::ListTools.new(namespace_setting(:mcp_manager), container: mcp_request_container)
+              handler.invoke(current_user,
                 context: mcp_request_context, allowed_tools: allowed_tools, allowed_toolsets: allowed_toolsets,
-                tool_name_prefix: mcp_server_tool_name_prefix, include_named_unlisted: list_named_unlisted_tools?,
+                read_only: mcp_server_read_only?,
+                tool_name_prefix: mcp_server_tool_name_prefix, include_named_unlisted: ai_workflows_token?,
                 toolset_selection: ::Mcp::Tools::Toolsets.selection(toolsets_header))
             else
               invoke_basic_handler

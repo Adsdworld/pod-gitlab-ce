@@ -3,7 +3,7 @@
 require 'spec_helper'
 
 RSpec.describe API::Entities::Ci::RunnerManager, feature_category: :runner_core do
-  let_it_be(:runner_manager) { create(:ci_runner_machine) }
+  let_it_be(:runner_manager) { create(:ci_runner_manager) }
 
   let(:entity) { described_class.new(runner_manager) }
 
@@ -21,13 +21,5 @@ RSpec.describe API::Entities::Ci::RunnerManager, feature_category: :runner_core 
     expect(runner_manager_entity[:system_id]).to eq(runner_manager.system_xid)
   end
 
-  it_behaves_like 'job_execution_status field', :runner_manager
-
-  context 'when ci_runner_manager_job_status_by_runner is disabled' do
-    before do
-      stub_feature_flags(ci_runner_manager_job_status_by_runner: false)
-    end
-
-    it_behaves_like 'job_execution_status field', :runner_manager
-  end
+  it_behaves_like 'job_execution_status field', :runner_manager, :lazy_runner_manager_job_execution_status
 end

@@ -2,7 +2,7 @@
 
 FactoryBot.define do
   factory :nuget_symbol, class: 'Packages::Nuget::Symbol' do
-    package { association(:nuget_package) }
+    package { association(:nuget_package, **@overrides.slice(:project).compact) }
     file_path { 'lib/net7.0/package.pdb' }
     size { 100.bytes }
     sequence(:signature) { |n| "b91a152048fc4b3883bf3cf73fbc03f#{n}FFFFFFFF" }

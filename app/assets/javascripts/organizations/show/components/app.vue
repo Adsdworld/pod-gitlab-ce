@@ -1,26 +1,33 @@
 <script>
 import {
+  GlButton,
   GlDisclosureDropdown,
   GlDisclosureDropdownItem,
   GlEmptyState,
+  GlExperimentBadge,
   GlSprintf,
   GlLink,
   GlIcon,
 } from '@gitlab/ui';
 import organizationsEmptyStateSvgPath from '@gitlab/svgs/dist/illustrations/rocket-launch-md.svg?url';
 import { s__, sprintf } from '~/locale';
+import { adminRootPath } from '~/lib/utils/path_helpers/instance_admin';
 import HelpPageLink from '~/vue_shared/components/help_page_link/help_page_link.vue';
+import PageHeading from '~/vue_shared/components/page_heading.vue';
 import LeaveOrganizationModal from './leave_organization_modal.vue';
 
 export default {
   name: 'OrganizationShowApp',
   components: {
+    GlButton,
     GlDisclosureDropdown,
     GlDisclosureDropdownItem,
     GlEmptyState,
+    GlExperimentBadge,
     GlSprintf,
     HelpPageLink,
     LeaveOrganizationModal,
+    PageHeading,
     GlLink,
     GlIcon,
   },
@@ -35,6 +42,11 @@ export default {
     canAdminOrganization: {
       type: Boolean,
       required: true,
+    },
+    canAccessOrganizationAdminArea: {
+      type: Boolean,
+      required: false,
+      default: false,
     },
     canLeaveOrganization: {
       type: Boolean,
@@ -53,6 +65,9 @@ export default {
     };
   },
   computed: {
+    manageOrganizationPath() {
+      return adminRootPath({ organizationPath: this.organization.path });
+    },
     leaveAction() {
       return {
         text: s__('Organization|Leave organization'),
@@ -77,6 +92,9 @@ export default {
         "Organization|%{organizationName} is your organization's home. %{linkStart}Learn more%{linkEnd}.",
       );
     },
+    showBetaBadge() {
+      return Boolean(window.gon?.dot_com);
+    },
     showActionsDropdown() {
       return this.canLeaveOrganization && Boolean(this.organizationUserGid);
     },
@@ -91,23 +109,31 @@ export default {
 
 <template>
   <div class="gl-py-6">
-    <div v-if="showActionsDropdown" class="gl-flex gl-justify-end">
-      <gl-disclosure-dropdown
-        icon="ellipsis_v"
-        no-caret
-        category="tertiary"
-        placement="bottom-end"
-        :toggle-text="__('Actions')"
-        text-sr-only
-        data-testid="organization-actions-dropdown"
-      >
-        <gl-disclosure-dropdown-item :item="leaveAction" />
-      </gl-disclosure-dropdown>
-    </div>
+    <page-heading>
+      <template #heading>
+        <span class="gl-flex gl-items-center">
+          <span>{{ s__('Organization|Organization overview') }}</span>
+          <gl-experiment-badge v-if="showBetaBadge" type="beta" />
+        </span>
+      </template>
+      <template v-if="showActionsDropdown" #actions>
+        <gl-disclosure-dropdown
+          icon="ellipsis_v"
+          no-caret
+          category="tertiary"
+          placement="bottom-end"
+          :toggle-text="__('Actions')"
+          text-sr-only
+          data-testid="organization-actions-dropdown"
+        >
+          <gl-disclosure-dropdown-item :item="leaveAction" />
+        </gl-disclosure-dropdown>
+      </template>
+    </page-heading>
     <gl-empty-state
       :title="emptyStateTitle"
       :svg-path="$options.organizationsEmptyStateSvgPath"
-      :header-level="1"
+      :header-level="2"
     >
       <template #description>
         <slot name="description">
@@ -124,6 +150,13 @@ export default {
       <template #actions>
         <div class="gl-flex gl-flex-col gl-items-center gl-gap-5">
           <slot name="actions"></slot>
+          <gl-button
+            v-if="canAccessOrganizationAdminArea"
+            :href="manageOrganizationPath"
+            variant="confirm"
+            data-testid="manage-organization-button"
+            >{{ s__('Organization|Manage organization') }}</gl-button
+          >
           <gl-link :href="$options.feedbackUrl" target="_blank">
             <gl-icon name="comment" class="gl-mr-2" />{{
               s__('Organization|Give Organization feedback')

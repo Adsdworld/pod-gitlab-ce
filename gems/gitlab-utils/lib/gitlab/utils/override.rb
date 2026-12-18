@@ -54,7 +54,7 @@ module Gitlab
 
           raise NotImplementedError,
             "#{subject}\##{method_name} has arity of #{sub_method_arity}, " \
-            "but #{overridden_parent}\##{method_name} has arity of #{super_method_arity}"
+              "but #{overridden_parent}\##{method_name} has arity of #{super_method_arity}"
         end
 
         def add_method_name(method_name, arity = nil)

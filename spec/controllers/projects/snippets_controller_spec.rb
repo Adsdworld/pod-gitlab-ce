@@ -309,7 +309,7 @@ RSpec.describe Projects::SnippetsController, feature_category: :source_code_mana
 
       let(:formatted_content) { content.gsub(/\r\n/, "\n") }
 
-      context 'CRLF line ending' do
+      context 'with CRLF line ending' do
         before do
           allow_next_instance_of(Blob) do |instance|
             allow(instance).to receive(:data).and_return(content)

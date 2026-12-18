@@ -56,7 +56,7 @@ class Current < ActiveSupport::CurrentAttributes
 
     Gitlab::ApplicationContext.push(organization: value)
 
-    super(value)
+    super
   end
 
   def organization
@@ -94,7 +94,7 @@ class Current < ActiveSupport::CurrentAttributes
 
   # Do not allow to reset this
   def organization_assigned=(value)
-    organization_assigned || super(value)
+    organization_assigned || super
   end
 end
 # rubocop:enable Gitlab/NamespacedClass

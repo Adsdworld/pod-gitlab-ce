@@ -9,7 +9,7 @@ RSpec.describe MergeRequests::CloseIssueWorker, feature_category: :code_review_w
     let!(:user) { create(:user) }
     let!(:project) { create(:project) }
     let!(:issue) { create(:issue, project: project) }
-    let!(:merge_request) { create(:merge_request, source_project: project) }
+    let!(:merge_request) { create(:merge_request, :skip_diff_creation, source_project: project) }
 
     it 'calls the close issue service' do
       expect_next_instance_of(Issues::CloseService, container: project, current_user: user) do |service|

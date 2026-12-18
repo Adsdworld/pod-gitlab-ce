@@ -24,7 +24,7 @@
   - if can_admin_entity
     %td.gl-text-right{ data: { label: _('Actions'), testid: 'protected-branch-action' } }
       - if local_assigns[:is_inherited]
-        %span.has-tooltip{ data: { container: 'body' }, title: s_('ProtectedBranch|Inherited - This setting can be changed at the group level'), 'aria-hidden': 'true' }
+        %span.has-tooltip{ title: s_('ProtectedBranch|Inherited - This setting can be changed at the group level'), 'aria-hidden': 'true' }
           = sprite_icon 'lock'
       - else
         .gl-relative

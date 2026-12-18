@@ -44,34 +44,39 @@ describe('ESLint Script', () => {
       });
     });
 
-    it('sets process.exitCode to 0 when eslint succeeds', () => {
-      runEslint();
+    describe('when eslint exits with code 0', () => {
+      beforeEach(() => {
+        runEslint();
+        mockChildProcess.emit('close', 0);
+      });
 
-      // Emit a successful
-      mockChildProcess.emit('close', 0);
-
-      expect(process.exitCode).toBe(0);
-      // Should not show any messages on success
-      expect(console.log).toHaveBeenCalledTimes(0);
+      it('sets process.exitCode to 0 without logging a message', () => {
+        expect(process.exitCode).toBe(0);
+        expect(console.log).toHaveBeenCalledTimes(0);
+      });
     });
 
-    it('sets process.exitCode to non-zero when eslint fails', () => {
-      runEslint();
+    describe('when eslint exits with code 1', () => {
+      beforeEach(() => {
+        runEslint();
+        mockChildProcess.emit('close', 1);
+      });
 
-      // Emit a failed exit
-      mockChildProcess.emit('close', 1);
-
-      expect(process.exitCode).toBe(1);
-      // Should show info messages on failure
-      expect(console.log).toHaveBeenCalledTimes(1);
+      it('sets process.exitCode to non-zero and logs one message', () => {
+        expect(process.exitCode).toBe(1);
+        expect(console.log).toHaveBeenCalledTimes(1);
+      });
     });
 
-    it('shows GraphQL schema message in console when eslint fails', () => {
-      runEslint();
+    describe('when eslint exits with code 2', () => {
+      beforeEach(() => {
+        runEslint();
+        mockChildProcess.emit('close', 2);
+      });
 
-      mockChildProcess.emit('close', 2);
-
-      expect(console.log).toHaveBeenCalledWith(expect.stringContaining('GraphQL schema dump'));
+      it('shows the GraphQL schema message in the console', () => {
+        expect(console.log).toHaveBeenCalledWith(expect.stringContaining('GraphQL schema dump'));
+      });
     });
 
     it('passes all CLI arguments to eslint', () => {

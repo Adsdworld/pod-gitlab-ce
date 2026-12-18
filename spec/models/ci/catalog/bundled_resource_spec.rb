@@ -63,6 +63,27 @@ RSpec.describe Ci::Catalog::BundledResource, feature_category: :pipeline_composi
     end
   end
 
+  describe '.find_bundled_resource' do
+    let_it_be(:resource) do
+      create(:ci_catalog_bundled_resource, server_fqdn: 'gitlab.com', full_path: 'gitlab-org/components/baz')
+    end
+
+    it 'finds the resource by its natural key' do
+      expect(described_class.find_bundled_resource(server_fqdn: 'gitlab.com', full_path: 'gitlab-org/components/baz'))
+        .to eq(resource)
+    end
+
+    it 'ignores case in server_fqdn and full_path' do
+      expect(described_class.find_bundled_resource(server_fqdn: 'GitLab.com', full_path: 'GitLab-Org/Components/Baz'))
+        .to eq(resource)
+    end
+
+    it 'returns nil when no resource matches the natural key' do
+      expect(described_class.find_bundled_resource(server_fqdn: 'example.com', full_path: 'gitlab-org/components/baz'))
+        .to be_nil
+    end
+  end
+
   describe '.find_bundled_component' do
     let_it_be(:resource) do
       create(:ci_catalog_bundled_resource, server_fqdn: 'gitlab.com', full_path: 'gitlab-org/components/bar')
@@ -127,6 +148,85 @@ RSpec.describe Ci::Catalog::BundledResource, feature_category: :pipeline_composi
     it 'returns nil when no resource matches the natural key' do
       expect(find(server_fqdn: 'gitlab.com', full_path: 'gitlab-org/components/missing', semver: '1.2.3'))
         .to be_nil
+    end
+  end
+
+  describe 'search and ordering' do
+    let_it_be(:sast) do
+      create(:ci_catalog_bundled_resource, name: 'SAST', description: 'Static analysis',
+        latest_released_at: '2026-02-01T00:00:00Z')
+    end
+
+    let_it_be(:dast) do
+      create(:ci_catalog_bundled_resource, name: 'DAST', description: 'Dynamic analysis of a running app',
+        latest_released_at: '2026-01-01T00:00:00Z')
+    end
+
+    let_it_be(:dast_duplicate_name) do
+      create(:ci_catalog_bundled_resource, name: 'DAST', latest_released_at: '2026-01-01T00:00:00Z')
+    end
+
+    let_it_be(:unreleased) { create(:ci_catalog_bundled_resource, name: 'Unreleased', latest_released_at: nil) }
+
+    describe '.search' do
+      it 'matches on the name' do
+        expect(described_class.search('sast')).to contain_exactly(sast)
+      end
+
+      it 'matches on the description' do
+        expect(described_class.search('running')).to contain_exactly(dast)
+      end
+
+      it 'matches a prefix of a word' do
+        expect(described_class.search('dyna')).to contain_exactly(dast)
+      end
+
+      it 'returns nothing when no resource matches' do
+        expect(described_class.search('fuzzing')).to be_empty
+      end
+    end
+
+    describe '.order_by_name_asc' do
+      it 'orders by name, then by id' do
+        expect(described_class.order_by_name_asc).to eq([dast, dast_duplicate_name, sast, unreleased])
+      end
+    end
+
+    describe '.order_by_name_desc' do
+      it 'orders by name descending, then by id descending' do
+        expect(described_class.order_by_name_desc).to eq([unreleased, sast, dast_duplicate_name, dast])
+      end
+    end
+
+    describe '.order_by_latest_released_at_asc' do
+      it 'orders by latest release date with unreleased resources last, then by id' do
+        expect(described_class.order_by_latest_released_at_asc)
+          .to eq([dast, dast_duplicate_name, sast, unreleased])
+      end
+    end
+
+    describe '.order_by_latest_released_at_desc' do
+      it 'orders by latest release date descending with unreleased resources last, then by id descending' do
+        expect(described_class.order_by_latest_released_at_desc)
+          .to eq([sast, dast_duplicate_name, dast, unreleased])
+      end
+    end
+  end
+
+  describe '#refresh_latest_released_at!' do
+    let(:resource) { create(:ci_catalog_bundled_resource, latest_released_at: 1.year.ago) }
+
+    it 'sets it to the release time of the latest version' do
+      create(:ci_catalog_bundled_resource_version, bundled_resource: resource, semver: '1.0.0', released_at: 2.days.ago)
+      latest = create(:ci_catalog_bundled_resource_version, bundled_resource: resource, semver: '2.0.0',
+        released_at: 3.days.ago)
+
+      expect { resource.refresh_latest_released_at! }
+        .to change { resource.reload.latest_released_at }.to(be_within(1.second).of(latest.released_at))
+    end
+
+    it 'clears it when the resource has no versions' do
+      expect { resource.refresh_latest_released_at! }.to change { resource.reload.latest_released_at }.to(nil)
     end
   end
 end

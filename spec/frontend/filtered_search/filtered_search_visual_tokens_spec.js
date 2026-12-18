@@ -43,7 +43,7 @@ describe('Filtered Search Visual Tokens', () => {
   });
 
   describe('getLastVisualTokenBeforeInput', () => {
-    it('returns when there are no visual tokens', () => {
+    it('returns a null last token for an empty tokens container', () => {
       const { lastVisualToken, isLastVisualTokenValid } = subject.getLastVisualTokenBeforeInput();
 
       expect(lastVisualToken).toEqual(null);
@@ -51,54 +51,80 @@ describe('Filtered Search Visual Tokens', () => {
     });
 
     describe('input is the last item in tokensContainer', () => {
-      it('returns when there is one visual token', () => {
-        tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(
-          bugLabelToken.outerHTML,
-        );
+      let result;
 
-        const { lastVisualToken, isLastVisualTokenValid } = subject.getLastVisualTokenBeforeInput();
+      describe('when there is one visual token', () => {
+        beforeEach(() => {
+          tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(
+            bugLabelToken.outerHTML,
+          );
 
-        expect(lastVisualToken).toEqual(document.querySelector('.filtered-search-token'));
-        expect(isLastVisualTokenValid).toEqual(true);
+          result = subject.getLastVisualTokenBeforeInput();
+        });
+
+        it('returns the token as valid', () => {
+          const { lastVisualToken, isLastVisualTokenValid } = result;
+
+          expect(lastVisualToken).toEqual(document.querySelector('.filtered-search-token'));
+          expect(isLastVisualTokenValid).toEqual(true);
+        });
       });
 
-      it('returns when there is an incomplete visual token', () => {
-        tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(
-          FilteredSearchSpecHelper.createNameFilterVisualTokenHTML('Author'),
-        );
+      describe('when there is an incomplete visual token', () => {
+        beforeEach(() => {
+          tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(
+            FilteredSearchSpecHelper.createNameFilterVisualTokenHTML('Author'),
+          );
 
-        const { lastVisualToken, isLastVisualTokenValid } = subject.getLastVisualTokenBeforeInput();
+          result = subject.getLastVisualTokenBeforeInput();
+        });
 
-        expect(lastVisualToken).toEqual(document.querySelector('.filtered-search-token'));
-        expect(isLastVisualTokenValid).toEqual(false);
+        it('returns the token as invalid', () => {
+          const { lastVisualToken, isLastVisualTokenValid } = result;
+
+          expect(lastVisualToken).toEqual(document.querySelector('.filtered-search-token'));
+          expect(isLastVisualTokenValid).toEqual(false);
+        });
       });
 
-      it('returns when there are multiple visual tokens', () => {
-        tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(`
-          ${bugLabelToken.outerHTML}
-          ${FilteredSearchSpecHelper.createSearchVisualTokenHTML('search term')}
-          ${FilteredSearchSpecHelper.createFilterVisualTokenHTML('author', '=', '@root')}
-        `);
+      describe('when there are multiple visual tokens', () => {
+        beforeEach(() => {
+          tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(`
+            ${bugLabelToken.outerHTML}
+            ${FilteredSearchSpecHelper.createSearchVisualTokenHTML('search term')}
+            ${FilteredSearchSpecHelper.createFilterVisualTokenHTML('author', '=', '@root')}
+          `);
 
-        const { lastVisualToken, isLastVisualTokenValid } = subject.getLastVisualTokenBeforeInput();
-        const items = document.querySelectorAll('.tokens-container .js-visual-token');
+          result = subject.getLastVisualTokenBeforeInput();
+        });
 
-        expect(lastVisualToken.isEqualNode(items[items.length - 1])).toEqual(true);
-        expect(isLastVisualTokenValid).toEqual(true);
+        it('returns the last token as valid', () => {
+          const { lastVisualToken, isLastVisualTokenValid } = result;
+          const items = document.querySelectorAll('.tokens-container .js-visual-token');
+
+          expect(lastVisualToken.isEqualNode(items[items.length - 1])).toEqual(true);
+          expect(isLastVisualTokenValid).toEqual(true);
+        });
       });
 
-      it('returns when there are multiple visual tokens and an incomplete visual token', () => {
-        tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(`
-          ${bugLabelToken.outerHTML}
-          ${FilteredSearchSpecHelper.createSearchVisualTokenHTML('search term')}
-          ${FilteredSearchSpecHelper.createNameFilterVisualTokenHTML('assignee')}
-        `);
+      describe('when there are multiple visual tokens and an incomplete visual token', () => {
+        beforeEach(() => {
+          tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(`
+            ${bugLabelToken.outerHTML}
+            ${FilteredSearchSpecHelper.createSearchVisualTokenHTML('search term')}
+            ${FilteredSearchSpecHelper.createNameFilterVisualTokenHTML('assignee')}
+          `);
 
-        const { lastVisualToken, isLastVisualTokenValid } = subject.getLastVisualTokenBeforeInput();
-        const items = document.querySelectorAll('.tokens-container .js-visual-token');
+          result = subject.getLastVisualTokenBeforeInput();
+        });
 
-        expect(lastVisualToken.isEqualNode(items[items.length - 1])).toEqual(true);
-        expect(isLastVisualTokenValid).toEqual(false);
+        it('returns the last token as invalid', () => {
+          const { lastVisualToken, isLastVisualTokenValid } = result;
+          const items = document.querySelectorAll('.tokens-container .js-visual-token');
+
+          expect(lastVisualToken.isEqualNode(items[items.length - 1])).toEqual(true);
+          expect(isLastVisualTokenValid).toEqual(false);
+        });
       });
     });
 
@@ -132,7 +158,7 @@ describe('Filtered Search Visual Tokens', () => {
   });
 
   describe('getEndpointWithQueryParams', () => {
-    it('returns `endpoint` string as is when second param `endpointQueryParams` is undefined, null or empty string', () => {
+    it('returns `endpoint` string as is for an undefined, null or empty second param `endpointQueryParams`', () => {
       const endpoint = 'foo/bar/-/labels.json';
 
       expect(subject.getEndpointWithQueryParams(endpoint)).toBe(endpoint);
@@ -156,7 +182,7 @@ describe('Filtered Search Visual Tokens', () => {
   });
 
   describe('unselectTokens', () => {
-    it('does nothing when there are no tokens', () => {
+    it('does not change an empty tokens container', () => {
       const beforeHTML = tokensContainer.innerHTML;
       subject.unselectTokens();
 
@@ -219,16 +245,20 @@ describe('Filtered Search Visual Tokens', () => {
   });
 
   describe('removeSelectedToken', () => {
-    it('does not remove when there are no selected tokens', () => {
-      tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(
-        FilteredSearchSpecHelper.createFilterVisualTokenHTML('milestone', '=', 'none'),
-      );
+    describe('when there are no selected tokens', () => {
+      beforeEach(() => {
+        tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(
+          FilteredSearchSpecHelper.createFilterVisualTokenHTML('milestone', '=', 'none'),
+        );
+      });
 
-      expect(tokensContainer.querySelector('.js-visual-token .selectable')).not.toEqual(null);
+      it('does not remove a token', () => {
+        expect(tokensContainer.querySelector('.js-visual-token .selectable')).not.toEqual(null);
 
-      subject.removeSelectedToken();
+        subject.removeSelectedToken();
 
-      expect(tokensContainer.querySelector('.js-visual-token .selectable')).not.toEqual(null);
+        expect(tokensContainer.querySelector('.js-visual-token .selectable')).not.toEqual(null);
+      });
     });
 
     it('removes selected token', () => {
@@ -356,27 +386,35 @@ describe('Filtered Search Visual Tokens', () => {
   });
 
   describe('addValueToPreviousVisualTokenElement', () => {
-    it('does not add when previous visual token element has no value', () => {
-      tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(
-        FilteredSearchSpecHelper.createFilterVisualTokenHTML('author', '=', '@root'),
-      );
+    describe('when previous visual token element has no value', () => {
+      beforeEach(() => {
+        tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(
+          FilteredSearchSpecHelper.createFilterVisualTokenHTML('author', '=', '@root'),
+        );
+      });
 
-      const original = tokensContainer.innerHTML;
-      subject.addValueToPreviousVisualTokenElement('value');
+      it('does not add the value', () => {
+        const original = tokensContainer.innerHTML;
+        subject.addValueToPreviousVisualTokenElement('value');
 
-      expect(original).toEqual(tokensContainer.innerHTML);
+        expect(original).toEqual(tokensContainer.innerHTML);
+      });
     });
 
-    it('does not add when previous visual token element is a search', () => {
-      tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(`
-        ${FilteredSearchSpecHelper.createFilterVisualTokenHTML('author', '=', '@root')}
-        ${FilteredSearchSpecHelper.createSearchVisualTokenHTML('search term')}
-      `);
+    describe('when previous visual token element is a search', () => {
+      beforeEach(() => {
+        tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(`
+          ${FilteredSearchSpecHelper.createFilterVisualTokenHTML('author', '=', '@root')}
+          ${FilteredSearchSpecHelper.createSearchVisualTokenHTML('search term')}
+        `);
+      });
 
-      const original = tokensContainer.innerHTML;
-      subject.addValueToPreviousVisualTokenElement('value');
+      it('does not add the value', () => {
+        const original = tokensContainer.innerHTML;
+        subject.addValueToPreviousVisualTokenElement('value');
 
-      expect(original).toEqual(tokensContainer.innerHTML);
+        expect(original).toEqual(tokensContainer.innerHTML);
+      });
     });
 
     it('adds value to previous visual filter token', () => {
@@ -486,7 +524,7 @@ describe('Filtered Search Visual Tokens', () => {
       expect(subject.getLastTokenPartial()).toEqual(name);
     });
 
-    it('should return empty when there are no tokens', () => {
+    it('should return an empty string for an empty tokens container', () => {
       expect(subject.getLastTokenPartial()).toEqual('');
     });
   });
@@ -520,7 +558,7 @@ describe('Filtered Search Visual Tokens', () => {
       expect(tokensContainer.querySelector('.js-visual-token .name')).toEqual(null);
     });
 
-    it('should not remove anything when there are no tokens', () => {
+    it('should not remove anything from an empty tokens container', () => {
       const html = tokensContainer.innerHTML;
       subject.removeLastTokenPartial();
 
@@ -644,7 +682,7 @@ describe('Filtered Search Visual Tokens', () => {
   });
 
   describe('moveInputTotheRight', () => {
-    it('does nothing if the input is already the right most element', () => {
+    it('tokenizes the input without looking up the last token if the input is already the right most element', () => {
       tokensContainer.innerHTML = FilteredSearchSpecHelper.createTokensContainerHTML(
         FilteredSearchSpecHelper.createFilterVisualTokenHTML('label', '=', 'none'),
       );

@@ -56,13 +56,9 @@ module Snippets
       file_count = repository.ls_files(snippet.default_branch).size
       limit = Snippet.max_file_limit
 
-      if file_count > limit
-        raise RepositoryValidationError, _('Repository files count over the limit')
-      end
+      raise RepositoryValidationError, _('Repository files count over the limit') if file_count > limit
 
-      if file_count == 0
-        raise RepositoryValidationError, _('Repository must contain at least 1 file.')
-      end
+      raise RepositoryValidationError, _('Repository must contain at least 1 file.') if file_count == 0
     end
 
     def check_size!

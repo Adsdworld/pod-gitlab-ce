@@ -16,7 +16,7 @@ class Projects::RepositoriesController < Projects::ApplicationController
   before_action :assign_ref_vars, only: :archive
   before_action :assign_append_sha, only: :archive
   before_action :authorize_download_code!
-  before_action :authorize_admin_project!, only: :create
+  before_action :authorize_create_repository!, only: :create
   before_action :redirect_to_external_storage, only: :archive, if: :static_objects_external_storage_enabled?
 
   feature_category :source_code_management

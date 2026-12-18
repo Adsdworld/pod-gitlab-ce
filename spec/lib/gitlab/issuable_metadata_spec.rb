@@ -47,19 +47,6 @@ RSpec.describe Gitlab::IssuableMetadata do
         expect(data[issue.id].upvotes).to eq(2)
         expect(data[issue.id].downvotes).to eq(1)
       end
-
-      context 'when the emoji_skin_tone_preference feature flag is disabled' do
-        before do
-          stub_feature_flags(emoji_skin_tone_preference: false)
-        end
-
-        it 'counts the plain thumbs only' do
-          data = described_class.new(user, Issue.all.limit(10)).data
-
-          expect(data[issue.id].upvotes).to eq(1)
-          expect(data[issue.id].downvotes).to eq(0)
-        end
-      end
     end
   end
 

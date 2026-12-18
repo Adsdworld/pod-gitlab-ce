@@ -356,21 +356,81 @@ RSpec.describe 'Query.issue(id)', feature_category: :team_planning do
       end
     end
 
-    it 'prevents N+1 queries',
-      quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/3852' do
-      control = ActiveRecord::QueryRecorder.new(skip_cached: false) do
-        post_graphql(query, current_user: current_user)
+    context 'when a confidential linked work item of the same type is in the same project' do
+      let_it_be(:guest_user) { create(:user, guest_of: project) }
+      let_it_be(:guest_confidential_issue) { create(:issue, :confidential, project: project, author: guest_user) }
+      let_it_be(:other_confidential_work_item) { create(:work_item, :issue, :confidential, project: project) }
+      let_it_be(:confidential_link) do
+        create(:work_item_link, source_id: guest_confidential_issue.id, target: other_confidential_work_item)
       end
 
-      create_list(:work_item, 3, :task, project: project) do |wi|
-        create(:work_item_link, source_id: issue.id, target: wi)
+      let(:issue_params) { { 'id' => global_id_of(guest_confidential_issue) } }
+
+      before do
+        post_graphql(query, current_user: guest_user)
       end
 
-      expect do
-        post_graphql(query, current_user: current_user)
-      end.not_to exceed_all_query_limit(control)
+      it 'does not return the unreadable confidential linked work item', :aggregate_failures do
+        expect(graphql_errors).to be_nil
+        expect(issue_data['linkedWorkItems']['nodes']).to be_empty
+      end
+    end
 
-      expect(issue_data['linkedWorkItems']['nodes'].size).to eq(4)
+    context 'when a linked work item of the same type has a banned author' do
+      let_it_be(:banned_user) { create(:user, :banned) }
+      let_it_be(:hidden_work_item) { create(:work_item, :issue, project: project, author: banned_user) }
+      let_it_be(:hidden_link) { create(:work_item_link, source_id: issue.id, target: hidden_work_item) }
+
+      it 'does not return the hidden linked work item', :aggregate_failures do
+        expect(graphql_errors).to be_nil
+        expect(issue_data['linkedWorkItems']['nodes']).to contain_exactly(
+          { 'workItem' => { 'id' => related_work_item.to_global_id.to_s } }
+        )
+      end
+    end
+
+    context 'when a non-confidential linked work item of the same type is in the same project' do
+      let_it_be(:same_type_work_item) { create(:work_item, :issue, project: project) }
+      let_it_be(:same_type_link) do
+        create(:work_item_link, source_id: issue.id, target: same_type_work_item)
+      end
+
+      it 'returns the linked work item', :aggregate_failures do
+        expect(graphql_errors).to be_nil
+        expect(issue_data['linkedWorkItems']['nodes']).to contain_exactly(
+          { 'workItem' => { 'id' => related_work_item.to_global_id.to_s } },
+          { 'workItem' => { 'id' => same_type_work_item.to_global_id.to_s } }
+        )
+      end
+    end
+
+    context 'when linked items span multiple projects and authors' do
+      let(:issue_fields) do
+        ['linkedWorkItems { nodes { workItem { id reference(full: true) namespace { id fullPath } } } }']
+      end
+
+      it 'prevents N+1 queries' do
+        other_project = create(:project, :private, developers: current_user)
+        other_task = create(:work_item, :task, project: other_project, author: create(:user))
+        create(:work_item_link, source_id: issue.id, target: other_task)
+
+        post_graphql(query, current_user: current_user)
+
+        control = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+          post_graphql(query, current_user: current_user)
+        end
+
+        create_list(:project, 2, :private, developers: current_user).each do |new_project|
+          wi = create(:work_item, :task, project: new_project, author: create(:user))
+          create(:work_item_link, source_id: issue.id, target: wi)
+        end
+
+        expect do
+          post_graphql(query, current_user: current_user)
+        end.not_to exceed_all_query_limit(control)
+
+        expect(issue_data['linkedWorkItems']['nodes'].size).to eq(4)
+      end
     end
   end
 end

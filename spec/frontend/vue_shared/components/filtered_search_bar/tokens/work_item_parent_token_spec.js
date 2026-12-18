@@ -119,35 +119,33 @@ describe('WorkItemParentToken', () => {
         expect(findBaseToken().props('suggestionsLoading')).toBe(true);
       });
 
-      describe('when allowedParentTypes has not yet resolved', () => {
-        it('waits for allowedParentTypes before calling searchWorkItemParentQuery with populated workItemTypeIds', async () => {
-          let resolveAllowedParentTypes;
-          const deferredAllowedParentTypes = jest.fn().mockReturnValue(
-            new Promise((resolve) => {
-              resolveAllowedParentTypes = resolve;
-            }),
-          );
+      it('waits for allowedParentTypes before calling searchWorkItemParentQuery with populated workItemTypeIds', async () => {
+        let resolveAllowedParentTypes;
+        const deferredAllowedParentTypes = jest.fn().mockReturnValue(
+          new Promise((resolve) => {
+            resolveAllowedParentTypes = resolve;
+          }),
+        );
 
-          createComponent({ allowedParentTypesQueryHandler: deferredAllowedParentTypes });
+        createComponent({ allowedParentTypesQueryHandler: deferredAllowedParentTypes });
 
-          findBaseToken().vm.$emit('fetch-suggestions', 'animals');
-          await waitForPromises();
+        findBaseToken().vm.$emit('fetch-suggestions', 'animals');
+        await waitForPromises();
 
-          expect(searchProjectWorkItemsParentQueryHandler).not.toHaveBeenCalled();
+        expect(searchProjectWorkItemsParentQueryHandler).not.toHaveBeenCalled();
 
-          resolveAllowedParentTypes(allowedParentTypesResponse);
-          await waitForPromises();
+        resolveAllowedParentTypes(allowedParentTypesResponse);
+        await waitForPromises();
 
-          expect(searchProjectWorkItemsParentQueryHandler).toHaveBeenCalledWith(
-            expect.objectContaining({
-              workItemTypeIds: [
-                'gid://gitlab/WorkItems::Type/8',
-                'gid://gitlab/WorkItems::Type/6',
-                'gid://gitlab/WorkItems::Type/1',
-              ],
-            }),
-          );
-        });
+        expect(searchProjectWorkItemsParentQueryHandler).toHaveBeenCalledWith(
+          expect.objectContaining({
+            workItemTypeIds: [
+              'gid://gitlab/WorkItems::Type/8',
+              'gid://gitlab/WorkItems::Type/6',
+              'gid://gitlab/WorkItems::Type/1',
+            ],
+          }),
+        );
       });
 
       describe('when request is successful', () => {
@@ -199,7 +197,7 @@ describe('WorkItemParentToken', () => {
           });
         });
 
-        it('sets `loading` to false when request completes', () => {
+        it('sets `loading` to false after the request completes', () => {
           expect(findBaseToken().props('suggestionsLoading')).toBe(false);
         });
       });
@@ -273,7 +271,7 @@ describe('WorkItemParentToken', () => {
           return triggerFetchWorkItems(searchTerm);
         });
 
-        it('includes `in: TITLE` parameter when searching', () => {
+        it('includes `in: TITLE` parameter', () => {
           expect(searchProjectWorkItemsParentQueryHandler).toHaveBeenCalledWith({
             fullPath: 'gitlab-org/gitlab-test',
             groupPath: 'gitlab-org',
@@ -300,7 +298,7 @@ describe('WorkItemParentToken', () => {
           return triggerFetchWorkItems(searchTerm);
         });
 
-        it('queries by ids when searching with a numeric term', () => {
+        it('queries by ids', () => {
           expect(searchProjectWorkItemsParentQueryHandler).toHaveBeenCalledWith({
             fullPath: 'gitlab-org/gitlab-test',
             groupPath: 'gitlab-org',
@@ -358,28 +356,32 @@ describe('WorkItemParentToken', () => {
       });
     });
 
-    it('renders token item when value is selected', async () => {
+    it('renders the selected value as a token item', async () => {
       await activateSuggestionsList();
 
       expect(findViewSlot().text()).toBe('Order different types of grass');
     });
 
-    it('renders token item when value is numeric', async () => {
-      const mockWorkItems = mockProjectParentWorkItemsQueryResponse.data.project.workItems.nodes;
-      const config = {
-        ...mockWorkItemParentToken,
-        initialWorkItems: mockWorkItems,
-      };
-      createComponent({
-        config,
-        value: { data: Number(getIdFromGraphQLId(mockWorkItems[0].iid)) },
-        mountFn: mountExtended,
-        stubs: { Portal: true },
+    describe('when value is numeric', () => {
+      beforeEach(() => {
+        const mockWorkItems = mockProjectParentWorkItemsQueryResponse.data.project.workItems.nodes;
+        const config = {
+          ...mockWorkItemParentToken,
+          initialWorkItems: mockWorkItems,
+        };
+        createComponent({
+          config,
+          value: { data: Number(getIdFromGraphQLId(mockWorkItems[0].iid)) },
+          mountFn: mountExtended,
+          stubs: { Portal: true },
+        });
       });
 
-      await activateSuggestionsList();
+      it('renders token item', async () => {
+        await activateSuggestionsList();
 
-      expect(findViewSlot().text()).toBe('Order different types of grass');
+        expect(findViewSlot().text()).toBe('Order different types of grass');
+      });
     });
 
     it('renders provided defaultWorkItems as suggestions', () => {
@@ -401,20 +403,24 @@ describe('WorkItemParentToken', () => {
       expect(baseToken.props('defaultSuggestions')).toEqual(defaultWorkItems);
     });
 
-    it('does not render divider when no defaultWorkItems', () => {
-      const config = { ...mockWorkItemParentToken, defaultWorkItems: [] };
-      createComponent({
-        config,
-        active: true,
-        mountFn: mountExtended,
-        stubs: { Portal: true },
+    describe('when no defaultWorkItems', () => {
+      beforeEach(() => {
+        const config = { ...mockWorkItemParentToken, defaultWorkItems: [] };
+        createComponent({
+          config,
+          active: true,
+          mountFn: mountExtended,
+          stubs: { Portal: true },
+        });
+
+        findBaseToken().vm.$emit('fetch-suggestions', '');
       });
 
-      findBaseToken().vm.$emit('fetch-suggestions', '');
-
-      const baseToken = findBaseToken();
-      expect(baseToken.props('defaultSuggestions')).toEqual([]);
-      expect(wrapper.findComponent(GlDropdownDivider).exists()).toBe(false);
+      it('does not render divider', () => {
+        const baseToken = findBaseToken();
+        expect(baseToken.props('defaultSuggestions')).toEqual([]);
+        expect(wrapper.findComponent(GlDropdownDivider).exists()).toBe(false);
+      });
     });
 
     it('renders work item suggestions correctly', () => {

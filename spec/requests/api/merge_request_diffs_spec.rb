@@ -151,5 +151,38 @@ RSpec.describe API::MergeRequestDiffs, 'MergeRequestDiffs', feature_category: :s
         get api("/projects/#{project.id}/merge_requests/#{merge_request.iid}/versions/#{merge_request.merge_request_diffs.first.id}", personal_access_token: pat)
       end
     end
+
+    context 'with the diff read rate limit', :clean_gitlab_redis_rate_limiting do
+      let_it_be(:other_user) { create(:user, maintainer_of: project) }
+
+      def read_version(as: user)
+        get api("/projects/#{project.id}/merge_requests/#{merge_request.iid}/versions/#{merge_request_diff.id}", as)
+      end
+
+      before do
+        stub_application_setting(merge_requests_read_diffs_limit: 1)
+      end
+
+      it_behaves_like 'rate limited endpoint', rate_limit_key: :merge_requests_read_diffs do
+        let(:current_user) { user }
+
+        def request
+          read_version
+        end
+
+        def request_with_second_scope
+          read_version(as: other_user)
+        end
+      end
+
+      it 'throttles a user who already read the merge request diffs' do
+        get api("/projects/#{project.id}/merge_requests/#{merge_request.iid}/diffs", user)
+        expect(response).to have_gitlab_http_status(:ok)
+
+        read_version
+
+        expect(response).to have_gitlab_http_status(:too_many_requests)
+      end
+    end
   end
 end

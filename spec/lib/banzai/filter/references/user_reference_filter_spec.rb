@@ -211,7 +211,6 @@ RSpec.describe Banzai::Filter::References::UserReferenceFilter, feature_category
 
   describe '#org_user_detail' do
     let(:org_user_detail) { create(:organization_user_detail, organization: project.organization) }
-    let(:author) { create(:user, organization: project.organization) }
 
     it 'supports mentioning users aliased within organization' do
       reference = org_user_detail.to_reference
@@ -220,24 +219,29 @@ RSpec.describe Banzai::Filter::References::UserReferenceFilter, feature_category
       expect(doc.css('a').first.attr('href')).to eq urls.user_url(org_user_detail.user)
     end
 
-    it 'supports mentioning user aliases for snippets' do
-      reference = org_user_detail.to_reference
-      doc = reference_filter("Hey #{reference}", author: author)
+    context 'without a project' do
+      let_it_be(:alias_organization) { create(:organization) }
+      let(:alias_detail) { create(:organization_user_detail, organization: alias_organization) }
 
-      expect(doc.css('a').first.attr('href')).to eq urls.user_url(org_user_detail.user)
-    end
+      it 'supports mentioning user aliases from the organization of a personal snippet' do
+        snippet = create(:personal_snippet, organization: alias_organization)
+        doc = reference_filter("Hey #{alias_detail.to_reference}", project: nil, record: snippet,
+          skip_project_check: true)
 
-    context 'with no context for filter' do
-      let!(:user) { create(:user) }
-      let!(:org_user_detail) { create(:organization_user_detail, user: user) }
+        expect(doc.css('a').first.attr('href')).to eq urls.user_url(alias_detail.user)
+      end
 
-      it 'supports mentioning user aliases from default organization' do
-        expect(Organizations::Organization.count).to eq(1)
+      it 'supports mentioning user aliases from an organization given in the context' do
+        doc = reference_filter("Hey #{alias_detail.to_reference}", project: nil, organization: alias_organization,
+          skip_project_check: true)
 
-        reference = org_user_detail.to_reference
-        doc = reference_filter("Hey #{reference}")
+        expect(doc.css('a').first.attr('href')).to eq urls.user_url(alias_detail.user)
+      end
 
-        expect(doc.css('a').first.attr('href')).to eq urls.user_url(org_user_detail.user)
+      it 'does not resolve user aliases without an organization' do
+        doc = reference_filter("Hey #{alias_detail.to_reference}", project: nil, skip_project_check: true)
+
+        expect(doc.css('a')).to be_empty
       end
     end
 

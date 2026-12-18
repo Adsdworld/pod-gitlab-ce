@@ -4,6 +4,7 @@ module Ci
   module JobVariables
     class ValidateLimitsService
       include Gitlab::Utils::StrongMemoize
+      include Gitlab::Loggable
 
       def self.limits_doc_link
         Rails.application.routes.url_helpers.help_page_url(
@@ -21,14 +22,34 @@ module Ci
         return ServiceResponse.success if variables.empty?
 
         message = count_error || size_error
-        return ServiceResponse.error(message: message) if message
+        return ServiceResponse.success unless message
 
-        ServiceResponse.success
+        rejected = Feature.enabled?(:ci_job_variable_limits, project.root_ancestor, type: :beta)
+        log_limit_exceeded(rejected: rejected)
+        return ServiceResponse.success unless rejected
+
+        ServiceResponse.error(message: message)
       end
 
       private
 
       attr_reader :project, :variables
+
+      def log_limit_exceeded(rejected:)
+        Gitlab::AppJsonLogger.info(
+          build_structured_payload_labkit(
+            Labkit::Fields::LOG_MESSAGE => 'Job variables exceed a plan limit',
+            Labkit::Fields::GL_ROOT_NAMESPACE_ID => project.root_ancestor.id,
+            extra: {
+              project_id: project.id,
+              variables_count: variables.size,
+              largest_value_size: variables.map { |variable| variable[:value].to_s.bytesize }.max,
+              count_limit: limit_value(:ci_job_variables_count),
+              rejected: rejected
+            }
+          )
+        )
+      end
 
       # Nested attributes accept a hash keyed by index as well as an array, and
       # the model stores either.

@@ -22,11 +22,6 @@ module UpdateNamespaceStatistics
   class_methods do
     attr_reader :namespace_statistics_name, :statistic_attribute
 
-    # Configure the model to update `namespace_statistics_name` on NamespaceStatistics,
-    # when `statistic_attribute` changes
-    #
-    # - namespace_statistics_name: A column of `NamespaceStatistics` to update
-    # - statistic_attribute: An attribute of the current model, default to `size`
     def update_namespace_statistics(namespace_statistics_name:, statistic_attribute: :size)
       @namespace_statistics_name = namespace_statistics_name
       @statistic_attribute = statistic_attribute

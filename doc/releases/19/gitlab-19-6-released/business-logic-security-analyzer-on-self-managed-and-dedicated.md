@@ -26,7 +26,7 @@ Now it runs on both:
 
 - On GitLab Dedicated, scans run on GitLab-hosted runners.
 - On GitLab Self-Managed, scans run on your runners.
- 
+
 To get started, contact your account team.
 
 Each scan consumes GitLab Credits. For setup, see

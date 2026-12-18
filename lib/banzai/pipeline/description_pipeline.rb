@@ -8,7 +8,7 @@ module Banzai
       )
 
       def self.transform_context(context)
-        super(context).merge(
+        super.merge(
           allowlist: ALLOWLIST,   # SanitizationFilter
           no_header_anchors: true # header elements not allowed
         )

@@ -1,9 +1,9 @@
 <script>
 import { GlButton, GlSprintf, GlToastMixin } from '@gitlab/ui';
-import { objectToQuery, visitUrl } from '~/lib/utils/url_utility';
+import { visitUrlWithAlerts } from '@gitlab/frontend-utils';
 import {
   UPDATE_SETTINGS_ERROR_MESSAGE,
-  SHOW_SETUP_SUCCESS_ALERT,
+  UPDATE_SETTINGS_SUCCESS_MESSAGE,
   SET_CLEANUP_POLICY_BUTTON,
   KEEP_HEADER_TEXT,
   KEEP_INFO_TEXT,
@@ -183,9 +183,14 @@ export default {
       this.apiErrors[model] = undefined;
     },
     navigateToSettingsWithSuccessAlert() {
-      const alertQuery = objectToQuery({ [SHOW_SETUP_SUCCESS_ALERT]: true });
-
-      visitUrl(`${this.projectSettingsPath}?${alertQuery}`);
+      // The hash expands the container registry settings block on arrival.
+      visitUrlWithAlerts(`${this.projectSettingsPath}#container-registry-settings`, [
+        {
+          id: 'container-expiration-policy-success',
+          message: UPDATE_SETTINGS_SUCCESS_MESSAGE,
+          variant: 'success',
+        },
+      ]);
     },
   },
 };

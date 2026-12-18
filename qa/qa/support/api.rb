@@ -18,6 +18,8 @@ module QA
       HTTP_STATUS_SERVER_ERROR = 500
       HTTP_STATUS_SERVICE_UNAVAILABLE = 503
 
+      TooManyRequestsError = Class.new(StandardError)
+
       def post(url, payload, args = {})
         request_args = {
           method: :post,
@@ -26,7 +28,7 @@ module QA
           verify_ssl: false
         }.merge(with_canary(args))
 
-        with_retry_on_too_many_requests do
+        with_retry_on_too_many_requests(url) do
           RestClient::Request.execute(request_args)
         rescue StandardError => e
           return_response_or_raise(e)
@@ -40,7 +42,7 @@ module QA
           verify_ssl: false
         }.merge(with_canary(args))
 
-        with_retry_on_too_many_requests do
+        with_retry_on_too_many_requests(url) do
           RestClient::Request.execute(request_args)
         rescue StandardError => e
           return_response_or_raise(e)
@@ -55,7 +57,7 @@ module QA
           verify_ssl: false
         }.merge(with_canary(args))
 
-        with_retry_on_too_many_requests do
+        with_retry_on_too_many_requests(url) do
           RestClient::Request.execute(request_args)
         rescue StandardError => e
           return_response_or_raise(e)
@@ -70,7 +72,7 @@ module QA
           verify_ssl: false
         }.merge(with_canary(args))
 
-        with_retry_on_too_many_requests do
+        with_retry_on_too_many_requests(url) do
           RestClient::Request.execute(request_args)
         rescue StandardError => e
           return_response_or_raise(e)
@@ -84,7 +86,7 @@ module QA
           verify_ssl: false
         }.merge(with_canary(args))
 
-        with_retry_on_too_many_requests do
+        with_retry_on_too_many_requests(url) do
           RestClient::Request.execute(request_args)
         rescue StandardError => e
           return_response_or_raise(e)
@@ -98,7 +100,7 @@ module QA
           verify_ssl: false
         }.merge(with_canary(args))
 
-        with_retry_on_too_many_requests do
+        with_retry_on_too_many_requests(url) do
           RestClient::Request.execute(request_args)
         rescue StandardError => e
           return_response_or_raise(e)
@@ -129,17 +131,27 @@ module QA
         args.deep_merge(cookies: QA::Runtime::Env.canary_cookie)
       end
 
-      def with_retry_on_too_many_requests
+      def with_retry_on_too_many_requests(url)
         response = nil
 
         Support::Retrier.retry_until(log: false, message: "Retrying upon receiving 429 HTTP status") do
           response = yield
 
           if response.code == HTTP_STATUS_TOO_MANY_REQUESTS
-            response_wait = response.headers[:retry_after].to_i
+            retry_after = response.headers[:retry_after]
+            response_wait = retry_after.to_i
             wait_seconds = response_wait <= 0 ? 60 : response_wait
+            max_wait = Runtime::Env.max_retry_after_wait_seconds
+            details = "429 - Too many requests for #{masked_url(url)} (Retry-After: #{retry_after.inspect})"
 
-            QA::Runtime::Logger.warn("Received 429 - Too many requests. Waiting for #{wait_seconds} seconds.")
+            # Daily or hourly limits can send a Retry-After longer than the job timeout, so waiting would hang the job
+            if wait_seconds > max_wait
+              raise TooManyRequestsError,
+                "Received #{details}. Not waiting #{wait_seconds} seconds because it exceeds " \
+                  "QA_MAX_RETRY_AFTER_SECONDS (#{max_wait})."
+            end
+
+            QA::Runtime::Logger.warn("Received #{details}. Waiting for #{wait_seconds} seconds.")
 
             sleep wait_seconds
           end

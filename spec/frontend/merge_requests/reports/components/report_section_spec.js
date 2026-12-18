@@ -231,12 +231,10 @@ describe('ReportSection', () => {
       it('renders item status icon with correct level', () => {
         createComponent({ sections: MOCK_SECTIONS });
 
-        const itemIcons = wrapper
-          .findAllComponents(StatusIcon)
-          .filter((w) => w.props('name') === 'ReportItem');
+        const itemIcon = findAllSectionItems().at(0).findComponent(StatusIcon);
 
-        expect(itemIcons.at(0).props('level')).toBe(SECTION_ITEM_LEVEL);
-        expect(itemIcons.at(0).props('iconName')).toBe(MOCK_DENIED_SECTION.children[0].icon.name);
+        expect(itemIcon.props('level')).toBe(SECTION_ITEM_LEVEL);
+        expect(itemIcon.props('iconName')).toBe(MOCK_DENIED_SECTION.children[0].icon.name);
       });
 
       it('renders item links', () => {

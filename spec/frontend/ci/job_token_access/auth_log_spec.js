@@ -76,23 +76,31 @@ describe('TokenAccess component', () => {
   });
 
   describe('Authentication log', () => {
-    it('displays an empty state when no data is available', async () => {
-      createComponent([[getAuthLogsQuery, getAuthLogsQueryEmptyResponseHandler]], mountExtended);
+    describe('when no data is available', () => {
+      beforeEach(async () => {
+        createComponent([[getAuthLogsQuery, getAuthLogsQueryEmptyResponseHandler]], mountExtended);
 
-      await waitForPromises();
+        await waitForPromises();
+      });
 
-      expect(findCrudComponentBody().text()).toContain('No authentication events to display.');
+      it('displays an empty state', () => {
+        expect(findCrudComponentBody().text()).toContain('No authentication events to display.');
+      });
     });
 
-    it('displays a table when data is available', async () => {
-      createComponent([[getAuthLogsQuery, getAuthLogsQueryResponseHandler]], mountExtended);
+    describe('when data is available', () => {
+      beforeEach(async () => {
+        createComponent([[getAuthLogsQuery, getAuthLogsQueryResponseHandler]], mountExtended);
 
-      await waitForPromises();
+        await waitForPromises();
+      });
 
-      expect(findGlTable().exists()).toBe(true);
-      expect(findAllTableRows()).toHaveLength(
-        mockAuthLogsResponse().data.project.ciJobTokenAuthLogs.nodes.length,
-      );
+      it('displays a table', () => {
+        expect(findGlTable().exists()).toBe(true);
+        expect(findAllTableRows()).toHaveLength(
+          mockAuthLogsResponse().data.project.ciJobTokenAuthLogs.nodes.length,
+        );
+      });
     });
 
     it('displays pagination controls', async () => {
@@ -110,20 +118,24 @@ describe('TokenAccess component', () => {
       expect(findPagination().exists()).toBe(true);
     });
 
-    it('displays a download button when there is at least one event available', async () => {
-      createComponent([[getAuthLogsQuery, getAuthLogsQueryResponseHandler]], mountExtended);
+    describe('when there is at least one event available', () => {
+      beforeEach(async () => {
+        createComponent([[getAuthLogsQuery, getAuthLogsQueryResponseHandler]], mountExtended);
 
-      await waitForPromises();
+        await waitForPromises();
+      });
 
-      expect(findDownloadButton().exists()).toBe(true);
-      expect(findDownloadButton().props()).toEqual(
-        expect.objectContaining({
-          isUnsafeLink: true,
-          category: 'primary',
-          variant: 'default',
-          size: 'small',
-        }),
-      );
+      it('displays a download button', () => {
+        expect(findDownloadButton().exists()).toBe(true);
+        expect(findDownloadButton().props()).toEqual(
+          expect.objectContaining({
+            isUnsafeLink: true,
+            category: 'primary',
+            variant: 'default',
+            size: 'small',
+          }),
+        );
+      });
     });
   });
 });

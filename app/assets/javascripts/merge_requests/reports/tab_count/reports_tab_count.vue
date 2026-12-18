@@ -21,7 +21,8 @@ export default {
       }
 
       const reports = [
-        SCAN_TYPES.some((type) => this.mr.enabledReports?.[type]),
+        SCAN_TYPES.some((type) => this.mr.enabledReports?.[type]) ||
+          Boolean(this.mr.hasRelatedPipelineSecurityReports),
         this.hasLicenseComplianceReports,
         this.hasCodeQualityReports,
         this.hasBrowserPerformanceReports,

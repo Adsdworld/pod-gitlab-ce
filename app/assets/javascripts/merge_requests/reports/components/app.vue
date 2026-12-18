@@ -2,6 +2,7 @@
 import { defineAsyncComponent } from 'vue';
 import { GlLoadingIcon } from '@gitlab/ui';
 import mergeRequestData, { PIPELINE_STATE } from '~/merge_requests/reports/merge_request_data';
+import RouterViewWithSlot from '~/vue_shared/spa/components/router_view_with_slot';
 import {
   SECURITY_SCAN_ROUTE,
   LICENSE_COMPLIANCE_ROUTE,
@@ -39,6 +40,7 @@ export default {
   components: {
     GlLoadingIcon,
     ReportsEmptyState,
+    RouterViewWithSlot,
     SecurityScansProvider: defineAsyncComponent(
       () =>
         import('ee_component/merge_requests/reports/security_scans/security_scans_provider.vue'),
@@ -161,6 +163,11 @@ export default {
     pipelinePath() {
       return this.mr?.pipeline?.path || '';
     },
+    pipelineReportKey() {
+      const { id = '', details } = this.mr?.pipeline || {};
+
+      return `${id}:${this.pipelineState}:${details?.finished_at ?? ''}`;
+    },
   },
   watch: {
     $route() {
@@ -175,7 +182,7 @@ export default {
   mounted() {
     window.mrTabs?.eventHub.$on('MergeRequestTabChange', this.onTabChange);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.mrTabs?.eventHub.$off('MergeRequestTabChange', this.onTabChange);
   },
   methods: {
@@ -214,7 +221,7 @@ export default {
       class="gl-border-b gl-border-default gl-pb-3 gl-pt-5 @md/panel:gl-border-r @md/panel:gl-border-0 @md/panel:gl-pr-5"
     >
       <nav>
-        <template v-if="isPipelineComplete">
+        <div v-if="isPipelineComplete" :key="pipelineReportKey">
           <security-scans-provider :mr="mr" @enabled-scans-change="onSecurityScansChange">
             <security-nav-item v-if="hasSecurityScans" />
           </security-scans-provider>
@@ -242,16 +249,18 @@ export default {
           <terraform-provider v-if="hasTerraformReports" :mr="mr">
             <terraform-nav-item />
           </terraform-provider>
-        </template>
+        </div>
         <status-checks-provider v-if="hasStatusChecksReports" :mr="mr">
           <status-checks-nav-item />
         </status-checks-provider>
       </nav>
     </aside>
     <section class="@md/panel:gl-pt-5">
-      <keep-alive v-if="hasConfiguredReports">
-        <router-view :mr="mr" />
-      </keep-alive>
+      <router-view-with-slot v-if="hasConfiguredReports" #default="{ Component }">
+        <keep-alive :key="pipelineReportKey">
+          <component :is="Component" :mr="mr" />
+        </keep-alive>
+      </router-view-with-slot>
       <div v-else role="status" aria-live="polite">
         <reports-empty-state
           v-if="emptyStateType"

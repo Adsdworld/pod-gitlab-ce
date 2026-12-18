@@ -95,7 +95,10 @@ RSpec.describe ::RapidDiffs::CommitPresenter, feature_category: :source_code_man
       end
 
       context 'when linked file is present and page has more diffs to stream' do
-        let(:diff_file) { build(:diff_file, old_path: 'old.txt', new_path: 'new.txt') }
+        let(:diff_file) do
+          build(:diff_file, diff: Gitlab::Git::Diff.new({ old_path: 'old.txt', new_path: 'new.txt', diff: '' }))
+        end
+
         let(:diff_files) do
           raw = instance_double(Gitlab::Git::DiffCollection)
           allow(raw).to receive_messages(first: diff_file, decorate!: raw)

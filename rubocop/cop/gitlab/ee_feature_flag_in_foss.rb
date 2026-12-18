@@ -54,7 +54,7 @@ module RuboCop
         alias_method :on_csend, :on_send
 
         def external_dependency_checksum
-          FeatureFlags.all_config_checksum
+          FeatureFlags.ee_config_checksum
         end
 
         private

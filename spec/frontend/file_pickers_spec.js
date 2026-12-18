@@ -43,11 +43,17 @@ describe('initFilePickers', () => {
     resetHTMLFixture();
   });
 
-  it('should trigger the file input click when button is clicked', () => {
-    const inputClickSpy = jest.spyOn(input, 'click');
-    button.click();
+  describe('when button is clicked', () => {
+    let inputClickSpy;
 
-    expect(inputClickSpy).toHaveBeenCalled();
+    beforeEach(() => {
+      inputClickSpy = jest.spyOn(input, 'click');
+      button.click();
+    });
+
+    it('should trigger the file input click', () => {
+      expect(inputClickSpy).toHaveBeenCalled();
+    });
   });
 
   it('should display the selected file name after selecting a file', () => {

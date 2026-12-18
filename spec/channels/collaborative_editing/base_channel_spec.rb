@@ -13,8 +13,8 @@ RSpec.describe CollaborativeEditing::BaseChannel, feature_category: :wiki do
   end
 
   describe '.action_methods' do
-    it 'only exposes the message entry point' do
-      expect(described_class.action_methods).to contain_exactly('receive')
+    it 'only exposes the session initialisation and message entry points' do
+      expect(described_class.action_methods).to contain_exactly('initialize_session', 'receive')
     end
   end
 
@@ -39,6 +39,23 @@ RSpec.describe CollaborativeEditing::BaseChannel, feature_category: :wiki do
 
     it 'requires a subclass to supply the feature check' do
       expect { channel.send(:feature_enabled?, container) }.to raise_error(NotImplementedError)
+    end
+
+    it 'requires a subclass to validate the document version' do
+      expect { channel.send(:document_version, document) }.to raise_error(Gitlab::AbstractMethodError)
+    end
+
+    it 'allows documents unless a subclass restricts initial admission' do
+      expect(channel.send(:document_eligible?, document)).to be(true)
+    end
+  end
+
+  describe '#initialize_session' do
+    it 'ignores initialisation before a stream is established', :aggregate_failures do
+      expect(ActionCable.server).not_to receive(:broadcast)
+      expect(channel).not_to receive(:revalidate_access)
+
+      channel.initialize_session({})
     end
   end
 

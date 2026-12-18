@@ -14,6 +14,14 @@ module Sidebars
           _('Organizations')
         end
 
+        override :badge
+        def badge
+          # Only GitLab.com has linked organizations in beta, not self-managed or Dedicated
+          return unless ::Gitlab.com? # rubocop:disable Gitlab/AvoidGitlabInstanceChecks -- not a SaaS feature entitlement
+
+          { label: _('Beta') }
+        end
+
         override :sprite_icon
         def sprite_icon
           'organization'

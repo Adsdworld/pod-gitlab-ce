@@ -16,12 +16,6 @@ import { I18N_WORK_ITEM_ERROR_UPDATING, TRACKING_CATEGORY_SHOW, VIEW_CONTEXT } f
 export default {
   name: 'WorkItemMilestone',
   i18n: {
-    milestone: s__('WorkItem|Milestone'),
-    none: s__('WorkItem|None'),
-    noMilestone: s__('WorkItem|No milestone'),
-    milestoneFetchError: s__(
-      'WorkItem|Something went wrong while fetching milestones. Please try again.',
-    ),
     expiredText: __('(expired)'),
   },
   components: {
@@ -83,7 +77,7 @@ export default {
       };
     },
     emptyPlaceholder() {
-      return this.canUpdate ? this.$options.i18n.noMilestone : this.$options.i18n.none;
+      return this.canUpdate ? s__('WorkItem|No milestone') : s__('WorkItem|None');
     },
     expired() {
       return this.localMilestone?.expired ? ` ${this.$options.i18n.expiredText}` : '';
@@ -136,7 +130,10 @@ export default {
         return data?.namespace?.attributes?.nodes || [];
       },
       error() {
-        this.$emit('error', this.i18n.milestoneFetchError);
+        this.$emit(
+          'error',
+          s__('WorkItem|Something went wrong while fetching milestones. Please try again.'),
+        );
       },
     },
   },
@@ -174,7 +171,6 @@ export default {
           milestone: this.localMilestone
             ? {
                 ...this.localMilestone,
-                webPath: this.localMilestone.webUrl,
                 startDate: '',
                 projectMilestone: false,
               }
@@ -196,7 +192,6 @@ export default {
                 milestoneId: selectedMilestoneId,
               },
             },
-            useWorkItemFeatures: true,
           },
         })
         .then(({ data }) => {
@@ -225,7 +220,7 @@ export default {
 
 <template>
   <work-item-sidebar-dropdown-widget
-    :dropdown-label="$options.i18n.milestone"
+    :dropdown-label="s__('WorkItem|Milestone')"
     :can-update="canUpdate"
     dropdown-name="milestone"
     :loading="isLoadingMilestones"

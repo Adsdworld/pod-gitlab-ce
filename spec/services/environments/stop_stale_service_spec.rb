@@ -13,7 +13,7 @@ RSpec.describe Environments::StopStaleService,
   let(:service) { described_class.new(project, user, params) }
 
   describe '#execute' do
-    subject { service.execute }
+    subject(:execute_service) { service.execute }
 
     let_it_be(:project) { create(:project) }
     let_it_be(:user) { create(:user) }
@@ -24,7 +24,21 @@ RSpec.describe Environments::StopStaleService,
     let_it_be(:params) { { before: 1.week.ago } }
 
     before do
-      allow(service).to receive(:can?).with(user, :stop_environment, project).and_return(true)
+      stub_ability(user, project, stop_environment: true)
+    end
+
+    context 'when user cannot stop environments' do
+      before do
+        stub_ability(user, project, stop_environment: false)
+      end
+
+      it 'returns an error and does not stop environments', :aggregate_failures do
+        expect(Environments::AutoStopWorker).not_to receive(:bulk_perform_async_with_contexts)
+
+        expect(execute_service).to be_error
+        expect(execute_service.message).to eq('Unauthorized')
+        expect(stale_environment.reload).to be_available
+      end
     end
 
     it 'only stops stale environments' do
@@ -39,7 +53,7 @@ RSpec.describe Environments::StopStaleService,
       expect(Environment).to receive(:deployed_and_updated_before).with(project.id, params[:before]).and_call_original
       expect(Environment).to receive(:without_protected).with(project).and_call_original
 
-      expect(subject.success?).to be_truthy
+      expect(execute_service.success?).to be_truthy
 
       expect(stale_environment.reload).to be_stopped
       expect(stale_environment2.reload).to be_stopped

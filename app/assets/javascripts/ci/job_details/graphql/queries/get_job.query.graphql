@@ -7,6 +7,7 @@ query getJob($fullPath: ID!, $id: JobID!) {
     job(id: $id) {
       ...BaseCiJob
       manualJob
+      jobDescription @gl_introduced(version: "19.7.0")
       inputsSpec {
         name
       }

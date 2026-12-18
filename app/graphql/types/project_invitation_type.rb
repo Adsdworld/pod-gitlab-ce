@@ -9,7 +9,7 @@ module Types
 
     implements InvitationInterface
 
-    authorize :admin_project
+    authorize :read_project_member_invite
 
     field :project, Types::ProjectType, null: true,
       description: 'Project ID for the project of the invitation.'

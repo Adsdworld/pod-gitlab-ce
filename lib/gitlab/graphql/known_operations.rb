@@ -24,7 +24,7 @@ module Gitlab
       UNKNOWN = Operation.new("unknown", {}).freeze
 
       def self.default
-        @default ||= self.new(Gitlab::Webpack::GraphqlKnownOperations.load)
+        @default ||= new(Gitlab::Webpack::GraphqlKnownOperations.load)
       end
 
       def initialize(operation_data)

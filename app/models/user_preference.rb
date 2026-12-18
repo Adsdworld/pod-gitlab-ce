@@ -4,7 +4,6 @@ class UserPreference < ApplicationRecord
   include SafelyChangeColumnDefault
 
   ignore_column :project_studio_enabled, remove_after: '2026-03-15', remove_with: '18.11'
-  ignore_column :use_work_items_view, remove_after: '2026-11-18', remove_with: '19.7'
 
   # We could use enums, but Rails 4 doesn't support multiple
   # enum options with same name for multiple fields, also it creates
@@ -72,6 +71,7 @@ class UserPreference < ApplicationRecord
   validates :pinned_nav_items, json_schema: { filename: 'pinned_nav_items' }
   validates :emoji_autocomplete_enabled, allow_nil: false, inclusion: { in: [true, false] }
   validates :emoji_skin_tone, presence: true
+  validates :markdown_shift_enter_line_break, allow_nil: false, inclusion: { in: [true, false] }
 
   validates :time_display_format, inclusion: { in: TIME_DISPLAY_FORMATS.values }, presence: true
   validates :extensions_marketplace_opt_in_url, length: { maximum: 512 }
@@ -86,6 +86,7 @@ class UserPreference < ApplicationRecord
   attribute :project_shortcut_buttons, default: true
   attribute :keyboard_shortcuts_enabled, default: true
   attribute :emoji_autocomplete_enabled, default: true
+  attribute :markdown_shift_enter_line_break, default: false
   attribute :dpop_enabled, default: false
   attribute :text_editor_type, default: 2
 
@@ -154,7 +155,7 @@ class UserPreference < ApplicationRecord
       default = self.class.column_defaults['dpop_enabled']
       super(default)
     else
-      super(value)
+      super
     end
   end
 
@@ -177,7 +178,7 @@ class UserPreference < ApplicationRecord
   def timezone=(value)
     value = nil if value == ''
 
-    super(value)
+    super
   end
 
   # Lowercase names without duplicates: `["monday", "monday"]` is one day.

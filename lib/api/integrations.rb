@@ -52,8 +52,10 @@ module API
       end
       resource :projects, requirements: ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS do
         before { authenticate! }
-        # DELETE checks its own permission, so integrations can be turned off on read-only projects.
-        before { authorize_admin_project_integrations unless request.delete? }
+        # DELETE checks delete_integration itself, so integrations can be turned off on read-only projects.
+        # Every other verb, HEAD included, needs read_integration.
+        before { authorize! :read_integration, user_project unless request.delete? }
+        before { authorize! :update_integration, user_project if request.put? }
 
         helpers do
           def fetch_parent_resource
@@ -83,6 +85,7 @@ module API
               { code: 401, message: 'Unauthorized' },
               { code: 404, message: 'Not found' }
             ]
+            success code: 200
             tags INTEGRATIONS_TAGS
           end
           params do
@@ -121,8 +124,10 @@ module API
 
       resource :groups, requirements: ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS do
         before { authenticate! }
-        # DELETE checks its own permission, so integrations can be turned off on read-only groups.
-        before { authorize_admin_group_integrations unless request.delete? }
+        # DELETE checks delete_integration itself, so integrations can be turned off on read-only groups.
+        # Every other verb, HEAD included, needs read_integration.
+        before { authorize! :read_integration, user_group unless request.delete? }
+        before { authorize! :update_integration, user_group if request.put? }
 
         helpers do
           def fetch_parent_resource
@@ -139,6 +144,7 @@ module API
       failure [
         { code: 401, message: 'Unauthorized' }
       ]
+      success code: 200
       tags INTEGRATIONS_TAGS
     end
     params do

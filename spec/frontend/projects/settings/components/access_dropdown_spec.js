@@ -89,7 +89,7 @@ describe('Access Level Dropdown', () => {
 
   const abilities = {
     adminProject: true,
-    adminProtectedBranch: false,
+    updateProtectedBranch: false,
     adminProtectedEnvironments: false,
   };
   const createComponent = ({
@@ -154,7 +154,7 @@ describe('Access Level Dropdown', () => {
           groupsWithProjectAccess: true,
           glAbilities: {
             adminProject: false,
-            adminProtectedBranch: true,
+            updateProtectedBranch: true,
             adminProtectedEnvironments: false,
           },
         });
@@ -170,7 +170,7 @@ describe('Access Level Dropdown', () => {
           groupsWithProjectAccess: true,
           glAbilities: {
             adminProject: false,
-            adminProtectedBranch: false,
+            updateProtectedBranch: false,
             adminProtectedEnvironments: true,
           },
         });

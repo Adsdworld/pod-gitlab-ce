@@ -48,14 +48,6 @@ function viteTailwindCompilerPlugin({ shouldWatch = true }) {
   };
 }
 
-function webpackTailwindCompilerPlugin({ shouldWatch = true }) {
-  return {
-    async start() {
-      return build({ shouldWatch });
-    },
-  };
-}
-
 if (wasScriptCalledDirectly()) {
   build()
     .then(() => {
@@ -71,5 +63,4 @@ if (wasScriptCalledDirectly()) {
 Object.assign(module.exports, {
   build,
   viteTailwindCompilerPlugin,
-  webpackTailwindCompilerPlugin,
 });

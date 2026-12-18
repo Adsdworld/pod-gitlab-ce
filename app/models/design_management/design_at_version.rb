@@ -10,6 +10,8 @@ module DesignManagement
 
     attr_reader :version, :design
 
+    delegate :project, to: :design, allow_nil: true
+
     validates :version, presence: true
     validates :design, presence: true
 

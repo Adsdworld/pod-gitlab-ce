@@ -2,10 +2,14 @@
 
 return unless helper.all_changed_files.include?('yarn.lock')
 
-duplicate = `node_modules/.bin/yarn-deduplicate --list --strategy fewer yarn.lock`
-             .split(/$/)
-             .map(&:strip)
-             .reject(&:empty?)
+require 'json'
+
+# `--json` prints one object per descriptor that can be deduped.
+duplicate = `yarn dedupe --check --json`.each_line.filter_map do |line|
+  JSON.parse(line)['descriptor'] # rubocop:disable Gitlab/Json -- Danger runs without Rails, so Gitlab::Json isn't loaded
+rescue JSON::ParserError
+  nil
+end
 
 return if duplicate.empty?
 
@@ -22,8 +26,7 @@ if helper.ci?
     Please run the following command and commit the changes to `yarn.lock`:
 
     ```
-    node_modules/.bin/yarn-deduplicate --strategy fewer yarn.lock \\
-      && yarn install
+    yarn dedupe
     ```
   MARKDOWN
 end

@@ -28,14 +28,41 @@ module API
     # this scope are audited to keep track of all actions done by Duo Workflow.
     TOKEN_SCOPES_TO_AUDIT = [:ai_workflows].freeze
 
+    # How many `declared_params` results one request keeps before the memo is dropped and rebuilt.
+    DECLARED_PARAMS_MEMO_LIMIT = 3
+
     def logger
       API.logger
     end
 
     def declared_params(options = {})
       options = { include_parent_namespaces: false }.merge(options)
-      # Splatted: Grape 3.x takes these as keywords, Grape 2.4 as a positional hash. `**` satisfies both.
-      declared(params, **options).to_h.symbolize_keys
+
+      unless memoize_declared_params?
+        # Splatted: Grape 3.x takes these as keywords, Grape 2.4 as a positional hash. `**` satisfies both.
+        return declared(params, **options).to_h.symbolize_keys
+      end
+
+      # Grape rebuilds the filtered hash on every call and the list routes call this several times per
+      # request. `params` is part of the key because some routes rewrite it mid-request; the snapshot
+      # copies the nested containers, because a shared one is rewritten in place along with `params`
+      # and the entry then reads back as a hit with a stale result.
+      memo = strong_memoize(:declared_params) { {} }
+      key = [options, params.deep_transform_values { |value| value }]
+
+      memoized = memo.fetch(key) do
+        # A route that rewrites `params` between calls stores an entry each time; start fresh rather
+        # than keep every snapshot of a request that does it repeatedly.
+        memo.clear if memo.size >= DECLARED_PARAMS_MEMO_LIMIT
+
+        # Splat: Grape 3.x takes keywords, Grape 2.x a positional hash it writes its defaults into.
+        # The copy that `**` makes keeps those writes off `options`, which is part of the memo key.
+        memo[key] = declared(params, **options).to_h.symbolize_keys
+      end
+
+      # Callers merge into the result and write into its nested hashes, so hand out fresh containers
+      # around the same values, which is the object graph `declared` returned.
+      memoized.deep_transform_values { |value| value }
     end
 
     def check_unmodified_since!(last_modified)
@@ -96,7 +123,7 @@ module API
 
       token = sudo? ? access_token : validate_and_save_access_token!(scopes: scopes_registered_for_endpoint)
       granular_result = authorize_granular_token_scopes!(token)
-      save_mcp_request_origin(token)
+      check_mcp_request_origin!(token)
 
       save_current_user_in_env(@current_user) if @current_user
 
@@ -175,7 +202,7 @@ module API
     end
 
     def find_project(id)
-      lookup_project(id, scope: find_project_scopes)
+      mcp_governed_lookup(::Project, id) { lookup_project(id, scope: find_project_scopes) }
     end
 
     # Can be overridden by API endpoints
@@ -186,7 +213,10 @@ module API
     def find_project!(id)
       project = find_project(id)
 
-      return forbidden!("This project's CI/CD job token cannot be used to authenticate with the container registry of a different project.") unless authorized_project_scope?(project)
+      unless authorized_project_scope?(project)
+        return forbidden!("This project's CI/CD job token cannot be used to authenticate with the container registry of a different project.")
+      end
+
       return not_found!('Project') if project.nil?
 
       unless can?(current_user, read_project_ability, project)
@@ -198,7 +228,7 @@ module API
       authorize_job_token_policies!(project) && return
 
       if project_moved?(id, project)
-        return not_allowed!('Non GET methods are not allowed for moved projects') unless request.get?
+        return not_allowed!('Non GET methods are not allowed for moved projects') unless request.get? || request.head?
 
         return redirect!(url_with_project_id(project))
       end
@@ -227,9 +257,7 @@ module API
     def find_pipeline(id)
       return unless id
 
-      if INTEGER_ID_REGEX.match?(id.to_s)
-        ::Ci::Pipeline.find_by(id: id)
-      end
+      ::Ci::Pipeline.find_by(id: id) if INTEGER_ID_REGEX.match?(id.to_s)
     end
     # rubocop: enable CodeReuse/ActiveRecord
 
@@ -253,9 +281,16 @@ module API
     end
 
     def find_group(id, organization: nil)
-      collection = organization.present? ? Group.in_organization(organization) : Group.all
+      return lookup_group(id, scope: Group.in_organization(organization)) if organization.present?
 
-      lookup_group(id, scope: collection)
+      mcp_governed_lookup(::Group, id) { lookup_group(id, scope: Group.all) }
+    end
+
+    def mcp_governed_lookup(model, id, &lookup)
+      lookups = defined?(env) && env.fetch(::Mcp::Tools::Concerns::GovernedLookups::ENV_KEY, nil)
+      return yield unless lookups
+
+      lookups.fetch(model, id, &lookup)
     end
 
     def find_group!(id, organization: nil)
@@ -302,17 +337,18 @@ module API
         # See https://gitlab.com/gitlab-org/customers-gitlab-com/-/issues/9808
         ::Namespace.sticking.find_caught_up_replica(:namespace, id)
 
-        scope = allow_project_namespaces ? Namespace : Namespace.without_project_namespaces
-        scope.find_by(id: id)
+        return Namespace.find_by(id: id) if allow_project_namespaces
+
+        mcp_governed_lookup(::Namespace, id) { Namespace.without_project_namespaces.find_by(id: id) }
       else
         find_namespace_by_path(id, allow_project_namespaces: allow_project_namespaces)
       end
     end
 
-    # Boundary for `namespaces/:id` routes, resolved by path exactly like the handlers so a numeric path
-    # can't be read as a project or group ID. Anything but a project or group has no boundary.
+    # @note Resolved by path like the `namespaces/:id` handlers, so a numeric path can't be read as a project
+    #   or group ID. Anything but a project or group has no boundary.
     def namespace_path_boundary
-      namespace = find_namespace_by_path(params[:id].to_s, allow_project_namespaces: true)
+      namespace = find_namespace_by_path_within_project_scopes(params[:id].to_s)
 
       case namespace
       when ::Namespaces::ProjectNamespace then namespace.project
@@ -320,9 +356,19 @@ module API
       end
     end
 
+    # @note Returns nil for a project outside `find_project_scopes`. The `namespaces/:id` routes resolve
+    #   the token boundary and the resource from this, so a project that is being deleted or is hidden
+    #   gets the same 404 as on the `projects/:id` routes, which find it through `find_project`.
+    def find_namespace_by_path_within_project_scopes(path)
+      namespace = find_namespace_by_path(path, allow_project_namespaces: true)
+      return namespace unless namespace.is_a?(::Namespaces::ProjectNamespace)
+
+      namespace if find_project_scopes.id_in(namespace.project.id).exists?
+    end
+
     def find_namespace_by_path(path, allow_project_namespaces: false)
       scope = allow_project_namespaces ? Namespace : Namespace.without_project_namespaces
-      namespace = scope.find_by_full_path(path)
+      namespace = mcp_governed_lookup(::Namespace, path) { scope.find_by_full_path(path) }
 
       return namespace if namespace
       return unless allow_project_namespaces
@@ -363,7 +409,8 @@ module API
 
         return unauthorized! if authenticate_non_public?
 
-        return not_found!('Project')
+        # Same message as a missing path, so the response does not confirm a private project exists.
+        return not_found!('Namespace')
       end
 
       accessible_namespace = check_namespace_access(namespace)
@@ -475,14 +522,6 @@ module API
       authorize! :admin_project, user_project
     end
 
-    def authorize_admin_project_integrations
-      authorize! :admin_integrations, user_project
-    end
-
-    def authorize_admin_group_integrations
-      authorize! :admin_integrations, user_group
-    end
-
     def authorize_admin_group
       authorize! :admin_group, user_group
     end
@@ -530,9 +569,7 @@ module API
     def require_gitlab_workhorse!
       verify_workhorse_api!
 
-      unless env['HTTP_GITLAB_WORKHORSE'].present?
-        forbidden!('Request should be executed via GitLab Workhorse')
-      end
+      forbidden!('Request should be executed via GitLab Workhorse') unless env['HTTP_GITLAB_WORKHORSE'].present?
     end
 
     def verify_workhorse_api!
@@ -778,6 +815,18 @@ module API
       env[API_RESPONSE_STATUS_CODE] = Rack::Utils.status_code(status)
     end
 
+    # @note Expected failures, such as backend timeouts, need a log entry but not an error tracking report.
+    # @example
+    #   rescue_from ::Faraday::TimeoutError do |exception|
+    #     set_exception_on_request_log(exception)
+    #     service_unavailable!
+    #   end
+    #
+    #   # api_json.log: "exception.class": "Faraday::TimeoutError", "exception.message": "...", "exception.backtrace": [...]
+    def set_exception_on_request_log(exception)
+      env[API_EXCEPTION_ENV] = exception
+    end
+
     def handle_api_exception(exception)
       if report_exception?(exception)
         context_user = begin
@@ -838,6 +887,8 @@ module API
       case headers['X-Sendfile-Type']
       when 'X-Sendfile'
         header['X-Sendfile'] = path
+        last_modified = extra_response_headers['Last-Modified'].presence
+        header[Gitlab::Workhorse::SENDFILE_LAST_MODIFIED_HEADER] = last_modified if last_modified
         body '' # to avoid an error from API::APIGuard::ResponseCoercerMiddleware
       else
         sendfile path
@@ -877,7 +928,7 @@ module API
     # @supports_direct_download set to false to force a workhorse send_url response. true by default.
     # @content_disposition controls the Content-Disposition response header. nil by default. Forced to attachment for object storage disabled mode.
     # @content_type controls the Content-Type response header. By default, it will rely on the 'application/octet-stream' value or the content type detected by carrierwave.
-    # @extra_response_headers. Set additional response headers. Not used in the direct download supported case.
+    # @extra_response_headers. Set additional response headers. In the direct download case, they are set on the redirect response.
     # @extra_send_url_params. Additional parameters to send to workhorse send_url call. See Gitlab::Workhorse.send_url for more information
     # @etag. Optional content-derived ETag string (e.g. %("<sha256>")). When nil, a local file gets Last-Modified from its mtime, and any other file a random weak ETag.
     def present_carrierwave_file!(file, supports_direct_download: true, content_disposition: nil, content_type: nil, extra_response_headers: {}, extra_send_url_params: {}, etag: nil)
@@ -896,7 +947,11 @@ module API
       if file.file_storage?
         present_disk_file!(file.path, file.filename, content_type: content_type, extra_response_headers: extra_response_headers)
       elsif resolved_download_mode(file, supports_direct_download: supports_direct_download) == :direct
-        return redirect(ObjectStorage::S3.signed_head_url(file)) if request.head? && file.fog_credentials[:provider] == 'AWS'
+        extra_response_headers.compact_blank.each { |k, v| header[k] = v }
+
+        if request.head? && file.fog_credentials[:provider] == 'AWS'
+          return redirect(ObjectStorage::S3.signed_head_url(file))
+        end
 
         redirect_params = {}
         if content_disposition
@@ -1042,18 +1097,40 @@ module API
 
     private
 
-    # Logs whether the MCP server dispatched a tool route that only the `mcp` scope let the
-    # token reach, so external callers can be found before that access is removed.
-    # See https://gitlab.com/gitlab-org/gitlab/-/work_items/638125
-    def save_mcp_request_origin(token)
+    # Evaluated once per request: `declared_params` runs several times per request, in `before` blocks
+    # and on routes with no authenticated user, so the request is the actor rather than `current_user`.
+    def memoize_declared_params?
+      Feature.enabled?(:api_memoize_declared_params, Feature.current_request)
+    end
+    strong_memoize_attr :memoize_declared_params?
+
+    def check_mcp_request_origin!(token)
       return unless mcp_scope_required?(token)
 
-      origin = env[::Mcp::Tools::Base::ApiTool::DISPATCH_ENV_KEY] ? 'mcp_server' : 'external'
-      ::Current.token_info = ::Current.token_info.merge(mcp_request_origin: origin)
+      dispatched = env[::Mcp::Tools::Base::ApiTool::DISPATCH_ENV_KEY].present?
+      ::Current.token_info = ::Current.token_info.to_h.merge(mcp_request_origin: dispatched ? 'mcp_server' : 'external')
+      return if dispatched
+
+      scopes = scopes_registered_for_endpoint.reject { |scope| scope.name == ::Gitlab::Auth::MCP_SCOPE }
+      save_auth_failure_in_application_context(token, :insufficient_scope, scopes)
+      raise ::Gitlab::Auth::InsufficientScopeError.new(
+        AccessTokenValidationService.new(token, request: request).applicable_scopes(scopes),
+        description: format(
+          "The mcp scope allows this endpoint only through the MCP server at %{url}: call its %{tool} tool. " \
+            "To call it directly, use a token with one of the scopes listed in scope.",
+          url: Gitlab::Utils.append_path(Gitlab.config.gitlab.url, '/api/v4/mcp'), tool: mcp_tool_name
+        )
+      )
+    end
+
+    # Aggregated routes are served by the aggregator's tool, not by a tool of their own.
+    def mcp_tool_name
+      settings = route_setting(:mcp)
+      settings[:aggregators].present? ? settings[:aggregators].first.tool_name : settings[:tool_name]
     end
 
     def mcp_scope_required?(token)
-      return false unless Array.wrap(::Current.token_info&.dig(:token_scopes)).include?(::Gitlab::Auth::MCP_SCOPE)
+      return false unless AccessTokenValidationService.new(token).include_any_scope?([::Gitlab::Auth::MCP_SCOPE])
       return false unless respond_to?(:route_setting) && route_setting(:mcp).present?
       # Sudo skips the route's scope check, and granular tokens don't use scopes, so `mcp` didn't authorize these.
       return false if sudo? || token.try(:granular?)
@@ -1076,14 +1153,12 @@ module API
     # * the endpoint's capability (supports_direct_download)
     # * the client's requested mode (download_mode param), when allowed
     def resolved_download_mode(file, supports_direct_download:)
-      allowed = file.allowed_download_modes.dup
-      allowed -= [:direct] unless supports_direct_download
-
-      requested = client_requested_download_mode
-      mode = requested if allowed.include?(requested)
-      mode ||= file.default_download_mode
-
-      allowed.include?(mode) ? mode : :proxy
+      ObjectStorage.resolve_download_mode(
+        allowed_modes: file.allowed_download_modes,
+        default_mode: file.default_download_mode,
+        requested_mode: client_requested_download_mode,
+        supports_direct_download: supports_direct_download
+      )
     end
 
     def client_requested_download_mode
@@ -1093,7 +1168,7 @@ module API
         declared(params, include_parent_namespaces: false).key?(:download_mode)
 
       mode = params[:download_mode]
-      return unless mode.in?(%w[proxy direct])
+      return unless mode.in?(::ObjectStoreSettings::VALID_DOWNLOAD_MODES)
 
       mode.to_sym
     end
@@ -1104,7 +1179,11 @@ module API
 
       begin
         @initial_current_user = Gitlab::Auth::UniqueIpsLimiter.limit_user! { find_current_user! }
-      rescue Gitlab::Auth::UnauthorizedError
+      rescue Gitlab::Auth::UnauthorizedError, Gitlab::Auth::TokenNotFoundError => e
+        # The API guard answers TokenNotFoundError with invalid_token, as it answers an expired or
+        # revoked token (RFC 6750 section 3.1).
+        raise if e.is_a?(Gitlab::Auth::TokenNotFoundError) && invalid_token_for_unknown_token?
+
         unauthorized!
 
         # Explicitly return `nil`, otherwise an instance of `Rack::Response` is returned when reporting an error
@@ -1113,18 +1192,22 @@ module API
     end
     # rubocop:enable Gitlab/ModuleWithInstanceVariables
 
+    # @note A helper module that overrides unauthorized! with its own challenge overrides this
+    #   beside it.
+    # @return [Boolean] whether a personal access token or OAuth token GitLab can't find gets the
+    #   API guard's invalid_token 401 rather than unauthorized!
+    def invalid_token_for_unknown_token?
+      Feature.enabled?(:api_invalid_token_for_unknown_token, Feature.current_request)
+    end
+
     def sudo!
       return unless sudo_identifier
 
       unauthorized! unless initial_current_user
 
-      unless initial_current_user.can_admin_all_resources?
-        forbidden!('Must be admin to use sudo')
-      end
+      forbidden!('Must be admin to use sudo') unless initial_current_user.can_admin_all_resources?
 
-      unless access_token
-        forbidden!('Must be authenticated using an OAuth or personal access token to use sudo')
-      end
+      forbidden!('Must be authenticated using an OAuth or personal access token to use sudo') unless access_token
 
       # Granular tokens bypass the :sudo scope check in AccessTokenValidationService
       # (scopes are only validated for non-granular tokens), so the `sudo` capability
@@ -1295,8 +1378,8 @@ module API
     # `request`. We workaround this by defining methods that returns the right
     # values.
     def define_params_for_grape_middleware
-      self.define_singleton_method(:request) { ActionDispatch::Request.new(env) }
-      self.define_singleton_method(:params) { request.params.symbolize_keys }
+      define_singleton_method(:request) { ActionDispatch::Request.new(env) }
+      define_singleton_method(:params) { request.params.symbolize_keys }
     end
 
     # We could get a Grape or a standard Ruby exception. We should only report anything that
@@ -1434,14 +1517,23 @@ module API
 
     def boundaries_for_endpoint
       if authorization_settings[:boundary] && authorization_settings[:boundary].respond_to?(:call)
-        boundary_object = instance_exec(&authorization_settings[:boundary])
-        ::Authz::Boundary.for(boundary_object) if boundary_object
+        boundary_from_callable(authorization_settings[:boundary])
       elsif authorization_settings[:boundaries]
-        authorization_settings[:boundaries]
-          .filter_map { |b| build_boundary(b[:boundary_type], b[:boundary_param]) }
+        authorization_settings[:boundaries].filter_map do |b|
+          if b[:boundary].respond_to?(:call)
+            boundary_from_callable(b[:boundary])
+          else
+            build_boundary(b[:boundary_type], b[:boundary_param])
+          end
+        end
       else
         build_boundary(authorization_settings[:boundary_type], authorization_settings[:boundary_param])
       end
+    end
+
+    def boundary_from_callable(callable)
+      boundary_object = instance_exec(&callable)
+      ::Authz::Boundary.for(boundary_object) if boundary_object
     end
 
     def build_boundary(boundary_type, boundary_param = nil)

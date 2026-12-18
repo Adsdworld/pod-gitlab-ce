@@ -37,7 +37,7 @@ RSpec.describe WorkItems::DataSync::Widgets::Description, feature_category: :tea
     it 'copies all the description data' do
       expect { callback.before_create }.to change { target_work_item.description }.from(nil).to(work_item.description)
         .and change { target_work_item.description_html }.from("").to(work_item.description_html)
-        .and change { target_work_item.last_edited_at }.from(nil).to(last_edited_at)
+        .and change { target_work_item.last_edited_at }.from(nil).to(be_like_time(last_edited_at))
         .and change { target_work_item.last_edited_by }.from(nil).to(current_user)
     end
   end

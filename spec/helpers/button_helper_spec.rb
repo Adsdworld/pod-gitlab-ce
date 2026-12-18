@@ -169,7 +169,7 @@ RSpec.describe ButtonHelper do
           expect(element.attr('aria-live')).to eq('polite')
           expect(element.attr('data-toggle')).to eq('tooltip')
           expect(element.attr('data-placement')).to eq('bottom')
-          expect(element.attr('data-container')).to eq('body')
+          expect(element.attr('data-no-fade')).to eq('true')
           expect(element.attr('data-clipboard-text')).to be_nil
           expect(element.attr('itemprop')).to be_nil
           expect(element.inner_text.strip).to eq('')
@@ -205,6 +205,7 @@ RSpec.describe ButtonHelper do
       it 'shows copy to clipboard button without tooltip support' do
         expect(element(hide_tooltip: true).attr('data-placement')).to be_nil
         expect(element(hide_tooltip: true).attr('data-toggle')).to be_nil
+        expect(element(hide_tooltip: true).attr('data-no-fade')).to be_nil
         expect(element(hide_tooltip: true).attr('data-container')).to be_nil
       end
     end

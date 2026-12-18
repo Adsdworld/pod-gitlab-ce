@@ -6,6 +6,7 @@ module Mutations
       class Update < Base
         graphql_name 'TimelineEventUpdate'
 
+        authorize :update_timeline_event
         authorize_granular_token permissions: :update_timeline_event,
           boundary_argument: :id, boundary: :project, boundary_type: :project
 

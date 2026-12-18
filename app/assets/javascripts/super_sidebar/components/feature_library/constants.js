@@ -15,8 +15,10 @@ export const SENTRY_CONTEXT = Object.freeze({ tags: { feature_category: 'onboard
 
 export const ITEM_VARIANTS = Object.freeze({
   DEFAULT: 'default',
-  LOCKED: 'locked',
+  EXPLORE: 'explore',
 });
 
-// The `label.type` the catalog endpoint sends for an item that's new with the page's plan.
 export const LABEL_TYPE_NEW = 'new';
+export const LABEL_TYPE_ENHANCED = 'enhanced';
+
+export const CTA_TYPE_LEARN_MORE = 'learn_more';

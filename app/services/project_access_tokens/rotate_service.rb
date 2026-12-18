@@ -8,7 +8,7 @@ module ProjectAccessTokens
 
     override :valid_access_level?
     def valid_access_level?
-      return false unless Ability.allowed?(current_user, :manage_resource_access_tokens, project)
+      return false unless Ability.allowed?(current_user, :rotate_resource_access_token, project)
 
       token_access_level = project.max_member_access_for_user(token.user).to_i
       project.can_assign_role?(current_user, token_access_level)

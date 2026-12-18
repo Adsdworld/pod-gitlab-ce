@@ -61,7 +61,7 @@ describe('DiffFileHeader component', () => {
   const findExpandButton = () => wrapper.findComponent({ ref: 'expandDiffToFullFileButton' });
   const findFileActions = () => wrapper.find('.file-actions');
   const findModeChangedLine = () => wrapper.findComponent({ ref: 'fileMode' });
-  const findLfsLabel = () => wrapper.find('[data-testid="label-lfs"]');
+  const findLfsLabel = () => wrapper.findByTestId('label-lfs');
   const findToggleDiscussionsButton = () =>
     wrapper.findComponent({ ref: 'toggleDiscussionsButton' });
   const findExternalLink = () => wrapper.findComponent({ ref: 'externalLink' });
@@ -84,7 +84,7 @@ describe('DiffFileHeader component', () => {
         ...props,
       },
       ...options,
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 
@@ -698,7 +698,7 @@ describe('DiffFileHeader component', () => {
       },
     });
 
-    expect(wrapper.find('[data-testid="comment-files-button"]').exists()).toEqual(true);
+    expect(wrapper.findByTestId('comment-files-button').exists()).toEqual(true);
   });
 
   describe('edit single file button', () => {

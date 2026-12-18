@@ -78,6 +78,18 @@ RSpec.describe Organizations::ConfirmService, feature_category: :organization do
             expect { response }.to not_publish_event(Organizations::ConfirmedEvent)
           end
         end
+
+        context 'when the organization is already active' do
+          before do
+            organization.update_column(:state, Organizations::Organization.states[:active])
+          end
+
+          it 'returns an error and leaves the group where it was', :aggregate_failures do
+            expect(response).to be_error
+            expect(response.message).to eq(_('Organization must be unconfirmed'))
+            expect(external_group.reload.organization_id).to eq(other_organization.id)
+          end
+        end
       end
 
       context 'when group_ids is not provided' do
@@ -179,7 +191,7 @@ RSpec.describe Organizations::ConfirmService, feature_category: :organization do
         'organization cannot be found'    | ref(:user)              | non_existing_record_id      | ref(:valid_group_ids)   | :unconfirmed | 'Organization not found'
         'user lacks permissions'          | ref(:unauthorized_user) | ref(:valid_organization_id) | ref(:valid_group_ids)   | :unconfirmed | 'Insufficient permissions'
         'a group id does not exist'       | ref(:user)              | ref(:valid_organization_id) | ref(:invalid_group_ids) | :unconfirmed | 'One or more groups could not be found'
-        'organization is not unconfirmed' | ref(:user)              | ref(:valid_organization_id) | ref(:valid_group_ids)   | :active      | 'State cannot transition via "confirm"'
+        'organization is not unconfirmed' | ref(:user)              | ref(:valid_organization_id) | ref(:valid_group_ids)   | :active      | 'Organization must be unconfirmed'
       end
       # rubocop:enable Layout/LineLength
 

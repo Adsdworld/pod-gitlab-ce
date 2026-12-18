@@ -65,6 +65,18 @@ RSpec.describe GitlabSchema.types['MlCandidate'], feature_category: :mlops do
 
   specify { expect(described_class.description).to eq('Candidate for a model version in the model registry') }
 
+  it 'checks read_ml_flow_run on the project on the fields that return types the candidate authorizes',
+    :aggregate_failures do
+    %w[params metrics metadata _links].each do |name|
+      directive = described_class.fields[name].directives.find { |d| d.is_a?(::Directives::Authz::GranularScope) }
+      args = directive.arguments.keyword_arguments
+
+      expect(args[:permissions]).to eq(%w[read_ml_flow_run])
+      expect(args[:boundary_type]).to eq('project')
+      expect(args[:boundary]).to eq('project')
+    end
+  end
+
   subject(:data) { GitlabSchema.execute(query, context: { current_user: project.owner }).as_json }
 
   it 'computes the correct properties' do

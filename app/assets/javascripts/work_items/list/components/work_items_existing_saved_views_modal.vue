@@ -38,24 +38,6 @@ export default {
   },
   i18n: {
     title: s__('WorkItem|Views'),
-    searchPlaceholder: s__('WorkItem|Search by view name or description'),
-    emptyViews: s__('WorkItem|No views yet'),
-    emptyViewsDescription: s__(
-      'WorkItem|Views created by you or shared by others will show up here.',
-    ),
-    noPermissionAlert: s__(
-      "WorkItem|You don't have permission to create views in this %{namespaceType}, but you can use views members of this %{namespaceType} have shared with you.",
-    ),
-    noPermissionEmptyDescription: s__(
-      "WorkItem|You don't have permission to create views in this %{namespaceType}. Views shared by members of this %{namespaceType} will appear here.",
-    ),
-    notFound: s__('WorkItem|No results found'),
-    notFoundDescription: s__('WorkItem|Edit your search and try again.'),
-    privateTooltip: s__('WorkItem|Private: only you can see and edit this view.'),
-    subscriptionLimitWarningMessage: s__(
-      'WorkItem|You have reached the maximum number of views in your list. If you add a view, the last view in your list will be removed.',
-    ),
-    learnMoreAboutViewLimits: s__('WorkItem|Learn more about view limits.'),
   },
   savedViewLimitsHelpPath: helpPagePath('user/work_items/saved_views.md', {
     anchor: 'saved-view-limits',
@@ -126,15 +108,25 @@ export default {
       return this.isGroup ? __('group') : __('project');
     },
     noPermissionAlertMessage() {
-      return sprintf(this.$options.i18n.noPermissionAlert, { namespaceType: this.namespaceType });
+      return sprintf(
+        s__(
+          "WorkItem|You don't have permission to create views in this %{namespaceType}, but you can use views members of this %{namespaceType} have shared with you.",
+        ),
+        { namespaceType: this.namespaceType },
+      );
     },
     emptyStateDescription() {
       if (!this.canCreateSavedView) {
-        return sprintf(this.$options.i18n.noPermissionEmptyDescription, {
-          namespaceType: this.namespaceType,
-        });
+        return sprintf(
+          s__(
+            "WorkItem|You don't have permission to create views in this %{namespaceType}. Views shared by members of this %{namespaceType} will appear here.",
+          ),
+          {
+            namespaceType: this.namespaceType,
+          },
+        );
       }
-      return this.$options.i18n.emptyViewsDescription;
+      return s__('WorkItem|Views created by you or shared by others will show up here.');
     },
     hasSavedViews() {
       return this.savedViews.length > 0;
@@ -260,13 +252,17 @@ export default {
   >
     <div
       v-if="showSubscriptionLimitWarning"
-      class="gl-mb-4 gl-flex gl-gap-3 gl-rounded-base gl-bg-orange-50 gl-p-3"
+      class="gl-mb-4 gl-flex gl-gap-3 gl-rounded-base gl-bg-feedback-warning gl-p-3"
     >
       <gl-icon name="warning" :size="16" class="gl-mt-1 gl-shrink-0" variant="warning" />
       <span class="gl-text-sm">
-        {{ $options.i18n.subscriptionLimitWarningMessage }}
+        {{
+          s__(
+            'WorkItem|You have reached the maximum number of views in your list. If you add a view, the last view in your list will be removed.',
+          )
+        }}
         <gl-link :href="$options.savedViewLimitsHelpPath" target="_blank">
-          {{ $options.i18n.learnMoreAboutViewLimits }}
+          {{ s__('WorkItem|Learn more about view limits.') }}
         </gl-link>
       </span>
     </div>
@@ -284,13 +280,13 @@ export default {
       v-model="searchInput"
       :debounce="$options.DEFAULT_DEBOUNCE_AND_THROTTLE_MS"
       autofocus
-      :placeholder="$options.i18n.searchPlaceholder"
+      :placeholder="s__('WorkItem|Search by view name or description')"
     />
     <gl-loading-icon v-if="isInitialLoading" class="gl-mt-5" size="lg" />
     <template v-if="shouldShowEmptyState">
       <div class="gl-mt-4 gl-pb-7 gl-text-center">
         <h3 class="gl-mb-2 gl-text-lg gl-text-default">
-          {{ $options.i18n.emptyViews }}
+          {{ s__('WorkItem|No views yet') }}
         </h3>
         <span>{{ emptyStateDescription }}</span>
         <gl-button
@@ -308,9 +304,9 @@ export default {
     <template v-else-if="shouldShowNoSearchResults">
       <div class="gl-mt-6 gl-pb-7 gl-text-center">
         <h3 class="gl-mb-2 gl-text-lg gl-text-default">
-          {{ $options.i18n.notFound }}
+          {{ s__('WorkItem|No results found') }}
         </h3>
-        <span>{{ $options.i18n.notFoundDescription }}</span>
+        <span>{{ s__('WorkItem|Edit your search and try again.') }}</span>
       </div>
     </template>
 
@@ -334,7 +330,7 @@ export default {
                 <gl-icon
                   v-if="view.isPrivate"
                   v-gl-tooltip
-                  :title="$options.i18n.privateTooltip"
+                  :title="s__('WorkItem|Private: only you can see and edit this view.')"
                   name="lock"
                   class="gl-mr-3 gl-shrink-0 gl-cursor-pointer"
                   variant="subtle"

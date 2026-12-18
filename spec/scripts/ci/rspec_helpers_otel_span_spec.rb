@@ -16,7 +16,7 @@ RSpec.describe 'RSpec helper span instrumentation', feature_category: :tooling d
         if ARGV == ['--prepare-context'] || ARGV == ['--prepare-resource-context']
           OtelSpanExporter.run(ARGV)
         else
-          File.open(ENV.fetch('SPAN_LOG'), 'a') { |file| file.puts(ARGV.join(' ')) }
+          File.open(ENV.fetch('SPAN_LOG'), 'a') { |file| file.puts(JSON.generate(ARGV)) }
           span = OtelSpanExporter.parse(ARGV)
           File.open(ENV.fetch('SPAN_LOG') + '.jsonl', 'a') do |file|
             file.puts(JSON.generate(name: span.name, attributes: OtelSpanFailureClassifier.attributes(span)))
@@ -53,7 +53,11 @@ RSpec.describe 'RSpec helper span instrumentation', feature_category: :tooling d
   end
 
   def spans
-    File.readlines(exporter_log).map { |line| line.scan(/--([a-z-]+) (\S+)/).to_h }
+    # The exporter receives every option, with an empty value when unset, so drop those like missing options.
+    File.readlines(exporter_log).map do |line|
+      Gitlab::Json::SafeParser.parse(line).each_slice(2).to_h { |key, value| [key.delete_prefix('--'), value] }
+        .reject { |_, value| value.empty? }
+    end
   end
 
   context 'with a CI configuration validation job' do

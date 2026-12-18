@@ -1,10 +1,11 @@
-/* eslint-disable import-x/extensions */
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   perFileFromReport,
   parseSlowWaits,
+  parseSlowWaitAllowlist,
+  partitionSlowWaits,
   timedOutTests,
   computeActionable,
   shouldSkipSummary,
@@ -13,13 +14,14 @@ import {
   buildComment,
   buildCombinedComment,
   COMBINED_MARKER,
+  SLOW_WAIT_ALLOWLIST_PATH,
   spliceSection,
   placeholderSection,
   formatSignedDuration,
   buildDeletedFileRow,
   apiRequest,
   run,
-} from '../../../../scripts/frontend/post_integration_test_summary.mjs';
+} from 'scripts/frontend/post_integration_test_summary.mjs';
 
 // Helper: build a Jest --json-shaped testResults entry with the given
 // assertion durations (ms). Jest records absolute file paths.
@@ -43,7 +45,7 @@ describe('perFileFromReport', () => {
     });
   });
 
-  it('returns an empty map when there are no test results', () => {
+  it('returns an empty map for a report without test results', () => {
     expect(perFileFromReport({})).toEqual({});
   });
 });
@@ -87,9 +89,11 @@ describe('parseSlowWaits', () => {
   });
 
   describe('when no path is given', () => {
-    it('returns an empty list without warning', () => {
+    beforeEach(() => {
       jest.spyOn(console, 'warn').mockImplementation(() => {});
+    });
 
+    it('returns an empty list without warning', () => {
       expect(parseSlowWaits('')).toEqual([]);
 
       // eslint-disable-next-line no-console
@@ -125,6 +129,65 @@ describe('parseSlowWaits', () => {
         expect.stringContaining('Skipping malformed slow-wait line'),
       );
     });
+  });
+});
+
+describe('parseSlowWaitAllowlist', () => {
+  describe('with a file', () => {
+    it('returns the spec paths, skipping comments and blank lines', () => {
+      const path = join(mkdtempSync(join(tmpdir(), 'allowlist-')), 'allowlist.txt');
+      writeFileSync(path, '# known slow specs\nee/spec/a_spec.js\n\n  ee/spec/b_spec.js  \n');
+
+      expect(parseSlowWaitAllowlist(path)).toEqual(
+        new Set(['ee/spec/a_spec.js', 'ee/spec/b_spec.js']),
+      );
+    });
+  });
+
+  it('returns an empty set for a missing file', () => {
+    expect(parseSlowWaitAllowlist('/nonexistent/allowlist.txt')).toEqual(new Set());
+  });
+});
+
+describe('partitionSlowWaits', () => {
+  const wait = (path, test, elapsedMs) => ({ path, test, elapsedMs, ceilingMs: 3000 });
+  const changedPaths = new Set(['changed_spec.js', 'allowlisted_spec.js']);
+  const allowlist = new Set(['allowlisted_spec.js', 'other_spec.js']);
+  const slowWaits = [
+    wait('changed_spec.js', 'renders', 2500),
+    wait('allowlisted_spec.js', 'loads', 2500),
+    wait('other_spec.js', 'opens', 2500),
+  ];
+  const timedOut = [{ path: 'other_spec.js', test: 'hangs' }];
+  const label = (r) => `${r.path} ${r.test} ${r.timedOut ? 'timed out' : r.elapsedMs}`;
+  let result;
+
+  beforeEach(() => {
+    result = partitionSlowWaits({ slowWaits, timedOut, changedPaths, allowlist });
+  });
+
+  it('blocks every slow wait in a changed spec that is not allowlisted', () => {
+    expect(result.blocking.map((r) => label(r))).toEqual(['changed_spec.js renders 2500']);
+  });
+
+  it('keeps slow waits in allowlisted changed specs as warnings', () => {
+    expect(result.allowlisted.map((r) => label(r))).toEqual(['allowlisted_spec.js loads 2500']);
+  });
+
+  it('keeps timeouts and slow waits in unchanged specs as warnings, allowlisted or not', () => {
+    expect(result.other.map((r) => label(r))).toEqual([
+      'other_spec.js hangs timed out',
+      'other_spec.js opens 2500',
+    ]);
+  });
+});
+
+// The file is under ee/, so this only runs where the EE tree is present.
+(existsSync(SLOW_WAIT_ALLOWLIST_PATH) ? describe : describe.skip)('slow_wait_allowlist.txt', () => {
+  it('lists only specs that still exist', () => {
+    const missing = [...parseSlowWaitAllowlist()].filter((path) => !existsSync(path));
+
+    expect(missing).toEqual([]);
   });
 });
 
@@ -303,15 +366,19 @@ describe('computeActionable', () => {
   });
 
   describe('when a file modified by the MR has no baseline row', () => {
-    // new_spec.js ran in this job but is absent from the baseline. The diff says
-    // it is not a new file, so the missing row means "unknown", not "all added".
-    const changedFiles = [
-      {
-        path: 'spec/frontend/integration/new_spec.js',
-        isNew: false,
-        oldPath: 'spec/frontend/integration/new_spec.js',
-      },
-    ];
+    let changedFiles;
+
+    beforeEach(() => {
+      // new_spec.js ran in this job but is absent from the baseline. The diff says
+      // it is not a new file, so the missing row means "unknown", not "all added".
+      changedFiles = [
+        {
+          path: 'spec/frontend/integration/new_spec.js',
+          isNew: false,
+          oldPath: 'spec/frontend/integration/new_spec.js',
+        },
+      ];
+    });
 
     it('does not tag the file as new', () => {
       const result = computeActionable({ changedFiles, report, baseline });
@@ -335,10 +402,16 @@ describe('computeActionable', () => {
   });
 
   describe('with deleted spec files', () => {
-    it('returns an empty deletedFiles array when no deleted files are provided', () => {
-      const result = computeActionable({ changedFiles: [], report, baseline });
+    describe('when no deleted files are provided', () => {
+      let result;
 
-      expect(result.deletedFiles).toEqual([]);
+      beforeEach(() => {
+        result = computeActionable({ changedFiles: [], report, baseline });
+      });
+
+      it('returns an empty deletedFiles array', () => {
+        expect(result.deletedFiles).toEqual([]);
+      });
     });
 
     it('ignores deleted files that have no master baseline entry', () => {
@@ -378,31 +451,43 @@ describe('computeActionable', () => {
       expect(result.addedTests).toBe(-8);
     });
 
-    it('sets perTestS to null when deletions outweigh additions (no net-new tests)', () => {
-      const deletedFiles = [{ path: 'spec/frontend/integration/slow_spec.js' }];
+    describe('when deletions outweigh additions (no net-new tests)', () => {
+      let result;
 
-      const result = computeActionable({ changedFiles: [], deletedFiles, report, baseline });
+      beforeEach(() => {
+        const deletedFiles = [{ path: 'spec/frontend/integration/slow_spec.js' }];
 
-      expect(result.perTestS).toBeNull();
+        result = computeActionable({ changedFiles: [], deletedFiles, report, baseline });
+      });
+
+      it('sets perTestS to null', () => {
+        expect(result.perTestS).toBeNull();
+      });
     });
 
-    it('accounts for deletions when computing net totals alongside added files', () => {
-      // new_spec.js (new): +4 tests, +12s. slow_spec.js (deleted): -8 tests, -40s.
-      const changedFiles = [
-        {
-          path: 'spec/frontend/integration/new_spec.js',
-          isNew: true,
-          oldPath: 'spec/frontend/integration/new_spec.js',
-        },
-      ];
-      const deletedFiles = [{ path: 'spec/frontend/integration/slow_spec.js' }];
+    describe('when a file is added alongside the deleted files', () => {
+      let result;
 
-      const result = computeActionable({ changedFiles, deletedFiles, report, baseline });
+      beforeEach(() => {
+        // new_spec.js (new): +4 tests, +12s. slow_spec.js (deleted): -8 tests, -40s.
+        const changedFiles = [
+          {
+            path: 'spec/frontend/integration/new_spec.js',
+            isNew: true,
+            oldPath: 'spec/frontend/integration/new_spec.js',
+          },
+        ];
+        const deletedFiles = [{ path: 'spec/frontend/integration/slow_spec.js' }];
 
-      // Net: 4 - 8 = -4 tests, 12 - 40 = -28s.
-      expect(result.addedTests).toBe(-4);
-      expect(result.addedRuntimeS).toBe(-28);
-      expect(result.perTestS).toBeNull();
+        result = computeActionable({ changedFiles, deletedFiles, report, baseline });
+      });
+
+      it('accounts for deletions in the net totals', () => {
+        // Net: 4 - 8 = -4 tests, 12 - 40 = -28s.
+        expect(result.addedTests).toBe(-4);
+        expect(result.addedRuntimeS).toBe(-28);
+        expect(result.perTestS).toBeNull();
+      });
     });
   });
 });
@@ -419,46 +504,58 @@ describe('buildComment', () => {
     stats,
   };
 
-  it('renders an Action-required callout when a new test blows the budget', () => {
-    const actionable = {
-      files: [
-        {
-          path: 'spec/frontend/integration/slow_spec.js',
-          isNew: false,
-          currentRuntimeS: 170,
-          masterRuntimeS: 40,
-          deltaRuntimeS: 130,
-          currentTests: 9,
-          masterTests: 8,
-          deltaTests: 1,
-        },
-      ],
-      addedRuntimeS: 130,
-      addedTests: 1,
-      perTestS: 130,
-    };
+  describe('when a new test blows the budget', () => {
+    let comment;
 
-    const comment = buildComment({ ...baseArgs, baseline, actionable });
+    beforeEach(() => {
+      const actionable = {
+        files: [
+          {
+            path: 'spec/frontend/integration/slow_spec.js',
+            isNew: false,
+            currentRuntimeS: 170,
+            masterRuntimeS: 40,
+            deltaRuntimeS: 130,
+            currentTests: 9,
+            masterTests: 8,
+            deltaTests: 1,
+          },
+        ],
+        addedRuntimeS: 130,
+        addedTests: 1,
+        perTestS: 130,
+      };
 
-    expect(comment).toContain('### Frontend Integration Test Result Summary');
-    expect(comment).not.toContain(COMBINED_MARKER);
-    expect(comment).toContain('🔴 **Action required**');
-    expect(comment).toContain('+1 new test');
-    expect(comment).toContain('130s/test');
-    expect(comment).toContain('40s → 2m 50s');
-    expect(comment).toContain('**jest-integration**: ❌ [job log]');
-    expect(comment).toContain('| ❌ | 100 | 99 | 0 |');
+      comment = buildComment({ ...baseArgs, baseline, actionable });
+    });
+
+    it('renders an Action-required callout', () => {
+      expect(comment).toContain('### Frontend Integration Test Result Summary');
+      expect(comment).not.toContain(COMBINED_MARKER);
+      expect(comment).toContain('🔴 **Action required**');
+      expect(comment).toContain('+1 new test');
+      expect(comment).toContain('130s/test');
+      expect(comment).toContain('40s → 2m 50s');
+      expect(comment).toContain('**jest-integration**: ❌ [job log]');
+      expect(comment).toContain('| ❌ | 100 | 99 | 0 |');
+    });
   });
 
-  it('omits the delta and badge when no master baseline is available', () => {
-    const actionable = { files: [], addedRuntimeS: 0, addedTests: 0, perTestS: null };
+  describe('when no master baseline is available', () => {
+    let comment;
 
-    const comment = buildComment({ ...baseArgs, baseline: null, actionable });
+    beforeEach(() => {
+      const actionable = { files: [], addedRuntimeS: 0, addedTests: 0, perTestS: null };
 
-    expect(comment).toContain('No master baseline available yet');
-    expect(comment).not.toContain('Action required');
-    expect(comment).not.toContain('Warning');
-    expect(comment).toContain('**jest-integration**: ✅ [job log]');
+      comment = buildComment({ ...baseArgs, baseline: null, actionable });
+    });
+
+    it('omits the delta and badge', () => {
+      expect(comment).toContain('No master baseline available yet');
+      expect(comment).not.toContain('Action required');
+      expect(comment).not.toContain('Warning');
+      expect(comment).toContain('**jest-integration**: ✅ [job log]');
+    });
   });
 
   it('reports missing report gracefully', () => {
@@ -467,44 +564,72 @@ describe('buildComment', () => {
     expect(comment).toContain('no JSON report found');
   });
 
-  it('still surfaces slow waits recorded before a crash with no JSON report', () => {
-    const slowWaits = [
-      {
-        path: 'ee/spec/frontend/integration/a_spec.js',
-        test: 'renders',
-        elapsedMs: 2500,
-        ceilingMs: 3000,
-      },
-    ];
+  describe('with a slow wait recorded before a crash with no JSON report', () => {
+    const crashedPath = 'ee/spec/frontend/integration/a_spec.js';
+    const slowWaits = [{ path: crashedPath, test: 'renders', elapsedMs: 2500, ceilingMs: 3000 }];
+    const buildCrashed = (changedPaths) =>
+      buildComment({
+        ...baseArgs,
+        stats: null,
+        baseline,
+        actionable: null,
+        waits: partitionSlowWaits({ slowWaits, timedOut: [], changedPaths }),
+      });
 
-    const comment = buildComment({
-      ...baseArgs,
-      stats: null,
-      baseline,
-      actionable: null,
-      slowWaits,
+    describe('when the spec is unchanged', () => {
+      let comment;
+
+      beforeEach(() => {
+        comment = buildCrashed(new Set());
+      });
+
+      it('still surfaces it as a warning', () => {
+        expect(comment).toContain('no JSON report found');
+        expect(comment).toContain(`| \`${crashedPath}\` | renders | ⚠️ 2.5s (ceiling 3s) |`);
+      });
     });
 
-    expect(comment).toContain('no JSON report found');
-    expect(comment).toContain('ee/spec/frontend/integration/a_spec.js');
-    expect(comment).toContain('⚠️ 2.5s (ceiling 3s)');
+    describe('when the MR changes the spec', () => {
+      let comment;
+
+      beforeEach(() => {
+        comment = buildCrashed(new Set([crashedPath]));
+      });
+
+      it('still surfaces it as failing the job', () => {
+        expect(comment).toContain('**Slow waits that fail this job**');
+        expect(comment).toContain(`| \`${crashedPath}\` | renders | 🔴 2.5s (ceiling 3s) |`);
+      });
+    });
   });
 
-  it('renders a truncation warning when the diffs page cap is hit', () => {
-    const actionable = { files: [], addedRuntimeS: 0, addedTests: 0, perTestS: null };
+  describe('when the diffs page cap is hit', () => {
+    let comment;
 
-    const comment = buildComment({ ...baseArgs, baseline, actionable, truncated: true });
+    beforeEach(() => {
+      const actionable = { files: [], addedRuntimeS: 0, addedTests: 0, perTestS: null };
 
-    expect(comment).toContain('⚠️ **Warning**: This MR changes 500+ files');
-    expect(comment).toContain('the per-file breakdown is truncated');
+      comment = buildComment({ ...baseArgs, baseline, actionable, truncated: true });
+    });
+
+    it('renders a truncation warning', () => {
+      expect(comment).toContain('⚠️ **Warning**: This MR changes 500+ files');
+      expect(comment).toContain('the per-file breakdown is truncated');
+    });
   });
 
-  it('omits the truncation warning when the breakdown is complete', () => {
-    const actionable = { files: [], addedRuntimeS: 0, addedTests: 0, perTestS: null };
+  describe('when the breakdown is complete', () => {
+    let comment;
 
-    const comment = buildComment({ ...baseArgs, baseline, actionable, truncated: false });
+    beforeEach(() => {
+      const actionable = { files: [], addedRuntimeS: 0, addedTests: 0, perTestS: null };
 
-    expect(comment).not.toContain('per-file breakdown is truncated');
+      comment = buildComment({ ...baseArgs, baseline, actionable, truncated: false });
+    });
+
+    it('omits the truncation warning', () => {
+      expect(comment).not.toContain('per-file breakdown is truncated');
+    });
   });
 
   describe('with deleted spec files', () => {
@@ -516,30 +641,36 @@ describe('buildComment', () => {
       },
     ];
 
-    it('mentions time saved in the headline when there are deleted files with a baseline', () => {
-      const actionable = {
-        files: [
-          {
-            path: 'ee/spec/frontend/integration/work_items_spec.js',
-            isNew: true,
-            currentRuntimeS: 3,
-            masterRuntimeS: null,
-            deltaRuntimeS: 3,
-            currentTests: 8,
-            masterTests: null,
-            deltaTests: 8,
-          },
-        ],
-        deletedFiles,
-        addedRuntimeS: -87, // 3 - 90
-        addedTests: 5, // 8 - 3
-        perTestS: -87 / 5,
-      };
+    describe('when there are deleted files with a baseline', () => {
+      let comment;
 
-      const comment = buildComment({ ...baseArgs, baseline, actionable });
+      beforeEach(() => {
+        const actionable = {
+          files: [
+            {
+              path: 'ee/spec/frontend/integration/work_items_spec.js',
+              isNew: true,
+              currentRuntimeS: 3,
+              masterRuntimeS: null,
+              deltaRuntimeS: 3,
+              currentTests: 8,
+              masterTests: null,
+              deltaTests: 8,
+            },
+          ],
+          deletedFiles,
+          addedRuntimeS: -87, // 3 - 90
+          addedTests: 5, // 8 - 3
+          perTestS: -87 / 5,
+        };
 
-      expect(comment).toContain('−1m 30s saved');
-      expect(comment).toContain('deleting 1 spec file');
+        comment = buildComment({ ...baseArgs, baseline, actionable });
+      });
+
+      it('mentions time saved in the headline', () => {
+        expect(comment).toContain('−1m 30s saved');
+        expect(comment).toContain('deleting 1 spec file');
+      });
     });
 
     it('includes deleted file rows in the per-file breakdown table', () => {
@@ -559,33 +690,45 @@ describe('buildComment', () => {
       expect(comment).toContain('1m 30s → 0s');
     });
 
-    it('shows the per-file breakdown section when only deleted files are present', () => {
-      const actionable = {
-        files: [],
-        deletedFiles,
-        addedRuntimeS: -90,
-        addedTests: -3,
-        perTestS: null,
-      };
+    describe('when only deleted files are present', () => {
+      let comment;
 
-      const comment = buildComment({ ...baseArgs, baseline, actionable });
+      beforeEach(() => {
+        const actionable = {
+          files: [],
+          deletedFiles,
+          addedRuntimeS: -90,
+          addedTests: -3,
+          perTestS: null,
+        };
 
-      expect(comment).toContain('<details><summary>Per-file breakdown</summary>');
+        comment = buildComment({ ...baseArgs, baseline, actionable });
+      });
+
+      it('shows the per-file breakdown section', () => {
+        expect(comment).toContain('<details><summary>Per-file breakdown</summary>');
+      });
     });
 
-    it('omits the deleted suffix when no deleted files have a baseline', () => {
-      const actionable = {
-        files: [],
-        deletedFiles: [],
-        addedRuntimeS: 0,
-        addedTests: 0,
-        perTestS: null,
-      };
+    describe('when no deleted files have a baseline', () => {
+      let comment;
 
-      const comment = buildComment({ ...baseArgs, baseline, actionable });
+      beforeEach(() => {
+        const actionable = {
+          files: [],
+          deletedFiles: [],
+          addedRuntimeS: 0,
+          addedTests: 0,
+          perTestS: null,
+        };
 
-      expect(comment).not.toContain('saved');
-      expect(comment).not.toContain('deleted');
+        comment = buildComment({ ...baseArgs, baseline, actionable });
+      });
+
+      it('omits the deleted suffix', () => {
+        expect(comment).not.toContain('saved');
+        expect(comment).not.toContain('deleted');
+      });
     });
   });
 
@@ -612,39 +755,79 @@ describe('buildComment', () => {
     const slowWaits = [
       { path: changedPath, test: 'renders | the list', elapsedMs: 2500, ceilingMs: 3000 },
       { path: otherPath, test: 'opens the modal', elapsedMs: 2100, ceilingMs: 3000 },
+      {
+        path: otherPath,
+        test: 'boots the app',
+        elapsedMs: 11000,
+        ceilingMs: 15000,
+        phase: 'setup',
+      },
     ];
+    const timedOut = [{ path: otherPath, test: 'never resolves' }];
     let comment;
 
-    beforeEach(() => {
-      comment = buildComment({
+    const buildWithAllowlist = (allowlist) =>
+      buildComment({
         ...baseArgs,
-        stats: { ...stats, timedOut: [{ path: otherPath, test: 'never resolves' }] },
+        stats: { ...stats, timedOut },
         baseline,
         actionable,
-        slowWaits,
+        waits: partitionSlowWaits({
+          slowWaits,
+          timedOut,
+          changedPaths: new Set([changedPath]),
+          allowlist,
+        }),
       });
+    const visiblePart = () => comment.split('<details><summary>3 slow waits in unchanged specs')[0];
+
+    beforeEach(() => {
+      comment = buildWithAllowlist(new Set());
     });
 
-    it('lists slow waits in changed specs before the collapsed block', () => {
-      const visible = comment.split('<details><summary>2 slow waits in unchanged specs')[0];
-
-      expect(visible).toContain('**Slow waits in specs this MR changes**');
-      expect(visible).toContain(
-        `| \`${changedPath}\` | renders \\| the list | ⚠️ 2.5s (ceiling 3s) |`,
-      );
-      expect(visible).not.toContain(otherPath);
-    });
-
-    it('collapses slow waits and timed-out tests in unchanged specs', () => {
-      const collapsed = comment.split('<details><summary>2 slow waits in unchanged specs')[1];
+    it('collapses slow waits and timed-out tests in unchanged specs as warnings', () => {
+      const collapsed = comment.split('<details><summary>3 slow waits in unchanged specs')[1];
 
       expect(collapsed).toContain(`| \`${otherPath}\` | never resolves | 🔴 timed out |`);
       expect(collapsed).toContain(`| \`${otherPath}\` | opens the modal | ⚠️ 2.1s (ceiling 3s) |`);
+      expect(collapsed).toContain(
+        `| \`${otherPath}\` | boots the app | ⚠️ setup 11.0s (ceiling 15s) |`,
+      );
     });
 
-    it('keeps the status badge and headline unchanged', () => {
-      expect(comment).toContain('**jest-integration**: ✅ [job log]');
-      expect(comment).not.toContain('Action required');
+    describe('in a changed spec that is not allowlisted', () => {
+      it('lists its slow waits as failing the job, before the collapsed block', () => {
+        expect(visiblePart()).toContain('**Slow waits that fail this job**');
+        expect(visiblePart()).toContain(
+          `| \`${changedPath}\` | renders \\| the list | 🔴 2.5s (ceiling 3s) |`,
+        );
+        expect(visiblePart()).not.toContain(otherPath);
+      });
+
+      it('marks the job as failed', () => {
+        expect(comment).toContain('**jest-integration**: ❌ [job log]');
+      });
+    });
+
+    describe('in an allowlisted changed spec', () => {
+      beforeEach(() => {
+        comment = buildWithAllowlist(new Set([changedPath]));
+      });
+
+      it('lists its slow waits as warnings with how to leave the allowlist', () => {
+        expect(visiblePart()).toContain('**Slow waits in allowlisted specs this MR changes**');
+        expect(visiblePart()).toContain(
+          `| \`${changedPath}\` | renders \\| the list | ⚠️ 2.5s (ceiling 3s) |`,
+        );
+        expect(visiblePart()).toContain(
+          'remove it from `ee/spec/frontend/integration/helpers/slow_wait_allowlist.txt`',
+        );
+        expect(visiblePart()).not.toContain('fail this job');
+      });
+
+      it('keeps the job status green', () => {
+        expect(comment).toContain('**jest-integration**: ✅ [job log]');
+      });
     });
   });
 
@@ -654,7 +837,6 @@ describe('buildComment', () => {
         ...baseArgs,
         baseline,
         actionable: { files: [], addedRuntimeS: 0, addedTests: 0, perTestS: null },
-        slowWaits: [],
       });
 
       expect(comment.toLowerCase()).not.toContain('slow waits');
@@ -776,15 +958,21 @@ describe('spliceSection', () => {
     );
   });
 
-  it('appends the section when its markers are missing', () => {
-    const body =
-      '<!-- test-result-summary -->\n\n<!-- section:rspec -->\nrspec body\n<!-- /section:rspec -->\n';
+  describe('when the markers of the section are missing', () => {
+    let result;
 
-    const result = spliceSection(body, 'msw', 'msw body');
+    beforeEach(() => {
+      const body =
+        '<!-- test-result-summary -->\n\n<!-- section:rspec -->\nrspec body\n<!-- /section:rspec -->\n';
 
-    expect(result).toContain('<!-- section:msw -->');
-    expect(result).toContain('msw body');
-    expect(result).toContain('rspec body');
+      result = spliceSection(body, 'msw', 'msw body');
+    });
+
+    it('appends the section', () => {
+      expect(result).toContain('<!-- section:msw -->');
+      expect(result).toContain('msw body');
+      expect(result).toContain('rspec body');
+    });
   });
 });
 
@@ -793,7 +981,7 @@ describe('placeholderSection', () => {
     expect(placeholderSection('rspec', { jobPresent: true })).toContain('Pending');
   });
 
-  it('reports a counterpart that is absent or had nothing to report', () => {
+  it('reports a counterpart that is absent or had no results to report', () => {
     const section = placeholderSection('rspec', { jobPresent: false });
 
     expect(section).toContain('Did not run');
@@ -815,38 +1003,50 @@ describe('shouldSkipSummary', () => {
   });
   const specPath = 'ee/spec/frontend/integration/work_items/work_items_spec.js';
 
-  it('skips when the MR changes no integration spec files', () => {
-    const changedFiles = [
-      {
-        path: 'spec/frontend/boards/board_list_spec.js',
-        oldPath: 'spec/frontend/boards/board_list_spec.js',
-      },
-    ];
+  describe('when the MR changes no integration spec files', () => {
+    let changedFiles;
 
-    expect(shouldSkipSummary(changes({ changedFiles }))).toBe(true);
+    beforeEach(() => {
+      changedFiles = [
+        {
+          path: 'spec/frontend/boards/board_list_spec.js',
+          oldPath: 'spec/frontend/boards/board_list_spec.js',
+        },
+      ];
+    });
+
+    it('skips the summary', () => {
+      expect(shouldSkipSummary(changes({ changedFiles }))).toBe(true);
+    });
   });
 
-  it('posts when the MR changes an integration spec file', () => {
+  it('posts the summary for an integration spec file the MR changes', () => {
     expect(
       shouldSkipSummary(changes({ changedFiles: [{ path: specPath, oldPath: specPath }] })),
     ).toBe(false);
   });
 
-  it('posts when the MR deletes an integration spec file, even without a master baseline', () => {
+  it('posts the summary for a deleted integration spec file, even without a master baseline', () => {
     expect(shouldSkipSummary(changes({ deletedFiles: [{ path: specPath }] }))).toBe(false);
   });
 
-  it('posts when the MR renames a spec file out of the integration suite', () => {
-    const changedFiles = [{ path: 'spec/frontend/moved_spec.js', oldPath: specPath }];
+  describe('when the MR renames a spec file out of the integration suite', () => {
+    let changedFiles;
 
-    expect(shouldSkipSummary(changes({ changedFiles }))).toBe(false);
+    beforeEach(() => {
+      changedFiles = [{ path: 'spec/frontend/moved_spec.js', oldPath: specPath }];
+    });
+
+    it('posts the summary', () => {
+      expect(shouldSkipSummary(changes({ changedFiles }))).toBe(false);
+    });
   });
 
-  it('posts when the diff listing is truncated, since it cannot prove there are no changes', () => {
+  it('posts the summary for a truncated diff listing, since it cannot prove there are no changes', () => {
     expect(shouldSkipSummary(changes({ truncated: true }))).toBe(false);
   });
 
-  it('posts when the diff fetch failed, since it cannot prove there are no changes', () => {
+  it('posts the summary after a failed diff fetch, since it cannot prove there are no changes', () => {
     expect(shouldSkipSummary(changes({ fetchFailed: true }))).toBe(false);
   });
 });
@@ -855,20 +1055,24 @@ describe('run', () => {
   const okResponse = (payload) => ({ ok: true, json: () => Promise.resolve(payload) });
   const integrationSpecPath = 'ee/spec/frontend/integration/work_items/work_items_spec.js';
   let originalEnv;
+  let logSpy;
 
   // Serves the GitLab API endpoints run() touches; everything not listed is a
   // note mutation (POST/PUT), which the assertions inspect via mutationCalls().
-  const mockApi = ({ diffs = [], notes = [], diffsFail = false } = {}) => {
+  // 404 is non-retryable, so a failing call surfaces immediately.
+  const notFound = () =>
+    Promise.resolve({ ok: false, status: 404, text: () => Promise.resolve('gone') });
+
+  const mockApi = ({ diffs = [], notes = [], diffsFail = false, notesFail = false } = {}) => {
     global.fetch = jest.fn((url, { method } = {}) => {
       if (url.includes('/diffs')) {
-        // 404 is non-retryable, so a failing diffs call surfaces immediately.
-        if (diffsFail) {
-          return Promise.resolve({ ok: false, status: 404, text: () => Promise.resolve('gone') });
-        }
+        if (diffsFail) return notFound();
         return Promise.resolve(okResponse(diffs));
       }
       if (url.endsWith('/user')) return Promise.resolve(okResponse({ username: 'bot' }));
-      if (method === 'GET' && url.includes('/notes')) return Promise.resolve(okResponse(notes));
+      if (method === 'GET' && url.includes('/notes')) {
+        return notesFail ? notFound() : Promise.resolve(okResponse(notes));
+      }
       return Promise.resolve(okResponse({}));
     });
   };
@@ -886,7 +1090,7 @@ describe('run', () => {
     // The counterpart-job lookup must not fire against the mocked pipeline API.
     delete process.env.CI_PIPELINE_ID;
     // run() narrates its progress; silence it for the shared console guard.
-    jest.spyOn(console, 'log').mockImplementation(() => {});
+    logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
     jest.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
@@ -895,49 +1099,210 @@ describe('run', () => {
     delete global.fetch;
   });
 
-  it('creates no note when the MR has no integration spec changes and no note exists', async () => {
-    mockApi({ diffs: [{ new_path: 'spec/frontend/boards/board_list_spec.js' }] });
+  describe('when the MR has no integration spec changes and no note exists', () => {
+    beforeEach(async () => {
+      mockApi({ diffs: [{ new_path: 'spec/frontend/boards/board_list_spec.js' }] });
 
-    await run();
+      await run();
+    });
 
-    expect(mutationCalls()).toHaveLength(0);
+    it('creates no note', () => {
+      expect(mutationCalls()).toHaveLength(0);
+    });
   });
 
-  it('still fills its section when the counterpart already created the note', async () => {
-    const body = buildCombinedComment('rspec', 'rspec body', { counterpartPresent: true });
-    mockApi({ notes: [{ id: 7, body, author: { username: 'bot' } }] });
+  describe('when the counterpart already created the note', () => {
+    beforeEach(async () => {
+      const body = buildCombinedComment('rspec', 'rspec body', { counterpartPresent: true });
+      mockApi({ notes: [{ id: 7, body, author: { username: 'bot' } }] });
 
-    await run();
+      await run();
+    });
 
-    expect(mutationCalls()).toHaveLength(1);
-    const [url, init] = mutationCalls()[0];
-    expect(init.method).toBe('PUT');
-    expect(url).toContain('/notes/7');
+    it('still fills its section', () => {
+      expect(mutationCalls()).toHaveLength(1);
+      const [url, init] = mutationCalls()[0];
+      expect(init.method).toBe('PUT');
+      expect(url).toContain('/notes/7');
 
-    const updated = JSON.parse(init.body).body;
-    expect(updated).toContain('rspec body');
-    expect(updated).toContain('no JSON report found');
+      const updated = JSON.parse(init.body).body;
+      expect(updated).toContain('rspec body');
+      expect(updated).toContain('no JSON report found');
+    });
   });
 
-  it('creates the note when the diff fetch fails, since it cannot rule out spec changes', async () => {
-    mockApi({ diffsFail: true });
+  describe('when the diff fetch fails', () => {
+    beforeEach(async () => {
+      mockApi({ diffsFail: true });
 
-    await run();
+      await run();
+    });
 
-    expect(mutationCalls()).toHaveLength(1);
-    expect(mutationCalls()[0][1].method).toBe('POST');
+    it('creates the note, since it cannot rule out spec changes', () => {
+      expect(mutationCalls()).toHaveLength(1);
+      expect(mutationCalls()[0][1].method).toBe('POST');
+    });
   });
 
-  it('creates the combined note when the MR changes an integration spec file', async () => {
-    mockApi({ diffs: [{ new_path: integrationSpecPath, new_file: true }] });
+  describe('when the MR changes an integration spec file', () => {
+    beforeEach(async () => {
+      mockApi({ diffs: [{ new_path: integrationSpecPath, new_file: true }] });
 
-    await run();
+      await run();
+    });
 
-    expect(mutationCalls()).toHaveLength(1);
-    const [url, init] = mutationCalls()[0];
-    expect(init.method).toBe('POST');
-    expect(url).toContain('/merge_requests/2/notes');
-    expect(JSON.parse(init.body).body).toContain(COMBINED_MARKER);
+    it('creates the combined note', () => {
+      expect(mutationCalls()).toHaveLength(1);
+      const [url, init] = mutationCalls()[0];
+      expect(init.method).toBe('POST');
+      expect(url).toContain('/merge_requests/2/notes');
+      expect(JSON.parse(init.body).body).toContain(COMBINED_MARKER);
+    });
+  });
+
+  describe('with a slow wait recorded in the job', () => {
+    const otherSpecPath = 'ee/spec/frontend/integration/other_spec.js';
+    let originalArgv;
+    let errorSpy;
+
+    // The allowlist flag always points at a temp file, so these tests do not depend on the
+    // real allowlist, which shrinks over time.
+    const recordSlowWait = (
+      slowSpecPath,
+      { allowlist = [], testMs = 100, dryRun = false } = {},
+    ) => {
+      const dir = mkdtempSync(join(tmpdir(), 'run-'));
+      const reportPath = join(dir, 'report.json');
+      const slowWaitsPath = join(dir, 'slow-waits.jsonl');
+      const allowlistPath = join(dir, 'allowlist.txt');
+      writeFileSync(
+        reportPath,
+        JSON.stringify({
+          testResults: [
+            reportEntry(integrationSpecPath, [testMs]),
+            reportEntry(otherSpecPath, [100]),
+          ],
+        }),
+      );
+      writeFileSync(
+        slowWaitsPath,
+        `${JSON.stringify({ file: `/builds/gitlab-org/gitlab/${slowSpecPath}`, test: 'renders', elapsedMs: 2500, ceilingMs: 3000 })}\n`,
+      );
+      writeFileSync(allowlistPath, `${allowlist.join('\n')}\n`);
+      process.argv = [
+        'node',
+        'post_integration_test_summary.mjs',
+        '--report-path',
+        reportPath,
+        '--slow-waits-path',
+        slowWaitsPath,
+        '--slow-wait-allowlist-path',
+        allowlistPath,
+        ...(dryRun ? ['--dry-run'] : []),
+      ];
+    };
+    const postedBody = () => JSON.parse(mutationCalls()[0][1].body).body;
+
+    beforeEach(() => {
+      originalArgv = process.argv;
+      jest.spyOn(process, 'exit').mockImplementation(() => {});
+      errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      process.argv = originalArgv;
+    });
+
+    describe('in a spec the MR changes', () => {
+      beforeEach(() => {
+        recordSlowWait(integrationSpecPath);
+      });
+
+      it('exits 1 after posting the comment, naming the wait in the job log', async () => {
+        mockApi({ diffs: [{ new_path: integrationSpecPath }] });
+
+        await run();
+
+        expect(mutationCalls()).toHaveLength(1);
+        expect(errorSpy).toHaveBeenCalledWith(`🔴 ${integrationSpecPath} › renders: 2.5s`);
+        expect(process.exit).toHaveBeenCalledWith(1);
+      });
+
+      describe('when posting the comment fails', () => {
+        beforeEach(async () => {
+          mockApi({ diffs: [{ new_path: integrationSpecPath }], notesFail: true });
+
+          await run();
+        });
+
+        it('still exits 1', () => {
+          expect(mutationCalls()).toHaveLength(0);
+          expect(process.exit).toHaveBeenCalledWith(1);
+        });
+      });
+    });
+
+    describe('in an allowlisted spec the MR changes', () => {
+      beforeEach(() => {
+        recordSlowWait(integrationSpecPath, { allowlist: [integrationSpecPath] });
+        mockApi({ diffs: [{ new_path: integrationSpecPath }] });
+      });
+
+      it('posts it as a warning and does not exit 1', async () => {
+        await run();
+
+        expect(postedBody()).toContain('**Slow waits in allowlisted specs this MR changes**');
+        expect(process.exit).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('in a spec the MR does not change', () => {
+      beforeEach(() => {
+        recordSlowWait(otherSpecPath);
+        mockApi({ diffs: [{ new_path: integrationSpecPath }] });
+      });
+
+      it('posts it as a warning and does not exit 1', async () => {
+        await run();
+
+        expect(postedBody()).toContain('1 slow wait in unchanged specs');
+        expect(process.exit).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('when the new spec also breaches the per-test budget', () => {
+      beforeEach(() => {
+        // One new 70s test: 70s per new test, over the 60s action threshold.
+        recordSlowWait(integrationSpecPath, { testMs: 70000 });
+        mockApi({ diffs: [{ new_path: integrationSpecPath, new_file: true }] });
+      });
+
+      it('exits 1 with both reasons', async () => {
+        await run();
+
+        expect(errorSpy).toHaveBeenCalledWith(
+          `🔴 [Integration] Action required: 70s per new test (budget 15s/test); 1 slow wait in changed specs not in ${SLOW_WAIT_ALLOWLIST_PATH}. Exiting with code 1.`,
+        );
+        expect(process.exit).toHaveBeenCalledWith(1);
+      });
+    });
+
+    describe('with --dry-run', () => {
+      beforeEach(() => {
+        recordSlowWait(integrationSpecPath, { dryRun: true });
+        mockApi({ diffs: [{ new_path: integrationSpecPath }] });
+      });
+
+      it('prints what would fail and neither posts nor exits 1', async () => {
+        await run();
+
+        expect(logSpy).toHaveBeenCalledWith(
+          `\n[Integration] --dry-run: would exit 1 (1 slow wait in changed specs not in ${SLOW_WAIT_ALLOWLIST_PATH}).`,
+        );
+        expect(mutationCalls()).toHaveLength(0);
+        expect(process.exit).not.toHaveBeenCalled();
+      });
+    });
   });
 });
 

@@ -460,7 +460,7 @@ which can be used for testing purposes. These should never be used for productio
 
 ## Runner
 
-See the [documentation on installing a FIPS-compliant GitLab Runner](https://docs.gitlab.com/runner/install/#fips-compliant-gitlab-runner).
+See the [documentation on installing a FIPS-compliant GitLab Runner](https://docs.gitlab.com/runner/install/requirements/#fips-compliant-gitlab-runner).
 
 ## Verify FIPS
 
@@ -694,7 +694,9 @@ the `webservice` container has the following tags:
 
 #### Base images for FIPS Builds
 
-- Current: [UBI 9.7 Micro](https://gitlab.com/gitlab-org/build/CNG/-/blob/master/ci_files/variables.yml?ref_type=heads#L4)
+- Current: UBI 9 Micro.
+  For the exact image tag, see `UBI_MICRO_IMAGE` in
+  [`ci_files/variables.yml`](https://gitlab.com/gitlab-org/build/CNG/-/blob/master/ci_files/variables.yml) in the CNG project.
 
 ### Testing merge requests with a FIPS pipeline
 

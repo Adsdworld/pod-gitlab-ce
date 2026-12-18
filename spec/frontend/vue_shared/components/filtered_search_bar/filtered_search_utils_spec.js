@@ -1,3 +1,4 @@
+import { useFakeDate } from 'helpers/fake_date';
 import { useLocalStorageSpy } from 'helpers/local_storage_helper';
 
 import AccessorUtilities from '~/lib/utils/accessor';
@@ -12,6 +13,7 @@ import {
   urlQueryToFilter,
   getRecentlyUsedSuggestions,
   setTokenValueToRecentlyUsed,
+  sortMilestonesByDueDate,
 } from '~/vue_shared/components/filtered_search_bar/filtered_search_utils';
 
 import {
@@ -208,7 +210,7 @@ describe('filterToQueryObject', () => {
     [FILTERED_SEARCH_TERM, [{ value: 'bar' }, { value: '' }], { search: 'bar' }],
     [FILTERED_SEARCH_TERM, [{ value: 'bar' }, { value: 'baz' }], { search: 'bar baz' }],
   ])(
-    'when filteredSearchTermKey=search gathers filter values %s=%j into query object=%j',
+    'gathers filter values %s=%j into query object=%j with filteredSearchTermKey=search',
     (token, value, result) => {
       const res = filterToQueryObject({ [token]: value }, { filteredSearchTermKey: 'search' });
       expect(res).toEqual(result);
@@ -251,28 +253,35 @@ describe('filterToQueryObject', () => {
     });
   });
 
-  it('when applyOnlyToKey is present, it only process custom operators for the given key', () => {
-    const res = filterToQueryObject(
-      {
-        foo: [{ value: '100', operator: '>' }],
-        bar: [{ value: '100', operator: '>' }],
-      },
-      {
-        customOperators: [
-          {
-            operator: '>',
-            prefix: 'gt',
-            applyOnlyToKey: 'foo',
-          },
-        ],
-      },
-    );
-    expect(res).toEqual({
-      bar: null,
-      'not[bar]': null,
-      foo: null,
-      'gt[foo]': ['100'],
-      'not[foo]': null,
+  describe('when applyOnlyToKey is present', () => {
+    let res;
+
+    beforeEach(() => {
+      res = filterToQueryObject(
+        {
+          foo: [{ value: '100', operator: '>' }],
+          bar: [{ value: '100', operator: '>' }],
+        },
+        {
+          customOperators: [
+            {
+              operator: '>',
+              prefix: 'gt',
+              applyOnlyToKey: 'foo',
+            },
+          ],
+        },
+      );
+    });
+
+    it('processes custom operators only for the given key', () => {
+      expect(res).toEqual({
+        bar: null,
+        'not[bar]': null,
+        foo: null,
+        'gt[foo]': ['100'],
+        'not[foo]': null,
+      });
     });
   });
 
@@ -410,7 +419,7 @@ describe('urlQueryToFilter', () => {
       { filteredSearchTermKey: 'search', filterNamesAllowList: ['foo'] },
     ],
   ])(
-    'gathers filter values %s into query object=%j when options %j',
+    'gathers filter values %s into query object=%j with options %j',
     (query, result, options = undefined) => {
       const res = urlQueryToFilter(query, options);
       expect(res).toEqual(result);
@@ -448,16 +457,24 @@ describe('getRecentlyUsedSuggestions', () => {
     expect(getRecentlyUsedSuggestions(mockStorageKey)).toEqual(mockExpectedArray);
   });
 
-  it('returns empty array when provided recentSuggestionsStorageKey does not have anything in localStorage', () => {
-    setLocalStorageAvailability(true);
+  describe('when provided recentSuggestionsStorageKey does not have anything in localStorage', () => {
+    beforeEach(() => {
+      setLocalStorageAvailability(true);
+    });
 
-    expect(getRecentlyUsedSuggestions(mockStorageKey)).toEqual([]);
+    it('returns empty array', () => {
+      expect(getRecentlyUsedSuggestions(mockStorageKey)).toEqual([]);
+    });
   });
 
-  it('returns empty array when when access to localStorage is not available', () => {
-    setLocalStorageAvailability(false);
+  describe('when access to localStorage is not available', () => {
+    beforeEach(() => {
+      setLocalStorageAvailability(false);
+    });
 
-    expect(getRecentlyUsedSuggestions(mockStorageKey)).toEqual([]);
+    it('returns empty array', () => {
+      expect(getRecentlyUsedSuggestions(mockStorageKey)).toEqual([]);
+    });
   });
 });
 
@@ -499,11 +516,60 @@ describe('setTokenValueToRecentlyUsed', () => {
     expect(JSON.parse(localStorage.getItem(mockStorageKey))).toEqual([mockTokenValue1]);
   });
 
-  it('does not add any value when acess to localStorage is not available', () => {
-    setLocalStorageAvailability(false);
+  describe('when access to localStorage is not available', () => {
+    beforeEach(() => {
+      setLocalStorageAvailability(false);
 
-    setTokenValueToRecentlyUsed(mockStorageKey, mockTokenValue1);
+      setTokenValueToRecentlyUsed(mockStorageKey, mockTokenValue1);
+    });
 
-    expect(JSON.parse(localStorage.getItem(mockStorageKey))).toBeNull();
+    it('does not add any value', () => {
+      expect(JSON.parse(localStorage.getItem(mockStorageKey))).toBeNull();
+    });
+  });
+});
+
+describe('sortMilestonesByDueDate', () => {
+  useFakeDate(2021, 6, 22);
+  const mockMilestones = [
+    {
+      id: 2,
+    },
+    {
+      id: 1,
+      dueDate: '2021-01-01',
+    },
+    {
+      id: 4,
+      dueDate: '2021-02-01',
+      expired: true,
+    },
+    {
+      id: 3,
+      dueDate: `2021-08-01`,
+    },
+  ];
+
+  describe('sorts milestones', () => {
+    it('expired milestones are kept at the bottom of the list', () => {
+      const sortedMilestones = [...mockMilestones].sort(sortMilestonesByDueDate);
+
+      expect(sortedMilestones[2].id).toBe(mockMilestones[1].id); // milestone with id `1` is expired
+      expect(sortedMilestones[3].id).toBe(mockMilestones[2].id); // milestone with id `4` is expired
+    });
+
+    it('milestones with closest due date are kept at the top of the list', () => {
+      const sortedMilestones = [...mockMilestones].sort(sortMilestonesByDueDate);
+
+      // milestone with id `3` & 2021-08-01 is closest to current date i.e. 2021-07-22
+      expect(sortedMilestones[0].id).toBe(mockMilestones[3].id);
+    });
+
+    it('milestones with no due date are kept between milestones with closest due date and expired milestones', () => {
+      const sortedMilestones = [...mockMilestones].sort(sortMilestonesByDueDate);
+
+      // milestone with id `2` has no due date
+      expect(sortedMilestones[1].id).toBe(mockMilestones[0].id);
+    });
   });
 });

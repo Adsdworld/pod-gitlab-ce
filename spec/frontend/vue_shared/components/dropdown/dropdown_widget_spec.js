@@ -51,22 +51,31 @@ describe('DropdownWidget component', () => {
       await nextTick();
     });
 
-    it('emits search event when typing in search box', () => {
+    describe('when typing in search box', () => {
       const searchTerm = 'searchTerm';
-      findSearch().vm.$emit('input', searchTerm);
 
-      expect(wrapper.emitted('set-search')).toEqual([[searchTerm]]);
+      beforeEach(() => {
+        findSearch().vm.$emit('input', searchTerm);
+      });
+
+      it('emits search event', () => {
+        expect(wrapper.emitted('set-search')).toEqual([[searchTerm]]);
+      });
     });
 
     it('renders one selectable item per passed option', () => {
       expect(findDropdownItems()).toHaveLength(2);
     });
 
-    it('emits set-option event when clicking on an option', async () => {
-      findDropdownItems().at(1).vm.$emit('click', new MouseEvent('click'));
-      await nextTick();
+    describe('when clicking on an option', () => {
+      beforeEach(async () => {
+        findDropdownItems().at(1).vm.$emit('click', new MouseEvent('click'));
+        await nextTick();
+      });
 
-      expect(wrapper.emitted('set-option')).toEqual([[wrapper.props().options[1]]]);
+      it('emits set-option event', () => {
+        expect(wrapper.emitted('set-option')).toEqual([[wrapper.props().options[1]]]);
+      });
     });
   });
 
@@ -100,7 +109,7 @@ describe('DropdownWidget component', () => {
       ${true}          | ${true}  | ${undefined}
       ${false}         | ${false} | ${[[expect.any(Object)]]}
     `(
-      'keeps the dropdown open on option click: $open, when allowMultiselect is $allowMultiselect',
+      'keeps the dropdown open on option click: $open, with allowMultiselect $allowMultiselect',
       async ({ allowMultiselect, open, hideEvents }) => {
         createMountedComponent({ allowMultiselect });
         await openDropdown();
@@ -114,15 +123,19 @@ describe('DropdownWidget component', () => {
       },
     );
 
-    it('emits `hide` when the dropdown closes after an option click', async () => {
-      createMountedComponent({ allowMultiselect: true });
-      await openDropdown();
-      await clickOption();
-      findDropdown().vm.hide();
-      await nextTick();
+    describe('when the dropdown closes after an option click', () => {
+      beforeEach(async () => {
+        createMountedComponent({ allowMultiselect: true });
+        await openDropdown();
+        await clickOption();
+        findDropdown().vm.hide();
+        await nextTick();
+      });
 
-      expect(isOpen()).toBe(false);
-      expect(wrapper.emitted('hide')).toHaveLength(1);
+      it('emits `hide`', () => {
+        expect(isOpen()).toBe(false);
+        expect(wrapper.emitted('hide')).toHaveLength(1);
+      });
     });
 
     it('does not propagate the option click', async () => {

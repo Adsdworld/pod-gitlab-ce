@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Harbor::Artifact do
+RSpec.describe Harbor::Artifact, feature_category: :container_registry do
   controller(ActionController::Base) do
     include ::Harbor::Artifact
   end

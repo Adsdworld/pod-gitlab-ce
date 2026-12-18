@@ -136,49 +136,60 @@ RSpec.describe AuthorizedProjectUpdate::ProjectRecalculatePerUserService, '#exec
         Labkit::Fields::GL_USER_ID.to_sym => user.id,
         'project_refresh.service': described_class.name,
         'project_refresh.rows_added_count': 1,
-        'project_refresh.rows_deleted_count': 0,
-        'project_refresh.shared_write_path': true
+        'project_refresh.rows_deleted_count': 0
       )
+    end
+
+    it 'logs a lock timeout instead of raising' do
+      allow_next_instance_of(Authz::ProjectAuthorizations::WriteBatchService) do |service|
+        allow(service).to receive(:execute).and_raise(ActiveRecord::LockWaitTimeout, 'lock timeout')
+      end
+      allow(Gitlab::AppJsonLogger).to receive(:warn).and_call_original
+
+      expect { execute }.not_to raise_error
+      expect(Gitlab::AppJsonLogger).to have_received(:warn)
+        .with(hash_including(event: 'project_authorizations_refresh_lock_timeout'))
     end
 
     it_behaves_like 'recalculating the user on the project'
   end
 
-  context 'when authz_project_refresh_write_path is disabled' do
-    before do
-      stub_feature_flags(authz_project_refresh_write_path: false)
-    end
-
-    it 'still uses the shared write path, which per-user refreshes take from authz_refresh_write_path' do
-      expect(Authz::ProjectAuthorizations::WriteBatchService).to receive(:new).with(user_id: user.id).and_call_original
-
-      execute
-    end
-  end
-
-  context 'when authz_refresh_write_path is on for another user only' do
-    before do
-      stub_feature_flags(authz_refresh_write_path: another_user)
-    end
-
-    it 'keeps the old path for this user' do
-      expect(Authz::ProjectAuthorizations::WriteBatchService).not_to receive(:new)
-
-      execute
-    end
-  end
-
   context 'when called inside a transaction' do
-    it 'keeps the old path, which the shared path refuses to run in' do
+    subject(:execute) { ProjectAuthorization.transaction { described_class.new(project, user).execute } }
+
+    it "writes under the user's lock once the transaction commits" do
+      allow(Authz::ProjectAuthorizations::WriteBatchService).to receive(:new).and_call_original
+
+      ProjectAuthorization.transaction do
+        described_class.new(project, user).execute
+
+        expect(Authz::ProjectAuthorizations::WriteBatchService).not_to have_received(:new)
+      end
+
+      expect(Authz::ProjectAuthorizations::WriteBatchService).to have_received(:new).with(user_id: user.id)
+    end
+
+    it 'writes nothing when the transaction rolls back' do
       expect(Authz::ProjectAuthorizations::WriteBatchService).not_to receive(:new)
 
-      ProjectAuthorization.transaction { execute }
-    end
-  end
+      ProjectAuthorization.transaction do
+        described_class.new(project, user).execute
 
-  context 'when authz_refresh_write_path is disabled' do
-    before do
-      stub_feature_flags(authz_refresh_write_path: false)
+        raise ActiveRecord::Rollback
+      end
+    end
+
+    it 'logs a lock timeout from the write after commit instead of failing the caller' do
+      allow_next_instance_of(Authz::ProjectAuthorizations::WriteBatchService) do |service|
+        allow(service).to receive(:execute).and_raise(ActiveRecord::LockWaitTimeout, 'lock timeout')
+      end
+      allow(Gitlab::AppJsonLogger).to receive(:warn).and_call_original
+
+      expect { execute }.not_to raise_error
+      expect(Gitlab::AppJsonLogger).to have_received(:warn).with(hash_including(
+        event: 'project_authorizations_refresh_lock_timeout',
+        Labkit::Fields::GL_USER_ID.to_sym => user.id
+      ))
     end
 
     it_behaves_like 'recalculating the user on the project'

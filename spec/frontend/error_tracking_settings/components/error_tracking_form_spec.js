@@ -17,7 +17,7 @@ describe('error tracking settings form', () => {
     store = useErrorTrackingSettings();
 
     wrapper = shallowMount(ErrorTrackingForm, {
-      pinia,
+      global: { plugins: [pinia] },
     });
   }
 

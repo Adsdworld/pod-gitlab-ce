@@ -174,6 +174,33 @@ RSpec.describe Gitlab::Regex, feature_category: :tooling do
     it_behaves_like 'container repository name regex'
   end
 
+  describe '.jira_issue_key_regex' do
+    subject { described_class.jira_issue_key_regex }
+
+    it { is_expected.to eq(/(?<![A-Za-z0-9_])([A-Z][A-Z_0-9]+-\d+)/) }
+    it { is_expected.to be_frozen }
+    it { is_expected.to match('Fix PROJ-123') }
+    it { is_expected.not_to match('xPROJ-123') }
+
+    it 'returns the same regexp on every call' do
+      expect(described_class.jira_issue_key_regex).to be(subject)
+    end
+
+    it 'returns a prebuilt regexp for each boundary' do
+      expect(described_class::JIRA_ISSUE_KEY_REGEXES).to be_frozen
+
+      regex = described_class.jira_issue_key_regex(boundary: :postgresql_word_start)
+
+      expect(regex.source).to eq('\m([A-Z][A-Z_0-9]+-\d+)')
+      expect(described_class.jira_issue_key_regex(boundary: :postgresql_word_start)).to be(regex)
+      expect(described_class.jira_issue_key_regex(boundary: :no_boundary).source).to eq('([A-Z][A-Z_0-9]+-\d+)')
+    end
+
+    it 'raises for an unknown boundary' do
+      expect { described_class.jira_issue_key_regex(boundary: :word) }.to raise_error(KeyError)
+    end
+  end
+
   describe '.aws_account_id_regex' do
     subject { described_class.aws_account_id_regex }
 

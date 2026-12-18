@@ -7,6 +7,8 @@ module Gitlab
       attr_reader :pipeline_id, :partition_id, :options
 
       def initialize(pipeline, options: {})
+        raise ArgumentError, 'pipeline must be persisted' unless pipeline.id
+
         @pipeline_id = pipeline.id
         @partition_id = pipeline.partition_id
         @options = options

@@ -9,7 +9,7 @@ RSpec.describe Packages::CreatePackageFileService, feature_category: :package_re
   let(:service) { described_class.new(package, params) }
 
   describe '#execute' do
-    subject { service.execute }
+    subject(:execute) { service.execute }
 
     context 'with valid params' do
       let(:params) do
@@ -31,7 +31,7 @@ RSpec.describe Packages::CreatePackageFileService, feature_category: :package_re
         let(:params) { super().merge(status:) }
 
         it 'creates a new package file of status' do
-          package_file = subject
+          package_file = execute
 
           expect(package_file).to be_valid
           expect(package_file).to have_attributes(status: status.to_s)
@@ -39,7 +39,7 @@ RSpec.describe Packages::CreatePackageFileService, feature_category: :package_re
       end
     end
 
-    context 'file is missing' do
+    context 'when the file is missing' do
       let(:params) do
         {
           file_name: 'foo.jar'
@@ -47,7 +47,7 @@ RSpec.describe Packages::CreatePackageFileService, feature_category: :package_re
       end
 
       it 'raises an error' do
-        expect { subject }.to raise_error(ActiveRecord::RecordInvalid)
+        expect { execute }.to raise_error(ActiveRecord::RecordInvalid)
       end
     end
   end

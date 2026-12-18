@@ -48,6 +48,10 @@ description: Automatically open merge requests to fix vulnerable dependencies.
 - Per-project scheduler rate limit [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/267539) in GitLab 19.6
   [with a feature flag](../../../administration/feature_flags/_index.md) named
   `dependency_management_scheduler_rate_limit`. Disabled by default.
+- Per-project scheduler rate limit [generally available](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/272129)
+  in GitLab 19.7. Feature flag `dependency_management_scheduler_rate_limit` removed.
+- Configurable scheduler rate limit period [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/271226)
+  in GitLab 19.7.
 
 {{< /history >}}
 
@@ -107,8 +111,8 @@ profile:
   per project at a time. GitLab does not create new merge requests until existing ones are
   merged or closed.
 
-After each pipeline, GitLab checks dependency scan results against these values. For each
-eligible vulnerability:
+After each default branch pipeline, GitLab checks dependency scan results against these values.
+For each eligible vulnerability:
 
 1. GitLab determines the nearest non-breaking upgrade path.
 1. A service account opens a merge request that updates the relevant manifest file.
@@ -116,17 +120,46 @@ eligible vulnerability:
    requested as reviewers, turn on [automatic reviewer assignment](../../project/merge_requests/reviews/automatic_reviewer_assignment.md).
 1. The merge request goes through your project's standard approval workflow.
 
+Each auto-remediation merge request targets the default branch.
+A merge request pipeline on a feature branch does not start auto-remediation.
+GitLab does not commit a fix to a merge request that a person opened.
+
 During beta, GitLab processes three vulnerabilities at a time, starting
 with the highest severity finding.
 
+By default, GitLab starts at most one scheduler run for each project every five minutes.
+Administrators can [change this limit](#configure-the-scheduler-rate-limit).
+
+### Updates to open merge requests
+
+{{< history >}}
+
+- Hold for changes the service account did not write [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/633724)
+  in GitLab 19.7 [with a feature flag](../../../administration/feature_flags/_index.md) named
+  `dependency_management_refresh_guard`. Disabled by default.
+
+{{< /history >}}
+
 > [!flag]
-> The availability of the scheduler rate limit is controlled by a feature flag.
+> The availability of the hold for changes the service account did not write is controlled by a feature flag.
 > For more information, see the history.
 
-When the scheduler rate limit is enabled, GitLab starts at most one scheduler run for each
-project every five minutes. Runs that fill a slot freed by a dismissed update have their own
-limit of one every five minutes. For more information, see
-[non-configurable rate limits](../../../rate_limits/non_configurable.md).
+GitLab updates open auto-remediation merge requests so they pick up newer fix versions.
+An update replaces the merge request branch with a single commit by the service account.
+
+GitLab does not update the branch of an open merge request when the service account
+cannot force push to the branch. With the feature flag turned on, GitLab also does not
+update the branch when it has changes that the service account did not write, or when
+GitLab cannot check the branch history. A rebase that leaves the change as it was does
+not stop updates. For each cause and how to resolve it, see
+[auto-remediation stops updating a merge request](#auto-remediation-stops-updating-a-merge-request).
+
+When updates stop because of changes the service account did not write, or a history
+GitLab cannot check, GitLab adds a comment to the merge request that explains how to end the pause.
+After the service account commits to the branch again, a later pause gets another comment.
+
+GitLab checks each open merge request for updates at most once every eight hours,
+so updates can take that long to resume.
 
 ### Merge request titles and commit messages
 
@@ -192,7 +225,19 @@ Administrators can limit how many auto-remediation scheduler jobs
 run concurrently across the Sidekiq fleet. Use the
 `security_update_scheduler_max_concurrency`
 [application setting](../../../api/settings.md) to set the cap. The default is `30`,
-and the value is capped at `200`. Set the value to `0` to pause scheduling.
+and the value is capped at `200`. Set the value to `0` to remove the concurrency limit.
+
+## Configure the scheduler rate limit
+
+GitLab starts at most one auto-remediation scheduler run for each project in each period.
+Runs that fill a slot freed by a dismissed update have their own limit of one in the same period.
+GitLab skips a run over the limit and does not retry it.
+
+Administrators can set the period with the `security_update_scheduler_project_period_in_seconds`
+[application setting](../../../api/settings.md). The default is `300` seconds,
+and the maximum is `86400`. Set the value to `0` to remove both limits.
+
+A shorter period applies to a project after its current period ends.
 
 ## Set runner tags for auto-remediation jobs
 
@@ -257,6 +302,8 @@ The `runnerTags` setting has these limits:
 
 The automated triage and remediation profile accepts the same field under
 `triageAndRemediation.sbomIngested.autoRemediation.runnerTags`.
+You can also set runner tags in the UI when you
+[create or edit a custom automated triage and remediation profile](../configuration/security_configuration_profiles.md#automated-triage-and-remediation-profile-settings).
 
 ## Supported package managers
 
@@ -341,6 +388,11 @@ To let these jobs run, a user with at least the Maintainer role can grant the se
 the Developer role on the project. For instructions, see
 [auto-remediation pipeline jobs fail with permission errors](#auto-remediation-pipeline-jobs-fail-with-permission-errors).
 
+An update to an open merge request force pushes to its `dependency-management/` branch.
+A protected branch rule that matches `dependency-management/*` and does not allow force push
+stops these updates.
+For the fix, see [auto-remediation stops updating a merge request](#auto-remediation-stops-updating-a-merge-request).
+
 ## Known issues
 
 During the beta phase:
@@ -398,12 +450,11 @@ that project:
 
 - GitLab creates and updates no `dependency-management/` branches.
 - Open auto-remediation merge requests are no longer refreshed.
-- If you start a remediation from the vulnerability report, the report shows the error
-  `Service account cannot create merge requests in this project`.
+- If you start a remediation from the vulnerability report, the report shows an error that describes
+  the likely cause.
 
-The same error has several causes. On GitLab Self-Managed, an administrator can find the cause in
-the `denial_reason` field of the `DependencyManagement: service account cannot create merge requests`
-entry in `application_json.log`.
+On GitLab Self-Managed, an administrator can also find the cause in the `denial_reason` field of the
+`DependencyManagement: service account cannot create merge requests` entry in `application_json.log`.
 
 | Cause | `denial_reason` | Resolution |
 |-------|-----------------|------------|
@@ -430,3 +481,40 @@ project, this setting lets users who are not project members create merge reques
 
 Auto-remediation picks up any of these changes the next time dependency scanning runs on the default
 branch.
+
+### Auto-remediation stops updating a merge request
+
+If you start a remediation from the vulnerability report, the report shows an error that
+describes the cause.
+
+On GitLab Self-Managed, an administrator can also find the cause in the `skip_reason` field of the
+`DependencyManagement: leaving the remediation branch as it is, starting no workload` entry in
+`application_json.log`.
+
+| Cause | `skip_reason` | Resolution |
+|-------|---------------|------------|
+| A protected branch rule that matches the branch does not allow force push. | `branch_not_writable` | Allow force push for the service account on the rule. |
+| A security policy prevents push and force push to the branch. | `branch_not_writable` | Change the policy so it does not apply to `dependency-management/` branches. |
+| A protected branch rule does not allow the service account to push to the branch. | `branch_not_writable` | Add the service account to the rule by name, with force push allowed. |
+| The branch has changes that the service account did not write. | `human_owned` | Merge the merge request, or revert the commits that GitLab did not write. |
+| GitLab cannot check the branch history. For example, the branch is 100 or more commits ahead of the merge request's target branch, has no common ancestor with it, or the target branch no longer exists. | `history_unchecked` | GitLab tries again on the next run. If the branch is too far ahead or has no common ancestor, merge the merge request. If the target branch no longer exists, change the target branch. A revert adds commits, so it does not end this pause. |
+
+The `human_owned` and `history_unchecked` causes apply only with the feature flag turned on.
+For more information, see [updates to open merge requests](#updates-to-open-merge-requests).
+
+With the feature flag turned on, GitLab checks the branch again just before it commits an update.
+If someone pushes to the branch while the update runs, GitLab keeps the push, adds the comment
+to the merge request, and logs a
+`DependencyManagement: leaving the remediation branch as it is, skipping commit` entry
+with the `skip_reason` value `human_owned` or `history_unchecked`.
+
+To allow force push on an existing protected branch rule, a user with at least the Maintainer role can:
+
+1. In the top bar, select {{< ui text="Search or go to" >}} and find your project.
+1. In the left sidebar, select {{< ui text="Settings" >}} > {{< ui text="Repository" >}}.
+1. Expand {{< ui text="Branch rules" >}}.
+1. Next to the rule that matches `dependency-management/*`, select {{< ui text="View details" >}}.
+1. Turn on the {{< ui text="BranchRules|Allowed to force push" >}} toggle.
+
+For more information, see [allow force push](../../project/repository/branches/protected.md#allow-force-push).
+GitLab updates the merge request at the next refresh after the change.

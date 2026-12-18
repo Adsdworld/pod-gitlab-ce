@@ -340,22 +340,6 @@ table {
   @include gl-container-width-up(sm, panel) {
     display: flex;
   }
-
-  .discussion-actions {
-    display: table;
-
-    .btn-group {
-      display: table-cell;
-
-      &:first-child {
-        padding-right: 0;
-      }
-
-      &:first-child:not(:last-child) > div {
-        border-right: 0;
-      }
-    }
-  }
 }
 
 .discussion-reply-holder {
@@ -490,18 +474,22 @@ table {
 }
 
 .immersive {
-  .gfm-form .note-textarea:focus-visible {
+  &.gfm-form .note-textarea:focus-visible {
     outline: none !important;
     box-shadow: none !important;
   }
 
-  .gfm-form .note-textarea {
-    margin-left: auto !important;
-    margin-right: auto !important;
-    max-width: var(--immersive-editor-text-width);
+  &.gfm-form .zen-backdrop:not(.fullscreen) .note-textarea {
     resize: none !important;
-    height: auto;
     max-height: none !important;
+  }
+
+  // Same text column as `.md-readable-width-inset` in framework/typography.scss
+  &.gfm-form .zen-backdrop:not(.fullscreen) .note-textarea.md-readable-width-column {
+    width: 100% !important;
+    max-width: none;
+    margin-inline: 0;
+    padding-inline: max(#{$gl-spacing-scale-5}, (100% - #{$md-readable-width}) / 2) !important;
   }
 }
 

@@ -127,13 +127,9 @@ module Gitlab
 
         @metrics[:sidekiq_running_jobs].increment(labels, 1)
 
-        if job['retry_count'].present?
-          @metrics[:sidekiq_jobs_retried_total].increment(labels, 1)
-        end
+        @metrics[:sidekiq_jobs_retried_total].increment(labels, 1) if job['retry_count'].present?
 
-        if job['interrupted_count'].present?
-          @metrics[:sidekiq_jobs_interrupted_total].increment(labels, 1)
-        end
+        @metrics[:sidekiq_jobs_interrupted_total].increment(labels, 1) if job['interrupted_count'].present?
 
         @job_succeeded = false
         monotonic_time_start = Gitlab::Metrics::System.monotonic_time

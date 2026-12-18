@@ -10,11 +10,12 @@ import {
   GlOutsideDirective as Outside,
   GlTooltipDirective,
 } from '@gitlab/ui';
-import { DEFAULT_PIN_CONTEXT } from '../constants';
 import { isNavItemHidden } from '../utils';
 import NavItem from './nav_item.vue';
 import FlyoutMenu from './flyout_menu.vue';
 import DisclosureNavItem from './disclosure_nav_item.vue';
+
+const visibleItems = (items) => items.filter((item) => !isNavItemHidden(item));
 
 export default {
   name: 'MenuSection',
@@ -58,18 +59,11 @@ export default {
       required: false,
       default: false,
     },
-    // Forces the disclosure toggle to render as an icon-only button (with a
-    // tooltip) even in the expanded sidebar, for use where header space is
-    // tight. Only affects the disclosure toggle.
-    iconOnlyToggle: {
-      type: Boolean,
+    // Only read by disclosure items, for their tracking attributes.
+    panelType: {
+      type: String,
       required: false,
-      default: false,
-    },
-    pinContext: {
-      type: Object,
-      required: false,
-      default: () => ({ ...DEFAULT_PIN_CONTEXT }),
+      default: '',
     },
     headerless: {
       type: Boolean,
@@ -105,9 +99,7 @@ export default {
   emits: ['collapse-toggle', 'nav-link-click', 'pin-add', 'pin-remove'],
   data() {
     return {
-      isExpanded: Boolean(
-        this.headerless || this.expanded || (this.item.is_active && !this.collapseActive),
-      ),
+      isExpanded: Boolean(this.headerless || this.expanded || this.expandsWhenActive()),
       isMouseOverSection: false,
       isMouseOverFlyout: false,
       keepFlyoutClosed: false,
@@ -115,7 +107,23 @@ export default {
   },
   computed: {
     navItems() {
-      return this.item.items.filter((item) => !isNavItemHidden(item));
+      return visibleItems(this.item.items);
+    },
+    // A section can hold nested sections (e.g. user settings' Access), which
+    // render as headed groups below the top-level links.
+    sectionLinks() {
+      return this.navItems.filter((navItem) => !navItem.items?.length);
+    },
+    nestedSections() {
+      return this.navItems.flatMap((navItem) => {
+        if (!navItem.items?.length) return [];
+
+        const items = visibleItems(navItem.items);
+        return items.length ? [{ ...navItem, items }] : [];
+      });
+    },
+    flyoutItems() {
+      return [...this.sectionLinks, ...this.nestedSections.flatMap((section) => section.items)];
     },
     buttonProps() {
       return {
@@ -142,21 +150,16 @@ export default {
     showExpanded() {
       return !this.isIconOnly && this.isExpanded;
     },
-    toggleIsIconOnly() {
-      return this.iconOnlyToggle || this.isIconOnly;
+    // The disclosure button sits outside the panel, so it uses the qualified
+    // label ("Project settings") where the backend supplies one.
+    disclosureTitle() {
+      return this.item.disclosure_title || this.item.title;
     },
-    // Only icon-only toggles need a tooltip (the label is hidden). Anchor it
-    // above the button in the header (forced icon-only via iconOnlyToggle) and
-    // to the right in the collapsed sidebar (injected isIconOnly).
+    // Only the collapsed sidebar needs a tooltip, where the label is hidden.
     toggleTooltip() {
-      if (!this.toggleIsIconOnly) return { title: '' };
+      if (!this.isIconOnly) return { title: '' };
 
-      if (this.iconOnlyToggle) {
-        // Keep the header tooltip from being clipped at the top of the viewport.
-        return { title: this.item.title, placement: 'top', boundary: 'viewport' };
-      }
-
-      return { title: this.item.title, placement: 'right' };
+      return { title: this.disclosureTitle, placement: 'right' };
     },
     // A headerless section has no toggle to reveal its items, so keep the
     // collapse open regardless of the (stale) expanded state carried over from
@@ -171,7 +174,7 @@ export default {
         this.isMouseOver &&
         !this.showExpanded &&
         !this.keepFlyoutClosed &&
-        this.navItems.length > 0
+        this.flyoutItems.length > 0
       );
     },
   },
@@ -195,16 +198,25 @@ export default {
       // the header reappears, re-sync to the actual expanded prop so the group
       // honors its own collapse state instead of staying stuck open.
       if (!newHeaderless) {
-        this.isExpanded = Boolean(this.expanded || (this.item.is_active && !this.collapseActive));
+        this.isExpanded = Boolean(this.expanded || this.expandsWhenActive());
       }
     },
-    collapseActive(newCollapseActive) {
+    collapseActive() {
       if (this.headerless || this.disclosure || !this.item.is_active) return;
 
-      this.isExpanded = !newCollapseActive;
+      this.isExpanded = this.expandsWhenActive();
+    },
+    // A client-side route change can make the section active after mount.
+    'item.is_active': function onActiveChange() {
+      if (this.headerless || this.disclosure || !this.expandsWhenActive()) return;
+
+      this.isExpanded = true;
     },
   },
   methods: {
+    expandsWhenActive() {
+      return this.item.is_active && !this.collapseActive && !this.item.keep_collapsed;
+    },
     onCollapseInput(visible) {
       // Ignore the forced-open state of a headerless section so its stale
       // expanded state (from the expanded sidebar) is preserved.
@@ -255,25 +267,37 @@ export default {
         <gl-nav-item
           v-gl-tooltip="toggleTooltip"
           :icon="item.icon"
-          :is-icon-only="toggleIsIconOnly"
-          :aria-label="item.title"
+          :is-icon-only="isIconOnly"
+          :aria-label="disclosureTitle"
           :selected="item.is_active"
           data-testid="menu-section-button"
           :data-qa-section-name="item.title"
           v-bind="accessibilityAttributes"
         >
-          {{ item.title }}
+          {{ disclosureTitle }}
         </gl-nav-item>
       </template>
 
-      <gl-disclosure-dropdown-group>
+      <gl-disclosure-dropdown-group v-if="sectionLinks.length">
         <disclosure-nav-item
-          v-for="navItem in navItems"
+          v-for="navItem in sectionLinks"
           :key="navItem.id"
           :item="navItem"
-          :pin-context="pinContext"
-          @pin-add="(itemId, itemTitle) => $emit('pin-add', itemId, itemTitle)"
-          @pin-remove="(itemId, itemTitle) => $emit('pin-remove', itemId, itemTitle)"
+          :panel-type="panelType"
+        />
+      </gl-disclosure-dropdown-group>
+      <gl-disclosure-dropdown-group
+        v-for="(section, index) in nestedSections"
+        :key="section.id"
+        :bordered="index > 0 || sectionLinks.length > 0"
+        data-testid="disclosure-section-group"
+      >
+        <template #group-label>{{ section.title }}</template>
+        <disclosure-nav-item
+          v-for="navItem in section.items"
+          :key="navItem.id"
+          :item="navItem"
+          :panel-type="panelType"
         />
       </gl-disclosure-dropdown-group>
     </gl-disclosure-dropdown>
@@ -300,7 +324,7 @@ export default {
     >
       <span
         class="gl-truncate-end menu-section-button-label"
-        :class="{ 'gl-font-bold': boldTitle }"
+        :class="{ 'gl-font-semibold gl-text-default': boldTitle }"
       >
         {{ item.title }}
       </span>
@@ -310,7 +334,7 @@ export default {
       v-if="!disclosure && showFlyout"
       :target-id="`menu-section-button-${itemId}`"
       :title="item.title"
-      :items="navItems"
+      :items="flyoutItems"
       :async-count="asyncCount"
       @mouseover="isMouseOverFlyout = true"
       @mouseleave="isMouseOverFlyout = false"
@@ -335,7 +359,7 @@ export default {
       <slot>
         <ul :aria-label="item.title" class="gl-m-0 gl-list-none gl-p-0">
           <nav-item
-            v-for="subItem of navItems"
+            v-for="subItem of sectionLinks"
             :key="`${item.title}-${subItem.title}`"
             :item="subItem"
             :async-count="asyncCount"
@@ -345,6 +369,29 @@ export default {
             @nav-link-click="$emit('nav-link-click')"
           />
         </ul>
+        <div v-for="section in nestedSections" :key="section.id" data-testid="menu-section-group">
+          <div class="gl-mx-2 gl-flex gl-gap-2 gl-pb-2 gl-pl-2 gl-pt-3">
+            <span class="gl-w-6 gl-shrink-0" aria-hidden="true"></span>
+            <span
+              :id="`${itemId}-${section.id}`"
+              class="gl-text-sm gl-font-semibold gl-text-subtle"
+            >
+              {{ section.title }}
+            </span>
+          </div>
+          <ul :aria-labelledby="`${itemId}-${section.id}`" class="gl-m-0 gl-list-none gl-p-0">
+            <nav-item
+              v-for="subItem of section.items"
+              :key="`${section.title}-${subItem.title}`"
+              :item="subItem"
+              :async-count="asyncCount"
+              hide-icon
+              @pin-add="(itemId, itemTitle) => $emit('pin-add', itemId, itemTitle)"
+              @pin-remove="(itemId, itemTitle) => $emit('pin-remove', itemId, itemTitle)"
+              @nav-link-click="$emit('nav-link-click')"
+            />
+          </ul>
+        </div>
       </slot>
     </gl-collapse>
   </component>

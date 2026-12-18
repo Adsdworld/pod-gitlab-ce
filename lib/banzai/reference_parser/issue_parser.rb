@@ -18,7 +18,7 @@ module Banzai
       def records_for_nodes(nodes)
         @issues_for_nodes ||= grouped_objects_for_nodes(
           nodes,
-          Issue.all.includes(node_includes),
+          reference_resolver.records(Issue).includes(node_includes),
           self.class.data_attribute
         )
       end

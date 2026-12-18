@@ -21,6 +21,7 @@ import Diagram from './diagram';
 import Frontmatter from './frontmatter';
 import Iframe from './iframe';
 import { loadingPlugin, findLoader } from './loading';
+import Table from './table';
 
 const TEXT_FORMAT = 'text/plain';
 const GFM_FORMAT = 'text/x-gfm';
@@ -32,6 +33,18 @@ const CODE_BLOCK_NODE_TYPES = [
   Diagram.name,
   Frontmatter.name,
 ];
+
+function singleTableCellContent(fragment) {
+  if (fragment.childCount !== 1) return null;
+
+  const table = fragment.firstChild;
+  if (table.type.name !== Table.name || table.childCount !== 1) return null;
+
+  const row = table.firstChild;
+  if (row.childCount !== 1) return null;
+
+  return row.firstChild.content;
+}
 
 // Strips the span mark and div/pre nodes so stray wrapper artifacts from
 // external HTML (e.g. Excel, Google Sheets) don't end up in the document.
@@ -358,16 +371,9 @@ export default Extension.create({
 
     const handleCutAndCopy = (view, event) => {
       const slice = view.state.selection.content();
-      let gfmContent = this.options.serializer.serialize({ doc: slice.content });
-      const gfmContentWithoutSingleTableCell = gfmContent.replace(
-        /^<table>[\s\n]*<tr>[\s\n]*<t[hd]>|<\/t[hd]>[\s\n]*<\/tr>[\s\n]*<\/table>[\s\n]*$/gim,
-        '',
-      );
-      const containsSingleTableCell = !/<t[hd]>/.test(gfmContentWithoutSingleTableCell);
-
-      if (containsSingleTableCell) {
-        gfmContent = gfmContentWithoutSingleTableCell;
-      }
+      const gfmContent = this.options.serializer.serialize({
+        doc: singleTableCellContent(slice.content) ?? slice.content,
+      });
       const documentFragment = DOMSerializer.fromSchema(view.state.schema).serializeFragment(
         slice.content,
       );

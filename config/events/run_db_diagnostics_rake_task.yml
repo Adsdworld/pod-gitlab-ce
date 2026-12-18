@@ -2,7 +2,7 @@
 description: An administrator runs the gitlab:db:diagnostics Rake task or one of its per-check subtasks
 internal_events: true
 action: run_db_diagnostics_rake_task
-product_group: database_health
+product_group: self_managed_database
 product_categories:
 - database
 milestone: '19.5'

@@ -39,7 +39,7 @@ export default {
       return this.languages[this.activeTabIndex]?.code || '';
     },
     copyButtonText() {
-      return this.copied ? this.$options.i18n.copied : this.$options.i18n.copy;
+      return this.copied ? s__('Observability|Copied!') : s__('Observability|Copy');
     },
   },
   created() {
@@ -47,7 +47,7 @@ export default {
       this.copied = false;
     }, SNIPPET_COPIED_TIMEOUT);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.resetCopyState.cancel();
   },
   methods: {
@@ -60,7 +60,7 @@ export default {
         });
         this.resetCopyState();
       } catch (e) {
-        this.$toast.show(this.$options.i18n.copyError);
+        this.$toast.show(s__('Observability|Failed to copy snippet'));
         captureException(e);
       }
     },
@@ -71,22 +71,19 @@ export default {
       });
     },
   },
-  i18n: {
-    heading: s__('Observability|Quick start'),
-    description: s__(
-      'Observability|Add this to your application to start sending traces to GitLab. The CI/CD variables are automatically available in your pipeline.',
-    ),
-    copy: s__('Observability|Copy'),
-    copied: s__('Observability|Copied!'),
-    copyError: s__('Observability|Failed to copy snippet'),
-  },
 };
 </script>
 
 <template>
   <div data-testid="quick-start-snippets" class="gl-border-t gl-mb-6 gl-border-subtle gl-pt-5">
-    <h3 class="gl-heading-3 gl-mb-2">{{ $options.i18n.heading }}</h3>
-    <p class="gl-mb-5 gl-text-subtle">{{ $options.i18n.description }}</p>
+    <h3 class="gl-heading-3 gl-mb-2">{{ s__('Observability|Quick start') }}</h3>
+    <p class="gl-mb-5 gl-text-subtle">
+      {{
+        s__(
+          'Observability|Add this to your application to start sending traces to GitLab. The CI/CD variables are automatically available in your pipeline.',
+        )
+      }}
+    </p>
 
     <div class="gl-relative">
       <gl-tabs :value="activeTabIndex" @input="onTabChange">

@@ -4,6 +4,8 @@ import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import { mockTracking } from 'helpers/tracking_helper';
 import ClustersMainView from '~/clusters_list/components/clusters_main_view.vue';
 import InstallAgentModal from '~/clusters_list/components/install_agent_modal.vue';
+import ClustersActions from '~/clusters_list/components/clusters_actions.vue';
+import PageHeading from '~/vue_shared/components/page_heading.vue';
 import {
   AGENT,
   CERTIFICATE_BASED,
@@ -37,7 +39,7 @@ describe('ClustersMainViewComponent', () => {
         ...defaultProvide,
         ...extendedProvide,
       },
-      stubs: { GlSprintf },
+      stubs: { GlSprintf, PageHeading },
     });
   };
 
@@ -47,6 +49,21 @@ describe('ClustersMainViewComponent', () => {
   const findComponent = () => wrapper.findComponentByTestId('clusters-tab-component');
   const findModal = () => wrapper.findComponent(InstallAgentModal);
   const findAlert = () => wrapper.findComponent(GlAlert);
+  const findPageHeading = () => wrapper.findComponent(PageHeading);
+
+  describe('page heading', () => {
+    beforeEach(() => {
+      createWrapper();
+    });
+
+    it('renders the heading', () => {
+      expect(findPageHeading().props('heading')).toBe('Kubernetes clusters');
+    });
+
+    it('renders the actions in the heading', () => {
+      expect(findPageHeading().findComponent(ClustersActions).exists()).toBe(true);
+    });
+  });
 
   describe('when the certificate based clusters are enabled', () => {
     describe('when on project level', () => {
@@ -134,7 +151,7 @@ describe('ClustersMainViewComponent', () => {
         findComponent().vm.$emit('register-agent', 'new-agent-name');
       });
 
-      it('calls showModalForAgent when register-agent is received from the component', () => {
+      it('calls showModalForAgent with the agent name', () => {
         expect(modalSpy).toHaveBeenCalledWith('new-agent-name');
       });
 

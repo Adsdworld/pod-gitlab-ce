@@ -221,40 +221,33 @@ RSpec.describe Packages::Protection::Rule, feature_category: :package_registry d
         '@my-scope/my_package'                                       | [ref(:package_protection_rule)]
         '@my-scope/my2package'                                       | []
         '@my-scope/my_package-2'                                     | []
-
         # With wildcard pattern at the start
         '@my-scope/my_package-with-wildcard-start'                   | [ref(:ppr_with_wildcard_start)]
         '@my-scope/my_package-with-wildcard-start-any'               | []
         '@my-scope/any-my_package-with-wildcard-start'               | [ref(:ppr_with_wildcard_start)]
         '@my-scope/any-my_package-with-wildcard-start-any'           | []
-
         # With wildcard pattern at the end
         '@my-scope/my_package-with-wildcard-end'                     | [ref(:ppr_with_wildcard_end)]
         '@my-scope/my_package-with-wildcard-end:1234567890'          | [ref(:ppr_with_wildcard_end)]
         '@my-scope/any-my_package-with-wildcard-end'                 | []
         '@my-scope/any-my_package-with-wildcard-end:1234567890'      | []
-
         # With wildcard pattern inbetween
         '@my-scope/my_packagewith-wildcard-inbetween'                | [ref(:ppr_with_wildcard_inbetween)]
         '@my-scope/my_package-any-with-wildcard-inbetween'           | [ref(:ppr_with_wildcard_inbetween)]
         '@my-scope/any-my_package-my_package-wildcard-inbetween-any' | []
-
         # With multiple wildcard pattern are used
         '@my-scope/my_packagewith-wildcard-multiple'                 | [ref(:ppr_with_wildcard_multiples)]
         '@my-scope/any-my_package-any-with-wildcard-multiple-any'    | [ref(:ppr_with_wildcard_multiples)]
         '@my-scope/****my_package****with-wildcard-multiple****'     | [ref(:ppr_with_wildcard_multiples)]
         '@other-scope/any-my_package-with-wildcard-multiple-any'     | []
-
         # With underscore
         '@my-scope/my_package-with_____underscore'                   | [ref(:ppr_with_underscore)]
         '@my-scope/my_package-with_any_underscore'                   | []
-
         # With regex pattern
         '@my-scope/my_package-with-regex-characters.+'               | [ref(:ppr_with_regex_characters)]
         '@my-scope/my_package-with-regex-characters.'                | []
         '@my-scope/my_package-with-regex-characters'                 | []
         '@my-scope/my_package-with-regex-characters-any'             | []
-
         # Special cases
         nil                                                          | []
         ''                                                           | []
@@ -291,11 +284,7 @@ RSpec.describe Packages::Protection::Rule, feature_category: :package_registry d
     end
   end
 
-  # PEP 503:
-  # 1. -, _, . are all equivalent separators
-  # 2. Case is ignored
-  # 3. Multiple consecutive separators collapse to a single separator.
-  #
+  # PEP 503: -, _, . are equivalent, case is ignored and consecutive separators collapse.
   # https://peps.python.org/pep-0503/
   shared_examples 'PEP 503 normalized matching' do
     let_it_be(:pep503_project) { create(:project) }

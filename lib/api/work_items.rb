@@ -3,7 +3,6 @@
 module API
   module WorkItems
     WORK_ITEMS_TAGS = %w[work_items].freeze
-    GROUP_ONLY_FILTER_PARAMS = %i[include_ancestors include_descendants include_archived].freeze
     DEFAULT_FIELDS = %i[id iid global_id title].freeze
     FULL_PATH_ID_REQUIREMENT = %r{[^/]+(?:/[^/]+)*}
     SUBSCRIPTION_STATUS_ENUM = {
@@ -23,6 +22,13 @@ module API
       { code: 404, message: 'Not found - the resource does not exist, you cannot view it, ' \
                      'or the work_item_rest_api feature flag is disabled' }
     ].freeze
+
+    # The list endpoints skip the work_item_rest_api flag check, so the shared 404 text does not apply to them.
+    LIST_FAILURE_RESPONSES = FAILURE_RESPONSES.map do |response|
+      next response unless response[:code] == 404
+
+      { code: 404, message: 'Not found - the resource does not exist or you cannot view it' }
+    end.freeze
 
     FEATURE_NAME_LOOKUP = ::API::Entities::WorkItems::Features::Entity
       .root_exposures

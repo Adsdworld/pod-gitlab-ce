@@ -50,6 +50,7 @@ Some relevant Kibana fields include:
 | `json.query_analysis.duration_s` | Duration of query execution in seconds. |
 | `json.query_analysis.complexity` | The [complexity](../api_graphql_styleguide.md#max-complexity) score of the query, rounded down to an integer. |
 | `json.query_analysis.graphql_complexity_raw` | The exact, unrounded complexity score of the query, as a decimal. |
+| `json.query_analysis.graphql_root_field_feature_categories` | The [feature categories](../feature_categorization/_index.md#graphql-types-and-fields) of the root fields the query selects, sorted and comma-separated. For example, `team_planning,user_profile`. Empty when no root field has a category. Unlike `json.meta.feature_category`, this field doesn't change how the request is attributed. |
 | `json.user_agent` | The user agent of the client that made the request. |
 
 ### Useful filters
@@ -120,3 +121,4 @@ Some differences from the [query logs](#logs-of-each-graphql-query) described ab
 - Some of the [Kibana fields mentioned above](#logs-of-each-graphql-query) are not available in the full request logs.
 - The names of filters differ. For example, instead of `json.query_analysis.used_fields` you select `json.graphql.used_fields`.
 - `json.graphql_connection_nodes` is available as `json.graphql.graphql_connection_nodes`. This log also holds the database counters, such as `json.db_main_replica_count`.
+- `json.query_analysis.graphql_root_field_feature_categories` is available as `json.graphql.graphql_root_field_feature_categories`.

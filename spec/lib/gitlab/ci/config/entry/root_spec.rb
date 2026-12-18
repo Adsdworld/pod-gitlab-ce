@@ -278,11 +278,13 @@ RSpec.describe Gitlab::Ci::Config::Entry::Root, feature_category: :pipeline_comp
       describe '#cache_value' do
         it 'returns correct cache definition' do
           expect(root.cache_value).to match_array([
-            key: 'a',
-            policy: 'pull-push',
-            when: 'on_success',
-            unprotect: false,
-            fallback_keys: []
+            {
+              key: 'a',
+              policy: 'pull-push',
+              when: 'on_success',
+              unprotect: false,
+              fallback_keys: []
+            }
           ])
         end
       end

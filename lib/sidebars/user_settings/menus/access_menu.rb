@@ -34,7 +34,7 @@ module Sidebars # rubocop:disable Gitlab/BoundedContexts -- This has to be named
           ::Sidebars::MenuItem.new(
             title: s_('ProfilesAuthentication|Password and authentication'),
             link: profile_two_factor_auth_path,
-            active_routes: { controller: [:passwords, :two_factor_auths] },
+            active_routes: { controller: [:passwords, :two_factor_auths, :passkeys] },
             item_id: :password_and_authentication
           )
         end

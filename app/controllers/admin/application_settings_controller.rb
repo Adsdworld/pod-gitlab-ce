@@ -33,7 +33,7 @@ module Admin
     feature_category :service_ping, [:usage_data]
     feature_category :integrations, [:integrations, :slack_app_manifest_share, :slack_app_manifest_download]
     feature_category :pages, [:lets_encrypt_terms_of_service]
-    feature_category :observability, [:reset_error_tracking_access_token]
+    feature_category :incident_management, [:reset_error_tracking_access_token]
     feature_category :global_search, [:search]
     feature_category :environment_management, [:usage_quotas]
     feature_category :editor_extensions, [:reset_vscode_extension_marketplace_extension_host_domain]
@@ -218,7 +218,12 @@ module Admin
             allowed_to_push: [:access_level]
           }
         ] },
-        { dependency_management_settings: [:security_update_scheduler_max_concurrency] },
+        {
+          dependency_management_settings: %i[
+            security_update_scheduler_max_concurrency
+            security_update_scheduler_project_period_in_seconds
+          ]
+        },
         :lets_encrypt_notification_email,
         :lets_encrypt_terms_of_service_accepted,
         :domain_denylist_file,

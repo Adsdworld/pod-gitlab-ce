@@ -14,22 +14,23 @@ module Groups
       private
 
       def ensure_bff_enabled!
-        render_404 unless ::Feature.enabled?(:observability_per_user_bff_auth, group)
+        render_404 unless ::Feature.enabled?(:observability_per_user_bff_auth, access_resource)
       end
 
       def observability_setting
-        group.observability_group_o11y_setting
+        ::Observability::GroupO11ySetting.observability_setting_for(group)
       end
       strong_memoize_attr :observability_setting
 
       def authorize_read_observability!
-        return render_404 unless ::Feature.enabled?(:observability_sass_features, group)
+        return render_404 unless ::Feature.enabled?(:observability_sass_features, access_resource)
 
-        render_404 unless Ability.allowed?(current_user, :read_observability_portal, group)
+        render_404 unless Ability.allowed?(current_user, :read_observability_portal, access_resource)
       end
 
+      # @note The group that owns the setting, so a subgroup role never grants access to an ancestor's tenant.
       def access_resource
-        group
+        observability_setting&.group || group
       end
     end
   end

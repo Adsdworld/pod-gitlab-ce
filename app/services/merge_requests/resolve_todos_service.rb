@@ -10,7 +10,9 @@ module MergeRequests
     end
 
     def async_execute
-      MergeRequests::ResolveTodosWorker.perform_async(merge_request.id, user.id)
+      todo_user = todo_service.user_to_resolve_todos_for(user)
+
+      MergeRequests::ResolveTodosWorker.perform_async(merge_request.id, todo_user.id)
     end
 
     def execute

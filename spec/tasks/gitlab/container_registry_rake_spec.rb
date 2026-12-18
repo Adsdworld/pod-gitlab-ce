@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe 'gitlab:container_registry namespace rake tasks', :silence_stdout do
+RSpec.describe 'gitlab:container_registry namespace rake tasks', :silence_stdout, feature_category: :container_registry do
   let(:api_url) { 'http://registry.gitlab' }
 
   before(:all) do
@@ -10,21 +10,21 @@ RSpec.describe 'gitlab:container_registry namespace rake tasks', :silence_stdout
   end
 
   describe '#configure' do
-    subject { run_rake_task('gitlab:container_registry:configure') }
+    subject(:configure_task) { run_rake_task('gitlab:container_registry:configure') }
 
     shared_examples 'invalid config' do
       it 'does not call UpdateContainerRegistryInfoService' do
-        expect_any_instance_of(UpdateContainerRegistryInfoService).not_to receive(:execute)
+        expect(UpdateContainerRegistryInfoService).not_to receive(:new)
 
-        subject
+        configure_task
       end
 
       it 'does not raise an error' do
-        expect { subject }.not_to raise_error
+        expect { configure_task }.not_to raise_error
       end
 
       it 'prints a warning message' do
-        expect { subject }.to output("Registry is not enabled or registry api url is not present.\n").to_stdout
+        expect { configure_task }.to output("Registry is not enabled or registry api url is not present.\n").to_stdout
       end
     end
 
@@ -54,7 +54,7 @@ RSpec.describe 'gitlab:container_registry namespace rake tasks', :silence_stdout
           expect(service).to receive(:execute)
         end
 
-        subject
+        configure_task
       end
     end
   end

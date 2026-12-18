@@ -176,4 +176,105 @@ RSpec.describe 'Query.project.mergeRequest.codequalityReportsComparer', feature_
       )
     end
   end
+
+  describe 'granular token authorization' do
+    let_it_be(:user) { create(:user, reporter_of: project) }
+
+    let(:boundary_object) { project }
+    let(:comparer_fields) { 'codequalityReportsComparer { report { newErrors { fingerprint } } }' }
+    let(:query) { graphql_query_for(:merge_request, { id: global_id_of(merge_request) }, comparer_fields) }
+    let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+
+    def post_with_permissions(permissions)
+      assignables = Array(permissions).map do |permission|
+        ::Authz::PermissionGroups::Assignable.preferred_for_permission(permission).name
+      end
+      token = create(:granular_pat, user: user, boundary: ::Authz::Boundary.for(boundary_object),
+        permissions: assignables)
+
+      post_graphql(query, token: { personal_access_token: token })
+    end
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL', [:read_merge_request, :read_job]
+
+    it 'returns the comparison to a token with both permissions', :aggregate_failures do
+      post_with_permissions([:read_merge_request, :read_job])
+
+      expect_graphql_errors_to_be_empty
+      expect(graphql_data_at(:merge_request, :codequality_reports_comparer, :report, :new_errors, :fingerprint))
+        .to contain_exactly(
+          '15cdb5c53afd42bc22f8ca366a08d547',
+          'f3bdc1e8c102ba5fbd9e7f6cda51c95e',
+          'ab5f8b935886b942d621399f5a2ca16e'
+        )
+    end
+
+    it_behaves_like 'denying a granular token that only authorizes the parent of a field', :read_merge_request do
+      let(:parent_data_path) { %i[merge_request] }
+      let(:field_data_path) { %i[merge_request codequality_reports_comparer] }
+    end
+
+    context 'when querying the CodequalityReportsComparer type' do
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_merge_request, :read_job] do
+        let(:comparer_fields) { 'codequalityReportsComparer { status }' }
+        let(:skipped_data_path) { %i[merge_request codequality_reports_comparer status] }
+      end
+    end
+
+    context 'when querying the CodequalityReportsComparerReport type' do
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_merge_request, :read_job] do
+        let(:comparer_fields) { 'codequalityReportsComparer { report { status } }' }
+        let(:skipped_data_path) { %i[merge_request codequality_reports_comparer report status] }
+      end
+    end
+
+    context 'when querying the CodequalityReportsComparerReportDegradation type' do
+      let(:mock_report) do
+        degradation = {
+          description: 'Avoid parameter lists longer than 5 parameters. [12/5]',
+          fingerprint: 'ab5f8b935886b942d621399f5a2ca16e',
+          severity: 'minor',
+          file_path: 'foo.rb',
+          line: 14,
+          engine_name: 'rubocop'
+        }
+
+        {
+          status: :parsed,
+          data: {
+            status: 'failed',
+            new_errors: [degradation],
+            resolved_errors: [degradation],
+            existing_errors: [degradation],
+            summary: { total: 2, resolved: 1, errored: 2 }
+          }.deep_stringify_keys
+        }
+      end
+
+      %i[new_errors resolved_errors existing_errors].each do |errors_field|
+        context "with #{errors_field}" do
+          it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+            [:read_merge_request, :read_job] do
+            let(:comparer_fields) do
+              "codequalityReportsComparer { report { #{errors_field.to_s.camelize(:lower)} { fingerprint } } }"
+            end
+
+            let(:skipped_data_path) do
+              [:merge_request, :codequality_reports_comparer, :report, errors_field, 0, :fingerprint]
+            end
+          end
+        end
+      end
+    end
+
+    context 'when querying the CodequalityReportsComparerReportSummary type' do
+      it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+        [:read_merge_request, :read_job] do
+        let(:comparer_fields) { 'codequalityReportsComparer { report { summary { total } } }' }
+        let(:skipped_data_path) { %i[merge_request codequality_reports_comparer report summary total] }
+      end
+    end
+  end
 end

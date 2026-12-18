@@ -8,7 +8,10 @@ module Ci
       BUILD_SCHEDULED_OUTDATED_TIMEOUT = 1.hour
 
       def execute
-        Gitlab::AppLogger.info "#{self.class}: Cleaning scheduled, timed-out builds"
+        Gitlab::AppLogger.info(
+          message: "Cleaning scheduled, timed-out builds",
+          Labkit::Fields::CLASS_NAME => self.class.name
+        )
 
         drop(scheduled_timed_out_builds, failure_reason: :stale_schedule)
       end

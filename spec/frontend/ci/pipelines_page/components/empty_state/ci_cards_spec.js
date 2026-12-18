@@ -1,13 +1,11 @@
 import { GlButton, GlCard } from '@gitlab/ui';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import { mockTracking, unmockTracking } from 'helpers/tracking_helper';
-
 import CiCards from '~/ci/pipelines_page/components/empty_state/ci_cards.vue';
 
 describe('CI Cards', () => {
   let wrapper;
   let trackingSpy;
-  let firstCardData;
 
   const createComponent = ({ showJenkinsCiPrompt = true } = {}) => {
     wrapper = shallowMountExtended(CiCards, {
@@ -18,66 +16,63 @@ describe('CI Cards', () => {
     });
   };
 
-  const findAllCards = () => wrapper.findAllComponents(GlCard);
-  const findCardButton = () => wrapper.findComponent(GlButton);
+  const findCards = () => wrapper.findAllComponents(GlCard);
+  const findButtons = () => wrapper.findAllComponents(GlButton);
+  const findJenkinsCard = () => wrapper.findByTestId('jenkins-migration-card');
 
-  const findDescription = () => wrapper.findByTestId('ci-card-description');
-  const findEmoji = () => wrapper.findByTestId('ci-card-emoji');
-  const findTitle = () => wrapper.findByTestId('ci-card-title');
+  beforeEach(() => {
+    trackingSpy = mockTracking(undefined, undefined, jest.spyOn);
+  });
 
-  describe('structure', () => {
+  afterEach(() => {
+    unmockTracking();
+  });
+
+  describe('when the Jenkins prompt is enabled', () => {
     beforeEach(() => {
       createComponent();
-      [firstCardData] = wrapper.vm.cards;
     });
 
-    it('renders emoji', () => {
-      expect(findEmoji().exists()).toBe(true);
-      expect(findEmoji().attributes('data-name')).toBe(firstCardData.emoji);
+    it('shows the Jenkins card', () => {
+      expect(findCards()).toHaveLength(4);
+      expect(findJenkinsCard().exists()).toBe(true);
     });
 
-    it('renders title', () => {
-      expect(findTitle().exists()).toBe(true);
-      expect(findTitle().text()).toBe(firstCardData.title);
+    it('tracks the Jenkins prompt render', () => {
+      expect(trackingSpy).toHaveBeenCalledWith(undefined, 'render', {
+        label: 'migrate_from_jenkins_prompt',
+      });
     });
 
-    it('renders description', () => {
-      expect(findDescription().exists()).toBe(true);
-      expect(findDescription().text()).toBe(firstCardData.description);
+    it('links the test template to the pipeline editor', () => {
+      expect(findButtons().at(1).attributes('href')).toBe('/-/ci/editor?template=Getting-Started');
     });
 
-    it('renders button', () => {
-      expect(findCardButton().exists()).toBe(true);
-      expect(findCardButton().text()).toBe(firstCardData.buttonText);
+    it.each`
+      index | label
+      ${0}  | ${'migrate_from_jenkins_prompt'}
+      ${1}  | ${'Getting-Started'}
+      ${2}  | ${'gitlab_university_prompt'}
+      ${3}  | ${'ci_cd_catalog_prompt'}
+    `('tracks a click on card $index with the $label label', ({ index, label }) => {
+      findButtons().at(index).vm.$emit('click');
+
+      expect(trackingSpy).toHaveBeenCalledWith(undefined, 'template_clicked', { label });
     });
   });
 
-  describe('visibility', () => {
-    it('renders all cards if `showJenkinsCiPrompt` is true', () => {
-      createComponent();
-      expect(findAllCards()).toHaveLength(wrapper.vm.cards.length);
-    });
-
-    it('hides jenkins prompt if `showJenkinsCiPrompt` is false', () => {
+  describe('when the Jenkins prompt is disabled', () => {
+    beforeEach(() => {
       createComponent({ showJenkinsCiPrompt: false });
-      expect(findAllCards()).toHaveLength(wrapper.vm.cards.length - 1);
-    });
-  });
-
-  describe('tracking', () => {
-    beforeEach(() => {
-      createComponent();
-      trackingSpy = mockTracking(undefined, wrapper.element, jest.spyOn);
     });
 
-    afterEach(() => {
-      unmockTracking();
+    it('hides the Jenkins card', () => {
+      expect(findCards()).toHaveLength(3);
+      expect(findJenkinsCard().exists()).toBe(false);
     });
 
-    it('sends an event when template is clicked', () => {
-      findCardButton().vm.$emit('click');
-
-      expect(trackingSpy).toHaveBeenCalledTimes(1);
+    it('does not track a render', () => {
+      expect(trackingSpy).not.toHaveBeenCalled();
     });
   });
 });

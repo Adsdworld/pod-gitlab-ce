@@ -3,7 +3,7 @@
 require 'spec_helper'
 require 'apnotic' # require: false in the Gemfile; the client requires it lazily
 
-RSpec.describe Gitlab::MobilePush::ApnsClient, feature_category: :notifications do
+RSpec.describe Gitlab::MobilePush::ApnsClient, feature_category: :mobile do
   subject(:client) do
     described_class.new(auth_key_path: '/tmp/key.p8', key_id: 'KEYID12345', team_id: 'TEAM123456')
   end
@@ -14,7 +14,8 @@ RSpec.describe Gitlab::MobilePush::ApnsClient, feature_category: :notifications 
     instance_double(
       Gitlab::MobilePush::Payload,
       title: 'T', subtitle: 'S', body: 'B', badge: 1, thread_id: 'th',
-      collapse_id: 'todo-1', mutable_content?: true, gitlab_data: { version: 1 }
+      collapse_id: 'todo-1', mutable_content?: true, gitlab_data: { version: 1 },
+      gitlab_data_for: { version: 1 }
     )
   end
 
@@ -62,7 +63,8 @@ RSpec.describe Gitlab::MobilePush::ApnsClient, feature_category: :notifications 
         instance_double(
           Gitlab::MobilePush::BadgePayload,
           title: nil, subtitle: nil, body: nil, badge: 4, thread_id: nil,
-          collapse_id: 'badge-7', mutable_content?: false, gitlab_data: { version: 1, type: 'badge' }
+          collapse_id: 'badge-7', mutable_content?: false, gitlab_data: { version: 1, type: 'badge' },
+          gitlab_data_for: { version: 1, type: 'badge' }
         )
       end
 

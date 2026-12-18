@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Authz::ProjectAuthorizations::RefreshService, feature_category: :permissions do
+RSpec.describe Authz::ProjectAuthorizations::RefreshService, :clean_gitlab_redis_shared_state, feature_category: :permissions do
   let_it_be(:root) { create(:group) }
   let_it_be(:subgroup) { create(:group, parent: root) }
   let_it_be(:other_root) { create(:group) }
@@ -20,7 +20,6 @@ RSpec.describe Authz::ProjectAuthorizations::RefreshService, feature_category: :
   subject(:execute) { described_class.new(runtime_limiter, poll_interval: poll_interval).execute }
 
   before do
-    stub_feature_flags(authz_refresh_compute_projects: false, authz_refresh_compute_memberships: false)
     clear_refresh_queue
   end
 
@@ -62,13 +61,14 @@ RSpec.describe Authz::ProjectAuthorizations::RefreshService, feature_category: :
       ]
     end
 
-    it 'drops every event and counts them by target type' do
-      expect(execute.payload).to eq(
+    it 'recalculates every event and counts them by target type' do
+      expect(execute.payload).to match(
         drained: true,
-        dropped_counts: { 'project' => 1, 'user_in_project' => 0, 'user_in_group' => 2, 'user' => 1 },
+        finished_counts: { 'project' => 1, 'user_in_project' => 0, 'user_in_group' => 2, 'user' => 1 },
         expanded_counts: { 'namespace_subtree' => 0, 'namespace_project_group_links' => 0, 'group_group_link' => 0 },
-        finished_counts: zero_counts, continued_counts: zero_counts, handed_off_counts: zero_counts,
-        failed_counts: Authz::ProjectAuthorizations::RefreshEvent.target_types.keys.index_with(0)
+        continued_counts: zero_counts,
+        failed_counts: Authz::ProjectAuthorizations::RefreshEvent.target_types.keys.index_with(0),
+        scale_ups: 0, capped_scale_ups: 0, lease_lock_waits: 0, lease_lock_wait_s: 0.0, lease_lock_wait_max_s: 0.0
       )
       expect(Authz::ProjectAuthorizations::RefreshEvent.where(id: events.map(&:id)).map(&:status))
         .to all(eq('processed'))
@@ -89,10 +89,10 @@ RSpec.describe Authz::ProjectAuthorizations::RefreshService, feature_category: :
   context 'with a namespace event queued' do
     let!(:event) { create(:authz_refresh_event, target_type: :namespace_subtree, target_id: subgroup.id) }
 
-    it 'expands it, then drops the events it expanded into' do
+    it 'expands it, then recalculates the events it expanded into' do
       expect(execute.payload).to include(
         drained: true,
-        dropped_counts: hash_including('project' => 1),
+        finished_counts: hash_including('project' => 1),
         expanded_counts: hash_including('namespace_subtree' => 1)
       )
       expect(Authz::ProjectAuthorizations::RefreshEvent.all.map(&:status)).to all(eq('processed'))
@@ -103,13 +103,13 @@ RSpec.describe Authz::ProjectAuthorizations::RefreshService, feature_category: :
         hash_including(Labkit::Fields::LOG_MESSAGE => 'Expanded project authorization refresh events',
           'target_type' => 'namespace_subtree', 'target_id' => subgroup.id, 'events_count' => 1,
           'expanded_events_count' => 1),
-        hash_including(Labkit::Fields::LOG_MESSAGE => 'Dropped project authorization refresh events',
+        hash_including(Labkit::Fields::LOG_MESSAGE => 'Recalculated project authorization refresh events',
           'target_type' => 'project', 'target_id' => project.id)
       )
     end
   end
 
-  context 'when the types compute' do
+  context 'when recalculating' do
     let_it_be(:developer) { create(:user) }
 
     let(:recalculated_log_line) do
@@ -121,10 +121,6 @@ RSpec.describe Authz::ProjectAuthorizations::RefreshService, feature_category: :
 
     before_all do
       subgroup.add_developer(developer)
-    end
-
-    before do
-      stub_feature_flags(authz_refresh_compute_projects: true, authz_refresh_compute_memberships: true)
     end
 
     it 'recalculates a project, finishes its events and logs the rows written' do
@@ -140,8 +136,7 @@ RSpec.describe Authz::ProjectAuthorizations::RefreshService, feature_category: :
     it 'counts what it finished' do
       create(:authz_refresh_event, target_type: :user_in_group, target_id: developer.id, scope_id: subgroup.id)
 
-      expect(execute.payload).to include(finished_counts: zero_counts.merge('user_in_group' => 1),
-        dropped_counts: zero_counts)
+      expect(execute.payload).to include(finished_counts: zero_counts.merge('user_in_group' => 1))
     end
 
     it 'recalculates the projects a namespace event expands into' do
@@ -209,18 +204,6 @@ RSpec.describe Authz::ProjectAuthorizations::RefreshService, feature_category: :
       expect(leases.last['queued_duration_s']).to be_within(60).of(300)
     end
 
-    it 'drops the events of a project the flag is off for, including its users' do
-      stub_feature_flags(authz_refresh_compute_projects: create(:project))
-      clear_refresh_queue
-      create(:authz_refresh_event, target_type: :project, target_id: project.id)
-      create(:authz_refresh_event, target_type: :user_in_project, target_id: developer.id, scope_id: project.id)
-
-      expect(Authz::ProjectAuthorizations::RecalculateProjectService).not_to receive(:new)
-      expect(Authz::ProjectAuthorizations::RecalculateUserService).not_to receive(:new)
-
-      expect(execute.payload).to include(dropped_counts: zero_counts.merge('project' => 1, 'user_in_project' => 1))
-    end
-
     it 'retries the events later when the recalculation fails' do
       create(:authz_refresh_event, target_type: :project, target_id: project.id)
       allow_next_instance_of(Authz::ProjectAuthorizations::RecalculateProjectService) do |service|
@@ -234,9 +217,8 @@ RSpec.describe Authz::ProjectAuthorizations::RefreshService, feature_category: :
       expect(Authz::ProjectAuthorizations::RefreshEvent.status_pending.sole).to have_attributes(attempts: 1)
     end
 
-    it 'fails the events of a computed type that has no recalculation' do
+    it 'fails the events of a type that has no recalculation' do
       stub_const('Authz::ProjectAuthorizations::RefreshEvent::EXPANSION_TYPES', [])
-      allow(Authz::ProjectAuthorizations::RefreshEvent).to receive(:computed?).and_return(true)
       create(:authz_refresh_event, target_type: :namespace_subtree, target_id: subgroup.id)
 
       expect(Gitlab::ErrorTracking).to receive(:track_exception)
@@ -257,75 +239,6 @@ RSpec.describe Authz::ProjectAuthorizations::RefreshService, feature_category: :
 
       expect(execute.payload).to include(finished_counts: zero_counts, failed_counts: hash_including('user' => 0))
       expect(Authz::ProjectAuthorizations::RefreshEvent.status_pending).to be_empty
-    end
-  end
-
-  context "when a group's Sidekiq flag is off and it doesn't compute" do
-    before do
-      stub_feature_flags(authz_refresh_sidekiq_projects: false)
-    end
-
-    it "hands the group's events to the old workers and finishes them" do
-      events = [
-        create(:authz_refresh_event, target_type: :project, target_id: project.id),
-        create(:authz_refresh_event, target_type: :user_in_project, target_id: user.id, scope_id: project.id)
-      ]
-
-      expect(AuthorizedProjectUpdate::ProjectRecalculateWorker).to receive(:perform_async).with(project.id)
-      expect(AuthorizedProjectUpdate::ProjectRecalculatePerUserWorker).to receive(:perform_async)
-        .with(project.id, user.id)
-
-      expect(execute.payload).to include(
-        handed_off_counts: zero_counts.merge('project' => 1, 'user_in_project' => 1), dropped_counts: zero_counts)
-      expect(Authz::ProjectAuthorizations::RefreshEvent.where(id: events.map(&:id)).map(&:status))
-        .to all(eq('processed'))
-    end
-
-    it "still drops the events of a group whose Sidekiq flag is on" do
-      create(:authz_refresh_event, target_type: :user, target_id: user.id)
-
-      expect(AuthorizedProjectsWorker).not_to receive(:perform_async)
-
-      expect(execute.payload).to include(dropped_counts: zero_counts.merge('user' => 1))
-    end
-
-    it "hands a user's events to the per-user refresh" do
-      stub_feature_flags(authz_refresh_sidekiq_memberships: false)
-      create(:authz_refresh_event, target_type: :user_in_group, target_id: user.id, scope_id: root.id)
-      create(:authz_refresh_event, target_type: :user_in_group, target_id: user.id, scope_id: subgroup.id)
-
-      expect(AuthorizedProjectsWorker).to receive(:perform_async).with(user.id).once
-
-      expect(execute.payload).to include(handed_off_counts: zero_counts.merge('user_in_group' => 2))
-    end
-
-    it 'logs each handed off lease' do
-      create(:authz_refresh_event, target_type: :project, target_id: project.id)
-
-      expect(logged_leases.sole).to include(
-        Labkit::Fields::LOG_MESSAGE => 'Handed off project authorization refresh events',
-        'target_type' => 'project', 'target_id' => project.id)
-    end
-
-    it 'retries the events later when the hand-off fails' do
-      create(:authz_refresh_event, target_type: :project, target_id: project.id)
-      allow(AuthorizedProjectUpdate::ProjectRecalculateWorker).to receive(:perform_async).and_raise(Redis::BaseError)
-
-      expect(execute.payload).to include(failed_counts: hash_including('project' => 1),
-        handed_off_counts: zero_counts)
-      expect(Authz::ProjectAuthorizations::RefreshEvent.status_pending.sole).to have_attributes(attempts: 1)
-    end
-
-    it 'fails the events of a type that has no Sidekiq refresh' do
-      stub_const('Authz::ProjectAuthorizations::RefreshEvent::EXPANSION_TYPES', [])
-      allow(Authz::ProjectAuthorizations::RefreshEvent).to receive(:sidekiq_switched_off?).and_return(true)
-      create(:authz_refresh_event, target_type: :namespace_subtree, target_id: subgroup.id)
-
-      expect(Gitlab::ErrorTracking).to receive(:track_exception)
-        .with(instance_of(ArgumentError), hash_including(target_type: :namespace_subtree))
-
-      expect(execute.payload).to include(failed_counts: hash_including('namespace_subtree' => 1),
-        handed_off_counts: hash_including('namespace_subtree' => 0))
     end
   end
 
@@ -437,8 +350,109 @@ RSpec.describe Authz::ProjectAuthorizations::RefreshService, feature_category: :
         allow(runtime_limiter).to receive(:elapsed_time).and_return(runtime_limiter.max_runtime) if sleeps == 2
       end
 
-      expect(service.execute.payload).to include(drained: false, dropped_counts: hash_including('project' => 1))
+      expect(service.execute.payload).to include(drained: false, finished_counts: hash_including('project' => 1))
       expect(sleeps).to eq(2)
+    end
+  end
+
+  it 'reports how many leases waited for the leasing lock, in total and the longest' do
+    allow(Authz::ProjectAuthorizations::RefreshEvent).to receive(:lease) do |on_lock_wait:, **|
+      on_lock_wait.call(0.2)
+      on_lock_wait.call(0.5)
+      nil
+    end
+
+    expect(execute.payload).to include(lease_lock_waits: 2, lease_lock_wait_s: 0.7, lease_lock_wait_max_s: 0.5)
+  end
+
+  context 'in the polling slot' do
+    let(:service) { described_class.new(runtime_limiter, poll_interval: 1.second) }
+
+    before do
+      allow(Authz::ProjectAuthorizations::RefreshWorker).to receive(:scale_up)
+      # Ends the job at its first wait on an empty queue.
+      allow(service).to receive(:sleep) do
+        allow(runtime_limiter).to receive(:elapsed_time).and_return(runtime_limiter.max_runtime)
+      end
+    end
+
+    it 'leases only new events in scopes nobody is working on' do
+      expect(Authz::ProjectAuthorizations::RefreshEvent).to receive(:lease)
+        .with(duration: described_class::LEASE_LIMIT * 2, idle_scopes_only: true,
+          queued_within: described_class::SCALE_UP_LAG, on_lock_wait: an_instance_of(Method)).and_call_original
+
+      service.execute
+    end
+
+    it 'starts a slot per waiting target and leaves them those events' do
+      create(:authz_refresh_event, target_type: :user, target_id: user.id, first_queued_at: 1.minute.ago)
+      create(:authz_refresh_event, target_type: :user, target_id: user.id + 1, first_queued_at: 1.minute.ago)
+
+      expect(service.execute.payload).to include(scale_ups: 1, finished_counts: include('user' => 0))
+      expect(Authz::ProjectAuthorizations::RefreshWorker).to have_received(:scale_up).with(2).once
+    end
+
+    it 'starts a slot for the other ready events as soon as it takes a lease' do
+      create(:authz_refresh_event, target_type: :user, target_id: user.id)
+      create(:authz_refresh_event, target_type: :user, target_id: user.id + 1)
+
+      expect(service.execute.payload).to include(scale_ups: 1)
+      expect(Authz::ProjectAuthorizations::RefreshWorker).to have_received(:scale_up).with(1).once
+    end
+
+    it "doesn't start slots when it can take everything" do
+      create(:authz_refresh_event, target_type: :user, target_id: user.id)
+
+      expect(service.execute.payload).to include(scale_ups: 0, finished_counts: include('user' => 1))
+    end
+  end
+
+  describe 'scaling up from another slot' do
+    before do
+      allow(Authz::ProjectAuthorizations::RefreshWorker).to receive(:scale_up)
+    end
+
+    it 'starts slots for events that waited, counting its own lease' do
+      create(:authz_refresh_event, target_type: :user, target_id: user.id, first_queued_at: 1.minute.ago)
+      create(:authz_refresh_event, target_type: :user, target_id: user.id + 1, first_queued_at: 1.minute.ago)
+
+      expect(execute.payload).to include(scale_ups: 1, capped_scale_ups: 0)
+      expect(Authz::ProjectAuthorizations::RefreshWorker).to have_received(:scale_up).with(2).once
+    end
+
+    it 'counts a scale-up the unhealthy database capped' do
+      create(:authz_refresh_event, target_type: :user, target_id: user.id, first_queued_at: 1.minute.ago)
+      create(:authz_refresh_event, target_type: :user, target_id: user.id + 1, first_queued_at: 1.minute.ago)
+      allow(Authz::ProjectAuthorizations::RefreshWorker).to receive(:scale_up).and_return(true)
+
+      expect(execute.payload).to include(scale_ups: 1, capped_scale_ups: 1)
+    end
+
+    it "doesn't for new events" do
+      create(:authz_refresh_event, target_type: :user, target_id: user.id)
+      create(:authz_refresh_event, target_type: :user, target_id: user.id + 1)
+
+      expect(execute.payload[:scale_ups]).to eq(0)
+    end
+
+    it "doesn't while another slot sized the queue within the interval" do
+      create(:authz_refresh_event, target_type: :user, target_id: user.id, first_queued_at: 1.minute.ago)
+      create(:authz_refresh_event, target_type: :user, target_id: user.id + 1, first_queued_at: 1.minute.ago)
+      Gitlab::ExclusiveLease.new(described_class::SCALE_UP_LEASE_KEY,
+        timeout: described_class::SCALE_UP_INTERVAL.to_i).try_obtain
+
+      expect(Authz::ProjectAuthorizations::RefreshEvent).not_to receive(:workers_wanted)
+      expect(execute.payload[:scale_ups]).to eq(0)
+    end
+
+    it 'tracks a failure and still works its lease' do
+      create(:authz_refresh_event, target_type: :user, target_id: user.id)
+      error = StandardError.new('Redis down')
+      allow(Authz::ProjectAuthorizations::RefreshWorker).to receive(:scale_up).and_raise(error)
+      allow(Authz::ProjectAuthorizations::RefreshEvent).to receive(:workers_wanted).and_return(2)
+
+      expect(Gitlab::ErrorTracking).to receive(:track_exception).with(error)
+      expect(execute.payload).to include(scale_ups: 0, finished_counts: include('user' => 1))
     end
   end
 
@@ -460,7 +474,7 @@ RSpec.describe Authz::ProjectAuthorizations::RefreshService, feature_category: :
       expect(Gitlab::ErrorTracking).to receive(:track_exception)
         .with(instance_of(ActiveRecord::QueryCanceled), hash_including(target_type: :project, attempts: 0))
 
-      expect(execute.payload).to include(drained: true, dropped_counts: hash_including('project' => 0),
+      expect(execute.payload).to include(drained: true, finished_counts: hash_including('project' => 0),
         failed_counts: hash_including('project' => 1))
       expect(Authz::ProjectAuthorizations::RefreshEvent.status_pending.sole)
         .to have_attributes(target_id: event.target_id, attempts: 1)
@@ -551,6 +565,15 @@ RSpec.describe Authz::ProjectAuthorizations::RefreshService, feature_category: :
       expect { execute }.to raise_error(Sidekiq::Shutdown)
 
       expect(event.reload).to have_attributes(status: 'pending', visible_at: be <= Time.current)
+    end
+
+    it 'releases them when it stops while scaling up' do
+      allow(Authz::ProjectAuthorizations::RefreshEvent).to receive(:workers_wanted).and_raise(Sidekiq::Shutdown)
+
+      expect { execute }.to raise_error(Sidekiq::Shutdown)
+
+      expect(event.reload).to have_attributes(status: 'pending', visible_at: be <= Time.current)
+      expect(Authz::ProjectAuthorizations::RefreshEvent).not_to have_received(:finish)
     end
   end
 end

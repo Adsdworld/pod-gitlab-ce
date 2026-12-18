@@ -127,7 +127,7 @@ FactoryBot.define do
     end
 
     trait :with_runner_manager do
-      runner_managers { [association(:ci_runner_machine, strategy: :build, runner: instance)] }
+      runner_managers { [association(:ci_runner_manager, strategy: :build, runner: instance)] }
     end
 
     trait :paused do

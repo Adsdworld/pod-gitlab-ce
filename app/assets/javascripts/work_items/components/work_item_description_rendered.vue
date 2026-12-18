@@ -147,7 +147,7 @@ export default {
     await this.$nextTick();
     this.truncateOrScrollToAnchor();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     eventHub.$off('convert-task-list-item', this.convertTaskListItem);
     eventHub.$off('delete-task-list-item', this.deleteTaskListItem);
     eventHub.$off('disable-task-list-item', this.disableTaskListItem);
@@ -208,13 +208,14 @@ export default {
     },
     renderSortableLists() {
       // We exclude GLFM table of contents, including nested lists within their `section-nav` root.
-      // We also exclude footnotes, which are in an `ol` inside a `section.footnotes`.
+      // We also exclude footnotes, which are in an `ol` inside a `section.footnotes`,
+      // and lists inside tables: there is no guarantee they're cleanly reorderable in the source text.
       const lists = this.$el.querySelectorAll?.(
         '.description ul, .description :not(section.footnotes) > ol',
       );
 
       lists?.forEach((list) => {
-        if (list.closest('.section-nav') || list.children.length <= 1) {
+        if (list.closest('.section-nav') || list.closest('table') || list.children.length <= 1) {
           return;
         }
 

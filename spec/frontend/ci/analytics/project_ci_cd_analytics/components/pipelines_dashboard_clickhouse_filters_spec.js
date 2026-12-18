@@ -119,15 +119,19 @@ describe('PipelinesDashboardClickhouseFilters', () => {
       expect(findCollapsibleListbox('pipeline-source').props('selected')).toBe(null);
     });
 
-    it('emits when an option is selected', async () => {
-      findCollapsibleListbox('pipeline-source').vm.$emit('select', 'PUSH');
+    describe('when an option is selected', () => {
+      beforeEach(async () => {
+        findCollapsibleListbox('pipeline-source').vm.$emit('select', 'PUSH');
 
-      await nextTick();
+        await nextTick();
+      });
 
-      expect(wrapper.emitted('input')[0][0]).toEqual({
-        branch: null,
-        dateRange: null,
-        source: 'PUSH',
+      it('emits input with the selected source', () => {
+        expect(wrapper.emitted('input')[0][0]).toEqual({
+          branch: null,
+          dateRange: null,
+          source: 'PUSH',
+        });
       });
     });
   });
@@ -162,15 +166,19 @@ describe('PipelinesDashboardClickhouseFilters', () => {
       expect(findBranchCollapsibleListbox().props('selected')).toBe('my-branch-0');
     });
 
-    it('emits when an option is selected', async () => {
-      findBranchCollapsibleListbox().vm.$emit('select', 'my-branch-1');
+    describe('when an option is selected', () => {
+      beforeEach(async () => {
+        findBranchCollapsibleListbox().vm.$emit('select', 'my-branch-1');
 
-      await nextTick();
+        await nextTick();
+      });
 
-      expect(wrapper.emitted('input')[0][0]).toEqual({
-        branch: 'my-branch-1',
-        dateRange: null,
-        source: null,
+      it('emits input with the selected branch', () => {
+        expect(wrapper.emitted('input')[0][0]).toEqual({
+          branch: 'my-branch-1',
+          dateRange: null,
+          source: null,
+        });
       });
     });
   });
@@ -192,15 +200,19 @@ describe('PipelinesDashboardClickhouseFilters', () => {
       expect(findDateRangeFilter().props('selected')).toBe('180d');
     });
 
-    it('emits when an option is selected', async () => {
-      findDateRangeFilter().vm.$emit('select', '90d');
+    describe('when an option is selected', () => {
+      beforeEach(async () => {
+        findDateRangeFilter().vm.$emit('select', '90d');
 
-      await nextTick();
+        await nextTick();
+      });
 
-      expect(wrapper.emitted('input')[0][0]).toEqual({
-        dateRange: '90d',
-        branch: null,
-        source: null,
+      it('emits input with the selected date range', () => {
+        expect(wrapper.emitted('input')[0][0]).toEqual({
+          dateRange: '90d',
+          branch: null,
+          source: null,
+        });
       });
     });
   });

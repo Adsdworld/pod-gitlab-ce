@@ -135,6 +135,96 @@ RSpec.describe Projects::TransferWorker, feature_category: :groups_and_projects 
         end
       end
 
+      context 'when TransferService fails after the project has been saved' do
+        let!(:old_namespace_id) { project.namespace_id }
+        let!(:old_traversal_ids) { project_namespace.traversal_ids }
+
+        def expect_project_namespace_unchanged
+          expect(project.reload.namespace_id).to eq(old_namespace_id)
+          expect(project.project_namespace.reload.parent_id).to eq(old_namespace_id)
+          expect(project.project_namespace.traversal_ids).to eq(old_traversal_ids)
+          expect(project.project_namespace).not_to be_transfer_in_progress
+        end
+
+        it 'keeps the project namespace in sync on a TransferError', :aggregate_failures do
+          allow_next_instance_of(::Projects::TransferService) do |service|
+            allow(service).to receive(:update_integrations)
+              .and_raise(::Projects::TransferService::TransferError, 'boom')
+          end
+
+          perform
+
+          expect_project_namespace_unchanged
+        end
+
+        it 'keeps the project namespace in sync on an unexpected error', :aggregate_failures do
+          allow_next_instance_of(::Projects::TransferService) do |service|
+            allow(service).to receive(:update_integrations).and_raise(StandardError, 'boom')
+          end
+
+          expect { perform }.to raise_error(StandardError, 'boom')
+
+          expect_project_namespace_unchanged
+        end
+      end
+
+      context 'when a step fails after the transfer has committed' do
+        before do
+          allow(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+        end
+
+        shared_examples 'completes the transfer without a failure todo or a retry' do
+          it 'completes the transfer without a failure todo or a retry', :aggregate_failures do
+            expect { perform }.not_to raise_error
+
+            expect(project.reload.namespace).to eq(new_namespace)
+            expect(project_namespace.reload.parent_id).to eq(new_namespace.id)
+            expect(project_namespace).not_to be_transfer_in_progress
+            expect(Todo.where(target: project, user: user, action: Todo::TRANSFER_FAILED)).to be_empty
+          end
+        end
+
+        context 'when a post-commit step raises' do
+          before do
+            allow_next_instance_of(::Projects::TransferService) do |service|
+              allow(service).to receive(:post_update_hooks).and_raise(StandardError, 'boom')
+            end
+          end
+
+          it_behaves_like 'completes the transfer without a failure todo or a retry'
+        end
+
+        context 'when a run_after_commit block raises' do
+          before do
+            allow_next_instance_of(::Projects::TransferService) do |service|
+              allow(service).to receive(:execute_system_hooks).and_wrap_original do |method|
+                method.call
+                service.project.run_after_commit { raise StandardError, 'boom' }
+              end
+            end
+          end
+
+          it_behaves_like 'completes the transfer without a failure todo or a retry'
+
+          it 'reports the failure' do
+            perform
+
+            expect(Gitlab::ErrorTracking).to have_received(:track_and_raise_for_dev_exception)
+              .with(an_instance_of(StandardError), project_id: project.id)
+          end
+        end
+
+        context 'when refreshing permissions raises' do
+          before do
+            allow_next_instance_of(UserProjectAccessChangedService) do |service|
+              allow(service).to receive(:execute).and_raise(StandardError, 'boom')
+            end
+          end
+
+          it_behaves_like 'completes the transfer without a failure todo or a retry'
+        end
+      end
+
       context 'when TransferService raises an error' do
         it 'cancels the transfer, logs the error, and re-raises' do
           expect_next_instance_of(::Projects::TransferService) do |service|

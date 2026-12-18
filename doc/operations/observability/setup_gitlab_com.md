@@ -27,11 +27,18 @@ Prerequisites:
 - You must have the Developer, Maintainer, or Owner role for the group.
 
 1. In the top bar, select **Search or go to** and find your group.
-1. In the left sidebar, select **Observe** > **Setup**.
+1. In the left sidebar, select {{< ui text="Observe" >}} > {{< ui text="Observability|Enable Observability" >}}.
 1. Select **Enable Observability**.
 1. After enabling, your OpenTelemetry (OTEL) endpoint URL is generated and displayed on the page.
 
 Copy the OTEL endpoint URL to use when instrumenting your applications.
+
+If a parent group already has Observability enabled, you do not need to enable it for a subgroup.
+In the subgroup, in the left sidebar, select {{< ui text="Observe" >}} > {{< ui text="Observability|Observability configuration" >}} to see the parent group's settings.
+To view Observability data and setup details in the subgroup, you must have the Developer, Maintainer,
+or Owner role for the group where Observability is enabled.
+For how telemetry is routed between groups, see
+[telemetry routing in group hierarchies](ci_cd.md#telemetry-routing-in-group-hierarchies).
 
 {{< /tab >}}
 
@@ -43,7 +50,7 @@ Prerequisites:
 - The project must be in your personal namespace and not part of a group.
 
 1. In the top bar, select **Search or go to** and find your project.
-1. In the left sidebar, select **Observe** > **Setup**.
+1. In the left sidebar, select {{< ui text="Observe" >}} > {{< ui text="Observability|Enable Observability" >}}.
 1. Select **Enable Observability**.
 1. After enabling, your OpenTelemetry (OTEL) endpoint URL is generated and displayed on the page.
 
@@ -53,6 +60,8 @@ Enabling Observability applies to all projects in your personal namespace.
 
 If you have the Maintainer or Developer role for the project, you cannot enable Observability yourself.
 Ask the project owner to enable it.
+After the owner enables it, you can view the setup details in the left sidebar at
+{{< ui text="Observe" >}} > {{< ui text="Observability|Observability configuration" >}}.
 
 {{< /tab >}}
 

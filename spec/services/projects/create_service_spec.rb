@@ -741,6 +741,14 @@ RSpec.describe Projects::CreateService, '#execute', feature_category: :groups_an
       expect(project.owner).to eq(user)
       expect(project.namespace).to eq(user.namespace)
       expect(project.project_namespace).to be_in_sync_with_project(project)
+      expect(project.project_namespace.project).to equal(project)
+    end
+
+    it 'validates the project once' do
+      validator = Project.validators.find { |v| v.is_a?(Projects::VisibilityLevelValidator) }
+      expect(validator).to receive(:validate).once.and_call_original
+
+      create_project(user, opts)
     end
 
     it 'raises when repository fails to create' do
@@ -826,6 +834,32 @@ RSpec.describe Projects::CreateService, '#execute', feature_category: :groups_an
           expect(project.errors.messages[:base].first).to match('There is already a repository with that name on disk')
           expect(project.project_namespace).to be_in_sync_with_project(project)
         end
+      end
+    end
+  end
+
+  context 'when skip_repository is set to true' do
+    let(:opts) do
+      {
+        name: 'skip-repo-project',
+        namespace_id: namespace.id,
+        skip_repository: true
+      }
+    end
+
+    it 'creates the project without a repository or project_repository record', :aggregate_failures do
+      project = create_project(user, opts)
+
+      expect(project).to be_persisted
+      expect(project.repository_exists?).to be(false)
+      expect(project.project_repository).to be_nil
+    end
+
+    %i[initialize_with_readme initialize_with_sast initialize_with_secret_detection].each do |option|
+      it "rejects #{option}, which needs a repository" do
+        expect { create_project(user, opts.merge(option => true)) }
+          .to raise_error(ArgumentError, 'skip_repository cannot be combined with repository initialization')
+          .and not_change { Project.count }
       end
     end
   end
@@ -1057,6 +1091,24 @@ RSpec.describe Projects::CreateService, '#execute', feature_category: :groups_an
     end
   end
 
+  context 'when SAST and Secret Detection initialization is requested without a default branch name' do
+    let(:project) { create_project(user, opts) }
+    let(:fallback_branch_name) { Gitlab::DefaultBranch.value }
+
+    before do
+      opts[:initialize_with_sast] = '1'
+      opts[:initialize_with_secret_detection] = '1'
+      opts[:initialize_with_readme] = '0'
+      stub_application_setting(default_branch_name: nil)
+    end
+
+    it 'creates `.gitlab-ci.yml` on the fallback branch', :aggregate_failures do
+      expect(project.repository.branch_names).to contain_exactly(fallback_branch_name)
+      expect(project.repository.commit_count).to be(2)
+      expect(project.repository.blob_at(fallback_branch_name, '.gitlab-ci.yml')).to be_present
+    end
+  end
+
   context 'when SHA256 format is requested' do
     let(:project) { create_project(user, opts) }
     let(:opts) { super().merge(initialize_with_readme: true, repository_object_format: 'sha256') }
@@ -1080,6 +1132,67 @@ RSpec.describe Projects::CreateService, '#execute', feature_category: :groups_an
         expect(project.repository.commit_count).to be(1)
         expect(project.project_repository.object_format).to eq 'sha1'
         expect(project.commit.id.size).to eq 40
+      end
+    end
+  end
+
+  context 'when an object format is requested for an import or template' do
+    subject(:project) { create_project(user, opts.merge(repository_object_format: object_format)) }
+
+    let(:object_format) { 'sha256' }
+
+    shared_examples 'rejects the object format' do
+      it 'does not create the project', :aggregate_failures do
+        expect(project).not_to be_persisted
+        expect(project.errors[:base]).to contain_exactly(
+          s_('ProjectsNew|Repository object format cannot be SHA-256 when importing a project or creating it from a template.')
+        )
+      end
+    end
+
+    context 'when importing from a URL' do
+      let(:opts) { super().merge(import_url: 'https://gitlab.example.com/gitlab-org/gitlab-test.git') }
+
+      it_behaves_like 'rejects the object format'
+
+      context 'when SHA1 format is requested' do
+        let(:object_format) { 'sha1' }
+
+        it { is_expected.to be_persisted }
+      end
+
+      context 'when "support_sha256_repositories" feature flag is disabled' do
+        before do
+          stub_feature_flags(support_sha256_repositories: false)
+        end
+
+        it { is_expected.to be_persisted }
+      end
+    end
+
+    context 'when creating from a built-in template' do
+      let(:opts) { super().merge(template_name: 'rails') }
+
+      it_behaves_like 'rejects the object format'
+
+      it 'does not create the project from the template' do
+        expect(::Projects::CreateFromTemplateService).not_to receive(:new)
+
+        project
+      end
+
+      context 'when SHA1 format is requested' do
+        let(:object_format) { 'sha1' }
+
+        it { is_expected.to be_persisted }
+      end
+
+      context 'when "support_sha256_repositories" feature flag is disabled' do
+        before do
+          stub_feature_flags(support_sha256_repositories: false)
+        end
+
+        it { is_expected.to be_persisted }
       end
     end
   end
@@ -1367,7 +1480,10 @@ RSpec.describe Projects::CreateService, '#execute', feature_category: :groups_an
         with_them do
           it 'creates project following the parent config' do
             params = opts.merge(namespace_id: group.id)
-            params = params.merge(shared_runners_enabled: desired_config_for_new_project) unless desired_config_for_new_project.nil?
+            unless desired_config_for_new_project.nil?
+              params = params.merge(shared_runners_enabled: desired_config_for_new_project)
+            end
+
             project = create_project(user, params)
 
             expect(project).to be_valid

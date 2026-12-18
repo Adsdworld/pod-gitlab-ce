@@ -292,6 +292,31 @@ RSpec.describe 'Work Items', feature_category: :team_planning do
     end
   end
 
+  describe 'GET /:namespace/:project/-/work_items.atom' do
+    let(:rss_path) { project_work_items_url(work_item.project, format: :atom) }
+
+    before do
+      sign_in(current_user)
+    end
+
+    it 'renders one id and one link for each entry' do
+      get rss_path
+
+      expect(response).to have_gitlab_http_status(:ok)
+
+      entry = Nokogiri::XML(response.body).remove_namespaces!.at_xpath('//entry')
+
+      expect(entry.xpath('id').size).to eq(1)
+      expect(entry.xpath('link').size).to eq(1)
+    end
+
+    it 'loads the work items with a single query' do
+      recorder = ActiveRecord::QueryRecorder.new { get rss_path }
+
+      expect(recorder.log.count { |query| query.include?(%q(FROM "issues")) }).to eq(1)
+    end
+  end
+
   describe 'GET /:namespace/:project/work_items/:id' do
     context 'when authenticated' do
       before do
@@ -329,6 +354,27 @@ RSpec.describe 'Work Items', feature_category: :team_planning do
 
         expect(response.body).not_to include("#{work_item.title} (#{work_item.to_reference})")
         expect(response.body).not_to include(work_item.work_item_type.name.pluralize)
+      end
+    end
+
+    context 'when the project is private' do
+      let_it_be(:private_work_item) { create(:work_item, project: create(:project, :private)) }
+      let_it_be(:guest) { create(:user, guest_of: private_work_item.project) }
+
+      subject(:request) { get project_work_item_url(private_work_item.project, private_work_item.iid) }
+
+      it 'renders show for a guest' do
+        sign_in(guest)
+
+        request
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+
+      it 'redirects an anonymous user to sign in' do
+        request
+
+        expect(response).to redirect_to(new_user_session_path)
       end
     end
   end

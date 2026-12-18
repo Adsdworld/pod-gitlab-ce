@@ -50,7 +50,7 @@ RSpec.describe Integrations::AppleAppStore, feature_category: :mobile_devops do
 
     it 'returns false for an invalid request' do
       allow(AppStoreConnect::Client).to receive_message_chain(:new, :apps)
-        .and_return({ errors: [title: "error title"] })
+        .and_return({ errors: [{ title: "error title" }] })
       expect(integration.test[:success]).to be false
     end
   end

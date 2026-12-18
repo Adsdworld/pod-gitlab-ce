@@ -1,4 +1,4 @@
-import Vue from 'vue';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import App from './app.vue';
 
 export default function initCodeDropdownClientsForm() {
@@ -16,13 +16,10 @@ export default function initCodeDropdownClientsForm() {
     initialClients = [];
   }
 
-  return new Vue({
+  return initVueApp({
     el,
     name: 'CodeDropdownClientsRoot',
-    render(h) {
-      return h(App, {
-        props: { initialClients },
-      });
-    },
+    component: App,
+    props: { initialClients },
   });
 }

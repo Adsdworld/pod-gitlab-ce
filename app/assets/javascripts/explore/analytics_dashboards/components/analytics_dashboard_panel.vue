@@ -1,6 +1,6 @@
 <script>
 import { isString, merge, omit } from 'lodash-es';
-import { GlButton, GlIcon, GlLink, GlSegmentedControl, GlSprintf } from '@gitlab/ui';
+import { GlIcon, GlLink, GlSegmentedControl, GlSprintf } from '@gitlab/ui';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
 import glAbilitiesMixin from '~/vue_shared/mixins/gl_abilities_mixin';
 import glLicensedFeaturesMixin from '~/vue_shared/mixins/gl_licensed_features_mixin';
@@ -22,6 +22,8 @@ import {
   VISUALIZATION_SLUG_VSD_SECURITY_METRICS_TABLE,
 } from '~/analytics/shared/constants';
 import { isEmptyPanelData } from '~/analytics/shared/utils';
+import { CHART_STYLER_INJECT } from './visualizations/chart_styles';
+import PanelAlertPopover from './panel_alert_popover.vue';
 
 export default {
   name: 'AnalyticsDashboardPanel',
@@ -31,7 +33,7 @@ export default {
     GlLink,
     GlSegmentedControl,
     GlSprintf,
-    GlButton,
+    PanelAlertPopover,
     ...visualizations,
   },
   mixins: [glAbilitiesMixin(), glLicensedFeaturesMixin()],
@@ -42,9 +44,10 @@ export default {
     // Defaulted because the dashboard edit and data explorer routes mount panels outside the
     // dashboard page that provides this.
     isProject: { default: false },
+    styler: CHART_STYLER_INJECT,
   },
   // GLQL presenters name their chart or table with this for assistive technology.
-  // A getter keeps it current when the title changes; Vue 2 does not unwrap an injected ref.
+  // A getter keeps it current when the title changes.
   provide() {
     return { getVisualizationTitle: () => this.panelTitle };
   },
@@ -57,6 +60,11 @@ export default {
       type: String,
       required: false,
       default: '',
+    },
+    titleTag: {
+      type: String,
+      required: false,
+      default: 'div',
     },
     titleIcon: {
       type: String,
@@ -117,6 +125,9 @@ export default {
     };
   },
   computed: {
+    softChrome() {
+      return this.styler.softChrome;
+    },
     currentVisualization() {
       return this.views[this.selectedViewIndex]?.visualization ?? this.visualization;
     },
@@ -401,7 +412,11 @@ export default {
 
 <template>
   <extended-dashboard-panel
+    :class="{
+      'explore-dashboard-soft-panel gl-rounded-xl': softChrome,
+    }"
     :title="panelTitle"
+    :title-tag="titleTag"
     :title-icon="panelTitleIcon"
     :subtitle="subtitle"
     :tooltip="panelTooltip"
@@ -474,26 +489,13 @@ export default {
     </template>
 
     <template #alert-popover>
-      <gl-sprintf :message="alertDescription">
-        <template #link="{ content }">
-          <gl-link :href="alertDescriptionLink" class="gl-text-sm">{{ content }}</gl-link>
-        </template>
-      </gl-sprintf>
-      <ul v-if="alertMessages.length" data-testid="alert-messages" class="gl-mb-0">
-        <li v-for="(message, i) in alertMessages" :key="`alert-message-${i}`">
-          <span v-if="message.link && message.description">
-            <gl-sprintf :message="message.description">
-              <template #link="{ content }">
-                <gl-link :href="message.link" class="gl-text-sm">{{ content }}</gl-link>
-              </template>
-            </gl-sprintf>
-          </span>
-          <span v-else>{{ message }}</span>
-        </li>
-      </ul>
-      <gl-button v-if="canRetryError" class="gl-mt-3 gl-block" @click="fetchData">{{
-        __('Retry')
-      }}</gl-button>
+      <panel-alert-popover
+        :description="alertDescription"
+        :description-link="alertDescriptionLink"
+        :messages="alertMessages"
+        :can-retry="canRetryError"
+        @retry="fetchData"
+      />
     </template>
   </extended-dashboard-panel>
 </template>

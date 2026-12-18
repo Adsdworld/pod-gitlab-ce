@@ -572,6 +572,14 @@ RSpec.describe GroupsHelper, feature_category: :groups_and_projects do
     end
   end
 
+  describe '#show_trial_first_steps_checklist?' do
+    it 'returns false' do
+      allow(helper).to receive(:current_user).and_return(nil)
+
+      expect(helper.show_trial_first_steps_checklist?(build_stubbed(:group))).to be(false)
+    end
+  end
+
   describe '#group_archive_settings_app_data' do
     let_it_be_with_reload(:group) { create(:group) }
 
@@ -588,6 +596,12 @@ RSpec.describe GroupsHelper, feature_category: :groups_and_projects do
 
     context 'when group is marked for deletion' do
       let_it_be_with_reload(:group) { create(:group, :deletion_scheduled) }
+
+      it { is_expected.to match(hash_including(marked_for_deletion: 'true')) }
+    end
+
+    context 'when group deletion is in progress' do
+      let_it_be_with_reload(:group) { create(:group, state: :deletion_in_progress) }
 
       it { is_expected.to match(hash_including(marked_for_deletion: 'true')) }
     end
@@ -901,6 +915,73 @@ RSpec.describe GroupsHelper, feature_category: :groups_and_projects do
 
         it { is_expected.to be(false) }
       end
+
+      context 'when only the org_linked_group release flag is enabled', :saas do
+        before do
+          stub_organization_release(org_linked_group: true, create_org_from_group_settings: false)
+        end
+
+        it { is_expected.to be(true) }
+      end
+
+      context 'when both release flags are disabled', :saas do
+        before do
+          stub_organization_release(org_linked_group: false, create_org_from_group_settings: false)
+        end
+
+        it { is_expected.to be(false) }
+      end
+    end
+  end
+
+  describe '#link_group_to_new_organization?' do
+    # rubocop:disable Gitlab/RSpec/AvoidCreateDefaultOrganization -- groups are only linked from the default organization
+    let_it_be(:default_organization) { create(:organization, :default) }
+    # rubocop:enable Gitlab/RSpec/AvoidCreateDefaultOrganization
+    let_it_be(:group) { create(:group, organization: default_organization) }
+
+    subject { helper.link_group_to_new_organization?(group) }
+
+    it { is_expected.to be(true) }
+
+    context 'when the org_linked_group release flag is disabled' do
+      before do
+        stub_organization_release(org_linked_group: false)
+      end
+
+      it { is_expected.to be(false) }
+    end
+
+    context 'when the create_linked_org_from_group_settings release flag is disabled' do
+      before do
+        stub_organization_release(create_linked_org_from_group_settings: false)
+      end
+
+      it { is_expected.to be(false) }
+    end
+
+    context 'when the group is not in the default organization' do
+      let_it_be(:group) { create(:group, organization: create(:organization)) }
+
+      it { is_expected.to be(false) }
+    end
+  end
+
+  describe '#linked_organization_for_group' do
+    let_it_be(:group) { create(:group) }
+
+    subject { helper.linked_organization_for_group(group) }
+
+    it { is_expected.to be_nil }
+
+    context 'when the group is linked' do
+      # rubocop:disable Gitlab/RSpec/AvoidCreateDefaultOrganization -- groups are only linked from the default organization
+      let_it_be(:default_organization) { create(:organization, :default) }
+      # rubocop:enable Gitlab/RSpec/AvoidCreateDefaultOrganization
+      let_it_be(:group) { create(:group, organization: default_organization) }
+      let_it_be(:link) { create(:organization_linked_group, group: group) }
+
+      it { is_expected.to eq(link.organization) }
     end
   end
 
@@ -933,7 +1014,6 @@ RSpec.describe GroupsHelper, feature_category: :groups_and_projects do
     it 'includes the visibility level data' do
       expect(data).to include(
         visibility_level: settings_group.visibility_level,
-        visibility_levels: Gitlab::VisibilityLevel.values.to_json,
         public_visibility_billing_path: nil
       )
     end
@@ -953,9 +1033,37 @@ RSpec.describe GroupsHelper, feature_category: :groups_and_projects do
         stub_application_setting(restricted_visibility_levels: [Gitlab::VisibilityLevel::PUBLIC])
       end
 
-      it 'disables that level with the restriction reason' do
+      it 'disables that level with the restricted reason' do
         expect(Gitlab::Json.parse(data[:disabled_visibility_levels])).to include(
-          Gitlab::VisibilityLevel::PUBLIC.to_s => 'This visibility level has been restricted by your administrator.'
+          Gitlab::VisibilityLevel::PUBLIC.to_s => 'restricted'
+        )
+      end
+    end
+
+    context 'when the parent group has a more restrictive visibility level' do
+      let_it_be(:private_parent) { create(:group, :private) }
+      let_it_be(:subgroup) { create(:group, :private, parent: private_parent) }
+
+      subject(:data) { helper.group_general_settings_data(subgroup) }
+
+      it 'disables the less restrictive levels with the parent reason' do
+        expect(Gitlab::Json.parse(data[:disabled_visibility_levels])).to eq(
+          Gitlab::VisibilityLevel::INTERNAL.to_s => 'parent',
+          Gitlab::VisibilityLevel::PUBLIC.to_s => 'parent'
+        )
+      end
+    end
+
+    context 'when the organization has a more restrictive visibility level' do
+      let_it_be(:private_organization) { create(:organization, :private) }
+      let_it_be(:organization_group) { create(:group, :private, organization: private_organization) }
+
+      subject(:data) { helper.group_general_settings_data(organization_group) }
+
+      it 'disables the less restrictive levels with the organization reason' do
+        expect(Gitlab::Json.parse(data[:disabled_visibility_levels])).to eq(
+          Gitlab::VisibilityLevel::INTERNAL.to_s => 'organization',
+          Gitlab::VisibilityLevel::PUBLIC.to_s => 'organization'
         )
       end
     end
@@ -966,10 +1074,11 @@ RSpec.describe GroupsHelper, feature_category: :groups_and_projects do
 
       subject(:data) { helper.group_general_settings_data(parent_group) }
 
-      it 'disables the more restrictive levels with a reason the client can link' do
-        reason = Gitlab::Json.parse(data[:disabled_visibility_levels])[Gitlab::VisibilityLevel::PRIVATE.to_s]
-
-        expect(reason).to include(parent_group.name, '%{linkStart}Learn more%{linkEnd}')
+      it 'disables the more restrictive levels with the child reason' do
+        expect(Gitlab::Json.parse(data[:disabled_visibility_levels])).to eq(
+          Gitlab::VisibilityLevel::PRIVATE.to_s => 'child',
+          Gitlab::VisibilityLevel::INTERNAL.to_s => 'child'
+        )
       end
     end
 

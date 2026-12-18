@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe API::AccessRequests, feature_category: :system_access do
+RSpec.describe API::AccessRequests, :clean_gitlab_redis_rate_limiting, feature_category: :system_access do
   let_it_be(:maintainer, freeze: false) { create(:user) }
   let_it_be(:developer, freeze: false) { create(:user) }
   let_it_be(:access_requester, freeze: false) { create(:user) }
@@ -132,6 +132,34 @@ RSpec.describe API::AccessRequests, feature_category: :system_access do
           let(:boundary_object) { :user }
           let(:request) { post api("/#{source_type.pluralize}/#{source.id}/access_requests", personal_access_token: pat) }
         end
+
+        it_behaves_like 'rate limited endpoint', rate_limit_key: :member_notification_email, use_second_scope: false do
+          let(:current_user) { stranger }
+
+          define_method(:request) do
+            post api("/#{source_type.pluralize}/#{source.id}/access_requests", stranger)
+          end
+        end
+
+        context 'when the member_mutation_rate_limit feature flag is disabled' do
+          before do
+            stub_feature_flags(member_mutation_rate_limit: false)
+          end
+
+          it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting do
+            rate_limit_state = []
+            allow(Gitlab::Instrumentation::RateLimitState)
+              .to receive(:track).and_wrap_original do |original, *args|
+              original.call(*args)
+              rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+            end
+
+            post api("/#{source_type.pluralize}/#{source.id}/access_requests", stranger)
+
+            expect(rate_limit_state)
+              .to include('applimiter_member_notification_email:limit_member_notification_emails_by_source_user_log:allow')
+          end
+        end
       end
     end
   end
@@ -188,6 +216,40 @@ RSpec.describe API::AccessRequests, feature_category: :system_access do
 
               expect(response).to have_gitlab_http_status(:not_found)
             end.not_to change { source.members.count }
+          end
+        end
+
+        it_behaves_like 'rate limited endpoint', rate_limit_key: :member_add_update, use_second_scope: false do
+          let(:current_user) { maintainer }
+
+          define_method(:request) do
+            # Approving deletes the request, so each call needs a fresh requester to reach the limiter.
+            requester = create(:user)
+            source.members.create!(
+              user: requester, access_level: Gitlab::Access::DEVELOPER, requested_at: Time.current.utc
+            )
+
+            put api("/#{source_type.pluralize}/#{source.id}/access_requests/#{requester.id}/approve", maintainer)
+          end
+        end
+
+        context 'when the member_mutation_rate_limit feature flag is disabled' do
+          before do
+            stub_feature_flags(member_mutation_rate_limit: false)
+          end
+
+          it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting do
+            rate_limit_state = []
+            allow(Gitlab::Instrumentation::RateLimitState)
+              .to receive(:track).and_wrap_original do |original, *args|
+              original.call(*args)
+              rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+            end
+
+            put api("/#{source_type.pluralize}/#{source.id}/access_requests/#{access_requester.id}/approve", maintainer)
+
+            expect(rate_limit_state)
+              .to include('applimiter_member_add_update:limit_member_adds_and_updates_by_source_user_log:allow')
           end
         end
       end

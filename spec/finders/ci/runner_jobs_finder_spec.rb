@@ -10,7 +10,7 @@ RSpec.describe Ci::RunnerJobsFinder, '#execute', factory_default: :keep, feature
   let_it_be(:pipeline) { create_default(:ci_pipeline, project: project) }
   let_it_be(:runner) { create(:ci_runner, :instance) }
   let_it_be(:user) { create(:user, developer_of: project) }
-  let_it_be(:runner_manager) { create(:ci_runner_machine, runner: runner) }
+  let_it_be(:runner_manager) { create(:ci_runner_manager, runner: runner) }
   let_it_be(:jobs) { create_list(:ci_build, 5, runner_manager: runner_manager, project: project) }
 
   let(:params) { {} }
@@ -113,7 +113,7 @@ RSpec.describe Ci::RunnerJobsFinder, '#execute', factory_default: :keep, feature
   end
 
   context 'when system_id is specified' do
-    let_it_be(:runner_manager2) { create(:ci_runner_machine, runner: runner) }
+    let_it_be(:runner_manager2) { create(:ci_runner_manager, runner: runner) }
     let_it_be(:job2) { create(:ci_build, runner_manager: runner_manager2, project: project) }
 
     let(:params) { { system_id: runner_manager.system_xid } }

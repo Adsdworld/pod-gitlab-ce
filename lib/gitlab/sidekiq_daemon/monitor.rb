@@ -131,8 +131,6 @@ module Gitlab
         case message['action']
         when 'cancel'
           process_job_cancel(message['jid'])
-        else
-          # unknown message
         end
       end
 

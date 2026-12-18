@@ -56,6 +56,32 @@ RSpec.describe Gitlab::Auth::CurrentUserMode, :request_store, feature_category: 
     end
   end
 
+  describe '.cache_admin_mode_state' do
+    let(:cache_key) { { res: :current_user_mode, user: user.id, method: :admin_mode? } }
+
+    context 'when in a Rails console' do
+      before do
+        allow(Gitlab::Runtime).to receive(:console?).and_return(true)
+      end
+
+      it 'caches the given value for the user', :aggregate_failures do
+        described_class.cache_admin_mode_state(user.id, true)
+        expect(Gitlab::SafeRequestStore[cache_key]).to be(true)
+
+        described_class.cache_admin_mode_state(user.id, false)
+        expect(Gitlab::SafeRequestStore[cache_key]).to be(false)
+      end
+    end
+
+    context 'when not in a Rails console' do
+      it 'raises and does not cache the value', :aggregate_failures do
+        expect { described_class.cache_admin_mode_state(user.id, true) }
+          .to raise_error(described_class::NonConsoleEnvironmentError)
+        expect(Gitlab::SafeRequestStore.exist?(cache_key)).to be(false)
+      end
+    end
+  end
+
   context 'when session is available' do
     include_context 'custom session'
 

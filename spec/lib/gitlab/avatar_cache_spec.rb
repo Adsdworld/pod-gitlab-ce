@@ -108,7 +108,7 @@ RSpec.describe Gitlab::AvatarCache, :clean_gitlab_redis_cache do
           end
         end
 
-        described_class.delete_by_email(*(Array.new(1001) { |i| i }))
+        described_class.delete_by_email(*Array.new(1001) { |i| i })
       end
     end
   end

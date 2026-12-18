@@ -62,6 +62,7 @@ class Key < ApplicationRecord
   alias_attribute :name, :title
 
   scope :preload_users, -> { preload(:user) }
+  scope :eager_load_user, -> { eager_load(:user) }
   scope :for_user, ->(user) { where(user: user) }
   scope :for_organization, ->(organization) { where(organization: organization) }
   # Keys usable by a project in `organization`: an isolated organization only uses its own keys,
@@ -105,7 +106,7 @@ class Key < ApplicationRecord
   def publishable_key
     # Strip out the keys comment so we don't leak email addresses
     # Replace with simple ident of user_name (hostname)
-    self.key.split[0..1].push("#{self.user_name} (#{Gitlab.config.gitlab.host})").join(' ')
+    key.split[0..1].push("#{user_name} (#{Gitlab.config.gitlab.host})").join(' ')
   end
 
   # projects that has this key
@@ -165,7 +166,7 @@ class Key < ApplicationRecord
   end
 
   def ensure_sha256_fingerprint!
-    return if self.fingerprint_sha256
+    return if fingerprint_sha256
 
     save if generate_fingerprint
   end

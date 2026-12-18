@@ -8,10 +8,14 @@ module Features
       end
     end
 
+    def has_user?(**kwargs)
+      page.has_selector?('tbody[role="rowgroup"] > tr', **kwargs)
+    end
+
     def click_action_in_user_dropdown(user_id, action)
       click_user_dropdown_toggle(user_id)
 
-      within find("[data-testid='user-actions-#{user_id}']") do
+      within "[data-testid='user-actions-#{user_id}']" do
         find('li button', exact_text: action).click
       end
     end

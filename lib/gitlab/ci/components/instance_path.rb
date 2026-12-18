@@ -10,6 +10,7 @@ module Gitlab
         attr_reader :reference, :logger, :pipeline_policy_context, :bundle
 
         SHORTHAND_SEMVER_PATTERN = /^\d+(\.\d+)?$/
+        FULL_SHA_REF_PATTERN = /\A#{::Gitlab::Git::Commit::FULL_SHA_PATTERN}\z/
         LATEST = '~latest'
 
         def self.match?(address)
@@ -74,12 +75,21 @@ module Gitlab
         end
         strong_memoize_attr :component_name
 
+        def project_full_path
+          extract_project_path(instance_path)
+        end
+        strong_memoize_attr :project_full_path
+
         def invalid_usage_for_latest?
           reference == LATEST && project && project.catalog_resource.nil?
         end
 
         def invalid_usage_for_partial_semver?
           reference.match?(SHORTHAND_SEMVER_PATTERN) && project && project.catalog_resource.nil?
+        end
+
+        def invalid_usage_for_unreleased_bundled_ref?
+          project.nil? && %w[sha other].include?(ref_kind) && bundled_resource?
         end
 
         def template_file_paths
@@ -89,7 +99,6 @@ module Gitlab
         private
 
         def fetch_bundled_content
-          return unless ::Gitlab::Ci::Config::FeatureFlags.enabled?(:ci_resolve_components_from_bundle)
           return unless project_full_path
 
           contents = find_bundle
@@ -107,7 +116,17 @@ module Gitlab
         end
 
         def track_bundle_resolution(result)
-          ::Gitlab::Ci::Pipeline::Metrics.component_bundle_resolutions_counter.increment(result: result)
+          ::Gitlab::Ci::Pipeline::Metrics.component_bundle_resolutions_counter
+            .increment(result: result, ref_kind: ref_kind)
+        end
+
+        def ref_kind
+          return 'latest' if reference == LATEST
+          return 'semver' if reference.match?(SHORTHAND_SEMVER_PATTERN)
+          return 'semver' if ::Packages::SemVer.parse(reference, prefixed: reference.start_with?('v'))
+          return 'sha' if reference.match?(FULL_SHA_REF_PATTERN)
+
+          'other'
         end
 
         def track_bundle_miss
@@ -125,6 +144,7 @@ module Gitlab
         def bundled_resource?
           ::Ci::Catalog::BundledResource.by_natural_key(Gitlab.config.gitlab.server_fqdn, project_full_path).exists?
         end
+        strong_memoize_attr :bundled_resource?
 
         def find_bundle
           instrument(:config_component_find_bundle) do
@@ -297,11 +317,6 @@ module Gitlab
         end
         strong_memoize_attr :instance_path
 
-        def project_full_path
-          extract_project_path(instance_path)
-        end
-        strong_memoize_attr :project_full_path
-
         # Given a path like "my-org/sub-group/the-project/the-component"
         # we expect that the last `/` is the separator between the project full path and the
         # component name.
@@ -311,7 +326,7 @@ module Gitlab
           index = path.rindex('/') # find index of last `/` in the path
           return unless index
 
-          path[0..index - 1]
+          path[0..(index - 1)]
         end
 
         def instrument(operation, &block)

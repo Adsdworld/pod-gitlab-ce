@@ -1,5 +1,16 @@
 import { __, sprintf } from '~/locale';
 import { nDaysBefore, getStartOfDay } from '~/lib/utils/datetime_utility';
+import {
+  OPERATORS_IS,
+  OPERATORS_IS_NOT,
+  OPERATORS_IS_NOT_OR,
+  TOKEN_TYPE_ASSIGNEE,
+  TOKEN_TYPE_AUTHOR,
+  TOKEN_TYPE_LABEL,
+  TOKEN_TYPE_MILESTONE,
+  TOKEN_TYPE_SOURCE_BRANCH,
+  TOKEN_TYPE_TARGET_BRANCH,
+} from '~/vue_shared/components/filtered_search_bar/constants';
 
 // Compute all relative dates based on the _beginning_ of today.
 // We use this date as the end date for the charts. This causes
@@ -139,6 +150,7 @@ export const END_DATE_QUERY_NAME = 'end_date';
 export const PROJECT_FILTER_QUERY_NAME = 'projects';
 export const GROUP_FILTER_QUERY_NAME = 'groups';
 export const SCOPE_FILTER_QUERY_NAME = 'scope';
+export const WORKFORCE_UNITS_QUERY_NAME = 'workforce_units';
 
 export const SCOPE_PICKER_ITEM_TYPE_GROUP = 'group';
 export const SCOPE_PICKER_ITEM_TYPE_PROJECT = 'project';
@@ -150,8 +162,9 @@ export const SCOPE_PICKER_ITEM_TYPE_ORGANIZATION = 'organization';
 // no `scope` param the organization is the default.
 export const ORGANIZATION_SCOPE_PATH = '@organization';
 
-// Selected namespaces are listed twice, pinned at the top and in place below.
-export const SCOPE_PICKER_SELECTED_ITEM_SUFFIX = '::selected';
+// Selected items are listed twice, pinned at the top and in place below, so the pinned copy
+// gets a value of its own.
+export const SELECTED_ITEM_SUFFIX = '::selected';
 
 export const SCOPE_PICKER_ITEM_TYPES = [
   SCOPE_PICKER_ITEM_TYPE_GROUP,
@@ -159,3 +172,36 @@ export const SCOPE_PICKER_ITEM_TYPES = [
   SCOPE_PICKER_ITEM_TYPE_LOAD_MORE,
   SCOPE_PICKER_ITEM_TYPE_ORGANIZATION,
 ];
+
+export const FILTERED_SEARCH_SUPPORTED_TOKENS = [
+  TOKEN_TYPE_MILESTONE,
+  TOKEN_TYPE_LABEL,
+  TOKEN_TYPE_AUTHOR,
+  TOKEN_TYPE_ASSIGNEE,
+  TOKEN_TYPE_SOURCE_BRANCH,
+  TOKEN_TYPE_TARGET_BRANCH,
+];
+
+export const FILTERED_SEARCH_MAX_LABELS = 100;
+
+export const FILTERED_SEARCH_PROJECT_ONLY_TOKENS = [
+  TOKEN_TYPE_SOURCE_BRANCH,
+  TOKEN_TYPE_TARGET_BRANCH,
+];
+
+export const FILTERED_SEARCH_OPERATOR_IS = 'is';
+export const FILTERED_SEARCH_OPERATOR_IS_NOT = 'is_not';
+export const FILTERED_SEARCH_OPERATOR_IS_NOT_OR = 'is_not_or';
+
+export const FILTERED_SEARCH_OPERATORS = {
+  [FILTERED_SEARCH_OPERATOR_IS]: OPERATORS_IS,
+  [FILTERED_SEARCH_OPERATOR_IS_NOT]: OPERATORS_IS_NOT,
+  [FILTERED_SEARCH_OPERATOR_IS_NOT_OR]: OPERATORS_IS_NOT_OR,
+};
+
+// The operators a token offers when the dashboard names none. Tokens not listed take the
+// filtered search default, `=` and `!=`.
+export const FILTERED_SEARCH_TOKEN_OPERATORS = {
+  [TOKEN_TYPE_SOURCE_BRANCH]: OPERATORS_IS,
+  [TOKEN_TYPE_TARGET_BRANCH]: OPERATORS_IS,
+};

@@ -2,6 +2,7 @@
 name: delete_custom_dashboard
 description: Grants the ability to delete custom dashboards.
 boundaries:
+  - group
   - instance
 available_for:
   - granular_access_token

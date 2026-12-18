@@ -80,6 +80,9 @@ module Gitlab
           return unless author.support_bot?
           return unless project&.service_desk_setting&.reopen_issue_on_external_participant_note?
 
+          ::Issues::ReopenService.new(container: project, current_user: support_bot).execute(noteable)
+          return unless noteable.reset.opened?
+
           ::Notes::CreateService.new(
             project,
             support_bot,
@@ -94,7 +97,7 @@ module Gitlab
             "ServiceDesk|This issue has been reopened because it received a new comment from an external participant."
           )
 
-          "#{assignees_references(noteable)} :wave: #{translated_text}\n/reopen".lstrip
+          "#{assignees_references(noteable)} :wave: #{translated_text}".lstrip
         end
 
         def assignees_references(noteable)

@@ -47,17 +47,15 @@ module Gitlab
       # this information is widely propagated in all entry points, User actor should be available everywhere, even in
       # background jobs.
       def user_actor
-        strong_memoize(:user_actor) do
-          Feature::Gitaly.user_actor
-        end
+        Feature::Gitaly.user_actor
       end
+      strong_memoize_attr :user_actor
 
       # TODO: replace this project actor by Repo actor
       def project_actor
-        strong_memoize(:project_actor) do
-          Feature::Gitaly.project_actor(repository_container)
-        end
+        Feature::Gitaly.project_actor(repository_container)
       end
+      strong_memoize_attr :project_actor
 
       def group_actor
         strong_memoize(:group_actor) do
@@ -68,10 +66,9 @@ module Gitlab
       private
 
       def repository_container
-        strong_memoize(:repository_container) do
-          find_repository_container(repository_actor)
-        end
+        find_repository_container(repository_actor)
       end
+      strong_memoize_attr :repository_container
 
       def find_repository_container(repository)
         return if repository&.gl_repository.blank?

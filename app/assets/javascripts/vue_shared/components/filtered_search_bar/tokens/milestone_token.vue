@@ -2,11 +2,11 @@
 import { GlFilteredSearchSuggestion } from '@gitlab/ui';
 import { createAlert } from '~/alert';
 import { __ } from '~/locale';
-import { NAMESPACE_GROUP, NAMESPACE_PROJECT } from '~/issues/constants';
-import { sortMilestonesByDueDate } from '~/milestones/utils';
+import { NAMESPACE_GROUP, NAMESPACE_PROJECT } from '~/vue_shared/constants';
 import BaseToken from '~/vue_shared/components/filtered_search_bar/tokens/base_token.vue';
 import { stripQuotes } from '~/lib/utils/text_utility';
 import { glListenersMixin } from '~/lib/utils/vue3compat/gl_listeners_mixin';
+import { sortMilestonesByDueDate } from '../filtered_search_utils';
 import { DEFAULT_MILESTONES } from '../constants';
 import searchMilestonesQuery from '../queries/search_milestones.query.graphql';
 

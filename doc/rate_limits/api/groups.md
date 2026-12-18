@@ -64,7 +64,7 @@ exceed a rate of 400 per minute are blocked. Access to the endpoint is restored 
 
 {{< history >}}
 
-- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/578527) in GitLab 18.6.
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/211239) in GitLab 18.6.
 
 {{< /history >}}
 

@@ -29,7 +29,7 @@ Add `classification: duo` to your event definition when:
 
 ## When NOT to use `classification: duo`
 
-**Important**: Do not add `classification: duo` if:
+Do not add `classification: duo` if:
 
 - Your event is not related to AI or GitLab Duo features
 - You are instrumenting general GitLab features unrelated to AI

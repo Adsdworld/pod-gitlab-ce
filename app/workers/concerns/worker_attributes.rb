@@ -20,6 +20,28 @@ module WorkerAttributes
     [lb.name, DEFAULT_DATA_CONSISTENCY]
   end.freeze
 
+  ENV_CONCURRENCY_LIMITS = Concurrent::Map.new
+
+  # @note EXPERIMENT. Call it from the `concurrency_limit` lambda to let an administrator override that limit with
+  #   GITLAB_SIDEKIQ_CONCURRENCY_LIMIT_<worker name, `::` as `__`>. Set it on every Rails node. It may change or go.
+  def self.env_concurrency_limit(worker, default)
+    limit = ENV_CONCURRENCY_LIMITS.compute_if_absent(worker.name) do
+      name = "GITLAB_SIDEKIQ_CONCURRENCY_LIMIT_#{worker.name.gsub('::', '__')}"
+      raw = ENV.fetch(name, '')
+      parsed = Integer(raw, 10, exception: false)
+      valid = parsed&.positive?
+
+      if raw.present? && !valid
+        Gitlab::AppLogger.warn(message: 'Invalid Sidekiq concurrency limit override, using default',
+          env_var: name, raw_value: raw)
+      end
+
+      parsed if valid
+    end
+
+    limit || default
+  end
+
   NAMESPACE_WEIGHTS = {
     auto_devops: 2,
     auto_merge: 3,
@@ -264,7 +286,7 @@ module WorkerAttributes
       get_class_attribute(:max_concurrency_limit_percentage) || DEFAULT_CONCURRENCY_LIMIT_PERCENTAGE_BY_URGENCY.fetch(get_urgency)
     end
 
-    # Caps each root namespace or user at `max_percentage` of the worker's concurrency limit and/or at
+    # Caps each root namespace, project or user at `max_percentage` of the worker's concurrency limit and/or at
     # the absolute `limit`, whichever is lower. An optional `enabled` lambda gates it further.
     # See doc/development/sidekiq/worker_attributes.md for how jobs are attributed.
     def concurrency_limit_scope(scope, enabled: nil, max_percentage: nil, limit: nil)
@@ -322,11 +344,8 @@ module WorkerAttributes
       !!get_class_attribute(:big_payload)
     end
 
-    # Workers that create their own composite identity should call this
-    # to prevent inheriting composite identity from the enqueuing context.
-    # This is needed when a worker is triggered from a request that uses
-    # composite identity, but the worker needs to establish its own
-    # composite identity for workflow execution.
+    # Keeps the composite identity of the enqueuing context out of the job. Workers call it when they
+    # create their own composite identity, or when they act for a stored user, not for the caller.
     def skip_composite_identity_passthrough!
       set_class_attribute(:skip_composite_identity_passthrough, true)
     end

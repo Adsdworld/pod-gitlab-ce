@@ -17,7 +17,6 @@ export const useAddContextCommits = defineStore('addContextCommits', {
       projectId: null,
       mergeRequestIid: null,
       contextCommitsPath: '',
-      tabIndex: 0,
       isLoadingCommits: false,
       commits: [],
       commitsLoadingError: false,
@@ -31,9 +30,6 @@ export const useAddContextCommits = defineStore('addContextCommits', {
   actions: {
     setBaseConfig(options) {
       this.$patch(options);
-    },
-    setTabIndex(tabIndex) {
-      this.tabIndex = tabIndex;
     },
     searchCommits(search = {}) {
       this.isLoadingCommits = true;
@@ -157,7 +153,6 @@ export const useAddContextCommits = defineStore('addContextCommits', {
       this.toRemoveCommits = data;
     },
     resetModalState() {
-      this.tabIndex = 0;
       this.commits = [];
       this.contextCommits = [];
       this.selectedCommits = [];

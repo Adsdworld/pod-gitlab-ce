@@ -30,13 +30,21 @@ to their profile YAML file:
 
 1. Make a merge request using the
    [`Database reviewer` template](https://gitlab.com/gitlab-com/www-gitlab-com/-/blob/master/.gitlab/merge_request_templates/Database%20reviewer.md).
-1. Add your database expertise to your YAML file:
+1. Add yourself to your YAML file as a database trainee maintainer, and set
+   `trainee_maintainer_since` to today's date:
 
    ```yaml
    projects:
      gitlab:
-       - reviewer database
+       - trainee_maintainer database
+   trainee_maintainer_since:
+     gitlab:
+       database: 2026-12-01
    ```
+
+   The `gitlab` project has no `reviewer database` role, and the lint job rejects it.
+   For more information, see
+   [Trainee maintainer since](https://gitlab.com/gitlab-com/www-gitlab-com/-/blob/master/data/team_members/person/README.md#trainee-maintainer-since).
 
 1. Create the merge request
    [using the "Database reviewer" template](https://gitlab.com/gitlab-com/www-gitlab-com/-/blob/master/.gitlab/merge_request_templates/Database%20reviewer.md).

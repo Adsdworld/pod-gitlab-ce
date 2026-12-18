@@ -7,10 +7,8 @@ import {
 } from '~/lib/utils/css_utils';
 
 describe('getSystemColorScheme', () => {
-  const originalMatchMedia = window.matchMedia;
-
   beforeEach(() => {
-    window.matchMedia = jest.fn().mockImplementation((query) => ({
+    jest.spyOn(window, 'matchMedia').mockImplementation((query) => ({
       matches: false,
       media: query,
       onchange: null,
@@ -20,10 +18,6 @@ describe('getSystemColorScheme', () => {
       removeEventListener: jest.fn(),
       dispatchEvent: jest.fn(),
     }));
-  });
-
-  afterAll(() => {
-    window.matchMedia = originalMatchMedia;
   });
 
   it.each`
@@ -52,7 +46,7 @@ describe('listenSystemColorSchemeChange', () => {
       addEventListener: jest.fn(),
       removeEventListener: jest.fn(),
     };
-    window.matchMedia = jest.fn().mockReturnValue(mockMedia);
+    jest.spyOn(window, 'matchMedia').mockReturnValue(mockMedia);
     callback = jest.fn();
   });
 
@@ -112,7 +106,7 @@ describe('listenSystemColorSchemeChange', () => {
   it('removes the listener from the media query list it was added to', () => {
     const firstMedia = { addEventListener: jest.fn(), removeEventListener: jest.fn() };
     const laterMedia = { addEventListener: jest.fn(), removeEventListener: jest.fn() };
-    window.matchMedia = jest.fn().mockReturnValueOnce(firstMedia).mockReturnValue(laterMedia);
+    jest.spyOn(window, 'matchMedia').mockReturnValueOnce(firstMedia).mockReturnValue(laterMedia);
 
     listenSystemColorSchemeChange(callback);
     removeListenerSystemColorSchemeChange(callback);
@@ -124,7 +118,7 @@ describe('listenSystemColorSchemeChange', () => {
     expect(laterMedia.removeEventListener).not.toHaveBeenCalled();
   });
 
-  it('does nothing when the callback was never added', () => {
+  it('does not remove a listener if the callback was never added', () => {
     removeListenerSystemColorSchemeChange(jest.fn());
 
     expect(mockMedia.removeEventListener).not.toHaveBeenCalled();
@@ -141,7 +135,7 @@ describe('getPageBreakpoints', () => {
       addEventListener: jest.fn(),
       removeEventListener: jest.fn(),
     };
-    window.matchMedia = jest.fn().mockReturnValue(mockMedia);
+    jest.spyOn(window, 'matchMedia').mockReturnValue(mockMedia);
 
     getComputedStyleSpy = jest.spyOn(window, 'getComputedStyle').mockReturnValue({
       getPropertyValue: jest.fn((prop) => {

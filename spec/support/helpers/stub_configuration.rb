@@ -5,7 +5,7 @@ require 'active_support/hash_with_indifferent_access'
 require 'active_support/dependencies'
 
 # check gets rid of already initialized constant warnings when using spring
-require_dependency 'gitlab' unless defined?(Gitlab)
+require_relative '../../../lib/gitlab' unless defined?(Gitlab)
 
 module StubConfiguration
   def stub_application_setting(messages)

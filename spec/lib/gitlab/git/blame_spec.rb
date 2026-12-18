@@ -41,7 +41,7 @@ RSpec.describe Gitlab::Git::Blame, feature_category: :source_code_management do
 
       it 'only returns the range' do
         expect(result.size).to eq(range.size)
-        expect(result.map { |r| r[:line] }).to eq(['', 'This guide details how contribute to GitLab.', ''])
+        expect(result.pluck(:line)).to eq(['', 'This guide details how contribute to GitLab.', ''])
       end
 
       context 'when range is outside of the file content range' do

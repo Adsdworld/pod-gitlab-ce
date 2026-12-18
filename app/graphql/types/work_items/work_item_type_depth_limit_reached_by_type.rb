@@ -7,6 +7,8 @@ module Types
       graphql_name 'WorkItemTypeDepthLimitReachedByType'
       description 'Represents Depth limit reached for the allowed work item type.'
 
+      authorize_granular_token parent_authorizes: :read_work_item
+
       field :work_item_type, ::Types::WorkItems::TypeType, null: false,
         description: 'Work item type.'
 

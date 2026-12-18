@@ -55,16 +55,21 @@ RSpec.describe Gitlab::Redis::ConfigGenerator, feature_category: :redis do
       expect(Marshal.load(Marshal.dump(config[:password]))).to be_a(RedisCloudAuth::TokenCredential)
     end
 
-    it 'raises a clear error when TokenCredential is unavailable (for example under mail_room)' do
+    it 'loads redis-cloud-auth when it is not loaded yet (for example under mail_room)' do
+      redis_cloud_auth = RedisCloudAuth
+      hide_const('RedisCloudAuth')
+      expect(described_class).to receive(:require).with('redis_cloud_auth') do
+        stub_const('RedisCloudAuth', redis_cloud_auth)
+      end
       config = {
         url: 'rediss://cache.example.com',
         username: 'object-id-123',
         credentials_provider: { provider: 'azure' }
       }
-      allow(RedisCloudAuth).to receive(:credential).and_raise(NameError)
 
-      expect { described_class.parse_credentials_provider(config) }
-        .to raise_error(described_class::CredentialsProviderError, /not supported in this context/)
+      described_class.parse_credentials_provider(config)
+
+      expect(config[:password]).to be_a(redis_cloud_auth::TokenCredential)
     end
 
     it 'raises when the connection is not using TLS' do

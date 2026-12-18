@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
+require_relative 'project_helper'
+
 module Tooling
   module Danger
     module SecurityE2eTests
       QA_DIR_PATTERN = %r{\Aqa/}
-      TEST_DIRS_PATTERN = %r{\A(qa|spec|ee/spec)/}
+      TEST_DIRS_PATTERN = %r{\A(qa|#{ProjectHelper::DOMAIN_PREFIX}(ee/)?spec)/}
 
       SECURITY_E2E_TEST_WARNING = <<~MSG
         You've made changes to E2E tests in a security merge request. This is OK as long as you're making functional

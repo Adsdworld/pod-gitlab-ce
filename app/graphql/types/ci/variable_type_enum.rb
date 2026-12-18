@@ -5,7 +5,7 @@ module Types
     class VariableTypeEnum < BaseEnum
       graphql_name 'CiVariableType'
 
-      ::Ci::Variable.variable_types.keys.each do |variable_type|
+      ::Ci::Variable.variable_types.each_key do |variable_type|
         value variable_type.upcase, value: variable_type, description: "#{variable_type.humanize} type."
       end
     end

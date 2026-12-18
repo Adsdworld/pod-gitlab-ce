@@ -11,16 +11,11 @@ RSpec.describe API::MarkdownUploads, feature_category: :team_planning do
 
   let_it_be(:public_project) { create(:project, :public) }
 
-  let_it_be(:user) { create(:user, guest_of: [project, group]) }
-  let_it_be(:non_member) { create(:user) }
-
   let_it_be(:archived_project) { create(:project, :private, :archived) }
   let_it_be(:archived_group) { create(:group, :private, :archived) }
 
-  before_all do
-    archived_project.add_guest(user)
-    archived_group.add_guest(user)
-  end
+  let_it_be(:user) { create(:user, guest_of: [project, group, archived_project, archived_group]) }
+  let_it_be(:non_member) { create(:user) }
 
   shared_examples 'serving an object-stored upload as an attachment' do |uploader_class, upload_trait|
     include WorkhorseHelpers
@@ -158,6 +153,14 @@ RSpec.describe API::MarkdownUploads, feature_category: :team_planning do
     end
   end
 
+  shared_examples 'rejecting a blank markdown upload' do
+    it 'returns 400 for a blank file param' do
+      expect { post api(path, user), params: { file: '' } }.not_to change { Upload.count }
+
+      expect(response).to have_gitlab_http_status(:bad_request)
+    end
+  end
+
   describe "POST /projects/:id/uploads/authorize" do
     include WorkhorseHelpers
 
@@ -228,6 +231,7 @@ RSpec.describe API::MarkdownUploads, feature_category: :team_planning do
     let(:path) { "/projects/#{project.id}/uploads" }
 
     it_behaves_like 'charging the markdown upload byte budget'
+    it_behaves_like 'rejecting a blank markdown upload'
 
     it "uploads the file through the upload service and returns its info" do
       expect(UploadService).to receive(:new).with(project, anything, uploaded_by_user_id: user.id).and_call_original
@@ -592,6 +596,7 @@ RSpec.describe API::MarkdownUploads, feature_category: :team_planning do
     let(:path) { "/groups/#{group.id}/uploads" }
 
     it_behaves_like 'charging the markdown upload byte budget'
+    it_behaves_like 'rejecting a blank markdown upload'
 
     it "uploads the file through the upload service and returns its info" do
       expect(UploadService).to receive(:new)

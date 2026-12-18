@@ -5,7 +5,7 @@ require 'spec_helper'
 RSpec.describe Gitlab::GitalyClient::RemoteService, feature_category: :source_code_management do
   let(:project) { create(:project) }
   let(:storage_name) { project.repository_storage }
-  let(:relative_path) { project.disk_path + '.git' }
+  let(:relative_path) { "#{project.disk_path}.git" }
   let(:client) { described_class.new(project.repository) }
 
   describe '#find_remote_root_ref' do

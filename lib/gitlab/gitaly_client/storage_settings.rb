@@ -6,7 +6,7 @@ module Gitlab
     # where production code (app, config, db, lib) touches Git repositories
     # directly.
     class StorageSettings
-      extend Gitlab::TemporarilyAllow
+      extend TemporarilyAllow
 
       DirectPathAccessError = Class.new(StandardError)
       InvalidConfigurationError = Class.new(StandardError)

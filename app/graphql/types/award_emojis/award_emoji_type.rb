@@ -7,6 +7,7 @@ module Types
       description 'An emoji awarded by a user'
 
       authorize :read_emoji
+      authorize_granular_token parent_authorizes: :read_work_item
 
       def self.authorization_scopes
         super + [:ai_workflows]

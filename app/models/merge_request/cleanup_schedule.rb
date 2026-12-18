@@ -8,8 +8,18 @@ class MergeRequest::CleanupSchedule < ApplicationRecord
     failed: 3
   }.freeze
 
+  FAILURE_THRESHOLD = 3
+  MAX_FAILURE_THRESHOLD = 10
+
   # NOTE: Limit the number of stuck schedule jobs to retry just in case it becomes too big.
   STUCK_RETRY_LIMIT = 5
+  # NOTE: Same idea as STUCK_RETRY_LIMIT, applied to the periodic retry of failed schedules.
+  FAILED_RETRY_LIMIT = 5
+  FAILED_RETRY_INTERVAL = 7.days
+  # A schedule reaches failed after MAX_FAILURE_THRESHOLD + 1 (11) in-worker attempts with backoff.
+  # The weekly budget mirrors it so that stays the only knob, and a finite budget is what keeps the
+  # hourly retryable_failed scan bounded. 11 weeks is a consequence of that, not a tuned target.
+  ABANDON_THRESHOLD = (MAX_FAILURE_THRESHOLD + 1) * 2
 
   belongs_to :merge_request, inverse_of: :cleanup_schedule
 
@@ -41,6 +51,10 @@ class MergeRequest::CleanupSchedule < ApplicationRecord
       transition running: :failed
     end
 
+    event :retry_failed do
+      transition failed: :unstarted
+    end
+
     before_transition to: [:completed] do |cleanup_schedule, _transition|
       cleanup_schedule.completed_at = Time.current
     end
@@ -48,6 +62,11 @@ class MergeRequest::CleanupSchedule < ApplicationRecord
     # Must run before the failed_count increment below, so the delay is based on the failures so far.
     before_transition on: :retry_later do |cleanup_schedule, _transition|
       cleanup_schedule.scheduled_at = cleanup_schedule.failed_count.hours.from_now
+    end
+
+    # failed_count is not reset: it is a lifetime counter that bounds the weekly retries.
+    before_transition on: :retry_failed do |cleanup_schedule, _transition|
+      cleanup_schedule.scheduled_at = Time.current
     end
 
     before_transition from: :running, to: [:unstarted, :failed] do |cleanup_schedule, _transition|
@@ -65,6 +84,13 @@ class MergeRequest::CleanupSchedule < ApplicationRecord
     where('updated_at <= NOW() - interval \'6 hours\' AND status = ?', STATUSES[:running])
   }
 
+  scope :retryable_failed, -> {
+    where(
+      'updated_at <= ? AND failed_count < ? AND status = ?',
+      FAILED_RETRY_INTERVAL.ago, ABANDON_THRESHOLD, STATUSES[:failed]
+    )
+  }
+
   def self.start_next
     MergeRequest::CleanupSchedule.transaction do
       cleanup_schedule = scheduled_and_unstarted.lock('FOR UPDATE SKIP LOCKED').first
@@ -77,6 +103,10 @@ class MergeRequest::CleanupSchedule < ApplicationRecord
   end
 
   def self.stuck_retry!
-    self.stuck.limit(STUCK_RETRY_LIMIT).map(&:retry!)
+    stuck.limit(STUCK_RETRY_LIMIT).map(&:retry!)
+  end
+
+  def self.failed_retry!
+    retryable_failed.limit(FAILED_RETRY_LIMIT).map(&:retry_failed!)
   end
 end

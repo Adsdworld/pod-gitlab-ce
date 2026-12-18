@@ -27,7 +27,7 @@ module Types
       field :job, Types::Ci::JobType,
         null: true,
         description: 'Job that created the version.',
-        authorize: :read_commit_status
+        authorize: :read_build
 
       field :serial, GraphQL::Types::Int,
         null: true,
@@ -55,7 +55,12 @@ module Types
       end
 
       def job
-        Gitlab::Graphql::Loaders::BatchModelLoader.new(::Ci::Build, object.ci_build_id).find
+        lazy_build = Gitlab::Graphql::Loaders::BatchModelLoader.new(::Ci::Build, object.ci_build_id).find
+
+        # A job token from another project can write state, so the job can belong to a different project.
+        ::Gitlab::Graphql::Lazy.with_value(lazy_build) do |build|
+          build if build && Ability.allowed?(current_user, :read_build, build)
+        end
       end
     end
   end

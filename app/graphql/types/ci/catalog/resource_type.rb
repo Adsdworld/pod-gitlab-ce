@@ -8,6 +8,8 @@ module Types
 
         authorize :read_catalog_resource
 
+        authorize_granular_token permissions: :read_catalog_resource, boundary: :project, boundary_type: :project
+
         connection_type_class Types::CountableConnectionType
 
         field :id, GraphQL::Types::ID, null: false,
@@ -35,8 +37,7 @@ module Types
           experiment: { milestone: '16.1' }
 
         field :versions, Types::Ci::Catalog::Resources::VersionType.connection_type, null: true,
-          description: 'Versions of the catalog resource. This field can only be ' \
-            'resolved for one catalog resource in any single request.',
+          description: 'Versions of the catalog resource.',
           resolver: Resolvers::Ci::Catalog::Resources::VersionsResolver
 
         field :visibility_level, Types::VisibilityLevelsEnum, null: true,

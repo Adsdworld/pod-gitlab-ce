@@ -157,6 +157,18 @@ The configuration fields are:
     - **`column`**: The denormalized column to reconcile (for example, `traversal_path`).
     - **`expression_key_columns`**: The source columns used to compute the denormalized value. Must
       match the sharding key columns defined in `db/docs/<table>.yml`.
+  - **`consistency_checks`** *(optional)*: Column sets that the Siphon
+    [consistency check](https://gitlab.com/gitlab-org/analytics-section/siphon/-/blob/main/docs/consistency_check_and_correction.md)
+    compares between the PostgreSQL table and the `target` table. Only the `clickhouse_main` target
+    supports this key.
+    - **`identifier`**: The name of the check.
+    - **`columns`**: The columns to compare. Must include all PostgreSQL primary key columns, and
+      each column must exist in both the PostgreSQL table and the `target` table. Supported
+      PostgreSQL types are integers (`smallint`, `integer`, and `bigint`), `character varying`,
+      `text`, and timestamps (`timestamp with time zone` and `timestamp without time zone`).
+      Keep the list short, because each column adds to the cost of the check. In most cases, the
+      primary key, a few columns that identify the row (for example, `title` or `name`), and `updated_at`
+      are enough.
 
 The following example replicates `merge_requests` and reconciles the `traversal_path` column from
 `target_project_id`:
@@ -191,6 +203,21 @@ replication_targets:
     dedup_by:
       - merge_request_diff_id
       - relative_order
+```
+
+The following example compares the primary key and `updated_at` of `organizations`:
+
+```yaml
+table: organizations
+database: main
+replication_targets:
+  - name: clickhouse_main
+    target: siphon_organizations
+    consistency_checks:
+      - identifier: organizations
+        columns:
+          - id
+          - updated_at
 ```
 
 After creating the file, apply the configuration and restart Siphon:

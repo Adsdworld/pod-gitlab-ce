@@ -40,7 +40,7 @@ RSpec.describe GraphqlChannel, feature_category: :api do
       subscribe(subscribe_params)
 
       expect(subscription).to be_confirmed
-      expect(subscription.streams).to include(/graphql-event::mergeRequestReviewersUpdated:issuableId/)
+      expect(subscription).to have_stream_from(/graphql-event::mergeRequestReviewersUpdated:issuableId/)
     end
 
     it 'does not transmit the empty result of the initial execution' do
@@ -102,7 +102,7 @@ RSpec.describe GraphqlChannel, feature_category: :api do
           subscribe(subscribe_params)
 
           expect(subscription).to be_confirmed
-          expect(subscription.streams).to include(/graphql-event::mergeRequestReviewersUpdated:issuableId/)
+          expect(subscription).to have_stream_from(/graphql-event::mergeRequestReviewersUpdated:issuableId/)
           expect(app_context.keys).not_to include('meta.auth_fail_reason', 'meta.auth_fail_token_id')
         end
       end
@@ -126,7 +126,7 @@ RSpec.describe GraphqlChannel, feature_category: :api do
           subscribe(subscribe_params)
 
           expect(subscription).to be_confirmed
-          expect(subscription.streams).to include(/graphql-event::mergeRequestReviewersUpdated:issuableId/)
+          expect(subscription).to have_stream_from(/graphql-event::mergeRequestReviewersUpdated:issuableId/)
           expect(app_context.keys).not_to include('meta.auth_fail_reason', 'meta.auth_fail_token_id')
         end
       end
@@ -153,6 +153,54 @@ RSpec.describe GraphqlChannel, feature_category: :api do
           expect(app_context['meta.auth_fail_reason']).to eq('token_revoked')
           expect(app_context['meta.auth_fail_token_id']).to eq("PersonalAccessToken/#{access_token.id}")
         end
+      end
+    end
+
+    describe 'subscription cap claims', :clean_gitlab_redis_shared_state do
+      let(:claim) do
+        Gitlab::Graphql::Subscriptions::CapStore.claim(
+          subscription: 'someSubscription', user_id: user.id, scope_id: 1, per_scope: 1, per_user: 1)
+      end
+
+      it 'releases the claims recorded on the context when the channel is unsubscribed' do
+        subscribe(subscribe_params)
+        subscription.instance_variable_get(:@cap_claims) << claim
+
+        expect(Gitlab::Graphql::Subscriptions::CapStore).to receive(:release).with([claim]).and_call_original
+
+        unsubscribe
+
+        expect(
+          Gitlab::Graphql::Subscriptions::CapStore.claim(
+            subscription: 'someSubscription', user_id: user.id, scope_id: 1, per_scope: 1, per_user: 1)
+        ).to be_granted
+      end
+
+      it 'still deletes the subscription when releasing the claims fails' do
+        subscribe(subscribe_params)
+        allow(Gitlab::Graphql::Subscriptions::CapStore).to receive(:release).and_raise(StandardError, 'boom')
+
+        expect(GitlabSchema.subscriptions).to receive(:delete_subscription).and_call_original
+
+        expect { unsubscribe }.to raise_error(StandardError, 'boom')
+      end
+
+      it 'refreshes the recorded claims periodically' do
+        subscribe(subscribe_params)
+        subscription.instance_variable_get(:@cap_claims) << claim
+
+        expect(described_class.periodic_timers.map(&:last))
+          .to include(every: Gitlab::Graphql::Subscriptions::CapStore::REFRESH_EVERY)
+        expect(Gitlab::Graphql::Subscriptions::CapStore).to receive(:refresh).with([claim])
+
+        subscription.send(:refresh_cap_claims)
+      end
+
+      it 'releases nothing when the subscribe was never executed' do
+        expect(Gitlab::Graphql::Subscriptions::CapStore).to receive(:release).with([])
+
+        subscribe(subscribe_params.merge(query: 'subscription { }'))
+        unsubscribe
       end
     end
 
@@ -216,6 +264,24 @@ RSpec.describe GraphqlChannel, feature_category: :api do
           ).and_return(graphql_result)
 
           subscribe(subscribe_params)
+        end
+
+        it 'builds a scope validator that revalidates the token on every subscription update' do
+          scope_validator = nil
+
+          allow(GitlabSchema).to receive(:execute) do |_query, options|
+            scope_validator = options[:context][:scope_validator]
+            graphql_result
+          end
+
+          subscribe(subscribe_params)
+
+          authenticator = scope_validator.request_authenticator
+          allow(authenticator).to receive(:valid_access_token?).and_return(true)
+
+          2.times { scope_validator.valid_for?(%i[api read_api]) }
+
+          expect(authenticator).to have_received(:valid_access_token?).twice
         end
       end
 

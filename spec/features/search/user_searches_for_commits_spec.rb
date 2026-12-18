@@ -23,7 +23,7 @@ RSpec.describe 'User searches for commits', :js, :clean_gitlab_redis_rate_limiti
     submit_dashboard_search('')
 
     within_testid('search-filter') do
-      expect(page).to have_selector('[data-testid="nav-item"]', minimum: 5)
+      expect(page).to have_testid('nav-item', minimum: 5)
     end
   end
 
@@ -59,7 +59,7 @@ RSpec.describe 'User searches for commits', :js, :clean_gitlab_redis_rate_limiti
       submit_search('See merge request')
       select_search_scope('Commits')
 
-      expect(page).to have_selector('.commit-detail', visible: :visible, count: 9)
+      expect(page).to have_css('.commit-detail', visible: :visible, count: 9)
     end
   end
 end

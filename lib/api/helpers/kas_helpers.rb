@@ -10,7 +10,7 @@ module API
       end
 
       def gitaly_info(project)
-        Gitlab::GitalyClient.connection_data(project.repository_storage)
+        Gitlab::GitalyClient.connection_data(project.repository_storage, container: project)
       end
 
       def gitaly_repository(project)

@@ -75,6 +75,24 @@ RSpec.describe "GraphQL Pipeline details", '(JavaScript fixtures)', type: :reque
     expect_graphql_errors_to_be_empty
   end
 
+  it "pipelines/pipeline_details_with_linked_pipelines.json" do
+    upstream_bridge = create(:ci_bridge, pipeline: create(:ci_pipeline, project: project))
+    create(:ci_sources_pipeline, pipeline: pipeline, source_job: upstream_bridge)
+
+    other_project = create(:project, :public)
+    [project, other_project].each do |downstream_project|
+      bridge = create(:ci_bridge, pipeline: pipeline)
+      downstream_pipeline = create(:ci_pipeline, project: downstream_project)
+      create(:ci_sources_pipeline, pipeline: downstream_pipeline, source_job: bridge)
+    end
+
+    query = get_graphql_query_as_string(pipeline_details_query_path, with_base_path: false)
+
+    post_graphql(query, current_user: admin, variables: { projectPath: project.full_path, iid: pipeline.iid })
+
+    expect_graphql_errors_to_be_empty
+  end
+
   it "pipelines/pipeline_needs.json" do
     query = get_graphql_query_as_string('app/graphql/queries/pipelines/get_pipeline_needs.query.graphql',
       with_base_path: false)

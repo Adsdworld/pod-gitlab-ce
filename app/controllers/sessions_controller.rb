@@ -18,6 +18,7 @@ class SessionsController < Devise::SessionsController
   include AcceptsPendingInvitations
   include SynchronizeBroadcastMessageDismissals
   include SignInDashboardUxSli
+  include AcceptsIamLoginChallenge
   extend ::Gitlab::Utils::Override
 
   skip_before_action :check_two_factor_requirement, only: [:create, :destroy]
@@ -28,7 +29,6 @@ class SessionsController < Devise::SessionsController
     if: -> { action_name == 'create' && two_factor_enabled? }
   prepend_before_action :check_captcha, only: [:create]
   prepend_before_action :start_time_for_sign_in_dashboard_ux_sli, only: [:create]
-  prepend_before_action :store_redirect_uri, only: [:new]
   # Prepended so the session that `new` writes survives a redirect from a later filter.
   prepend_before_action :allow_cross_cell_session_overwrite, only: [:new]
   prepend_before_action :ensure_password_authentication_enabled!,
@@ -70,6 +70,10 @@ class SessionsController < Devise::SessionsController
   # because this guard only redirects (it never authenticates, so it does not clear the CSRF
   # token the way authenticate_with_two_factor does).
   prepend_before_action :require_no_authentication_without_flash, only: [:new, :create]
+
+  # Runs before require_no_authentication_without_flash, so a user signed back in
+  # by remember_user_token is redirected to the stored referer.
+  prepend_before_action :store_redirect_uri, only: [:new]
 
   # On the new action, runs before require_no_authentication_without_flash so
   # session[:login_challenge] is populated before that already-authenticated redirect guard
@@ -156,22 +160,7 @@ class SessionsController < Devise::SessionsController
 
   override :after_sign_in_path_for
   def after_sign_in_path_for(resource)
-    return super unless iam_login_enabled? && session[:login_challenge].present?
-
-    challenge = session.delete(:login_challenge)
-    client_id = session.delete(:login_challenge_client_id)
-    result = Authn::IamService::AcceptLoginChallengeService.new(
-      challenge: challenge, user: resource, client_id: client_id
-    ).execute
-
-    if result.success?
-      return reauthenticate_for_login_challenge(challenge, client_id) if result.payload[:reauthenticate]
-
-      result.payload[:redirect_to]
-    else
-      flash[:alert] = _('An error occurred. Please try again.')
-      super
-    end
+    iam_login_challenge_redirect_path(resource) || super
   end
 
   private
@@ -306,26 +295,22 @@ class SessionsController < Devise::SessionsController
   end
 
   def find_user
-    strong_memoize(:find_user) do
-      if user_params[:login]
-        User.find_by_login(user_params[:login]) || User.find_for_database_authentication(login: user_params[:login])
-      elsif session[:otp_user_id]
-        User.find_by_id(session[:otp_user_id])
-      end
+    if user_params[:login]
+      User.find_by_login(user_params[:login]) || User.find_for_database_authentication(login: user_params[:login])
+    elsif session[:otp_user_id]
+      User.find_by_id(session[:otp_user_id])
     end
   end
+  strong_memoize_attr :find_user
 
   def stored_redirect_uri
     @redirect_to ||= stored_location_for(:redirect)
   end
 
   def store_redirect_uri
-    redirect_uri =
-      if request.referer.present? && (params.permit(:redirect_to_referer)[:redirect_to_referer] == 'yes')
-        URI(request.referer)
-      else
-        URI(request.url)
-      end
+    return unless request.referer.present? && (params.permit(:redirect_to_referer)[:redirect_to_referer] == 'yes')
+
+    redirect_uri = URI(request.referer)
 
     # Prevent a 'you are already signed in' message directly after signing:
     # we should never redirect to '/users/sign_in' after signing in successfully.
@@ -335,20 +320,24 @@ class SessionsController < Devise::SessionsController
 
     @redirect_to = redirect_to
     store_location_for(:redirect, redirect_to)
+  rescue URI::InvalidURIError
+    nil
   end
 
   def two_factor_enabled?
     find_user&.two_factor_enabled?
   end
 
+  # @return [void]
   def redirect_to_connector_provider
     provider = session.delete(::Authn::ProviderSignInRedirect::SESSION_KEY)
     return unless provider.present?
     return unless ::Authn::ProviderSignInRedirect.enabled?(provider)
 
-    render_provider_redirect(provider)
+    render_provider_redirect(helpers.sign_in_provider_for(provider))
   end
 
+  # @return [void]
   def auto_sign_in_with_provider
     provider = Gitlab.config.omniauth.auto_sign_in_with_provider
     return unless provider.present?
@@ -357,7 +346,7 @@ class SessionsController < Devise::SessionsController
     # Otherwise, the default is to auto sign-in.
     return if Gitlab::Utils.to_boolean(params.permit(:auto_sign_in)[:auto_sign_in]) == false
 
-    render_provider_redirect(provider)
+    render_provider_redirect(helpers.sign_in_provider_for(provider))
   end
 
   # Renders the intermediate page that auto-submits a POST to the Omniauth provider.
@@ -504,22 +493,9 @@ class SessionsController < Devise::SessionsController
     head(status)
   end
 
-  # Signs the user out like the reauthenticate_resource_owner block in config/initializers/doorkeeper_openid_connect.rb,
-  # but resets the whole session, so admin mode and impersonation do not pass to the next sign-in.
-  # The challenge and client ID return through the sign-in URL, so OmniAuth and SAML sign-ins do not resume it yet:
-  # https://gitlab.com/gitlab-org/gitlab/-/issues/635062
-  def reauthenticate_for_login_challenge(challenge, client_id)
-    # The after_action check finds no user after the sign-out.
-    verify_known_sign_in if action_name == 'create'
-    # Also locks warden, so a later current_user call cannot sign the user in again from the
-    # credentials still on this request.
-    sign_out_all_scopes
-    new_user_session_path({ login_challenge: challenge, client_id: client_id }.compact)
-  end
-
-  def iam_login_enabled?
-    Feature.enabled?(:iam_svc_login, :instance) &&
-      Authn::IamAuthService.enabled?
+  override :known_sign_in_check_pending?
+  def known_sign_in_check_pending?
+    action_name == 'create'
   end
 
   # overridden by EE module

@@ -70,6 +70,56 @@ RSpec.shared_examples 'members bulk update mutation' do
       end
     end
 
+    it_behaves_like 'rate limited endpoint', rate_limit_key: :member_add_update, graphql: true,
+      use_second_scope: false do
+      def request
+        post_graphql_mutation(graphql_mutation(mutation_name, input_params, 'errors'), current_user: current_user)
+      end
+    end
+
+    it 'charges one unit per member in the request' do
+      allow(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?).and_call_original
+      expect(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?)
+        .with(anything, current_user, :member_add_update, hash_including(cost: 2))
+        .and_return(false)
+
+      post_graphql_mutation(mutation, current_user: current_user)
+    end
+
+    it 'charges no more than the limit, so a bulk update larger than the limit can succeed' do
+      allow(Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimits)
+        .to receive(:limit_for).and_call_original
+      allow(Gitlab::ApplicationRateLimiter::LabkitAdapter::SupportedRateLimits)
+        .to receive(:limit_for).with(:member_add_update).and_return(1)
+
+      allow(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?).and_call_original
+      expect(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?)
+        .with(anything, current_user, :member_add_update, hash_including(cost: 1))
+        .and_return(false)
+
+      post_graphql_mutation(mutation, current_user: current_user)
+    end
+
+    context 'when the member_mutation_rate_limit feature flag is disabled' do
+      before do
+        stub_feature_flags(member_mutation_rate_limit: false)
+      end
+
+      it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting do
+        rate_limit_state = []
+        allow(Gitlab::Instrumentation::RateLimitState)
+          .to receive(:track).and_wrap_original do |original, *args|
+          original.call(*args)
+          rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+        end
+
+        post_graphql_mutation(graphql_mutation(mutation_name, input_params, 'errors'), current_user: current_user)
+
+        expect(rate_limit_state)
+          .to include('applimiter_member_add_update:limit_member_adds_and_updates_by_source_user_log:allow')
+      end
+    end
+
     context 'when inherited members are passed' do
       let(:error_message) { Mutations::Members::BulkUpdateBase::INVALID_MEMBERS_ERROR }
       let(:input) do

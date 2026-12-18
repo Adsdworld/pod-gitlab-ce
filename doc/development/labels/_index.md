@@ -212,8 +212,9 @@ The current department labels are:
 
 ## Team labels
 
-**Important**: Most of the historical team labels (like Manage or Plan) are
-now deprecated in favor of [Group labels](#group-labels) and [Stage labels](#stage-labels).
+> [!warning]
+> Most of the historical team labels (like Manage or Plan) are
+> now deprecated in favor of [Group labels](#group-labels) and [Stage labels](#stage-labels).
 
 Team labels specify what team is responsible for this issue.
 Assigning a team label makes sure issues get the attention of the appropriate

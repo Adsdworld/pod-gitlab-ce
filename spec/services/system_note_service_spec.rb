@@ -193,15 +193,37 @@ RSpec.describe SystemNoteService, feature_category: :shared do
     end
   end
 
+  describe '.change_merge_schedule' do
+    it 'calls MergeRequestsService' do
+      merge_schedule = double
+
+      expect_next_instance_of(::SystemNotes::MergeRequestsService) do |service|
+        expect(service).to receive(:change_merge_schedule).with(merge_schedule)
+      end
+
+      described_class.change_merge_schedule(noteable, project, author, merge_schedule)
+    end
+  end
+
   describe '.abort_auto_merge' do
     it 'calls MergeRequestsService' do
       reason = double
 
       expect_next_instance_of(::SystemNotes::MergeRequestsService) do |service|
-        expect(service).to receive(:abort_auto_merge).with(reason)
+        expect(service).to receive(:abort_auto_merge).with(reason, action: nil)
       end
 
       described_class.abort_auto_merge(noteable, project, author, reason)
+    end
+
+    it 'passes the note action to MergeRequestsService' do
+      reason = double
+
+      expect_next_instance_of(::SystemNotes::MergeRequestsService) do |service|
+        expect(service).to receive(:abort_auto_merge).with(reason, action: 'auto_merge_aborted_target_branch_updated')
+      end
+
+      described_class.abort_auto_merge(noteable, project, author, reason, action: 'auto_merge_aborted_target_branch_updated')
     end
   end
 
@@ -316,10 +338,20 @@ RSpec.describe SystemNoteService, feature_category: :shared do
 
     it 'calls IssuableService' do
       expect_next_instance_of(::SystemNotes::IssuablesService) do |service|
-        expect(service).to receive(:cross_reference).with(mentioned_in)
+        expect(service).to receive(:cross_reference).with(mentioned_in, note_author: nil)
       end
 
       described_class.cross_reference(double, mentioned_in, author)
+    end
+
+    it 'passes note_author to IssuableService' do
+      note_author = double
+
+      expect_next_instance_of(::SystemNotes::IssuablesService) do |service|
+        expect(service).to receive(:cross_reference).with(mentioned_in, note_author: note_author)
+      end
+
+      described_class.cross_reference(double, mentioned_in, author, note_author: note_author)
     end
   end
 

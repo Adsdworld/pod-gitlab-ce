@@ -46,7 +46,7 @@ RSpec.describe Resolvers::Ci::PipelineAnalyticsResolver, :click_house, feature_c
   end
 
   shared_examples 'it returns nils' do
-    it do # # rubocop:disable RSpec/ExampleWithoutDescription -- Shared examples title is self explanatory
+    it 'returns nil' do
       result = resolve_statistics(project, {})
 
       expect(result).to be_nil

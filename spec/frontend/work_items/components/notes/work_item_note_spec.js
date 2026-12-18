@@ -3,6 +3,9 @@ import VueApollo from 'vue-apollo';
 import { GlAvatarLink } from '@gitlab/ui';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import mockApollo from 'helpers/mock_apollo_helper';
+import possibleTypes from '~/graphql_shared/possible_types.json';
+import { config as issuableClientConfig } from '~/graphql_shared/issuable_client';
+import { typePolicies } from '~/lib/graphql';
 import waitForPromises from 'helpers/wait_for_promises';
 import { updateDraft, clearDraft, getDraft } from '~/lib/utils/autosave';
 import { isLoggedIn } from '~/lib/utils/common_utils';
@@ -143,6 +146,7 @@ describe('Work Item Note', () => {
     provideData = {},
     props = {},
     apolloHandlers = [],
+    cacheOptions,
   } = {}) => {
     wrapper = shallowMountExtended(WorkItemNote, {
       propsData: {
@@ -164,7 +168,7 @@ describe('Work Item Note', () => {
         TimelineEntryItem,
         NoteSessionBar: {
           name: 'NoteSessionBar',
-          props: ['agentName', 'sessionId', 'status', 'isReply'],
+          props: ['sessionId', 'status', 'failureCause'],
           template: '<div></div>',
         },
         NoteAgentActorLine: {
@@ -178,12 +182,16 @@ describe('Work Item Note', () => {
       mocks: {
         $route: {},
       },
-      apolloProvider: mockApollo([
-        [workItemByIidQuery, workItemByIidResponseHandler],
-        [updateWorkItemNoteMutation, updateNoteMutationHandler],
-        [updateWorkItemMutation, updateWorkItemMutationHandler],
-        ...apolloHandlers,
-      ]),
+      apolloProvider: mockApollo(
+        [
+          [workItemByIidQuery, workItemByIidResponseHandler],
+          [updateWorkItemNoteMutation, updateNoteMutationHandler],
+          [updateWorkItemMutation, updateWorkItemMutationHandler],
+          ...apolloHandlers,
+        ],
+        {},
+        cacheOptions,
+      ),
     });
   };
 
@@ -540,7 +548,7 @@ end`;
         expect(avatarLink.exists()).toBe(true);
         expect(avatarLink.classes()).toContain('js-user-link');
         expect(avatarLink.attributes()).toMatchObject({
-          href: author.webUrl,
+          href: author.webPath,
           'data-user-id': '1',
           'data-username': `${author.username}`,
         });
@@ -573,7 +581,6 @@ end`;
               assigneeIds: [mockAssignees[1].id],
             },
           },
-          useWorkItemFeatures: true,
         });
       });
 
@@ -968,24 +975,42 @@ end`;
 
       it('passes the session props', () => {
         expect(findSessionBar().props()).toMatchObject({
-          agentName: AGENT_NAME,
           sessionId: SESSION_ID,
           status: 'running',
         });
       });
     });
 
+    describe('when the session failed with a cause', () => {
+      beforeEach(() => {
+        createComponent({
+          note: {
+            ...sessionNote,
+            duoTriggeredSession: {
+              ...sessionNote.duoTriggeredSession,
+              statusName: 'failed',
+              failureCause: 'Rate limit reached',
+            },
+          },
+        });
+      });
+
+      it('passes the failure cause to the session bar', () => {
+        expect(findSessionBar().props('failureCause')).toBe('Rate limit reached');
+      });
+    });
+
     describe.each`
-      isFirstNote | expectedIsReply
-      ${true}     | ${false}
-      ${false}    | ${true}
-    `('when isFirstNote is $isFirstNote', ({ isFirstNote, expectedIsReply }) => {
+      isFirstNote | expectedClasses
+      ${true}     | ${['gl-mb-3', 'gl-ml-3', 'gl-mt-1']}
+      ${false}    | ${['gl-mb-1', 'gl-ml-8', 'gl-mr-3', 'gl-mt-2']}
+    `('when isFirstNote is $isFirstNote', ({ isFirstNote, expectedClasses }) => {
       beforeEach(() => {
         createComponent({ note: sessionNote, isFirstNote });
       });
 
-      it('passes the matching isReply prop', () => {
-        expect(findSessionBar().props('isReply')).toBe(expectedIsReply);
+      it('adds the matching spacing', () => {
+        expect(findSessionBar().classes()).toEqual(expectedClasses);
       });
     });
 
@@ -1013,13 +1038,14 @@ end`;
         workItem: {
           __typename: 'WorkItem',
           id: mockWorkItemId,
-          widgets: [
-            {
+          features: {
+            __typename: 'WorkItemFeatures',
+            currentUserTodos: {
               __typename: 'WorkItemWidgetCurrentUserTodos',
               type: 'CURRENT_USER_TODOS',
               currentUserTodos: { __typename: 'TodoConnection', nodes },
             },
-          ],
+          },
         },
       },
     });
@@ -1038,6 +1064,12 @@ end`;
           [createWorkItemTodosMutation, createTodoHandler],
           [todoMarkDoneMutation, markDoneHandler],
         ],
+        // The comment and work item queries both write `WorkItem.features`, which the issuable
+        // cache config merges.
+        cacheOptions: {
+          typePolicies: { ...typePolicies, ...issuableClientConfig.cacheConfig.typePolicies },
+          possibleTypes: { ...possibleTypes, ...issuableClientConfig.cacheConfig.possibleTypes },
+        },
       });
     };
 
@@ -1068,6 +1100,14 @@ end`;
         id: mockWorkItemId,
         noteId: mockWorkItemCommentNote.id,
       });
+    });
+
+    it('marks the to-do state as loading while the query runs', async () => {
+      createTodoComponent();
+      findNoteActions().vm.$emit('more-actions-shown');
+      await nextTick();
+
+      expect(findNoteActions().props('isCommentTodoLoading')).toBe(true);
     });
 
     it('does not query the to-do item when the user is signed out', async () => {

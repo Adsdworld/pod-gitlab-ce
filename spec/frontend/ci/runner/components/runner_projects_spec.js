@@ -122,10 +122,12 @@ describe('RunnerProjects', () => {
 
     it('Shows a project', () => {
       const item = findRunnerAssignedItems().at(0);
-      const { webUrl, name, nameWithNamespace, avatarUrl } = mockProjects[0];
+      const { webPath, name, nameWithNamespace, avatarUrl } = mockProjects[0];
+
+      expect(webPath).toMatch(/^\//);
 
       expect(item.props()).toMatchObject({
-        href: webUrl,
+        href: webPath,
         name,
         fullName: nameWithNamespace,
         avatarUrl,
@@ -139,7 +141,7 @@ describe('RunnerProjects', () => {
         await waitForPromises();
       });
 
-      it('A new page is requested', () => {
+      it('requests a new page', () => {
         expect(mockRunnerProjectsQuery).toHaveBeenCalledTimes(2);
         expect(mockRunnerProjectsQuery).toHaveBeenLastCalledWith({
           id: mockRunner.id,
@@ -150,36 +152,44 @@ describe('RunnerProjects', () => {
         });
       });
 
-      it('When "Prev" page is clicked, the previous page is requested', async () => {
-        findRunnerPagination().vm.$emit('input', { page: 2, before: 'BEFORE_CURSOR' });
+      describe('when "Prev" page is clicked', () => {
+        beforeEach(async () => {
+          findRunnerPagination().vm.$emit('input', { page: 2, before: 'BEFORE_CURSOR' });
 
-        await waitForPromises();
+          await waitForPromises();
+        });
 
-        expect(mockRunnerProjectsQuery).toHaveBeenCalledTimes(3);
-        expect(mockRunnerProjectsQuery).toHaveBeenLastCalledWith({
-          id: mockRunner.id,
-          search: '',
-          sort: 'ID_ASC',
-          last: RUNNER_DETAILS_PROJECTS_PAGE_SIZE,
-          before: 'BEFORE_CURSOR',
+        it('requests the previous page', () => {
+          expect(mockRunnerProjectsQuery).toHaveBeenCalledTimes(3);
+          expect(mockRunnerProjectsQuery).toHaveBeenLastCalledWith({
+            id: mockRunner.id,
+            search: '',
+            sort: 'ID_ASC',
+            last: RUNNER_DETAILS_PROJECTS_PAGE_SIZE,
+            before: 'BEFORE_CURSOR',
+          });
         });
       });
 
-      it('When user filters after paginating, the first page is requested', async () => {
-        findGlSearchBoxByType().vm.$emit('input', 'my search');
-        await waitForPromises();
+      describe('when user filters after paginating', () => {
+        beforeEach(async () => {
+          findGlSearchBoxByType().vm.$emit('input', 'my search');
+          await waitForPromises();
+        });
 
-        expect(mockRunnerProjectsQuery).toHaveBeenCalledTimes(3);
-        expect(mockRunnerProjectsQuery).toHaveBeenLastCalledWith({
-          id: mockRunner.id,
-          search: 'my search',
-          sort: 'ID_ASC',
-          first: RUNNER_DETAILS_PROJECTS_PAGE_SIZE,
+        it('requests the first page', () => {
+          expect(mockRunnerProjectsQuery).toHaveBeenCalledTimes(3);
+          expect(mockRunnerProjectsQuery).toHaveBeenLastCalledWith({
+            id: mockRunner.id,
+            search: 'my search',
+            sort: 'ID_ASC',
+            first: RUNNER_DETAILS_PROJECTS_PAGE_SIZE,
+          });
         });
       });
     });
 
-    describe('When user filters', () => {
+    describe('filtering projects', () => {
       it('Filtered results are requested', async () => {
         expect(mockRunnerProjectsQuery).toHaveBeenCalledTimes(1);
 
@@ -210,9 +220,11 @@ describe('RunnerProjects', () => {
   });
 
   describe('When loading', () => {
-    it('shows loading indicator and no other content', () => {
+    beforeEach(() => {
       createComponent();
+    });
 
+    it('shows loading indicator and no other content', () => {
       expect(wrapper.findByText(I18N_NO_PROJECTS_FOUND).exists()).toBe(false);
       expect(findRunnerAssignedItems()).toHaveLength(0);
 

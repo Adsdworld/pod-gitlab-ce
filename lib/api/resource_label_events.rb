@@ -34,6 +34,12 @@ module API
       resource parent_type.pluralize.to_sym, requirements: ::API::NAMESPACE_OR_PROJECT_REQUIREMENTS do
         desc "List all #{parent_type} #{human_eventable_str} label events" do
           success Entities::ResourceLabelEvent
+          failure [
+            { code: 400, message: 'Bad request' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           is_array true
           detail "Lists all label events for a specified #{human_eventable_str}."
           tags ['resource_events']
@@ -56,6 +62,11 @@ module API
         desc "Retrieve #{eventable_article} #{human_eventable_str} label event" do
           success Entities::ResourceLabelEvent
           detail "Retrieves a label event for a specified #{parent_type} #{human_eventable_str}."
+          failure [
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags ['resource_events']
         end
         params do

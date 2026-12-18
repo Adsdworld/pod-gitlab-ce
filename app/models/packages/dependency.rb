@@ -15,9 +15,17 @@ class Packages::Dependency < ApplicationRecord
   MAX_STRING_LENGTH = 255
   MAX_CHUNKED_QUERIES_COUNT = 10
 
-  def self.ids_for_package_project_id_names_and_version_patterns(project_id, names_and_version_patterns = {}, chunk_size = 50, max_rows_limit = 200)
+  def self.ids_for_package_project_id_names_and_version_patterns(
+    project_id,
+    names_and_version_patterns = {},
+    chunk_size = 50,
+    max_rows_limit = 200
+  )
     names_and_version_patterns.reject! { |key, value| key.size > MAX_STRING_LENGTH || value.size > MAX_STRING_LENGTH }
-    raise ArgumentError, 'Too many names_and_version_patterns' if names_and_version_patterns.size > MAX_CHUNKED_QUERIES_COUNT * chunk_size
+
+    if names_and_version_patterns.size > MAX_CHUNKED_QUERIES_COUNT * chunk_size
+      raise ArgumentError, 'Too many names_and_version_patterns'
+    end
 
     matched_ids = []
     names_and_version_patterns.each_slice(chunk_size) do |tuples|
@@ -35,8 +43,18 @@ class Packages::Dependency < ApplicationRecord
     matched_ids
   end
 
-  def self.for_package_project_id_names_and_version_patterns(project_id, names_and_version_patterns = {}, chunk_size = 50, max_rows_limit = 200)
-    ids = ids_for_package_project_id_names_and_version_patterns(project_id, names_and_version_patterns, chunk_size, max_rows_limit)
+  def self.for_package_project_id_names_and_version_patterns(
+    project_id,
+    names_and_version_patterns = {},
+    chunk_size = 50,
+    max_rows_limit = 200
+  )
+    ids = ids_for_package_project_id_names_and_version_patterns(
+      project_id,
+      names_and_version_patterns,
+      chunk_size,
+      max_rows_limit
+    )
 
     return none if ids.empty?
 
@@ -50,9 +68,5 @@ class Packages::Dependency < ApplicationRecord
   def self.orphaned
     subquery = Packages::DependencyLink.where(Packages::DependencyLink.arel_table[:dependency_id].eq(Packages::Dependency.arel_table[:id]))
     where_not_exists(subquery)
-  end
-
-  def orphaned?
-    self.dependency_links.empty?
   end
 end

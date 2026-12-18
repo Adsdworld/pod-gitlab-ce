@@ -24,7 +24,7 @@ module API
 
             expose_path(path)
           end
-          expose :created do |setting|
+          expose :created, documentation: { type: 'Integer', nullable: true } do |setting|
             setting[:updated_at]&.to_i
           end
         end

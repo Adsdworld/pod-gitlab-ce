@@ -7,9 +7,13 @@ module Banzai
         @filters ||= FilterArray[
           Filter::OrgmodeCheckboxFilter,
           Filter::MarkupHeadingAnchorFilter,
+          Filter::IframeToImgFilter,
+          # ======== Sanitization boundary ========
           Filter::SanitizationFilter,
           Filter::SanitizeLinkFilter,
+          # =======================================
           Filter::CodeLanguageFilter,
+          Filter::IframeLinkFilter, # keep before <img> handling filters
           Filter::AssetProxyFilter,
           Filter::AutolinkFilter,
           Filter::ExternalLinkFilter,

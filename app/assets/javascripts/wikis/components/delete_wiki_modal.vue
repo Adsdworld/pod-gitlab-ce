@@ -2,6 +2,7 @@
 import { GlButton, GlDisclosureDropdownItem, GlModal, GlModalDirective } from '@gitlab/ui';
 import { escape } from 'lodash-es';
 import { s__, __, sprintf } from '~/locale';
+import { BACK_URL_PARAM } from '../constants';
 import { isTemplate } from '../utils';
 
 export default {
@@ -26,21 +27,27 @@ export default {
       required: false,
       default: 'delete-wiki-modal',
     },
+    returnToCurrentPage: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
   },
+  emits: ['delete'],
   computed: {
     isTemplate,
     title() {
       let title = this.isTemplate
-        ? this.$options.i18n.deleteTemplateTitle
-        : this.$options.i18n.deletePageTitle;
+        ? s__('WikiPageConfirmDelete|Delete template "%{pageTitle}"?')
+        : s__('WikiPageConfirmDelete|Delete page "%{pageTitle}"?');
       if (this.isCustomSidebar) {
-        title = this.$options.i18n.deleteSidebarTitle;
+        title = s__('WikiPageConfirmDelete|Delete custom sidebar?');
       }
       return sprintf(title, { pageTitle: escape(this.pageHeading) }, false);
     },
     primaryProps() {
       let deleteText = this.deleteTemplateText;
-      if (this.isCustomSidebar) deleteText = this.$options.i18n.modalFooterSidebarButtonText;
+      if (this.isCustomSidebar) deleteText = s__('WikiPageConfirmDelete|Delete');
 
       return {
         text: deleteText,
@@ -52,24 +59,25 @@ export default {
     },
     deleteTemplateText() {
       let buttonText = this.isTemplate
-        ? this.$options.i18n.deleteTemplateText
-        : this.$options.i18n.deletePageText;
+        ? s__('WikiPageConfirmDelete|Delete template')
+        : s__('WikiPageConfirmDelete|Delete page');
 
-      if (this.isCustomSidebar) buttonText = this.$options.i18n.deleteSidebarText;
+      if (this.isCustomSidebar) buttonText = s__('WikiPageConfirmDelete|Delete custom sidebar');
 
       return buttonText;
     },
     modalBody() {
       let body = this.isTemplate
-        ? this.$options.i18n.modalBodyTemplate
-        : this.$options.i18n.modalBody;
-      if (this.isCustomSidebar) body = this.$options.i18n.modalBodySidebar;
+        ? s__('WikiPageConfirmDelete|Are you sure you want to delete this template?')
+        : s__('WikiPageConfirmDelete|Are you sure you want to delete this page?');
+      if (this.isCustomSidebar)
+        body = s__('WikiPageConfirmDelete|Are you sure you want to delete the custom sidebar?');
 
       return body;
     },
     cancelProps() {
       return {
-        text: this.$options.i18n.cancelButtonText,
+        text: __('Cancel'),
       };
     },
     listItem() {
@@ -88,27 +96,15 @@ export default {
   methods: {
     onSubmit() {
       window.onbeforeunload = null;
+      if (this.returnToCurrentPage) this.$refs.backUrl.value = window.location.href;
+      this.$emit('delete');
       this.$refs.form.submit();
     },
-  },
-  i18n: {
-    deletePageTitle: s__('WikiPageConfirmDelete|Delete page "%{pageTitle}"?'),
-    deleteTemplateTitle: s__('WikiPageConfirmDelete|Delete template "%{pageTitle}"?'),
-    deletePageText: s__('WikiPageConfirmDelete|Delete page'),
-    deleteTemplateText: s__('WikiPageConfirmDelete|Delete template'),
-    deleteSidebarText: s__('WikiPageConfirmDelete|Delete custom sidebar'),
-    modalBodySidebar: s__(
-      'WikiPageConfirmDelete|Are you sure you want to delete the custom sidebar?',
-    ),
-    modalFooterSidebarButtonText: s__('WikiPageConfirmDelete|Delete'),
-    deleteSidebarTitle: s__('WikiPageConfirmDelete|Delete custom sidebar?'),
-    modalBody: s__('WikiPageConfirmDelete|Are you sure you want to delete this page?'),
-    modalBodyTemplate: s__('WikiPageConfirmDelete|Are you sure you want to delete this template?'),
-    cancelButtonText: __('Cancel'),
   },
   modal: {
     modalId: 'delete-wiki-modal',
   },
+  BACK_URL_PARAM,
 };
 </script>
 
@@ -125,6 +121,7 @@ export default {
       v-gl-modal="modalId"
       category="secondary"
       variant="danger"
+      size="small"
       data-testid="delete-button"
     >
       {{ deleteTemplateText }}
@@ -141,6 +138,12 @@ export default {
       <form ref="form" :action="wikiUrl" method="post">
         <input ref="method" type="hidden" name="_method" value="delete" />
         <input :value="csrfToken" type="hidden" name="authenticity_token" />
+        <input
+          v-if="returnToCurrentPage"
+          ref="backUrl"
+          type="hidden"
+          :name="$options.BACK_URL_PARAM"
+        />
       </form>
     </gl-modal>
   </div>

@@ -181,8 +181,8 @@ export default {
     },
     emptyStateTitle() {
       return this.emptySearch
-        ? this.$options.i18n.emptyPageTitle
-        : this.$options.i18n.noResultsTitle;
+        ? s__('PackageRegistry|There are no packages yet')
+        : s__('PackageRegistry|Sorry, your filter produced no results');
     },
     isLoading() {
       return this.$apollo.queries.packagesResource.loading || this.isDeleteInProgress;
@@ -257,12 +257,6 @@ export default {
     },
   },
   i18n: {
-    widenFilters: s__('PackageRegistry|To widen your search, change or remove the filters above.'),
-    emptyPageTitle: s__('PackageRegistry|There are no packages yet'),
-    noResultsTitle: s__('PackageRegistry|Sorry, your filter produced no results'),
-    noResultsText: s__(
-      'PackageRegistry|Learn how to %{noPackagesLinkStart}publish and share your packages%{noPackagesLinkEnd} with GitLab.',
-    ),
     settingsText: s__('PackageRegistry|Configure in settings'),
   },
   links: {
@@ -307,8 +301,22 @@ export default {
                 :svg-height="150"
               >
                 <template #description>
-                  <gl-sprintf v-if="hasFilters" :message="$options.i18n.widenFilters" />
-                  <gl-sprintf v-else :message="$options.i18n.noResultsText">
+                  <gl-sprintf
+                    v-if="hasFilters"
+                    :message="
+                      s__(
+                        'PackageRegistry|To widen your search, change or remove the filters above.',
+                      )
+                    "
+                  />
+                  <gl-sprintf
+                    v-else
+                    :message="
+                      s__(
+                        'PackageRegistry|Learn how to %{noPackagesLinkStart}publish and share your packages%{noPackagesLinkEnd} with GitLab.',
+                      )
+                    "
+                  >
                     <template #noPackagesLink="{ content }">
                       <gl-link :href="$options.links.EMPTY_LIST_HELP_URL" target="_blank">{{
                         content

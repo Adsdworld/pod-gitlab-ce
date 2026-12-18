@@ -10,8 +10,15 @@ module Profiles
 
     feature_category :integrations
 
+    # The dropdown only searches the projects in the page. Users who maintain more install from the project's settings.
+    MAX_INSTALLABLE_PROJECTS = 100
+
+    # The newest projects by id, then sorted by name like the groups: ordering the whole list by name reads every
+    # project the user maintains.
     def edit
-      @projects = disabled_projects.inc_routes if current_user
+      return unless current_user
+
+      @projects = disabled_projects.newest_sorted_by_name(MAX_INSTALLABLE_PROJECTS).inc_routes
     end
 
     def slack_link

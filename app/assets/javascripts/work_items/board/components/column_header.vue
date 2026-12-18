@@ -3,6 +3,7 @@ import { GlButton, GlIcon, GlDisclosureDropdown, GlTooltipDirective } from '@git
 import { __, s__, sprintf, formatNumber } from '~/locale';
 import { BOARD_COLUMN_COUNT_LIMIT } from '~/work_items/constants';
 import { hasDecorationIcon, decorationIconStyle } from '~/work_items/board/grouping';
+import glFeatureFlagMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
 import { BOARD_COLUMN_DRAG_HANDLE_CLASS, BOARD_COLUMN_NO_DRAG_CLASS } from '../constants';
 
 export default {
@@ -11,12 +12,7 @@ export default {
   dragHandleClass: BOARD_COLUMN_DRAG_HANDLE_CLASS,
   noDragClass: BOARD_COLUMN_NO_DRAG_CLASS,
   i18n: {
-    actions: s__('WorkItemBoard|Column actions'),
-    hideList: s__('WorkItemBoard|Hide list'),
-    moveLeft: s__('WorkItemBoard|Move left'),
-    moveRight: s__('WorkItemBoard|Move right'),
     createItem: __('Create new item'),
-    cappedCount: s__('WorkItemBoard|%{limit}+'),
   },
   components: {
     GlButton,
@@ -25,6 +21,10 @@ export default {
   },
   directives: {
     GlTooltip: GlTooltipDirective,
+  },
+  mixins: [glFeatureFlagMixin()],
+  inject: {
+    hasIssueWeightsFeature: { default: false },
   },
   props: {
     value: {
@@ -39,7 +39,14 @@ export default {
     },
     count: {
       type: Number,
-      required: true,
+      required: false,
+      default: null,
+    },
+    // `null` when weight is unavailable: unlicensed, over the count limit, or timed out.
+    weight: {
+      type: Number,
+      required: false,
+      default: null,
     },
     collapsed: {
       type: Boolean,
@@ -101,9 +108,33 @@ export default {
         return formatNumber(this.count);
       }
 
-      return sprintf(this.$options.i18n.cappedCount, {
+      return sprintf(s__('WorkItemBoard|%{limit}+'), {
         limit: formatNumber(BOARD_COLUMN_COUNT_LIMIT),
       });
+    },
+    formattedWeight() {
+      return formatNumber(this.weight);
+    },
+    weightLabel() {
+      return sprintf(s__('WorkItemBoard|Total weight: %{weight}'), {
+        weight: this.formattedWeight,
+      });
+    },
+    isWeightOverLimit() {
+      return (
+        Boolean(this.glFeatures.workItemBoardTotalWeight) &&
+        this.hasIssueWeightsFeature &&
+        this.weight === null &&
+        this.count > BOARD_COLUMN_COUNT_LIMIT
+      );
+    },
+    weightOverLimitLabel() {
+      return sprintf(
+        s__(
+          "WorkItemBoard|Total weight isn't calculated for more than %{limit} items. To see it, filter the board.",
+        ),
+        { limit: formatNumber(BOARD_COLUMN_COUNT_LIMIT) },
+      );
     },
     showActionsMenu() {
       return (this.canHide || this.reorderable) && !this.collapsed;
@@ -118,7 +149,7 @@ export default {
 
       return [
         {
-          text: this.$options.i18n.hideList,
+          text: s__('WorkItemBoard|Hide list'),
           icon: 'eye-slash',
           action: () => this.$emit('hide-column'),
         },
@@ -135,14 +166,14 @@ export default {
       const items = [];
       if (this.canMoveLeft) {
         items.push({
-          text: this.$options.i18n.moveLeft,
+          text: s__('WorkItemBoard|Move left'),
           icon: 'arrow-left',
           action: () => this.$emit('move-column', -1),
         });
       }
       if (this.canMoveRight) {
         items.push({
-          text: this.$options.i18n.moveRight,
+          text: s__('WorkItemBoard|Move right'),
           icon: 'arrow-right',
           action: () => this.$emit('move-column', 1),
         });
@@ -204,6 +235,7 @@ export default {
       {{ value.name }}
     </h3>
     <span
+      v-if="count !== null"
       data-testid="column-header-count"
       class="gl-flex gl-shrink-0 gl-items-center gl-gap-1 gl-text-sm gl-font-bold gl-text-subtle"
       :style="collapsed ? $options.collapsedVerticalTextStyle : null"
@@ -211,11 +243,34 @@ export default {
       <gl-icon name="work-items" :size="16" :class="{ 'gl-rotate-90': collapsed }" />
       {{ countLabel }}
     </span>
+    <span
+      v-if="weight !== null"
+      data-testid="column-header-weight"
+      class="gl-flex gl-shrink-0 gl-items-center gl-gap-1 gl-text-sm gl-font-bold gl-text-subtle"
+      :style="collapsed ? $options.collapsedVerticalTextStyle : null"
+    >
+      <gl-icon name="weight" :size="16" :class="{ 'gl-rotate-90': collapsed }" />
+      <span aria-hidden="true">{{ formattedWeight }}</span>
+      <span class="gl-sr-only">{{ weightLabel }}</span>
+    </span>
+    <span
+      v-else-if="isWeightOverLimit"
+      v-gl-tooltip
+      :title="weightOverLimitLabel"
+      tabindex="0"
+      data-testid="column-header-weight-over-limit"
+      class="gl-flex gl-shrink-0 gl-items-center gl-gap-1 gl-rounded-base gl-text-sm gl-font-bold gl-text-subtle focus-visible:gl-focus"
+      :style="collapsed ? $options.collapsedVerticalTextStyle : null"
+    >
+      <gl-icon name="weight" :size="16" :class="{ 'gl-rotate-90': collapsed }" />
+      <span aria-hidden="true">–</span>
+      <span class="gl-sr-only">{{ weightOverLimitLabel }}</span>
+    </span>
     <div v-if="showActions" class="gl-ml-auto gl-flex gl-shrink-0 gl-items-center gl-gap-3">
       <gl-disclosure-dropdown
         v-if="showActionsMenu"
         :items="actionItems"
-        :toggle-text="$options.i18n.actions"
+        :toggle-text="s__('WorkItemBoard|Column actions')"
         :class="$options.noDragClass"
         icon="ellipsis_v"
         category="tertiary"

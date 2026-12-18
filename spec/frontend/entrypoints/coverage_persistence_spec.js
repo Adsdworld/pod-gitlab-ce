@@ -29,16 +29,20 @@ describe('coveragePathsPersistence', () => {
       expect(window.__coveragePathsPersistence.getPaths()).toEqual([FOO]);
     });
 
-    it.each([
+    describe.each([
       ['statements', { s: { 0: 1 } }],
       ['functions', { f: { 0: 2 } }],
       ['branches', { b: { 0: [0, 1] } }],
-    ])('counts a file executed when %s were hit', (_, fileCoverage) => {
-      window.__coverage__ = { [FOO]: fileCoverage };
+    ])('when %s were hit', (_, fileCoverage) => {
+      beforeEach(() => {
+        window.__coverage__ = { [FOO]: fileCoverage };
 
-      window.__coveragePathsPersistence.update();
+        window.__coveragePathsPersistence.update();
+      });
 
-      expect(window.__coveragePathsPersistence.getPaths()).toEqual([FOO]);
+      it('counts the file as executed', () => {
+        expect(window.__coveragePathsPersistence.getPaths()).toEqual([FOO]);
+      });
     });
 
     it('accumulates paths across page loads', () => {

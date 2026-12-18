@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe Namespaces::StatePropagationService, feature_category: :groups_and_projects do
+  using RSpec::Parameterized::TableSyntax
+
   let_it_be_with_reload(:root_group) { create(:group) }
   let_it_be_with_reload(:subgroup) { create(:group, parent: root_group) }
   let_it_be_with_reload(:leaf_group) { create(:group, parent: subgroup) }
@@ -79,6 +81,93 @@ RSpec.describe Namespaces::StatePropagationService, feature_category: :groups_an
       service.execute
 
       expect(Namespaces::StatePropagation.exists?(propagation.id)).to be(false)
+    end
+
+    describe 'completion events' do
+      let!(:propagation) do
+        create(:namespace_state_propagation, namespace: root_group,
+          source_state: source_state, target_state: target_state)
+      end
+
+      before do
+        subgroup.update!(state: source_state)
+        leaf_group.update!(state: source_state)
+        root_group.update!(state: target_state)
+      end
+
+      context 'when the propagation archives or unarchives' do
+        where(:source_state, :target_state) do
+          :ancestor_inherited | :archived
+          :archived           | :ancestor_inherited
+        end
+
+        with_them do
+          it 'publishes a GroupArchivedEvent' do
+            expect { service.execute }.to publish_event(Namespaces::Groups::GroupArchivedEvent)
+              .with(group_id: root_group.id, root_namespace_id: root_group.id)
+          end
+
+          it 'publishes once every descendant is in the target state and before deleting the outbox record' do
+            expect(Gitlab::EventStore).to receive(:publish) do
+              expect([subgroup.reload.state, leaf_group.reload.state]).to all(eq(target_state.to_s))
+              expect(Namespaces::StatePropagation.exists?(propagation.id)).to be(true)
+            end
+
+            service.execute
+          end
+        end
+      end
+
+      context 'when the propagation does not enter or leave archived' do
+        where(:source_state, :target_state) do
+          :ancestor_inherited | :deletion_scheduled
+          :archived           | :deletion_scheduled
+          :deletion_scheduled | :archived
+          :deletion_scheduled | :ancestor_inherited
+          :archived           | :maintenance
+          :maintenance        | :archived
+        end
+
+        with_them do
+          it 'does not publish a GroupArchivedEvent' do
+            expect { service.execute }.not_to publish_event(Namespaces::Groups::GroupArchivedEvent)
+          end
+        end
+      end
+
+      context 'when the propagated namespace is a subgroup' do
+        subject(:service) { described_class.new(subgroup.id) }
+
+        let(:source_state) { :ancestor_inherited }
+        let(:target_state) { :archived }
+        let!(:propagation) do
+          create(:namespace_state_propagation, :ancestor_inherited_to_archived, namespace: subgroup)
+        end
+
+        it 'publishes the root namespace of the hierarchy' do
+          expect { service.execute }.to publish_event(Namespaces::Groups::GroupArchivedEvent)
+            .with(group_id: subgroup.id, root_namespace_id: root_group.id)
+        end
+      end
+
+      context 'when publishing fails' do
+        let(:source_state) { :ancestor_inherited }
+        let(:target_state) { :archived }
+        let(:error) { StandardError.new('publish failed') }
+
+        before do
+          allow(Gitlab::EventStore).to receive(:publish).and_raise(error)
+        end
+
+        it 'tracks the exception and still completes the propagation', :aggregate_failures do
+          expect(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+            .with(error, namespace_id: root_group.id, propagation_id: propagation.id)
+
+          expect { service.execute }.not_to raise_error
+
+          expect(Namespaces::StatePropagation.exists?(propagation.id)).to be(false)
+        end
+      end
     end
 
     it 'observes the propagation duration once' do
@@ -307,6 +396,14 @@ RSpec.describe Namespaces::StatePropagationService, feature_category: :groups_an
         expect(Namespaces::StatePropagation.exists?(propagation.id)).to be(false)
       end
 
+      it 'enqueues namespaces with records waiting on it' do
+        create(:namespace_state_propagation, namespace: subgroup)
+
+        expect(Namespaces::StatePropagationWorker).to receive(:bulk_perform_async).with([[subgroup.id]])
+
+        service.execute
+      end
+
       it 'does not emit propagation metrics', :aggregate_failures do
         expect(Gitlab::NamespaceStatePropagation::Metrics).not_to receive(:observe_duration)
         expect(Gitlab::NamespaceStatePropagation::Metrics).not_to receive(:increment_batches)
@@ -315,6 +412,20 @@ RSpec.describe Namespaces::StatePropagationService, feature_category: :groups_an
       end
 
       it_behaves_like 'does not log propagation start or completion'
+    end
+
+    context 'when more namespaces wait on the record than can be woken' do
+      before do
+        stub_const("#{described_class}::MAX_WAKE_UPS", 1)
+        create(:namespace_state_propagation, namespace: leaf_group)
+        create(:namespace_state_propagation, namespace: subgroup)
+      end
+
+      it 'enqueues only the namespace holding the oldest waiting record' do
+        expect(Namespaces::StatePropagationWorker).to receive(:bulk_perform_async).once.with([[leaf_group.id]])
+
+        service.execute
+      end
     end
 
     context 'when the outbox record does not exist' do
@@ -405,6 +516,11 @@ RSpec.describe Namespaces::StatePropagationService, feature_category: :groups_an
         expect { service.execute }.to raise_error(ActiveRecord::StatementInvalid)
       end
 
+      it 'does not publish a GroupArchivedEvent' do
+        expect { expect { service.execute }.to raise_error(ActiveRecord::StatementInvalid) }
+          .not_to publish_event(Namespaces::Groups::GroupArchivedEvent)
+      end
+
       it 'counts the failure once for the target state' do
         expect(Gitlab::NamespaceStatePropagation::Metrics).to receive(:increment_failures).with('archived').once
 
@@ -442,6 +558,34 @@ RSpec.describe Namespaces::StatePropagationService, feature_category: :groups_an
       end
     end
 
+    context 'when checking for older overlapping records fails' do
+      before do
+        allow_next_found_instance_of(Namespaces::StatePropagation) do |record|
+          allow(record).to receive(:blocked?).and_raise(ActiveRecord::StatementInvalid)
+        end
+      end
+
+      it 'counts the failure once for the target state' do
+        expect(Gitlab::NamespaceStatePropagation::Metrics).to receive(:increment_failures).with('archived').once
+
+        expect { service.execute }.to raise_error(ActiveRecord::StatementInvalid)
+      end
+    end
+
+    context 'when enqueueing overlapping namespaces fails' do
+      before do
+        allow(Namespaces::StatePropagationWorker)
+          .to receive(:bulk_perform_async_with_contexts).and_raise(ActiveRecord::StatementInvalid)
+      end
+
+      it 'does not count a failure for the applied propagation', :aggregate_failures do
+        expect(Gitlab::NamespaceStatePropagation::Metrics).not_to receive(:increment_failures)
+
+        expect { service.execute }.to raise_error(ActiveRecord::StatementInvalid)
+        expect(subgroup.reload.state).to eq('archived')
+      end
+    end
+
     context 'when looking up the next outbox record fails' do
       before do
         allow(Namespaces::StatePropagation).to receive(:next_for).and_raise(ActiveRecord::StatementInvalid)
@@ -463,7 +607,7 @@ RSpec.describe Namespaces::StatePropagationService, feature_category: :groups_an
         applied = []
 
         allow(Namespace).to receive(:overwrite_state_in_batch).and_wrap_original do |method, *args, **kwargs|
-          applied << kwargs[:to]
+          applied << kwargs[:target_state]
           method.call(*args, **kwargs)
         end
 
@@ -624,6 +768,68 @@ RSpec.describe Namespaces::StatePropagationService, feature_category: :groups_an
       end
     end
 
+    context 'when a subgroup archive is pending while its root is scheduled for deletion' do
+      def preserved_state(namespace)
+        namespace.reload.state_metadata.dig('preserved_states', 'schedule_deletion')
+      end
+
+      before do
+        subgroup.archive(transition_user: user)
+        root_group.schedule_deletion(transition_user: user)
+      end
+
+      it 'does not apply the root deletion before the subgroup archive', :aggregate_failures do
+        service.execute
+
+        expect(leaf_group.reload.state).to eq('ancestor_inherited')
+        expect(outbox_rows.sole).to be_status_pending
+      end
+
+      it 'enqueues the root once the subgroup archive is applied' do
+        expect(Namespaces::StatePropagationWorker).to receive(:bulk_perform_async).with([[root_group.id]])
+
+        described_class.new(subgroup.id).execute
+      end
+
+      it 'preserves the archived state for the leaf and restores it on cancel', :aggregate_failures do
+        service.execute
+        described_class.new(subgroup.id).execute
+        service.execute
+
+        expect(leaf_group.reload.state).to eq('deletion_scheduled')
+        expect(preserved_state(leaf_group)).to eq('archived')
+
+        root_group.cancel_deletion(transition_user: user)
+        service.execute
+
+        expect(leaf_group.reload.state).to eq('archived')
+      end
+    end
+
+    context 'when a root archive is pending while a subgroup is scheduled for deletion' do
+      let(:subgroup_rows) { Namespaces::StatePropagation.where(namespace_id: subgroup.id) }
+
+      before do
+        root_group.archive(transition_user: user)
+        subgroup.schedule_deletion(transition_user: user)
+      end
+
+      it 'does not apply the subgroup deletion before the root archive', :aggregate_failures do
+        described_class.new(subgroup.id).execute
+
+        expect(leaf_group.reload.state).to eq('ancestor_inherited')
+        expect(subgroup_rows.sole).to be_status_pending
+      end
+
+      it 'applies the subgroup deletion after the root archive', :aggregate_failures do
+        service.execute
+        described_class.new(subgroup.id).execute
+
+        expect(leaf_group.reload.state).to eq('deletion_scheduled')
+        expect(subgroup_rows).to be_empty
+      end
+    end
+
     context 'when a deletion is scheduled and cancelled while an archive is half applied' do
       def preserved_state(namespace)
         namespace.reload.state_metadata.dig('preserved_states', 'schedule_deletion')
@@ -636,17 +842,81 @@ RSpec.describe Namespaces::StatePropagationService, feature_category: :groups_an
         recover_stuck_propagations
       end
 
-      it 'preserves the archived state for every descendant', :aggregate_failures do
+      it 'does not preserve the archived state inherited from the origin', :aggregate_failures do
         service.execute
 
         expect([subgroup, leaf_group].map { |group| group.reload.state }).to all(eq('deletion_scheduled'))
-        expect([subgroup, leaf_group].map { |group| preserved_state(group) }).to all(eq('archived'))
+        expect([subgroup, leaf_group].map { |group| preserved_state(group) }).to all(be_nil)
       end
 
       it 'restores every descendant to archived when the deletion is cancelled' do
         service.execute
         root_group.cancel_deletion(transition_user: user)
         service.execute
+
+        expect([subgroup, leaf_group].map { |group| group.reload.state }).to all(eq('archived'))
+      end
+    end
+
+    context 'when a subgroup archived inside the origin subtree is scheduled for deletion with the origin' do
+      def preserved_state(namespace)
+        namespace.reload.state_metadata.dig('preserved_states', 'schedule_deletion')
+      end
+
+      before do
+        subgroup.archive(transition_user: user)
+        described_class.new(subgroup.id).execute
+        root_group.schedule_deletion(transition_user: user)
+      end
+
+      it 'preserves the archived state of the subgroup and the descendant inheriting it', :aggregate_failures do
+        service.execute
+
+        expect([subgroup, leaf_group].map { |group| preserved_state(group) }).to all(eq('archived'))
+      end
+
+      it 'restores both to archived when the deletion is cancelled' do
+        service.execute
+        root_group.cancel_deletion(transition_user: user)
+        service.execute
+
+        expect([subgroup, leaf_group].map { |group| group.reload.state }).to all(eq('archived'))
+      end
+    end
+
+    context 'when an ancestor is unarchived while a subgroup is scheduled for deletion' do
+      let(:subgroup_service) { described_class.new(subgroup.id) }
+
+      before do
+        root_group.archive(transition_user: user)
+        service.execute
+        subgroup.reload.schedule_deletion(transition_user: user)
+        subgroup_service.execute
+        root_group.reload.unarchive(transition_user: user)
+        service.execute
+      end
+
+      it 'restores the subgroup and its descendants to the parent state when the deletion is cancelled' do
+        subgroup.reload.cancel_deletion(transition_user: user)
+        subgroup_service.execute
+
+        expect([subgroup, leaf_group].map { |group| group.reload.state }).to all(eq('ancestor_inherited'))
+      end
+    end
+
+    context 'when an ancestor is archived while a subgroup is scheduled for deletion' do
+      let(:subgroup_service) { described_class.new(subgroup.id) }
+
+      before do
+        subgroup.schedule_deletion(transition_user: user)
+        subgroup_service.execute
+        root_group.reload.archive(transition_user: user)
+        service.execute
+      end
+
+      it 'restores the subgroup and its descendants to the parent state when the deletion is cancelled' do
+        subgroup.reload.cancel_deletion(transition_user: user)
+        subgroup_service.execute
 
         expect([subgroup, leaf_group].map { |group| group.reload.state }).to all(eq('archived'))
       end

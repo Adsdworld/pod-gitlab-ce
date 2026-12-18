@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::MobilePush::SummaryPayload, feature_category: :notifications do
+RSpec.describe Gitlab::MobilePush::SummaryPayload, feature_category: :mobile do
   let_it_be(:user) { create(:user) }
   let_it_be(:project) { create(:project) }
 
@@ -28,5 +28,11 @@ RSpec.describe Gitlab::MobilePush::SummaryPayload, feature_category: :notificati
 
   it 'restricts the gitlab dict to identifiers' do
     expect(payload.gitlab_data).to eq(version: 1, type: 'summary', user_id: user.id)
+  end
+
+  it 'sends the same gitlab dict to every subscription' do
+    subscription = build(:mobile_device_push_subscription, user: user)
+
+    expect(payload.gitlab_data_for(subscription)).to eq(payload.gitlab_data)
   end
 end

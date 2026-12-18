@@ -52,9 +52,7 @@ RSpec.describe SnippetInputAction, feature_category: :source_code_management do
       specify do
         expect(subject.valid?).to be is_valid
 
-        unless is_valid
-          expect(subject.errors).to include(invalid_field)
-        end
+        expect(subject.errors).to include(invalid_field) unless is_valid
       end
     end
   end

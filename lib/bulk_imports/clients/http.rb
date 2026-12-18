@@ -44,7 +44,7 @@ module BulkImports
         while next_page
           @page = next_page.to_i
 
-          response = self.public_send(method, resource, query) # rubocop: disable GitlabSecurity/PublicSend
+          response = public_send(method, resource, query) # rubocop: disable GitlabSecurity/PublicSend
           collection = response.parsed_response
           next_page = response.headers['x-next-page'].presence
 

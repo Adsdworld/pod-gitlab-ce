@@ -64,13 +64,19 @@ describe('PickUpWidget', () => {
     expect(timeAgoTooltip.props('time')).toBe('2023-01-01T12:00:00Z');
   });
 
-  it('renders the create merge request button when createMrPath is provided', () => {
-    const createMrButton = findCreateMrButton();
+  describe('when createMrPath is provided', () => {
+    let createMrButton;
 
-    expect(createMrButton.attributes('href')).toBe(
-      '/group/test-project/-/merge_requests/new?merge_request%5Bsource_branch%5D=feature-branch',
-    );
-    expect(createMrButton.text()).toBe('Create merge request');
+    beforeEach(() => {
+      createMrButton = findCreateMrButton();
+    });
+
+    it('renders the create merge request button', () => {
+      expect(createMrButton.attributes('href')).toBe(
+        '/group/test-project/-/merge_requests/new?merge_request%5Bsource_branch%5D=feature-branch',
+      );
+      expect(createMrButton.text()).toBe('Create merge request');
+    });
   });
 
   it('renders the dismiss button', () => {
@@ -80,16 +86,24 @@ describe('PickUpWidget', () => {
   });
 
   describe('when create MR button should not be shown', () => {
-    it('does not render the create MR button when createMrPath is empty', () => {
-      createShallowWrapper({ lastPushEvent: { create_mr_path: '' } });
+    describe('when createMrPath is empty', () => {
+      beforeEach(() => {
+        createShallowWrapper({ lastPushEvent: { create_mr_path: '' } });
+      });
 
-      expect(findCreateMrButton().exists()).toBe(false);
+      it('does not render the create MR button', () => {
+        expect(findCreateMrButton().exists()).toBe(false);
+      });
     });
 
-    it('does not render the create MR button when createMrPath is null', () => {
-      createShallowWrapper({ lastPushEvent: { create_mr_path: null } });
+    describe('when createMrPath is null', () => {
+      beforeEach(() => {
+        createShallowWrapper({ lastPushEvent: { create_mr_path: null } });
+      });
 
-      expect(findCreateMrButton().exists()).toBe(false);
+      it('does not render the create MR button', () => {
+        expect(findCreateMrButton().exists()).toBe(false);
+      });
     });
   });
 
@@ -128,7 +142,7 @@ describe('PickUpWidget', () => {
       createWrapper();
     });
 
-    it('hides the widget when dismissed', async () => {
+    it('hides the widget on dismiss', async () => {
       expect(findWidget().exists()).toBe(true);
 
       findDismissButton().vm.$emit('click');

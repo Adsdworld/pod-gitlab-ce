@@ -26,14 +26,28 @@ module Gitlab
         idempotent!
       end
 
+      class_methods do
+        # @note Return true to enqueue the worker with the IP of the request that published the event.
+        def forward_ip_address_state?(_event)
+          false
+        end
+      end
+
       def perform(event_type, data)
         raise InvalidEvent, event_type unless self.class.const_defined?(event_type)
 
         event_type_class = event_type.constantize
+        events_data = Array.wrap(data)
 
-        Array.wrap(data).each do |single_event_data|
+        events_data.each do |single_event_data|
           handle_event(construct_event(event_type_class, single_event_data))
         end
+
+        ::Gitlab::EventStore::Metrics.count_handled(
+          event_name: event_type, subscriber: self.class, events_count: events_data.size
+        )
+
+        events_data
       end
 
       def handle_event_in(delay, event)

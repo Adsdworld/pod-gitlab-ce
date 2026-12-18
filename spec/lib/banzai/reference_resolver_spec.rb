@@ -4,74 +4,194 @@ require 'spec_helper'
 require 'parser/current'
 
 RSpec.describe Banzai::ReferenceResolver, feature_category: :markdown do
-  let_it_be(:organization) { create(:organization) }
+  let_it_be_with_reload(:organization) { create(:organization) }
   let_it_be(:other_organization) { create(:organization) }
   let_it_be(:group) { create(:group, organization: organization) }
   let_it_be(:project) { create(:project, group: group, organization: organization) }
+  let_it_be(:user) { create(:user, organization: organization) }
   let_it_be(:other_group) { create(:group, organization: other_organization) }
   let_it_be(:other_project) { create(:project, group: other_group, organization: other_organization) }
   let_it_be(:other_user) { create(:user, organization: other_organization) }
+  let_it_be(:other_snippet) { create(:personal_snippet, organization: other_organization) }
+  let_it_be(:personal_snippet) { create(:personal_snippet, organization: organization) }
+  let_it_be(:project_snippet) { create(:project_snippet, project: project) }
+  let_it_be(:other_project_snippet) { create(:project_snippet, project: other_project) }
 
   subject(:resolver) { described_class.new(project: project) }
 
   describe '.from_context' do
-    it 'derives the organization from the project in a filter context' do
-      expect(described_class.from_context(project: project).organization).to eq(organization)
+    it 'takes the organization from the context when there is no project or group' do
+      expect(described_class.from_context(organization: other_organization).organization_id)
+        .to eq(other_organization.id)
+    end
+
+    it 'derives the organization from the record when the context has neither project nor group' do
+      expect(described_class.from_context(record: other_snippet).organization_id).to eq(other_organization.id)
     end
   end
 
-  describe '#organization' do
-    it 'is the organization of the project' do
-      expect(resolver.organization).to eq(organization)
+  describe '#organization_id' do
+    it 'is the id of the explicit organization when there is no project or group' do
+      expect(described_class.new(record: other_snippet, organization: organization).organization_id)
+        .to eq(organization.id)
     end
 
-    it 'is the organization of the group when there is no project' do
-      expect(described_class.new(group: other_group).organization).to eq(other_organization)
+    it "accepts an explicit organization that matches the project's" do
+      expect(described_class.new(project: project, organization: organization).organization_id)
+        .to eq(organization.id)
     end
 
-    it 'is the first organization of the author when there is neither' do
-      expect(described_class.new(author: other_user).organization).to eq(other_organization)
+    it "raises in development when an explicit organization doesn't match the project's" do
+      expect { described_class.new(project: project, organization: other_organization).organization_id }
+        .to raise_error(ArgumentError, 'Explicit organization does not match the content organization')
     end
 
-    it 'falls back to the first organization on the instance' do
-      expect(described_class.new.organization).to eq(Organizations::Organization.order(:id).first)
+    it "uses the project's organization in production when an explicit one doesn't match" do
+      allow(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+
+      expect(described_class.new(project: project, organization: other_organization).organization_id)
+        .to eq(organization.id)
+    end
+
+    it "is the id of the project's organization" do
+      expect(resolver.organization_id).to eq(organization.id)
+    end
+
+    it "is the id of the group's organization when there is no project" do
+      expect(described_class.new(group: other_group).organization_id).to eq(other_organization.id)
+    end
+
+    it "is the id of the record's organization when there is neither project nor group" do
+      expect(described_class.new(record: other_snippet).organization_id).to eq(other_organization.id)
+    end
+
+    it "reads the record's organization_id without loading the organization" do
+      snippet = Snippet.find(other_snippet.id)
+
+      expect { expect(described_class.new(record: snippet).organization_id).to eq(other_organization.id) }
+        .not_to exceed_query_limit(0)
+    end
+
+    it "derives the record's organization through its sharding key when it has no organization_id" do
+      user_status = create(:user_status, user: other_user)
+
+      expect(described_class.new(record: user_status).organization_id).to eq(other_organization.id)
+    end
+
+    it 'is nil for a record with neither an organization_id nor a sharding key' do
+      expect(described_class.new(record: build(:broadcast_message)).organization_id).to be_nil
+    end
+
+    it 'prefers the project to the record' do
+      expect(described_class.new(project: project, record: other_snippet).organization_id).to eq(organization.id)
+    end
+
+    it 'is nil when there is nothing to derive one from' do
+      expect(described_class.new.organization_id).to be_nil
     end
   end
 
-  describe 'relations' do
-    it 'answers projects from every organization' do
+  describe '#resolving' do
+    let(:current_organization) { organization }
+
+    include_context 'with an isolated current organization'
+
+    it 'answers the value of the block' do
+      expect(resolver.resolving { :resolved }).to eq(:resolved)
+    end
+
+    it 'scopes lookups inside the block to the current organization', :aggregate_failures do
+      resolver.resolving do
+        expect(resolver.projects).to include(project)
+        expect(resolver.projects).not_to include(other_project)
+        expect(resolver.namespaces).to include(group)
+        expect(resolver.namespaces).not_to include(other_group)
+        expect(resolver.groups).to include(group)
+        expect(resolver.groups).not_to include(other_group)
+        expect(resolver.users).to include(user)
+        expect(resolver.users).not_to include(other_user)
+        expect(resolver.routes_by_paths([project.full_path, other_project.full_path]).map(&:source))
+          .to contain_exactly(project)
+      end
+    end
+
+    it 'leaves lookups outside the block unscoped', :aggregate_failures do
       expect(resolver.projects).to include(project, other_project)
+      expect(resolver.routes_by_paths([project.full_path, other_project.full_path]).map(&:source))
+        .to contain_exactly(project, other_project)
+    end
+  end
+
+  describe '#snippets' do
+    it 'answers every snippet' do
+      expect(resolver.snippets)
+        .to contain_exactly(personal_snippet, other_snippet, project_snippet, other_project_snippet)
     end
 
-    it 'answers namespaces from every organization' do
-      expect(resolver.namespaces).to include(group, other_group)
+    context 'when the current organization is isolated' do
+      let(:current_organization) { organization }
+
+      include_context 'with an isolated current organization'
+
+      it "leaves out other organizations' personal snippets while resolving" do
+        resolver.resolving do
+          expect(resolver.snippets).to contain_exactly(personal_snippet, project_snippet, other_project_snippet)
+        end
+      end
+
+      it 'answers every snippet outside of resolving' do
+        expect(resolver.snippets)
+          .to contain_exactly(personal_snippet, other_snippet, project_snippet, other_project_snippet)
+      end
+    end
+  end
+
+  describe '#personal_snippets' do
+    it 'answers every personal snippet' do
+      expect(resolver.personal_snippets).to contain_exactly(personal_snippet, other_snippet)
     end
 
-    it 'answers groups from every organization' do
-      expect(resolver.groups).to include(group, other_group)
+    context 'when the current organization is isolated' do
+      let(:current_organization) { organization }
+
+      include_context 'with an isolated current organization'
+
+      it "answers only the organization's personal snippets while resolving" do
+        resolver.resolving do
+          expect(resolver.personal_snippets).to contain_exactly(personal_snippet)
+        end
+      end
+
+      it 'answers every personal snippet outside of resolving' do
+        expect(resolver.personal_snippets).to contain_exactly(personal_snippet, other_snippet)
+      end
     end
+  end
 
-    it 'answers users from every organization' do
-      expect(resolver.users).to include(other_user)
-    end
-
-    it 'answers routes for paths from every organization' do
-      routes = resolver.routes_by_paths([project.full_path, other_project.full_path])
-
-      expect(routes.map(&:source)).to contain_exactly(project, other_project)
-    end
-
-    it 'answers organization user details from its own organization only' do
+  describe '#organization_user_details' do
+    it 'answers organization user details from the content organization only' do
       own_detail = create(:organization_user_detail, organization: organization)
       create(:organization_user_detail, organization: other_organization)
 
       expect(resolver.organization_user_details).to contain_exactly(own_detail)
     end
+
+    it 'is empty without a query when there is no organization' do
+      create(:organization_user_detail, organization: other_organization)
+
+      expect { expect(described_class.new.organization_user_details).to be_empty }.not_to exceed_query_limit(0)
+    end
   end
 
   describe '#request_store_key' do
-    it 'extends a key with the cache key' do
-      expect(resolver.request_store_key(:banzai_collection_cache)).to eq([:banzai_collection_cache, nil])
+    it 'partitions a key by the content organization', :aggregate_failures do
+      expect(resolver.request_store_key(:banzai_collection_cache)).to eq([:banzai_collection_cache, organization.id])
+      expect(described_class.new(project: other_project).request_store_key(:banzai_collection_cache))
+        .to eq([:banzai_collection_cache, other_organization.id])
+    end
+
+    it 'shares one partition when there is no organization' do
+      expect(described_class.new.request_store_key(:banzai_collection_cache)).to eq([:banzai_collection_cache, nil])
     end
   end
 
@@ -97,17 +217,17 @@ RSpec.describe Banzai::ReferenceResolver, feature_category: :markdown do
       %i[is_a? kind_of? instance_of? object_class= ===]
     end
 
-    def bare_lookups(source, path)
+    def bare_lookups(source, path, lookup = method(:container_lookup?))
       offences = []
-      walk(Parser::CurrentRuby.parse(source), nil, path, offences)
+      walk(Parser::CurrentRuby.parse(source), nil, path, offences, lookup)
       offences
     end
 
-    def walk(node, parent, path, offences)
+    def walk(node, parent, path, offences, lookup)
       return unless node.is_a?(Parser::AST::Node)
 
-      offences << "#{path}:#{node.loc.line}" if container_lookup?(node, parent)
-      node.children.each { |child| walk(child, node, path, offences) }
+      offences << "#{path}:#{node.loc.line}" if lookup.call(node, parent)
+      node.children.each { |child| walk(child, node, path, offences, lookup) }
     end
 
     def container_lookup?(node, parent)
@@ -132,6 +252,56 @@ RSpec.describe Banzai::ReferenceResolver, feature_category: :markdown do
       else
         false
       end
+    end
+
+    def parser_files
+      Rails.root.glob('{,ee/}lib/{,ee/}banzai/reference_parser/**/*.rb').map(&:to_s)
+    end
+
+    def filter_files
+      Rails.root.glob('{,ee/}lib/{,ee/}banzai/filter/references/**/*.rb').map(&:to_s)
+    end
+
+    def membership_receiver_methods
+      %i[of_groups for_project]
+    end
+
+    def relation_combining_receiver_methods
+      %i[none from_union]
+    end
+
+    def predicate_receiver_methods
+      %i[read_new_commits_table?]
+    end
+
+    def record_lookup?(node, parent)
+      return false unless node.type == :const
+
+      constant = node.loc.expression.source.safe_constantize
+      return false unless constant.is_a?(Class) && constant < ApplicationRecord
+
+      !permitted_record_use?(node, parent)
+    end
+
+    def permitted_record_use?(node, parent)
+      case parent&.type
+      when :send
+        receiver, method_name, *arguments = *parent
+
+        (arguments.any? { |argument| argument.equal?(node) } && method_name == :records) ||
+          (receiver.equal?(node) && membership_receiver_methods.include?(method_name)) ||
+          (receiver.equal?(node) && relation_combining_receiver_methods.include?(method_name)) ||
+          (receiver.equal?(node) && predicate_receiver_methods.include?(method_name)) ||
+          permitted_use?(node, parent)
+      when :defs
+        true
+      else
+        permitted_use?(node, parent)
+      end
+    end
+
+    def record_lookups(source, path)
+      bare_lookups(source, path, method(:record_lookup?))
     end
 
     it 'reports a lookup through a container constant, scoped or not' do
@@ -177,6 +347,81 @@ RSpec.describe Banzai::ReferenceResolver, feature_category: :markdown do
 
     it 'all go through the resolver' do
       expect(guarded_files.flat_map { |path| bare_lookups(File.read(path), path) }).to be_empty
+    end
+
+    it 'reports a record lookup in a parser that bypasses the resolver' do
+      source = <<~SOURCE
+        class ExampleParser
+          def references_relation
+            Label
+          end
+
+          def records_for_nodes(nodes)
+            grouped_objects_for_nodes(nodes, ::Issue.includes(:project), 'data-issue')
+          end
+        end
+      SOURCE
+
+      expect(record_lookups(source, 'example.rb')).to eq(%w[example.rb:3 example.rb:7])
+    end
+
+    it 'reports a record lookup in a filter that bypasses the resolver' do
+      source = <<~SOURCE
+        class ExampleFilter
+          def parent_records(parent, ids)
+            return Label.none unless parent
+            return Label.none unless PersonalSnippet.exists?(ids)
+
+            PersonalSnippet.id_in(ids)
+          end
+        end
+      SOURCE
+
+      expect(record_lookups(source, 'example.rb')).to eq(%w[example.rb:4 example.rb:6])
+    end
+
+    it 'permits empty relations, unions of relations and predicates' do
+      source = <<~SOURCE
+        class ExampleFilter
+          def parent_records(parent, relations)
+            return Label.none unless MergeRequestDiffCommit.read_new_commits_table?(parent.id)
+
+            Label.from_union(relations)
+          end
+        end
+      SOURCE
+
+      expect(record_lookups(source, 'example.rb')).to be_empty
+    end
+
+    it 'permits records through the resolver, type checks, reference classes and membership lookups' do
+      source = <<~SOURCE
+        class ExampleParser
+          def self.reference_class
+            Label
+          end
+
+          def references_relation
+            reference_resolver.records(::Issue)
+          end
+
+          def call(object, groups, project_ids)
+            object.is_a?(MergeRequest)
+            GroupMember.of_groups(groups)
+            ProjectAuthorization.for_project(project_ids)
+          end
+        end
+      SOURCE
+
+      expect(record_lookups(source, 'example.rb')).to be_empty
+    end
+
+    it 'finds every record lookup in the reference parsers going through the resolver' do
+      expect(parser_files.flat_map { |path| record_lookups(File.read(path), path) }).to be_empty
+    end
+
+    it 'finds every record lookup in the reference filters going through the resolver' do
+      expect(filter_files.flat_map { |path| record_lookups(File.read(path), path) }).to be_empty
     end
   end
 end

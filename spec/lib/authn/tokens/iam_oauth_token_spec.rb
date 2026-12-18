@@ -92,6 +92,15 @@ RSpec.describe Authn::Tokens::IamOauthToken, feature_category: :system_access do
           it { is_expected.to be_nil }
         end
 
+        context 'when the token names no audience, as the access token of a federated sign-in does' do
+          let(:valid_token_string) do
+            create_iam_access_token(user: user, scopes: scopes, expires_at: expires_at, issuer: iam_issuer,
+              private_key: private_key, kid: kid, aud: [])
+          end
+
+          it { is_expected.to be_nil }
+        end
+
         context 'when token refers to non-existent user' do
           let(:sub) { non_existing_record_id.to_s }
 
@@ -419,6 +428,30 @@ RSpec.describe Authn::Tokens::IamOauthToken, feature_category: :system_access do
   describe '#user' do
     it 'returns the user' do
       expect(token.user).to eq(user)
+    end
+  end
+
+  describe '#as_json' do
+    let(:expires_at) { 10.minutes.from_now }
+
+    it 'returns the Doorkeeper token info shape' do
+      freeze_time do
+        expect(token.as_json).to eq(
+          resource_owner_id: user.id,
+          scope: token.scopes,
+          expires_in: 10.minutes.to_i,
+          application: { uid: nil },
+          created_at: Time.current.to_i
+        )
+      end
+    end
+
+    it 'does not return a negative expires_in' do
+      token
+
+      travel_to(1.hour.from_now) do
+        expect(token.as_json[:expires_in]).to eq(0)
+      end
     end
   end
 

@@ -35,7 +35,9 @@ module Packages
 
       def prepare_file(version, type, content)
         file = CarrierWaveStringFile.new(content)
-        raise GoZipSizeError, "#{version.mod.name}@#{version.name}.#{type} exceeds size limit" if file.size > project.actual_limits.golang_max_file_size
+        if file.size > project.actual_limits.golang_max_file_size
+          raise GoZipSizeError, "#{version.mod.name}@#{version.name}.#{type} exceeds size limit"
+        end
 
         digests = {
           sha1: Digest::SHA1.hexdigest(content),

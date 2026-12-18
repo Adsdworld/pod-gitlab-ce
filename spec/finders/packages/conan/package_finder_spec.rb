@@ -9,10 +9,10 @@ RSpec.describe ::Packages::Conan::PackageFinder, feature_category: :package_regi
   let_it_be(:user) { create(:user) }
   let_it_be(:private_project) { create(:project, :private) }
 
-  let_it_be_with_reload(:conan_package) { create(:conan_package, project: project) }
-  let_it_be(:conan_package2) { create(:conan_package, project: project) }
-  let_it_be(:errored_package) { create(:conan_package, :error, project: project) }
-  let_it_be(:private_package) { create(:conan_package, project: private_project) }
+  let_it_be_with_reload(:conan_package) { create(:conan_package, without_package_files: true, project: project) }
+  let_it_be(:conan_package2) { create(:conan_package, without_package_files: true, project: project) }
+  let_it_be(:errored_package) { create(:conan_package, :error, without_package_files: true, project: project) }
+  let_it_be(:private_package) { create(:conan_package, without_package_files: true, project: private_project) }
 
   let(:params) { { query: query } }
   let(:finder) { described_class.new(user, params) }
@@ -60,7 +60,8 @@ RSpec.describe ::Packages::Conan::PackageFinder, feature_category: :package_regi
 
         context 'with version' do
           let_it_be(:conan_package3) do
-            create(:conan_package, project: project, name: conan_package.name, version: '1.2.3')
+            create(:conan_package, without_package_files: true, project: project, name: conan_package.name,
+              version: '1.2.3')
           end
 
           let(:query) { "#{conan_package3.name}/#{conan_package3.version}" }
@@ -72,7 +73,8 @@ RSpec.describe ::Packages::Conan::PackageFinder, feature_category: :package_regi
 
         context 'with partial version' do
           let_it_be(:conan_package3) do
-            create(:conan_package, project: project, name: conan_package.name, version: '1.2.3')
+            create(:conan_package, without_package_files: true, project: project, name: conan_package.name,
+              version: '1.2.3')
           end
 
           let(:query) { "#{conan_package3.name}/1.*.3" }

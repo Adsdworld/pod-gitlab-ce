@@ -6,6 +6,7 @@ require_relative "policy_store/roles"
 require_relative "policy_store/actions"
 require_relative "policy_store/rules"
 require_relative "policy_store/policy"
+require_relative "policy_store/update_result"
 require_relative "policy_store/page"
 require_relative "policy_store/json_value"
 require_relative "policy_store/json_bytesize"
@@ -18,7 +19,9 @@ require_relative "policy_store/rule_transpiler/emitters/custom"
 require_relative "policy_store/rule_transpiler/emitters/environment"
 require_relative "policy_store/rule_transpiler/emitters/calendar"
 require_relative "policy_store/rule_transpiler/emitters/setting_validation"
+require_relative "policy_store/rule_transpiler/emitters/ai_tool_call_control"
 require_relative "policy_store/rule_transpiler"
+require_relative "policy_store/tool_call_catalog"
 require_relative "policy_store/rule_program_merger"
 require_relative "policy_store/rego_validator"
 require_relative "policy_store/violation"
@@ -26,6 +29,7 @@ require_relative "policy_store/evaluation"
 require_relative "policy_store/enumerated_attribute_validation"
 require_relative "policy_store/action_shape_validation"
 require_relative "policy_store/role_validation"
+require_relative "policy_store/write_demand_validation"
 require_relative "policy_store/ports/policy_repository"
 require_relative "policy_store/ports/evaluation_recorder"
 require_relative "policy_store/configuration"
@@ -67,12 +71,12 @@ module Gitlab
         @configuration = nil
       end
 
-      def create(attributes)
-        repository.create(attributes)
+      def create(attributes, hierarchy_namespace_ids = nil)
+        repository.create(attributes, hierarchy_namespace_ids)
       end
 
-      def update(id, attributes)
-        repository.update(id, attributes)
+      def update(id, attributes, hierarchy_namespace_ids = nil)
+        repository.update(id, attributes, hierarchy_namespace_ids)
       end
 
       def find(id)

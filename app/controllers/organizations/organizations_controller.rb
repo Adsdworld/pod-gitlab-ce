@@ -12,6 +12,10 @@ module Organizations
 
     before_action :event_filter, only: [:activity]
     before_action :authorize_read_organization!, only: [:activity, :show, :groups_and_projects]
+    before_action :authorize_access_organization_admin_area!, only: [:users]
+    before_action only: [:groups_and_projects] do
+      push_frontend_organization_release(:org_linked_group, organization)
+    end
 
     skip_before_action :authenticate_user!, only: [:activity, :show, :groups_and_projects]
     # #new checks `org_creation` organization flag in `authorize_create_organization!`
@@ -52,9 +56,7 @@ module Organizations
 
     def groups_and_projects; end
 
-    def users
-      authorize_read_organization_user!
-    end
+    def users; end
 
     private
 

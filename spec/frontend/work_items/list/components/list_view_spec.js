@@ -1,4 +1,4 @@
-import { GlLoadingIcon, GlAlert, GlKeysetPagination } from '@gitlab/ui';
+import { GlAlert, GlKeysetPagination } from '@gitlab/ui';
 import Vue, { nextTick } from 'vue';
 import { merge } from 'lodash-es';
 import VueApollo from 'vue-apollo';
@@ -20,17 +20,16 @@ import getWorkItemsRestQuery from 'ee_else_ce/work_items/list/graphql/get_work_i
 import workItemsReorderMutation from '~/work_items/graphql/work_items_reorder.mutation.graphql';
 import { scrollUp } from '~/lib/utils/scroll_utils';
 import { getParameterByName } from '~/lib/utils/url_utility';
-import { getIdFromGraphQLId } from '~/graphql_shared/utils';
 import IssuableBulkEditSidebar from '~/vue_shared/issuable/list/components/issuable_bulk_edit_sidebar.vue';
+import BaseLayoutSkeleton from '~/vue_shared/components/base_layout_skeleton.vue';
 import LocalStorageSync from '~/vue_shared/components/local_storage_sync.vue';
 import PageSizeSelector from '~/vue_shared/components/page_size_selector.vue';
 import IssuableItem from '~/vue_shared/issuable/list/components/issuable_item.vue';
-import ResourceListsLoadingStateList from '~/vue_shared/components/resource_lists/loading_state_list.vue';
 import UserCalloutDismisser from '~/vue_shared/components/user_callout_dismisser.vue';
 import CreateWorkItemModal from '~/work_items/components/create_work_item_modal.vue';
-import WorkItemTicketModal from '~/work_items/components/work_item_ticket_modal.vue';
+import WorkItemTestCaseModal from '~/work_items/components/work_item_test_case_modal.vue';
 import ListView from '~/work_items/list/list_view.vue';
-import { WORK_ITEM_TYPE_NAME_TICKET } from '~/work_items/constants';
+import { WORK_ITEM_TYPE_NAME_TEST_CASE, WORK_ITEM_TYPE_NAME_TICKET } from '~/work_items/constants';
 import { CREATED_DESC, UPDATED_DESC } from '~/work_items/list/constants';
 import { STATUS_OPEN } from '~/issues/constants';
 import { routes } from '~/work_items/router/routes';
@@ -38,7 +37,6 @@ import { isLoggedIn } from '~/lib/utils/common_utils';
 import {
   mockWorkItemFeaturesData,
   workItemsQueryResponseCombined,
-  workItemsWithSubChildQueryResponse,
   workItemsWithSubChildQueryResponseRest,
   namespaceWorkItemTypesQueryResponse,
   workItemsQueryResponseNoLabels,
@@ -101,10 +99,6 @@ const withListFeatures = (response, nodes = response.data.namespace.workItems.no
   },
 });
 const workItemsCombinedFeaturesResponse = withListFeatures(workItemsQueryResponseCombined);
-const workItemsWithSubChildFeaturesResponse = withListFeatures(
-  workItemsWithSubChildQueryResponse,
-  workItemsWithSubChildQueryResponseRest.data.restWorkItems.nodes,
-);
 
 const workItemsFullQueryHandler = jest.fn().mockResolvedValue(workItemsQueryResponseNoLabels);
 const workItemsSlimQueryHandler = jest.fn().mockResolvedValue(workItemsQueryResponseNoAssignees);
@@ -140,9 +134,8 @@ const findChildItem1 = () => findIssuableItems().at(0);
 const findChildItem2 = () => findIssuableItems().at(1);
 const findSubChildIndicator = (item) => item.find('[data-testid="sub-child-work-item-indicator"]');
 const findGlAlert = () => wrapper.findComponent(GlAlert);
-const findLoadingStateList = () => wrapper.findComponent(ResourceListsLoadingStateList);
 const findUserCalloutDismisser = () => wrapper.findComponent(UserCalloutDismisser);
-const findWorkItemTicketModal = () => wrapper.findComponent(WorkItemTicketModal);
+const findWorkItemTestCaseModal = () => wrapper.findComponent(WorkItemTestCaseModal);
 
 const defaultQueryVariables = {
   fullPath: 'full/path',
@@ -152,8 +145,6 @@ const defaultQueryVariables = {
 
 const mountComponent = ({
   provide = {},
-  useRestApi = false,
-  workItemRestApiFrontendUsers = useRestApi,
   props = {},
   additionalHandlers = [],
   canReadCrmOrganization = true,
@@ -167,7 +158,6 @@ const mountComponent = ({
     ...window.gon,
     features: {
       workItemsClientSideBoards: false,
-      workItemRestApiFrontendUsers,
     },
   };
 
@@ -191,9 +181,6 @@ const mountComponent = ({
     router,
     apolloProvider,
     provide: {
-      glFeatures: {
-        workItemRestApiFrontendUsers,
-      },
       canReadCrmOrganization,
       canReadCrmContact,
       autocompleteAwardEmojisPath: 'autocomplete/award/emojis/path',
@@ -251,27 +238,30 @@ const mountComponent = ({
   });
 };
 
-describe.each`
-  description                | useRestApi
-  ${'with GraphQL queries'}  | ${false}
-  ${'with REST API queries'} | ${true}
-`('$description', ({ useRestApi }) => {
-  beforeEach(() => {
-    if (useRestApi) {
-      workItemsRestQueryHandler.mockResolvedValue(workItemsRestQueryResponse);
-    }
-  });
-
-  it('renders loading icon while query is in flight', () => {
-    mountComponent({ useRestApi });
+describe('when rendering', () => {
+  it('renders the skeleton loader while query is in flight', () => {
+    mountComponent();
 
     // Before promises resolve, Apollo queries are loading
-    expect(wrapper.findComponent(GlLoadingIcon).exists()).toBe(true);
+    expect(wrapper.findComponent(BaseLayoutSkeleton).exists()).toBe(true);
+  });
+
+  it('renders a skeleton row per item on the page', () => {
+    mountComponent({ props: { pageSize: 50 } });
+
+    expect(wrapper.findComponent(BaseLayoutSkeleton).props('rows')).toBe(50);
+  });
+
+  it('does not render the skeleton loader before the view mode is known', () => {
+    mountComponent({ props: { isViewModeKnown: false } });
+
+    expect(wrapper.findComponent(BaseLayoutSkeleton).exists()).toBe(false);
+    expect(wrapper.find('[role="status"]').text()).toBe('Loading');
   });
 
   describe('when work items are fetched', () => {
     beforeEach(async () => {
-      mountComponent({ useRestApi });
+      mountComponent();
       await waitForPromises();
     });
 
@@ -294,11 +284,9 @@ describe.each`
     });
 
     it('does not show tree icon if not searched parent', async () => {
-      workItemsSlimQueryHandler.mockResolvedValue(workItemsWithSubChildFeaturesResponse);
-      workItemsFullQueryHandler.mockResolvedValue(workItemsWithSubChildFeaturesResponse);
       workItemsRestQueryHandler.mockResolvedValue(workItemsWithSubChildQueryResponseRest);
 
-      mountComponent({ useRestApi });
+      mountComponent();
       await waitForPromises();
 
       expect(findSubChildIndicator(findChildItem1()).exists()).toBe(false);
@@ -308,12 +296,9 @@ describe.each`
     it('shows tree icon based on a sub child of the searched parent', async () => {
       setWindowLocation('?parent_id=1');
 
-      workItemsSlimQueryHandler.mockResolvedValue(workItemsWithSubChildFeaturesResponse);
-      workItemsFullQueryHandler.mockResolvedValue(workItemsWithSubChildFeaturesResponse);
       workItemsRestQueryHandler.mockResolvedValue(workItemsWithSubChildQueryResponseRest);
 
       mountComponent({
-        useRestApi,
         props: {
           apiFilterParams: {
             hierarchyFilters: {
@@ -330,18 +315,14 @@ describe.each`
     });
 
     it('does not display error alert when there is no error', async () => {
-      mountComponent({ useRestApi });
+      mountComponent();
       await waitForPromises();
       expect(findGlAlert().exists()).toBe(false);
     });
   });
 });
 
-describe.each`
-  description                | useRestApi
-  ${'with GraphQL queries'}  | ${false}
-  ${'with REST API queries'} | ${true}
-`('pagination controls $description', ({ useRestApi }) => {
+describe('pagination controls', () => {
   describe.each`
     description                                                | pageInfo                                          | exists
     ${'when hasNextPage=true and hasPreviousPage=true'}        | ${{ hasNextPage: true, hasPreviousPage: true }}   | ${true}
@@ -360,15 +341,6 @@ describe.each`
         },
       };
 
-      const mockResponseGraphQL = withListFeatures({
-        data: {
-          namespace: {
-            ...workItemsQueryResponseCombined.data.namespace,
-            workItems: workItemsData,
-          },
-        },
-      });
-
       const mockResponseREST = {
         data: {
           namespace: {
@@ -382,13 +354,9 @@ describe.each`
         },
       };
 
-      workItemsSlimQueryHandler.mockResolvedValue(mockResponseGraphQL);
-      workItemsFullQueryHandler.mockResolvedValue(mockResponseGraphQL);
-      workItemsRestQueryHandler.mockResolvedValue(
-        useRestApi ? mockResponseREST : mockResponseGraphQL,
-      );
+      workItemsRestQueryHandler.mockResolvedValue(mockResponseREST);
 
-      mountComponent({ useRestApi });
+      mountComponent();
       await waitForPromises();
 
       expect(findPaginationControls().exists()).toBe(exists);
@@ -396,7 +364,7 @@ describe.each`
   });
 
   it('emits page-info with the query pageInfo, so the parent can tell whether page 1 is genuinely on screen', async () => {
-    mountComponent({ useRestApi });
+    mountComponent();
     await waitForPromises();
 
     expect(wrapper.emitted('page-info')[0][0]).toMatchObject({
@@ -406,11 +374,7 @@ describe.each`
   });
 });
 
-describe.each`
-  description                | useRestApi
-  ${'with GraphQL queries'}  | ${false}
-  ${'with REST API queries'} | ${true}
-`('events $description', ({ useRestApi }) => {
+describe('events', () => {
   describe.each`
     event     | params
     ${'next'} | ${{ afterCursor: 'endCursor', firstPageSize: 20 }}
@@ -420,7 +384,7 @@ describe.each`
       getParameterByName.mockImplementation((args) =>
         jest.requireActual('~/lib/utils/url_utility').getParameterByName(args),
       );
-      mountComponent({ useRestApi });
+      mountComponent();
       await waitForPromises();
 
       findPaginationControls().vm.$emit(event);
@@ -438,7 +402,7 @@ describe.each`
 
   describe('when "page-size-change" event is emitted by PageSizeSelector', () => {
     it('emits the set-page-size event', async () => {
-      mountComponent({ useRestApi });
+      mountComponent();
       await waitForPromises();
 
       findPageSizeSelector().vm.$emit('input', 50);
@@ -448,7 +412,7 @@ describe.each`
     });
 
     it('emits the set-page-params event without replace', async () => {
-      mountComponent({ useRestApi });
+      mountComponent();
       await waitForPromises();
 
       findPageSizeSelector().vm.$emit('input', 50);
@@ -462,7 +426,7 @@ describe.each`
 
   describe('when LocalStorageSync restores a stored page size', () => {
     beforeEach(async () => {
-      mountComponent({ useRestApi });
+      mountComponent();
       await waitForPromises();
 
       findLocalStorageSync().vm.$emit('input', 50);
@@ -486,14 +450,9 @@ describe.each`
   });
 });
 
-describe.each`
-  description                | useRestApi
-  ${'with GraphQL queries'}  | ${false}
-  ${'with REST API queries'} | ${true}
-`('display settings $description', ({ useRestApi }) => {
+describe('display settings', () => {
   it('passes hiddenMetadataKeys to IssuableItems', async () => {
     mountComponent({
-      useRestApi,
       props: {
         displaySettings: {
           commonPreferences: {
@@ -512,7 +471,6 @@ describe.each`
 
   it('passes hiddenMetadataKeys to IssueCardTimeInfo', async () => {
     mountComponent({
-      useRestApi,
       props: {
         displaySettings: {
           commonPreferences: {
@@ -530,13 +488,9 @@ describe.each`
   });
 });
 
-describe.each`
-  description                | useRestApi
-  ${'with GraphQL queries'}  | ${false}
-  ${'with REST API queries'} | ${true}
-`('when bulk editing $description', ({ useRestApi }) => {
+describe('when bulk editing', () => {
   it('closes the bulk edit sidebar when the "success" event is emitted', async () => {
-    mountComponent({ useRestApi, props: { showBulkEditSidebar: true } });
+    mountComponent({ props: { showBulkEditSidebar: true } });
     await waitForPromises();
 
     expect(findBulkEditSidebarWrapper().props('expanded')).toBe(true);
@@ -548,7 +502,7 @@ describe.each`
   });
 
   it('does not close the bulk edit sidebar when no "success" event is emitted', async () => {
-    mountComponent({ useRestApi, props: { showBulkEditSidebar: true } });
+    mountComponent({ props: { showBulkEditSidebar: true } });
     await waitForPromises();
 
     expect(findBulkEditSidebarWrapper().props('expanded')).toBe(true);
@@ -560,7 +514,7 @@ describe.each`
   });
 
   it('creates a toast when the success event includes a toast message', async () => {
-    mountComponent({ useRestApi, props: { showBulkEditSidebar: true } });
+    mountComponent({ props: { showBulkEditSidebar: true } });
     await waitForPromises();
 
     expect(findBulkEditSidebarWrapper().props('expanded')).toBe(true);
@@ -572,17 +526,13 @@ describe.each`
   });
 });
 
-describe.each`
-  description                | useRestApi
-  ${'with GraphQL queries'}  | ${false}
-  ${'with REST API queries'} | ${true}
-`('when "update" event is emitted by VueSortable $description', ({ useRestApi }) => {
+describe('when "update" event is emitted by VueSortable', () => {
   it.each`
     description                        | oldIndex | newIndex
     ${'first item to second position'} | ${0}     | ${1}
     ${'second item to first position'} | ${1}     | ${0}
   `('when moving $description, calls the reorder mutation', async ({ oldIndex, newIndex }) => {
-    mountComponent({ useRestApi });
+    mountComponent();
     await waitForPromises();
 
     await findWorkItemListWrapper().trigger('update', { oldIndex, newIndex });
@@ -606,108 +556,111 @@ describe('when service desk list', () => {
       expect(findCreateWorkItemModal().exists()).toBe(false);
     });
   });
+});
 
-  describe('ticket migration callout', () => {
-    const ticketMigrationEnabledProvide = {
-      isServiceDeskSupported: true,
-      workItemType: WORK_ITEM_TYPE_NAME_TICKET,
-      glFeatures: { workItemTicketMigration: true },
+describe('test case migration callout', () => {
+  describe('when test cases list', () => {
+    const testCaseProvide = {
+      glFeatures: { workItemTestCaseMigration: true },
+      workItemType: WORK_ITEM_TYPE_NAME_TEST_CASE,
     };
 
-    it('does not render the callout when the workItemTicketMigration feature flag is disabled', async () => {
-      mountComponent({
-        provide: { isServiceDeskSupported: true, workItemType: WORK_ITEM_TYPE_NAME_TICKET },
-      });
-      await waitForPromises();
-
-      expect(findUserCalloutDismisser().exists()).toBe(false);
-    });
-
     it('renders the callout with the correct feature name', async () => {
-      mountComponent({ provide: ticketMigrationEnabledProvide });
+      mountComponent({ provide: testCaseProvide });
       await waitForPromises();
 
-      expect(findUserCalloutDismisser().props('featureName')).toBe('work_item_ticket_migration');
+      expect(findUserCalloutDismisser().props('featureName')).toBe('work_item_test_case_migration');
     });
 
-    it('renders the ticket modal when the callout should be shown', async () => {
+    it('renders the test case modal when the callout should be shown', async () => {
       mountComponent({
-        provide: ticketMigrationEnabledProvide,
-        stubs: { UserCalloutDismisser: makeMockUserCalloutDismisser({ shouldShowCallout: true }) },
+        provide: testCaseProvide,
+        stubs: {
+          UserCalloutDismisser: makeMockUserCalloutDismisser({ shouldShowCallout: true }),
+        },
       });
       await waitForPromises();
 
-      expect(findWorkItemTicketModal().exists()).toBe(true);
+      expect(findWorkItemTestCaseModal().exists()).toBe(true);
     });
 
-    it('does not render the ticket modal when the callout has already been dismissed', async () => {
+    it('does not render the test case modal when the callout has already been dismissed', async () => {
       mountComponent({
-        provide: ticketMigrationEnabledProvide,
+        provide: testCaseProvide,
         stubs: {
           UserCalloutDismisser: makeMockUserCalloutDismisser({ shouldShowCallout: false }),
         },
       });
       await waitForPromises();
 
-      expect(findWorkItemTicketModal().exists()).toBe(false);
+      expect(findWorkItemTestCaseModal().exists()).toBe(false);
     });
 
     it('dismisses the callout when the modal emits `hide`', async () => {
       const dismiss = jest.fn();
       mountComponent({
-        provide: ticketMigrationEnabledProvide,
+        provide: testCaseProvide,
         stubs: {
-          UserCalloutDismisser: makeMockUserCalloutDismisser({ dismiss, shouldShowCallout: true }),
+          UserCalloutDismisser: makeMockUserCalloutDismisser({
+            dismiss,
+            shouldShowCallout: true,
+          }),
         },
       });
       await waitForPromises();
 
-      findWorkItemTicketModal().vm.$emit('hide');
+      findWorkItemTestCaseModal().vm.$emit('hide');
 
       expect(dismiss).toHaveBeenCalled();
     });
   });
 
-  it('does not render the ticket migration callout for non-ticket lists', async () => {
-    mountComponent();
-    await waitForPromises();
+  describe('when workItemTestCaseMigration feature flag is disabled', () => {
+    it('does not render the test case migration callout', async () => {
+      mountComponent({ provide: { workItemType: WORK_ITEM_TYPE_NAME_TEST_CASE } });
+      await waitForPromises();
 
-    expect(findUserCalloutDismisser().exists()).toBe(false);
+      expect(findUserCalloutDismisser().exists()).toBe(false);
+    });
+  });
+
+  describe('when not test cases list', () => {
+    it('does not render the test case migration callout', async () => {
+      mountComponent({ provide: { glFeatures: { workItemTestCaseMigration: true } } });
+      await waitForPromises();
+
+      expect(findUserCalloutDismisser().exists()).toBe(false);
+    });
   });
 });
 
 describe('query handler selection', () => {
-  describe('REST API flag combinations', () => {
-    it('uses REST query when workItemRestApiFrontendUsers is enabled', async () => {
-      mountComponent({
-        workItemRestApiFrontendUsers: true,
-        props: { queryVariables: exampleQueryParams },
-      });
-      await waitForPromises();
+  it('uses the REST query for work items lists', async () => {
+    mountComponent({ props: { queryVariables: exampleQueryParams } });
+    await waitForPromises();
 
-      expect(workItemsRestQueryHandler).toHaveBeenCalled();
-      expect(workItemsSlimQueryHandler).not.toHaveBeenCalled();
-      expect(workItemsFullQueryHandler).not.toHaveBeenCalled();
+    expect(workItemsRestQueryHandler).toHaveBeenCalled();
+    expect(workItemsSlimQueryHandler).not.toHaveBeenCalled();
+    expect(workItemsFullQueryHandler).not.toHaveBeenCalled();
+  });
+
+  it('uses the REST query for the Service Desk list', async () => {
+    mountComponent({
+      provide: { workItemType: WORK_ITEM_TYPE_NAME_TICKET },
+      props: { queryVariables: exampleQueryParams },
     });
+    await waitForPromises();
 
-    it('uses GraphQL queries when workItemRestApiFrontendUsers is disabled', async () => {
-      mountComponent({
-        workItemRestApiFrontendUsers: false,
-        props: { queryVariables: exampleQueryParams },
-      });
-      await waitForPromises();
-
-      expect(workItemsSlimQueryHandler).toHaveBeenCalled();
-      expect(workItemsFullQueryHandler).toHaveBeenCalled();
-      expect(workItemsRestQueryHandler).not.toHaveBeenCalled();
-    });
+    expect(workItemsRestQueryHandler).toHaveBeenCalled();
+    expect(workItemsSlimQueryHandler).not.toHaveBeenCalled();
+    expect(workItemsFullQueryHandler).not.toHaveBeenCalled();
   });
 });
 
 describe('REST API specific behavior', () => {
   describe('filtering and sorting', () => {
     it('applies filters with REST API', async () => {
-      mountComponent({ useRestApi: true, props: { queryVariables: exampleQueryParams } });
+      mountComponent({ props: { queryVariables: exampleQueryParams } });
       await waitForPromises();
 
       wrapper.setProps({
@@ -721,7 +674,7 @@ describe('REST API specific behavior', () => {
     });
 
     it('applies sort with REST API', async () => {
-      mountComponent({ useRestApi: true, props: { queryVariables: exampleQueryParams } });
+      mountComponent({ props: { queryVariables: exampleQueryParams } });
       await waitForPromises();
 
       wrapper.setProps({
@@ -733,71 +686,5 @@ describe('REST API specific behavior', () => {
         expect.objectContaining({ sort: UPDATED_DESC }),
       );
     });
-  });
-});
-
-// The full list query only selects the fields the slim query does not, so its nodes carry no
-// `title`, `iid`, `webPath` or `workItemType`. Nothing may render off the full query alone.
-describe('when the full query resolves before the slim query', () => {
-  const slimOnlyFields = [
-    'iid',
-    'author',
-    'closedAt',
-    'createdAt',
-    'namespace',
-    'reference',
-    'state',
-    'title',
-    'titleHtml',
-    'updatedAt',
-    'webUrl',
-    'webPath',
-    'workItemType',
-  ];
-
-  const fullOnlyResponse = () => {
-    const { namespace } = workItemsQueryResponseCombined.data;
-    return {
-      data: {
-        namespace: {
-          ...namespace,
-          workItems: {
-            ...namespace.workItems,
-            nodes: namespace.workItems.nodes.map((node) =>
-              Object.fromEntries(
-                Object.entries(node).filter(([key]) => !slimOnlyFields.includes(key)),
-              ),
-            ),
-          },
-        },
-      },
-    };
-  };
-
-  const mountWithPendingSlimQuery = async () => {
-    workItemsFullQueryHandler.mockResolvedValue(fullOnlyResponse());
-    workItemsSlimQueryHandler.mockReturnValue(new Promise(() => {}));
-    mountComponent();
-    await waitForPromises();
-  };
-
-  it('keeps the loading skeleton visible and renders no work items', async () => {
-    await mountWithPendingSlimQuery();
-
-    expect(findLoadingStateList().exists()).toBe(true);
-    expect(findIssuableItems()).toHaveLength(0);
-  });
-
-  it('does not open the detail panel for a deep-linked work item', async () => {
-    const workItemId = getIdFromGraphQLId(
-      workItemsQueryResponseCombined.data.namespace.workItems.nodes[0].id,
-    );
-    getParameterByName.mockImplementation((name) =>
-      name === 'show' ? btoa(JSON.stringify({ id: workItemId, full_path: 'full/path' })) : null,
-    );
-
-    await mountWithPendingSlimQuery();
-
-    expect(wrapper.emitted('set-active-item')).toBeUndefined();
   });
 });

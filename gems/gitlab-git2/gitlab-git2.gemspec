@@ -22,6 +22,6 @@ Gem::Specification.new do |spec|
   spec.add_dependency "gitaly", "~> 19.5.0"
   spec.add_dependency "grpc", "~> 1.81.0"
 
-  spec.add_development_dependency "gitlab-styles", "~> 14.1"
+  spec.add_development_dependency "gitlab-styles", "~> 15.0"
   spec.add_development_dependency "rspec", "~> 3.13"
 end

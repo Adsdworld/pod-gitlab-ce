@@ -1,4 +1,5 @@
 <script>
+import { defineAsyncComponent } from 'vue';
 import { GlTabs, GlTab } from '@gitlab/ui';
 import { mergeUrlParams, updateHistory, getParameterValues } from '~/lib/utils/url_utility';
 import { __, s__ } from '~/locale';
@@ -42,7 +43,9 @@ export default {
       tabs.push({
         key: 'project-quality',
         title: s__('QualitySummary|Project quality'),
-        componentIs: () => import('ee_component/project_quality_summary/app.vue'),
+        componentIs: defineAsyncComponent(
+          () => import('ee_component/project_quality_summary/app.vue'),
+        ),
         lazy: true,
       });
     }

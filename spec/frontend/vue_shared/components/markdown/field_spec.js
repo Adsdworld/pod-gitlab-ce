@@ -134,26 +134,36 @@ describe('Markdown field component', () => {
     });
 
     describe('skip to input button', () => {
-      it('renders skip button when not in preview mode', () => {
+      it('renders skip button by default', () => {
         expect(getSkipButton().exists()).toBe(true);
       });
 
-      it('does not render skip button when in preview mode', async () => {
-        const markdownField = subject.findComponent(MarkdownField);
-        markdownField.vm.showPreview();
-        await nextTick();
+      describe('when in preview mode', () => {
+        beforeEach(async () => {
+          const markdownField = subject.findComponent(MarkdownField);
+          markdownField.vm.showPreview();
+          await nextTick();
+        });
 
-        expect(getSkipButton().exists()).toBe(false);
+        it('does not render skip button', () => {
+          expect(getSkipButton().exists()).toBe(false);
+        });
       });
 
-      it('focuses textarea when skip button is clicked', async () => {
-        const textarea = subject.find('textarea').element;
-        const focusSpy = jest.spyOn(textarea, 'focus');
+      describe('when skip button is clicked', () => {
+        let focusSpy;
 
-        getSkipButton().trigger('click');
-        await nextTick();
+        beforeEach(async () => {
+          const textarea = subject.find('textarea').element;
+          focusSpy = jest.spyOn(textarea, 'focus');
 
-        expect(focusSpy).toHaveBeenCalled();
+          getSkipButton().trigger('click');
+          await nextTick();
+        });
+
+        it('focuses textarea', () => {
+          expect(focusSpy).toHaveBeenCalled();
+        });
       });
 
       it('has correct accessibility attributes', () => {
@@ -234,18 +244,25 @@ describe('Markdown field component', () => {
           expect(renderGFM).toHaveBeenCalled();
         });
 
-        it('calls video.pause() on comment input when isSubmitting is changed to true', async () => {
-          previewToggle = getPreviewToggle();
-          previewToggle.vm.$emit('click', true);
+        describe('when isSubmitting is changed to true', () => {
+          let callPause;
 
-          await axios.waitFor(markdownPreviewPath);
-          const video = getVideo();
-          const callPause = jest.spyOn(video.element, 'pause').mockImplementation(() => true);
+          beforeEach(async () => {
+            previewToggle = getPreviewToggle();
+            previewToggle.vm.$emit('click', true);
 
-          subject.setProps({ isSubmitting: true });
+            await axios.waitFor(markdownPreviewPath);
+            const video = getVideo();
+            callPause = jest.spyOn(video.element, 'pause').mockImplementation(() => true);
 
-          await nextTick();
-          expect(callPause).toHaveBeenCalled();
+            subject.setProps({ isSubmitting: true });
+
+            await nextTick();
+          });
+
+          it('calls video.pause() on comment input', () => {
+            expect(callPause).toHaveBeenCalled();
+          });
         });
 
         it('switches between preview/write on toggle', async () => {
@@ -275,16 +292,20 @@ describe('Markdown field component', () => {
           });
         });
 
-        it('hides preview when textareaValue changes', async () => {
-          previewToggle = getPreviewToggle();
+        describe('when textareaValue changes', () => {
+          beforeEach(async () => {
+            previewToggle = getPreviewToggle();
 
-          previewToggle.trigger('click');
+            previewToggle.trigger('click');
 
-          subject.setProps({ textareaValue: 'new content' });
+            subject.setProps({ textareaValue: 'new content' });
 
-          await nextTick();
+            await nextTick();
+          });
 
-          expect(subject.find('.md-preview-holder').element.style.display).toBe('none');
+          it('hides preview', () => {
+            expect(subject.find('.md-preview-holder').element.style.display).toBe('none');
+          });
         });
       });
 
@@ -312,17 +333,21 @@ describe('Markdown field component', () => {
           );
         });
 
-        it('passes no_header_anchors=false when supportsTableOfContents is set to true', async () => {
-          createSubject({ supportsTableOfContents: true });
-          expectedNoHeaderAnchors = false;
+        describe('when supportsTableOfContents is set to true', () => {
+          beforeEach(async () => {
+            createSubject({ supportsTableOfContents: true });
+            expectedNoHeaderAnchors = false;
 
-          previewToggle = getPreviewToggle();
-          previewToggle.vm.$emit('click', true);
-          await axios.waitFor(markdownPreviewPath);
+            previewToggle = getPreviewToggle();
+            previewToggle.vm.$emit('click', true);
+            await axios.waitFor(markdownPreviewPath);
+          });
 
-          expect(subject.find('.md-preview-holder').element.innerHTML).toContain(
-            'Successful match',
-          );
+          it('passes no_header_anchors=false', () => {
+            expect(subject.find('.md-preview-holder').element.innerHTML).toContain(
+              'Successful match',
+            );
+          });
         });
       });
     });
@@ -364,13 +389,19 @@ describe('Markdown field component', () => {
       });
     });
 
-    it('should trigger dropzone when attach button is clicked', () => {
+    it('does not trigger dropzone before the attach button is clicked', () => {
       expect(dropzoneSpy).not.toHaveBeenCalled();
+    });
 
-      getAttachButton().trigger('click');
-      clickAttachButton();
+    describe('when attach button is clicked', () => {
+      beforeEach(() => {
+        getAttachButton().trigger('click');
+        clickAttachButton();
+      });
 
-      expect(dropzoneSpy).toHaveBeenCalled();
+      it('should trigger dropzone', () => {
+        expect(dropzoneSpy).toHaveBeenCalled();
+      });
     });
 
     describe('when textarea has changed', () => {
@@ -385,12 +416,18 @@ describe('Markdown field component', () => {
         expect(subject.classes()).toEqual(expect.arrayContaining(['gfm-form', 'foo']));
       });
 
-      it('should trigger dropzone when attach button is clicked', () => {
+      it('does not trigger dropzone before the attach button is clicked', () => {
         expect(dropzoneSpy).not.toHaveBeenCalled();
+      });
 
-        clickAttachButton();
+      describe('when attach button is clicked', () => {
+        beforeEach(() => {
+          clickAttachButton();
+        });
 
-        expect(dropzoneSpy).toHaveBeenCalled();
+        it('should trigger dropzone', () => {
+          expect(dropzoneSpy).toHaveBeenCalled();
+        });
       });
 
       describe('mentioning all users', () => {
@@ -408,41 +445,49 @@ describe('Markdown field component', () => {
           });
         });
 
-        it('removes warning when all mention is removed', async () => {
-          axiosMock.onPost(markdownPreviewPath).reply(HTTP_STATUS_OK, { references: { users } });
+        describe('when all mention is removed', () => {
+          beforeEach(async () => {
+            axiosMock.onPost(markdownPreviewPath).reply(HTTP_STATUS_OK, { references: { users } });
 
-          subject.setProps({ textareaValue: 'hello @all' });
+            subject.setProps({ textareaValue: 'hello @all' });
 
-          await axios.waitFor(markdownPreviewPath);
+            await axios.waitFor(markdownPreviewPath);
 
-          jest.spyOn(axios, 'post');
+            jest.spyOn(axios, 'post');
 
-          subject.setProps({ textareaValue: 'hello @allan' });
+            subject.setProps({ textareaValue: 'hello @allan' });
 
-          await nextTick();
+            await nextTick();
+          });
 
-          expect(axios.post).not.toHaveBeenCalled();
-          expect(subject.text()).not.toContain(
-            'You are about to add 11 people to the discussion. They will all receive a notification.',
-          );
+          it('removes warning', () => {
+            expect(axios.post).not.toHaveBeenCalled();
+            expect(subject.text()).not.toContain(
+              'You are about to add 11 people to the discussion. They will all receive a notification.',
+            );
+          });
         });
 
-        it('removes warning when all mention is removed while endpoint is loading', async () => {
-          axiosMock.onPost(markdownPreviewPath).reply(HTTP_STATUS_OK, { references: { users } });
-          jest.spyOn(axios, 'post');
+        describe('when all mention is removed while endpoint is loading', () => {
+          beforeEach(async () => {
+            axiosMock.onPost(markdownPreviewPath).reply(HTTP_STATUS_OK, { references: { users } });
+            jest.spyOn(axios, 'post');
 
-          subject.setProps({ textareaValue: 'hello @all' });
+            subject.setProps({ textareaValue: 'hello @all' });
 
-          await nextTick();
+            await nextTick();
 
-          subject.setProps({ textareaValue: 'hello @allan' });
+            subject.setProps({ textareaValue: 'hello @allan' });
 
-          await axios.waitFor(markdownPreviewPath);
+            await axios.waitFor(markdownPreviewPath);
+          });
 
-          expect(axios.post).toHaveBeenCalled();
-          expect(subject.text()).not.toContain(
-            'You are about to add 11 people to the discussion. They will all receive a notification.',
-          );
+          it('removes warning', () => {
+            expect(axios.post).toHaveBeenCalled();
+            expect(subject.text()).not.toContain(
+              'You are about to add 11 people to the discussion. They will all receive a notification.',
+            );
+          });
         });
       });
     });
@@ -457,10 +502,14 @@ describe('Markdown field component', () => {
       expect(findMarkdownHeader().props('lineContent')).toBe('first line\\nsecond line');
     });
 
-    it('passes empty string as lineContent when no lines are provided', () => {
-      createSubject({ codeSuggestionsConfig: { lines: [] } });
+    describe('when no lines are provided', () => {
+      beforeEach(() => {
+        createSubject({ codeSuggestionsConfig: { lines: [] } });
+      });
 
-      expect(findMarkdownHeader().props('lineContent')).toBe('');
+      it('passes empty string as lineContent', () => {
+        expect(findMarkdownHeader().props('lineContent')).toBe('');
+      });
     });
   });
 
@@ -496,16 +545,24 @@ describe('Markdown field component', () => {
       expect(findMarkdownToolbar().props('showContentEditorSwitcher')).toBe(true);
     });
 
-    it('adds gl-border-t class to toolbar when showContentEditorSwitcher is true', () => {
-      createSubject({ showContentEditorSwitcher: true });
+    describe('when showContentEditorSwitcher is true', () => {
+      beforeEach(() => {
+        createSubject({ showContentEditorSwitcher: true });
+      });
 
-      expect(findMarkdownToolbar().classes()).toContain('gl-border-t');
+      it('adds gl-border-t class to toolbar', () => {
+        expect(findMarkdownToolbar().classes()).toContain('gl-border-t');
+      });
     });
 
-    it('does not add gl-border-t class to toolbar when showContentEditorSwitcher is false', () => {
-      createSubject({ showContentEditorSwitcher: false });
+    describe('when showContentEditorSwitcher is false', () => {
+      beforeEach(() => {
+        createSubject({ showContentEditorSwitcher: false });
+      });
 
-      expect(findMarkdownToolbar().classes()).not.toContain('gl-border-t');
+      it('does not add gl-border-t class to toolbar', () => {
+        expect(findMarkdownToolbar().classes()).not.toContain('gl-border-t');
+      });
     });
 
     it('re-emits `enable-content-editor` from the toolbar', () => {
@@ -544,6 +601,22 @@ describe('Markdown field component', () => {
       const header = subject.findByTestId('header-container');
 
       expect(header.find('[data-testid="before-content-slot-content"]').exists()).toBe(true);
+    });
+  });
+
+  describe.each([true, false])('when readableWidth is %s', (readableWidth) => {
+    beforeEach(() => {
+      createSubject({ readableWidth });
+    });
+
+    it('sets the readable width class on the preview accordingly', () => {
+      expect(subject.find('.md-preview-holder .md').classes('md-readable-width')).toBe(
+        readableWidth,
+      );
+    });
+
+    it('insets the header to the readable text column accordingly', () => {
+      expect(findMarkdownHeader().classes('md-readable-width-inset')).toBe(readableWidth);
     });
   });
 

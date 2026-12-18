@@ -107,7 +107,7 @@ export default {
     },
 
     tooltipOptions() {
-      return { container: 'body', placement: 'left', boundary: 'viewport' };
+      return { placement: 'left' };
     },
   },
 };

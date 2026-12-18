@@ -29,7 +29,7 @@
       .gl-mt-3= truncate(spam_log.description, length: 200)
   %td{ data: { label: _('Actions') } }
     .dropdown
-      = render Pajamas::ButtonComponent.new(icon: 'ellipsis_v', category: :tertiary, button_options: { 'aria-label': 'More actions', data: { title: 'More actions', toggle: 'dropdown', container: 'body' }})
+      = render Pajamas::ButtonComponent.new(icon: 'ellipsis_v', category: :tertiary, button_options: { 'aria-label': 'More actions', data: { title: 'More actions', toggle: 'dropdown' }})
       %ul.dropdown-menu.dropdown-menu-sort.dropdown-menu-right
         -# TODO: Remove conditonal once spamcheck supports this https://gitlab.com/gitlab-com/gl-security/engineering-and-research/automation-team/spam/spamcheck/-/issues/190
         - if akismet_enabled?

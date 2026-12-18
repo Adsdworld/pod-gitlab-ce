@@ -3,7 +3,8 @@
 require 'fast_spec_helper'
 
 RSpec.describe Gitlab::GithubImport::Representation::PullRequestReview, feature_category: :importers do
-  let(:submitted_at) { Time.new(2017, 1, 1, 12, 00).utc }
+  let(:submitted_at) { Time.new(2017, 1, 1, 12, 0).utc }
+  let(:updated_at) { Time.new(2017, 1, 2, 12, 0).utc }
 
   shared_examples 'a PullRequest review' do
     it 'returns an instance of PullRequest' do
@@ -42,6 +43,20 @@ RSpec.describe Gitlab::GithubImport::Representation::PullRequestReview, feature_
 
       expect(review.author).to be_nil
     end
+
+    it 'does not set updated_at, since the REST response has none' do
+      review = described_class.from_api_response(response)
+
+      expect(review.updated_at).to be_nil
+    end
+
+    context 'when the response includes updated_at (from the GraphQL path)' do
+      it 'sets updated_at from the response' do
+        review = described_class.from_api_response(response.merge(updated_at: updated_at))
+
+        expect(review.updated_at).to eq(updated_at)
+      end
+    end
   end
 
   describe '.from_json_hash' do
@@ -71,6 +86,18 @@ RSpec.describe Gitlab::GithubImport::Representation::PullRequestReview, feature_
 
       expect(review.submitted_at).to be_nil
     end
+
+    it 'does not fail when updated_at is blank' do
+      review = described_class.from_json_hash(hash.except('updated_at'))
+
+      expect(review.updated_at).to be_nil
+    end
+
+    it 'parses updated_at when present' do
+      review = described_class.from_json_hash(hash.merge('updated_at' => updated_at.to_s))
+
+      expect(review.updated_at).to eq(updated_at)
+    end
   end
 
   describe '#github_identifiers' do
@@ -83,6 +110,48 @@ RSpec.describe Gitlab::GithubImport::Representation::PullRequestReview, feature_
       review = described_class.new(github_identifiers.merge(other_attributes))
 
       expect(review.github_identifiers).to eq(github_identifiers)
+    end
+  end
+
+  describe '#approval?' do
+    it 'returns true when the review_type is APPROVED' do
+      review = described_class.new(review_type: 'APPROVED')
+
+      expect(review.approval?).to be(true)
+    end
+
+    it 'returns false for other review types' do
+      review = described_class.new(review_type: 'DISMISSED')
+
+      expect(review.approval?).to be(false)
+    end
+  end
+
+  describe '#dismissed?' do
+    it 'returns true when the review_type is DISMISSED' do
+      review = described_class.new(review_type: 'DISMISSED')
+
+      expect(review.dismissed?).to be(true)
+    end
+
+    it 'returns false for other review types' do
+      review = described_class.new(review_type: 'APPROVED')
+
+      expect(review.dismissed?).to be(false)
+    end
+  end
+
+  describe '#version_timestamp' do
+    it 'prefers updated_at when present' do
+      review = described_class.new(submitted_at: submitted_at, updated_at: updated_at)
+
+      expect(review.version_timestamp).to eq(updated_at)
+    end
+
+    it 'falls back to submitted_at when updated_at is absent' do
+      review = described_class.new(submitted_at: submitted_at)
+
+      expect(review.version_timestamp).to eq(submitted_at)
     end
   end
 end

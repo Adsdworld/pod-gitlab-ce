@@ -3,10 +3,13 @@
 module Authn
   class OauthApplication < Doorkeeper::Application
     include EachBatch
+    include IgnorableColumns
     include Doorkeeper::Concerns::TokenFallback
     include FeatureGate
     include IamReplication::Outboxable
     include Cells::Claimable
+
+    ignore_column :ropc_enabled, remove_with: '19.9', remove_after: '2027-01-21'
 
     iam_replicable entity_type: 'oauth_application'
 
@@ -45,8 +48,10 @@ module Authn
     attribute :device_code_enabled, default: -> { false }
 
     REVOKE_BATCH_SIZE = 100
+    CIMD_URL_MAX_BYTES = 2048
 
-    # Authorization and refresh need granular while a set is declared, and no other application may carry it.
+    # Authorization and refresh need granular while a set is declared. Without a set,
+    # an application carries it only when it has no other scope.
     before_validation :sync_granular_scope
 
     # Consents have no FK to the application. Left authorized, a deleted
@@ -54,7 +59,10 @@ module Authn
     before_destroy :revoke_consents
 
     # Bytes, not characters: a multibyte URL can exceed the 2704-byte btree index entry limit.
-    validates :cimd_url, bytesize: { maximum: -> { 2048 } }
+    validates :cimd_url, bytesize: { maximum: -> { CIMD_URL_MAX_BYTES } }
+    validates :cimd_url, format: { with: %r{\Ahttps://} }, allow_nil: true
+    # CIMD clients have no secret, so a confidential one could never redeem a code.
+    validates :confidential, inclusion: { in: [false] }, if: :cimd?
 
     # Application secrets are prefixed gloas-, so the token fallback lookup must
     # not skip them as another token type.
@@ -75,18 +83,26 @@ module Authn
       exists?(uid: uid)
     end
 
+    def self.find_by_cimd_url(organization, cimd_url)
+      find_by(organization: organization, cimd_url: cimd_url)
+    end
+
     def self.revoke_non_granular_tokens_and_grants_for(id, resource_owner)
-      [OauthAccessToken, OauthAccessGrant].each do |model|
-        model.by_resource_owner(resource_owner)
-          .where(application_id: id, revoked_at: nil)
-          .where.not("string_to_array(COALESCE(scopes, ''), ' ') @> ARRAY[?]", ::Gitlab::Auth::GRANULAR_SCOPE.to_s)
-          .each_batch(of: REVOKE_BATCH_SIZE) do |batch|
-            model.transaction do
-              # Recorded first: the batch filters on revoked_at: nil, so it matches nothing after the update.
-              model.record_iam_outbox_upserts(batch) if model.include?(IamReplication::Outboxable)
-              batch.update_all(revoked_at: Time.current)
-            end
-          end
+      revoke_tokens_and_grants_in_batches(id, resource_owner) do |relation|
+        relation.where.not("string_to_array(COALESCE(scopes, ''), ' ') @> ARRAY[?]", ::Gitlab::Auth::GRANULAR_SCOPE.to_s)
+      end
+    end
+
+    # @note Unbounded by creation time, so what is minted while this runs is revoked too,
+    #   including the code of a consent given meanwhile: that client has to authorize again.
+    def self.revoke_tokens_and_grants_for(id, resource_owner)
+      revoke_tokens_and_grants_in_batches(id, resource_owner) { |relation| relation }
+    end
+
+    # @note A consent given since keeps its own tokens and codes.
+    def self.revoke_tokens_and_grants_created_before(id, resource_owner, time)
+      revoke_tokens_and_grants_in_batches(id, resource_owner) do |relation|
+        relation.where(created_at: ...time)
       end
     end
 
@@ -118,6 +134,10 @@ module Authn
       oauth_application_granular_scopes.any?
     end
 
+    def cimd?
+      cimd_url.present?
+    end
+
     def preload_granular_scopes
       # A just-declared set is already loaded without routes, and the preloader keeps a loaded
       # through target while preloading nested associations on fresh copies the caller never sees
@@ -136,6 +156,29 @@ module Authn
       { uid: uid }
     end
 
+    def self.revoke_tokens_and_grants_in_batches(id, resource_owner)
+      # Codes first: an exchange locks its code before minting a token, so it either fails on the
+      # revoked code or has committed its token before the token pass reads.
+      [OauthAccessGrant, OauthAccessToken].each do |model|
+        relation = yield model.by_resource_owner(resource_owner).where(application_id: id, revoked_at: nil)
+
+        # Keyset order matches the (resource_owner_id, application_id, created_at) index; each_batch's
+        # id bounds would only filter it and walk the primary key for a user with many tokens.
+        iterator = Gitlab::Pagination::Keyset::Iterator.new(scope: relation.order(:created_at, :id))
+
+        iterator.each_batch(of: REVOKE_BATCH_SIZE) do |batch|
+          unrevoked = model.where(id: batch.map(&:id), revoked_at: nil)
+
+          model.transaction do
+            # Recorded first: the batch filters on revoked_at: nil, so it matches nothing after the update.
+            model.record_iam_outbox_upserts(unrevoked) if model.include?(IamReplication::Outboxable)
+            unrevoked.update_all(revoked_at: Time.current)
+          end
+        end
+      end
+    end
+    private_class_method :revoke_tokens_and_grants_in_batches
+
     private
 
     def revoke_consents
@@ -146,6 +189,9 @@ module Authn
       marker = ::Gitlab::Auth::GRANULAR_SCOPE.to_s
       declared = granular?
       return if declared == includes_scope?(marker)
+
+      # Empty scopes let an application request every scope, so the marker stays when nothing else is left.
+      return if !declared && scopes.to_a == [marker]
 
       self.scopes = declared ? scopes.to_a | [marker] : scopes.to_a - [marker]
     end

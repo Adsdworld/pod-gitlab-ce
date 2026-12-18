@@ -38,10 +38,7 @@ export default {
   name: 'WorkItemLinkChildContents',
   i18n: {
     confidential: __('Confidential'),
-    created: __('Created'),
-    closed: __('Closed'),
     remove: s__('WorkItem|Remove'),
-    assignee: s__('WorkItem|Assignee'),
   },
   components: {
     GlLabel,
@@ -148,7 +145,7 @@ export default {
       return this.isChildItemOpen ? this.childItem.createdAt : this.childItem.closedAt;
     },
     stateTimestampTypeText() {
-      return this.isChildItemOpen ? this.$options.i18n.created : this.$options.i18n.closed;
+      return this.isChildItemOpen ? __('Created') : __('Closed');
     },
     childItemTypeIconVariant() {
       return this.isChildItemOpen ? 'default' : 'subtle';
@@ -178,10 +175,10 @@ export default {
       return findLinkedItemsWidget(this.childItem);
     },
     blockingCount() {
-      return this.linkedItemsWidget?.blockingCount || 0;
+      return this.childItem.blockingCount ?? this.linkedItemsWidget?.blockingCount ?? 0;
     },
     blockedByCount() {
-      return this.linkedItemsWidget?.blockedByCount || 0;
+      return this.childItem.blockedByCount ?? this.linkedItemsWidget?.blockedByCount ?? 0;
     },
     childItemUniqueId() {
       return `listItem-${this.childItemFullPath}/${getIdFromGraphQLId(this.childItem.id)}`;
@@ -288,7 +285,7 @@ export default {
             :badge-sr-only-text="assigneesCollapsedTooltip"
           >
             <template #avatar="{ avatar }">
-              <user-link-with-tooltip :label="$options.i18n.assignee" :avatar="avatar" />
+              <user-link-with-tooltip :label="s__('WorkItem|Assignee')" :avatar="avatar" />
             </template>
           </gl-avatars-inline>
           <work-item-relationship-icons

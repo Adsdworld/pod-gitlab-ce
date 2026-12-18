@@ -91,7 +91,7 @@ class IssuePolicy < IssuablePolicy
     end
   end
 
-  rule { is_container_member & is_author }.enable :destroy_issue
+  rule { is_container_member & is_author }.enable :delete_issue
 
   rule { group_issue & can?(:read_group) }.policy do
     enable :create_note
@@ -118,12 +118,11 @@ class IssuePolicy < IssuablePolicy
     prevent :create_issue
     prevent :update_issue
     prevent :admin_issue
-    prevent :destroy_issue
+    prevent :delete_issue
     prevent :read_work_item
     prevent :create_work_item
     prevent :update_work_item
     prevent :admin_work_item
-    prevent :destroy_work_item
     prevent :read_issue_iid
   end
 
@@ -131,6 +130,7 @@ class IssuePolicy < IssuablePolicy
     prevent :read_issue
     prevent :update_issue
     prevent :admin_issue
+    prevent :admin_work_item
   end
 
   rule { can?(:read_issue) & notes_widget_enabled }.policy do
@@ -144,7 +144,7 @@ class IssuePolicy < IssuablePolicy
     prevent :read_design
     prevent :create_design
     prevent :update_design
-    prevent :destroy_design
+    prevent :delete_design
     prevent :move_design
     prevent :read_issuable_metric_image
     prevent :upload_issuable_metric_image
@@ -209,7 +209,7 @@ class IssuePolicy < IssuablePolicy
   end
 
   rule { is_incident & ~can?(:_delete_incident_work_item) }.policy do
-    prevent :destroy_issue
+    prevent :delete_issue
   end
 
   rule { ~work_item_type_available }.prevent_all

@@ -1,15 +1,9 @@
 <script>
 import { GlAlert } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import AssociationsListItem from './associations_list_item.vue';
 
 export default {
   name: 'AssociationsList',
-  i18n: {
-    errorMessage: s__(
-      "AdminUsers|An error occurred while fetching this user's contributions, and the request cannot return the number of issues, merge requests, groups, and projects linked to this user. If you proceed with deleting the user, all their contributions will still be deleted.",
-    ),
-  },
   components: {
     AssociationsListItem,
     GlAlert,
@@ -33,7 +27,9 @@ export default {
 
 <template>
   <gl-alert v-if="hasError" class="gl-mb-5" variant="danger" :dismissible="false">{{
-    $options.i18n.errorMessage
+    s__(
+      "AdminUsers|An error occurred while fetching this user's contributions, and the request cannot return the number of issues, merge requests, groups, and projects linked to this user. If you proceed with deleting the user, all their contributions will still be deleted.",
+    )
   }}</gl-alert>
   <ul v-else-if="hasAssociations" class="gl-mb-5">
     <associations-list-item

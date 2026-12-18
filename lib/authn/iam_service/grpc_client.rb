@@ -10,11 +10,17 @@ module Authn
       # message text. The message stays diagnostic (it includes the raw gRPC
       # status) for logs and Sentry.
       class RequestError < StandardError
-        attr_reader :reason
+        attr_reader :reason, :rpc
 
-        def initialize(message, reason: :unknown)
+        def initialize(message, reason: :unknown, rpc: nil)
           @reason = reason
+          @rpc = rpc
           super(message)
+        end
+
+        # @return [Boolean] true when IAM gives this reason as a normal answer for the RPC
+        def expected?
+          GrpcClient.expected_reason?(rpc, reason)
         end
       end
 
@@ -37,6 +43,24 @@ module Authn
 
       # IAM is down or slow, rather than the request being wrong.
       TRANSIENT_REASONS = %i[unavailable timeout].freeze
+
+      # IAM answers one of these for an unknown, expired or already decided
+      # challenge: a stale or forged request, not an outage.
+      STALE_CHALLENGE_REASONS = %i[invalid_request not_found failed_precondition].freeze
+
+      # Reasons that are a normal answer for an RPC, not a failure. They are not
+      # sent to Sentry, and the challenge services answer them as a client error.
+      EXPECTED_REASONS = {
+        reject_login_challenge: STALE_CHALLENGE_REASONS,
+        get_consent_challenge: STALE_CHALLENGE_REASONS,
+        reject_consent_challenge: STALE_CHALLENGE_REASONS,
+        accept_login_challenge: STALE_CHALLENGE_REASONS,
+        # Get consent rejects a bad challenge first, so INVALID_ARGUMENT here means gitlab-rails sent bad scopes.
+        accept_consent_challenge: %i[not_found failed_precondition],
+        get_oauth_application: %i[not_found],
+        delete_oauth_application: %i[not_found],
+        get_oauth_refresh_token_state: %i[not_found]
+      }.freeze
 
       TIMEOUT_SECONDS = 5
 
@@ -63,9 +87,19 @@ module Authn
         upsert_oauth_refresh_token: ::Gitlab::Iam::Auth::V1::InternalOAuthDoorkeeperRefreshTokensServiceUpsertRequest,
         bulk_upsert_oauth_refresh_tokens:
           ::Gitlab::Iam::Auth::V1::InternalOAuthDoorkeeperRefreshTokensServiceBulkUpsertRequest,
+        bulk_delete_oauth_refresh_tokens:
+          ::Gitlab::Iam::Auth::V1::InternalOAuthDoorkeeperRefreshTokensServiceBulkDeleteRequest,
         get_oauth_refresh_token_state:
           ::Gitlab::Iam::Auth::V1::InternalOAuthDoorkeeperRefreshTokensServiceGetStateRequest
       }.freeze
+
+      # @note An RPC missing from EXPECTED_REASONS has no expected reasons, so its non-transient failures are reported.
+      # @param method_name [Symbol] RPC name, a key of {REQUEST_TYPES}
+      # @param reason [Symbol] a value of {ERROR_REASONS}
+      # @return [Boolean]
+      def self.expected_reason?(method_name, reason)
+        EXPECTED_REASONS.fetch(method_name, []).include?(reason)
+      end
 
       # Only RequestError carries a machine-readable reason; anything else falls back to the class name.
       def self.error_label(error)
@@ -74,14 +108,10 @@ module Authn
         error.class.name
       end
 
-      # Request-path callers pass report_transient_errors: false so an outage is not one event per request,
-      # report_invalid_requests: false when forwarding untrusted input, and report_not_found: false when
-      # NOT_FOUND is a normal answer.
-      def initialize(timeout: nil, report_transient_errors: true, report_invalid_requests: true, report_not_found: true)
+      # Request-path callers pass report_transient_errors: false so an outage is not one event per request.
+      def initialize(timeout: nil, report_transient_errors: true)
         @timeout = timeout || TIMEOUT_SECONDS
         @report_transient_errors = report_transient_errors
-        @report_invalid_requests = report_invalid_requests
-        @report_not_found = report_not_found
       end
 
       def health(**kwargs)
@@ -145,6 +175,10 @@ module Authn
         call(:bulk_upsert_oauth_refresh_tokens, kwargs)
       end
 
+      def bulk_delete_oauth_refresh_tokens(**kwargs)
+        call(:bulk_delete_oauth_refresh_tokens, kwargs)
+      end
+
       # Returns only the boolean. Raises a :not_found RequestError when IAM holds no replica.
       def oauth_refresh_token_active?(**kwargs)
         call(:get_oauth_refresh_token_state, kwargs).active
@@ -172,6 +206,7 @@ module Authn
         when :is_revoked then oauth_tokens_stub.is_revoked(request, **options)
         when :upsert_oauth_refresh_token then oauth_doorkeeper_refresh_tokens_stub.upsert(request, **options)
         when :bulk_upsert_oauth_refresh_tokens then oauth_doorkeeper_refresh_tokens_stub.bulk_upsert(request, **options)
+        when :bulk_delete_oauth_refresh_tokens then oauth_doorkeeper_refresh_tokens_stub.bulk_delete(request, **options)
         when :get_oauth_refresh_token_state then oauth_doorkeeper_refresh_tokens_stub.get_state(request, **options)
         else raise ArgumentError, "Unknown gRPC method: #{method_name}"
         end
@@ -179,22 +214,20 @@ module Authn
         Gitlab::ErrorTracking.track_exception(e)
         raise RequestError.new('IAM auth service is not configured', reason: :unavailable)
       rescue GRPC::BadStatus => e
-        raise request_error_from(e)
+        raise request_error_from(e, method_name)
       end
 
-      def request_error_from(error)
+      def request_error_from(error, method_name)
         reason = ERROR_REASONS.fetch(error.code, :unknown)
-        Gitlab::ErrorTracking.track_exception(error) if report?(reason)
+        Gitlab::ErrorTracking.track_exception(error) if report?(method_name, reason)
 
-        RequestError.new("IAM service request failed: #{error.code}", reason: reason)
+        RequestError.new("IAM service request failed: #{error.code}", reason: reason, rpc: method_name)
       end
 
-      def report?(reason)
+      def report?(method_name, reason)
         return @report_transient_errors if TRANSIENT_REASONS.include?(reason)
-        return @report_invalid_requests if reason == :invalid_request
-        return @report_not_found if reason == :not_found
 
-        true
+        !self.class.expected_reason?(method_name, reason)
       end
 
       # Built once per client, not per call.

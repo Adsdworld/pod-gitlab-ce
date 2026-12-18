@@ -1,29 +1,47 @@
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
-import Visibility from 'visibilityjs';
 import { GlLoadingIcon } from '@gitlab/ui';
+import { ApolloClient } from '@apollo/client/core';
+import { createMockSubscription } from 'mock-apollo-client';
+import { cloneDeep } from 'lodash-es';
 import mockPipelineSummaryQueryResponse from 'test_fixtures/graphql/pipelines/get_pipeline_summary.query.graphql.json';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import { createAlert } from '~/alert';
+import { reportToSentry } from '~/ci/utils';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
+import { DEFAULT_DEBOUNCE_AND_THROTTLE_MS } from '~/lib/utils/constants';
 
 import CiIcon from '~/vue_shared/components/ci_icon/ci_icon.vue';
 import TimeAgoTooltip from '~/vue_shared/components/time_ago_tooltip.vue';
 import PipelineMiniGraph from '~/ci/pipeline_mini_graph/pipeline_mini_graph.vue';
 import PipelineSummary from '~/ci/common/pipeline_summary/pipeline_summary.vue';
 
-import { PIPELINE_POLL_INTERVAL_DEFAULT } from '~/ci/constants';
 import getPipelineSummaryQuery from '~/ci/common/pipeline_summary/graphql/queries/get_pipeline_summary.query.graphql';
+import pipelineSummaryStatusUpdatedSubscription from '~/ci/common/pipeline_summary/graphql/subscriptions/pipeline_summary_status_updated.subscription.graphql';
+import pipelineSummaryDownstreamStatusUpdatedSubscription from '~/ci/common/pipeline_summary/graphql/subscriptions/pipeline_summary_downstream_status_updated.subscription.graphql';
 
 Vue.use(VueApollo);
 jest.mock('~/alert');
-jest.mock('visibilityjs');
+jest.mock('~/ci/utils', () => ({
+  ...jest.requireActual('~/ci/utils'),
+  reportToSentry: jest.fn(),
+}));
 
 describe('PipelineSummary', () => {
   let wrapper;
+  let mockSubscription;
   const pipelineSummaryHandler = jest.fn().mockResolvedValue(mockPipelineSummaryQueryResponse);
+  const subscriptionHandler = jest.fn(() => {
+    mockSubscription = createMockSubscription();
+    return mockSubscription;
+  });
+  const downstreamSubscriptions = {};
+  const downstreamSubscriptionHandler = jest.fn(({ pipelineId }) => {
+    downstreamSubscriptions[pipelineId] = createMockSubscription();
+    return downstreamSubscriptions[pipelineId];
+  });
 
   const {
     data: {
@@ -38,9 +56,22 @@ describe('PipelineSummary', () => {
     includeCommitInfo: true,
   };
 
-  const createComponent = ({ props = {} } = {}) => {
-    const handlers = [[getPipelineSummaryQuery, pipelineSummaryHandler]];
+  const createComponent = ({ props = {}, cachedResponse } = {}) => {
+    const handlers = [
+      [getPipelineSummaryQuery, pipelineSummaryHandler],
+      [pipelineSummaryStatusUpdatedSubscription, subscriptionHandler],
+      [pipelineSummaryDownstreamStatusUpdatedSubscription, downstreamSubscriptionHandler],
+    ];
     const mockApollo = createMockApollo(handlers);
+
+    if (cachedResponse) {
+      const { fullPath, iid, includeCommitInfo } = { ...defaultProps, ...props };
+      mockApollo.clients.defaultClient.cache.writeQuery({
+        query: getPipelineSummaryQuery,
+        variables: { fullPath, iid, includeCommitInfo },
+        data: cachedResponse.data,
+      });
+    }
 
     wrapper = mountExtended(PipelineSummary, {
       propsData: {
@@ -53,6 +84,16 @@ describe('PipelineSummary', () => {
     return waitForPromises();
   };
 
+  // Stands in for ActionCable confirming the subscription, which the mock client never does
+  const confirmSubscription = (pipelineId) =>
+    ApolloClient.prototype.subscribe.mock.calls
+      .findLast(([{ variables }]) => variables.pipelineId === pipelineId)[0]
+      .context.onSubscriptionConfirmed();
+
+  beforeEach(() => {
+    jest.spyOn(ApolloClient.prototype, 'subscribe');
+  });
+
   const findLoadingIcon = () => wrapper.findComponent(GlLoadingIcon);
   const findPipelineMiniGraph = () => wrapper.findComponent(PipelineMiniGraph);
   const findStatusIcon = () => wrapper.findComponent(CiIcon);
@@ -60,15 +101,6 @@ describe('PipelineSummary', () => {
   const findPipelineText = () => wrapper.findByTestId('pipeline-path');
   const findCommitInfo = () => wrapper.findByTestId('commit-info');
   const findCommitPath = () => wrapper.findByTestId('commit-path');
-
-  const getPollInterval = () => wrapper.vm.$apollo.queries.pipeline.pollInterval;
-
-  const triggerVisibilityChange = async (hidden) => {
-    Visibility.hidden.mockReturnValue(hidden);
-    const [onVisibilityChange] = Visibility.change.mock.calls.at(-1);
-    onVisibilityChange();
-    await nextTick();
-  };
 
   describe('mounted', () => {
     beforeEach(() => {
@@ -114,7 +146,7 @@ describe('PipelineSummary', () => {
       });
     });
 
-    it('renders when the pipeline completed', () => {
+    it('renders the finished time of the completed pipeline', () => {
       expect(findTimeAgo().exists()).toBe(true);
     });
   });
@@ -150,35 +182,286 @@ describe('PipelineSummary', () => {
     });
   });
 
-  describe('polling', () => {
+  describe('pipeline status subscription', () => {
+    const updatedStatus = {
+      ...pipeline.detailedStatus,
+      id: 'running-111-111',
+      label: 'running',
+      icon: 'status_running',
+      text: 'Running',
+    };
+    const updatedStage = {
+      __typename: 'CiStage',
+      id: 'gid://gitlab/Ci::Stage/1',
+      name: 'build',
+      detailedStatus: {
+        __typename: 'DetailedStatus',
+        id: 'running-1-1',
+        icon: 'status_running',
+        label: 'running',
+        tooltip: 'running',
+      },
+    };
+
     beforeEach(async () => {
-      Visibility.hidden.mockReturnValue(true);
-      pipelineSummaryHandler.mockResolvedValue(mockPipelineSummaryQueryResponse);
       await createComponent();
     });
 
-    it('increases the poll interval after each query call', () => {
-      expect(pipelineSummaryHandler).toHaveBeenCalled();
-      expect(getPollInterval()).toBeGreaterThan(PIPELINE_POLL_INTERVAL_DEFAULT);
+    it('subscribes to status updates for the pipeline', () => {
+      expect(subscriptionHandler).toHaveBeenCalledWith({ pipelineId: pipeline.id });
     });
 
-    it('handles visibility change for polling correctly', async () => {
-      expect(getPollInterval()).toBeGreaterThan(PIPELINE_POLL_INTERVAL_DEFAULT);
+    it('does not poll for the pipeline summary', () => {
+      jest.advanceTimersByTime(60000);
 
-      Visibility.hidden.mockReturnValue(false);
-      wrapper.vm.handlePolling();
-      await nextTick();
-
-      expect(getPollInterval()).toBe(PIPELINE_POLL_INTERVAL_DEFAULT);
+      expect(pipelineSummaryHandler).toHaveBeenCalledTimes(1);
     });
 
-    it('resets poll interval on job action executed', async () => {
-      expect(getPollInterval()).toBeGreaterThan(PIPELINE_POLL_INTERVAL_DEFAULT);
+    it('reports subscription errors to Sentry', async () => {
+      mockSubscription.error(new Error('Subscription failed'));
+      await waitForPromises();
 
-      findPipelineMiniGraph().vm.$emit('job-action-executed');
-      await nextTick();
+      expect(reportToSentry).toHaveBeenCalledWith('PipelineSummary', expect.any(Error));
+    });
 
-      expect(getPollInterval()).toBe(PIPELINE_POLL_INTERVAL_DEFAULT);
+    describe('when the subscription is confirmed', () => {
+      beforeEach(() => {
+        global.JEST_DEBOUNCE_THROTTLE_TIMEOUT = DEFAULT_DEBOUNCE_AND_THROTTLE_MS;
+        confirmSubscription(pipeline.id);
+      });
+
+      afterEach(() => {
+        global.JEST_DEBOUNCE_THROTTLE_TIMEOUT = undefined;
+      });
+
+      it('does not refetch the pipeline summary before the debounce elapses', async () => {
+        jest.advanceTimersByTime(DEFAULT_DEBOUNCE_AND_THROTTLE_MS - 1);
+        await waitForPromises();
+
+        expect(pipelineSummaryHandler).toHaveBeenCalledTimes(1);
+      });
+
+      it('refetches the pipeline summary once the debounce elapses', async () => {
+        jest.advanceTimersByTime(DEFAULT_DEBOUNCE_AND_THROTTLE_MS);
+        await waitForPromises();
+
+        expect(pipelineSummaryHandler).toHaveBeenCalledTimes(2);
+      });
+
+      it('does not refetch the pipeline summary after it is destroyed', async () => {
+        wrapper.destroy();
+        jest.advanceTimersByTime(DEFAULT_DEBOUNCE_AND_THROTTLE_MS);
+        await waitForPromises();
+
+        expect(pipelineSummaryHandler).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('when the subscription receives an update', () => {
+      beforeEach(async () => {
+        mockSubscription.next({
+          data: {
+            ciPipelineStatusUpdated: {
+              __typename: 'Pipeline',
+              id: pipeline.id,
+              detailedStatus: updatedStatus,
+              downstream: pipeline.downstream,
+              finishedAt: null,
+              stages: { ...pipeline.stages, nodes: [updatedStage] },
+            },
+          },
+        });
+        await waitForPromises();
+      });
+
+      it('updates the pipeline status', () => {
+        expect(findStatusIcon().props('status')).toMatchObject(updatedStatus);
+        expect(findPipelineText().text()).toBe(`#${getIdFromGraphQLId(pipeline.id)}`);
+      });
+
+      it('updates the pipeline stages', () => {
+        expect(findPipelineMiniGraph().props('pipelineStages')).toEqual([updatedStage]);
+      });
+
+      it('updates the finished time', () => {
+        expect(findTimeAgo().exists()).toBe(false);
+      });
+
+      it('does not refetch the pipeline summary', () => {
+        expect(pipelineSummaryHandler).toHaveBeenCalledTimes(1);
+      });
+    });
+  });
+
+  // The cached result arrives during vue-apollo's launch, before the component's created()
+  describe('when the pipeline is already in the Apollo cache', () => {
+    beforeEach(async () => {
+      global.JEST_DEBOUNCE_THROTTLE_TIMEOUT = DEFAULT_DEBOUNCE_AND_THROTTLE_MS;
+      await createComponent({ cachedResponse: mockPipelineSummaryQueryResponse });
+      pipelineSummaryHandler.mockClear();
+    });
+
+    afterEach(() => {
+      global.JEST_DEBOUNCE_THROTTLE_TIMEOUT = undefined;
+    });
+
+    describe('when the subscription is confirmed', () => {
+      beforeEach(async () => {
+        confirmSubscription(pipeline.id);
+        jest.advanceTimersByTime(DEFAULT_DEBOUNCE_AND_THROTTLE_MS);
+        await waitForPromises();
+      });
+
+      it('refetches the pipeline summary', () => {
+        expect(pipelineSummaryHandler).toHaveBeenCalledTimes(1);
+      });
+    });
+  });
+
+  describe('downstream pipeline status subscriptions', () => {
+    const makeDownstream = (id, status) => ({
+      __typename: 'Pipeline',
+      id: `gid://gitlab/Ci::Pipeline/${id}`,
+      iid: `${id}`,
+      name: `child ${id}`,
+      detailedStatus: {
+        __typename: 'DetailedStatus',
+        id: `${status.toLowerCase()}-${id}-${id}`,
+        detailsPath: `/pipelines/${id}`,
+        icon: `status_${status.toLowerCase()}`,
+        label: status.toLowerCase(),
+        name: status,
+        tooltip: status.toLowerCase(),
+      },
+      path: `/pipelines/${id}`,
+      project: {
+        __typename: 'Project',
+        id: 'gid://gitlab/Project/1',
+        name: 'project',
+        fullPath: 'project/path',
+      },
+    });
+    const runningDownstream = makeDownstream(201, 'RUNNING');
+    const finishedDownstream = makeDownstream(202, 'SUCCESS');
+
+    beforeEach(async () => {
+      const response = cloneDeep(mockPipelineSummaryQueryResponse);
+      response.data.project.pipeline.downstream.nodes = [runningDownstream, finishedDownstream];
+      pipelineSummaryHandler.mockResolvedValueOnce(response);
+      await createComponent();
+    });
+
+    it('subscribes only to running downstream pipelines', () => {
+      expect(downstreamSubscriptionHandler).toHaveBeenCalledTimes(1);
+      expect(downstreamSubscriptionHandler).toHaveBeenCalledWith({
+        pipelineId: runningDownstream.id,
+      });
+    });
+
+    describe('when destroyed', () => {
+      beforeEach(() => {
+        wrapper.destroy();
+        // Apollo tears down the subscription on a timer
+        jest.runOnlyPendingTimers();
+      });
+
+      it('unsubscribes from downstream pipelines', () => {
+        expect(downstreamSubscriptions[runningDownstream.id].closed).toBe(true);
+      });
+    });
+
+    describe('when the subscriptions are confirmed', () => {
+      beforeEach(() => {
+        global.JEST_DEBOUNCE_THROTTLE_TIMEOUT = DEFAULT_DEBOUNCE_AND_THROTTLE_MS;
+      });
+
+      afterEach(() => {
+        global.JEST_DEBOUNCE_THROTTLE_TIMEOUT = undefined;
+      });
+
+      describe('when a downstream subscription is confirmed', () => {
+        beforeEach(async () => {
+          confirmSubscription(runningDownstream.id);
+          jest.advanceTimersByTime(DEFAULT_DEBOUNCE_AND_THROTTLE_MS);
+          await waitForPromises();
+        });
+
+        it('refetches the pipeline summary', () => {
+          expect(pipelineSummaryHandler).toHaveBeenCalledTimes(2);
+        });
+      });
+
+      describe('when a downstream subscription confirms soon after the pipeline one', () => {
+        // Staggered, because Apollo already merges identical requests that are in flight together
+        beforeEach(async () => {
+          confirmSubscription(pipeline.id);
+          jest.advanceTimersByTime(DEFAULT_DEBOUNCE_AND_THROTTLE_MS / 2);
+          await waitForPromises();
+          confirmSubscription(runningDownstream.id);
+          jest.advanceTimersByTime(DEFAULT_DEBOUNCE_AND_THROTTLE_MS);
+          await waitForPromises();
+        });
+
+        it('refetches the pipeline summary once', () => {
+          expect(pipelineSummaryHandler).toHaveBeenCalledTimes(2);
+        });
+      });
+    });
+
+    describe('when a downstream pipeline finishes', () => {
+      const { detailedStatus: successStatus } = makeDownstream(201, 'SUCCESS');
+
+      beforeEach(async () => {
+        downstreamSubscriptions[runningDownstream.id].next({
+          data: {
+            ciPipelineStatusUpdated: {
+              __typename: 'Pipeline',
+              id: runningDownstream.id,
+              detailedStatus: successStatus,
+            },
+          },
+        });
+        await waitForPromises();
+      });
+
+      it('updates the downstream pipeline status in the mini graph', () => {
+        expect(findPipelineMiniGraph().props('downstreamPipelines')[0].detailedStatus).toEqual(
+          successStatus,
+        );
+      });
+
+      it('unsubscribes from the finished downstream pipeline', () => {
+        // Apollo tears down the subscription on a timer
+        jest.runOnlyPendingTimers();
+
+        expect(downstreamSubscriptions[runningDownstream.id].closed).toBe(true);
+      });
+    });
+
+    describe('when a job action is executed', () => {
+      let loadingWhileRefetching;
+
+      beforeEach(async () => {
+        findPipelineMiniGraph().vm.$emit('job-action-executed');
+        await nextTick();
+        loadingWhileRefetching = findLoadingIcon().exists();
+        await waitForPromises();
+      });
+
+      it('subscribes to finished downstream pipelines', () => {
+        expect(downstreamSubscriptionHandler).toHaveBeenCalledWith({
+          pipelineId: finishedDownstream.id,
+        });
+      });
+
+      it('does not resubscribe to downstream pipelines that are already subscribed', () => {
+        expect(downstreamSubscriptionHandler).toHaveBeenCalledTimes(2);
+      });
+
+      it('refetches the pipeline summary without showing the loading state', () => {
+        expect(pipelineSummaryHandler).toHaveBeenCalledTimes(2);
+        expect(loadingWhileRefetching).toBe(false);
+      });
     });
   });
 
@@ -192,16 +475,16 @@ describe('PipelineSummary', () => {
       expect(pipelineSummaryHandler).not.toHaveBeenCalled();
     });
 
-    it('renders nothing', () => {
+    it('does not subscribe to status updates', () => {
+      expect(subscriptionHandler).not.toHaveBeenCalled();
+    });
+
+    it('does not render any text', () => {
       expect(wrapper.text()).toBe('');
     });
   });
 
   describe('when the query fails', () => {
-    beforeEach(() => {
-      Visibility.hidden.mockReturnValue(false);
-    });
-
     describe('with a GraphQL error', () => {
       beforeEach(async () => {
         pipelineSummaryHandler.mockResolvedValueOnce({
@@ -220,17 +503,6 @@ describe('PipelineSummary', () => {
         expect(findPipelineText().exists()).toBe(false);
         expect(findPipelineMiniGraph().exists()).toBe(false);
       });
-
-      it('stops polling', () => {
-        expect(getPollInterval()).toBe(0);
-      });
-
-      it('does not resume polling when the page becomes visible again', async () => {
-        await triggerVisibilityChange(true);
-        await triggerVisibilityChange(false);
-
-        expect(getPollInterval()).toBe(0);
-      });
     });
 
     describe('with a network error', () => {
@@ -241,10 +513,6 @@ describe('PipelineSummary', () => {
 
       it('shows an alert', () => {
         expect(createAlert).toHaveBeenCalled();
-      });
-
-      it('keeps polling', () => {
-        expect(getPollInterval()).toBe(PIPELINE_POLL_INTERVAL_DEFAULT);
       });
     });
   });

@@ -55,6 +55,43 @@ RSpec.describe WebHooks::LogExecutionService, feature_category: :webhooks do
       end
     end
 
+    context 'when the hook does not log successful deliveries' do
+      before do
+        project_hook.update!(log_successful_deliveries: false, recent_failures: 2)
+      end
+
+      it 'does not log the data but updates the failure state' do
+        expect { service.execute }.not_to change { ::WebHookLog.count }
+        expect(project_hook.reload.recent_failures).to eq(0)
+      end
+
+      context 'when forced' do
+        subject(:service) do
+          described_class.new(hook: project_hook, log_data: data, response_category: response_category, force: true)
+        end
+
+        it 'logs the data' do
+          expect { service.execute }.to change { ::WebHookLog.count }.by(1)
+        end
+      end
+    end
+
+    context 'when the hook does not log failed deliveries' do
+      let(:response_category) { :error }
+
+      before do
+        project_hook.update!(log_failed_deliveries: false)
+      end
+
+      it 'does not log the data but backs off the hook' do
+        expect(project_hook).to receive(:backoff!).and_call_original
+
+        expect { service.execute }
+          .to not_change { ::WebHookLog.count }
+          .and change { project_hook.reload.recent_failures }.from(0).to(1)
+      end
+    end
+
     context 'obtaining an exclusive lease' do
       let(:lease_key) { "web_hooks:update_hook_failure_state:#{project_hook.id}" }
       let(:response_category) { :error }
@@ -74,13 +111,16 @@ RSpec.describe WebHooks::LogExecutionService, feature_category: :webhooks do
         let(:response_category) { :ok }
 
         it 'does not try to obtain a lease and updates the last failure' do
+          parent = project_hook.parent
+          allow(project_hook).to receive(:parent).and_return(parent)
+
           expect(Gitlab::ExclusiveLease).not_to receive(:new)
-          expect(project_hook.parent).to receive(:update_last_webhook_failure).with(project_hook)
+          expect(parent).to receive(:update_last_webhook_failure).with(project_hook)
 
           service.execute
         end
 
-        context 'when the hook had previously failed' do
+        context 'when the hook had previously failed but was loaded from a stale replica' do
           where(:recent_failures, :disabled_until) do
             2 | nil
             0 | 1.hour.from_now
@@ -89,30 +129,21 @@ RSpec.describe WebHooks::LogExecutionService, feature_category: :webhooks do
           with_them do
             before do
               project_hook.update!(recent_failures: recent_failures, disabled_until: disabled_until)
+              project_hook.assign_attributes(recent_failures: 0, disabled_until: nil)
             end
 
-            it 'resets failure state using a lease' do
+            it 'reads the hook from the primary and resets failure state using a lease' do
+              lb_session = ::Gitlab::Database::LoadBalancing::SessionMap.current(project_hook.load_balancer)
+              allow(::Gitlab::Database::LoadBalancing::SessionMap).to receive(:current).and_call_original
+              allow(::Gitlab::Database::LoadBalancing::SessionMap)
+                .to receive(:current).with(project_hook.load_balancer).and_return(lb_session)
               lease = stub_exclusive_lease(lease_key, timeout: described_class::LOCK_TTL)
 
+              expect(lb_session).to receive(:use_primary).and_call_original
               expect(lease).to receive(:try_obtain)
               expect(lease).to receive(:cancel)
               expect { service.execute }.to change { WebHook.find(project_hook.id).attributes.values_at('recent_failures', 'disabled_until') }.to([0, nil])
             end
-          end
-        end
-
-        context 'when the skip_web_hook_failure_state_lock_when_healthy feature flag is disabled' do
-          before do
-            stub_feature_flags(skip_web_hook_failure_state_lock_when_healthy: false)
-          end
-
-          it 'obtains a lease' do
-            lease = stub_exclusive_lease(lease_key, timeout: described_class::LOCK_TTL)
-
-            expect(lease).to receive(:try_obtain)
-            expect(lease).to receive(:cancel)
-
-            service.execute
           end
         end
       end

@@ -12,10 +12,12 @@ module Gitlab
 
       attr_reader :user
 
-      def initialize(user:, items_limit: ITEMS_LIMIT, expires_after: EXPIRES_AFTER)
+      # @note Only subclasses whose finder accepts `organization_id:` pass it on, through #finder_params
+      def initialize(user:, items_limit: ITEMS_LIMIT, expires_after: EXPIRES_AFTER, organization_id: nil)
         @user = user
         @items_limit = items_limit
         @expires_after = expires_after
+        @organization_id = organization_id
       end
 
       def log_view(item)
@@ -55,6 +57,8 @@ module Gitlab
 
       private
 
+      attr_reader :organization_id
+
       def latest_ids
         with_redis do |redis|
           redis.zrevrange(key, 0, @items_limit - 1)
@@ -68,13 +72,13 @@ module Gitlab
       end
 
       def query_items_by_ids(term, ids)
-        return finder.new(user).klass.none if ids.empty?
+        return finder.new(user, **finder_params).klass.none if ids.empty?
 
         query_items_with_ilike(term, ids)
       end
 
       def query_items_with_ilike(term, ids)
-        items = finder.new(user).execute.without_order.id_in_ordered(ids)
+        items = finder.new(user, **finder_params).execute.without_order.id_in_ordered(ids)
         items = match_title(items, term) if term.present?
         items.limit(SEARCH_LIMIT)
       end
@@ -97,6 +101,10 @@ module Gitlab
 
       def finder
         raise NotImplementedError
+      end
+
+      def finder_params
+        {}
       end
     end
   end

@@ -3,13 +3,13 @@
 module Projects
   module ContainerRepository
     class DeleteTagsService < BaseService
-      LOG_DATA_BASE = { service_class: self.to_s }.freeze
+      LOG_DATA_BASE = { service_class: to_s }.freeze
 
       def execute(container_repository)
         @container_repository = container_repository
 
         unless container_expiration_policy?
-          return error('access denied') unless can?(current_user, :destroy_container_image_tag, project)
+          return error('access denied') unless Ability.allowed?(current_user, :delete_container_repository_tag, project)
         end
 
         @tag_names = params[:tags]

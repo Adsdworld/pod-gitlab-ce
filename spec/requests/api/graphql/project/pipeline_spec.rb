@@ -79,6 +79,15 @@ RSpec.describe 'getting pipeline information nested in a project', feature_categ
         end.not_to exceed_query_limit(control)
       end
     end
+
+    it 'reuses the requested project for the pipelines' do
+      recorder = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+        post_graphql(query, current_user: current_user)
+      end
+
+      # The query looks the project up by path, so a lookup by id is a pipeline loading it again
+      expect(recorder).not_to load_project_by_id
+    end
   end
 
   context 'when enough data is requested' do
@@ -409,6 +418,7 @@ RSpec.describe 'getting pipeline information nested in a project', feature_categ
               jobs {
                 nodes {
                   name
+                  source
                   needs {
                     nodes {
                       name
@@ -432,6 +442,32 @@ RSpec.describe 'getting pipeline information nested in a project', feature_categ
         }
       }
       FIELDS
+    end
+
+    shared_examples 'returns the source of each job' do
+      it 'returns the source of each job' do
+        create(:ci_build_source, job: build_job, source: :pipeline_execution_policy)
+
+        post_graphql(query, current_user: current_user)
+
+        jobs = graphql_dig_at(pipeline_graphql_data, :stages, :nodes, :groups, :nodes, :jobs, :nodes)
+
+        expect(jobs.to_h { |job| [job['name'], job['source']] }).to eq(
+          'build-a' => 'pipeline_execution_policy',
+          'failed-build' => pipeline.source,
+          'ci-bridge-example' => nil
+        )
+      end
+    end
+
+    it_behaves_like 'returns the source of each job'
+
+    context 'when ci_stage_jobs_preload_job_source is disabled' do
+      before do
+        stub_feature_flags(ci_stage_jobs_preload_job_source: false)
+      end
+
+      it_behaves_like 'returns the source of each job'
     end
 
     it 'does not generate N+1 queries', :request_store, :use_sql_query_cache do

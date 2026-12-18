@@ -44,22 +44,34 @@ export default {
           onShow: (...args) => {
             this.$emit('show', ...args);
             this.menuVisible = true;
+            this.observeEditorResize(args[0]);
           },
           onHidden: (...args) => {
             this.$emit('hidden', ...args);
             this.menuVisible = false;
+            this.resizeObserver?.disconnect();
           },
           popperOptions: {
             strategy: 'absolute',
           },
           maxWidth: '400px',
+          // The tippy reference is the role-less editor wrapper, where `aria-expanded` is invalid.
+          aria: { ...this.tippyOptions.aria, expanded: false },
         },
       }),
     );
   },
 
-  beforeDestroy() {
+  beforeUnmount() {
+    this.resizeObserver?.disconnect();
     this.tiptapEditor.unregisterPlugin(this.pluginKey);
+  },
+  methods: {
+    observeEditorResize(tippyInstance) {
+      this.resizeObserver?.disconnect();
+      this.resizeObserver = new ResizeObserver(() => tippyInstance.popperInstance?.update());
+      this.resizeObserver.observe(this.tiptapEditor.view.dom);
+    },
   },
 };
 </script>

@@ -12,6 +12,9 @@ RSpec.describe Tooling::GettextExtractor, feature_category: :tooling do
   let(:base_dir) { mktmpdir }
   let(:instance) { described_class.new(backend_glob: '*.{rb,haml,erb}', glob_base: base_dir) }
   let(:frontend_status) { true }
+  let(:frontend_json) do
+    '{"example.js": [ ["JS"], ["All"], ["Mango\u0000Mangoes"], ["Context|D"], ["All2"] ] }'
+  end
 
   let(:files) do
     {
@@ -41,10 +44,7 @@ RSpec.describe Tooling::GettextExtractor, feature_category: :tooling do
     allow(status).to receive(:success?).and_return(frontend_status)
     allow(Open3).to receive(:capture2)
                        .with("node scripts/frontend/extract_gettext_all.js --all")
-                       .and_return([
-                         '{"example.js": [ ["JS"], ["All"], ["Mango\u0000Mangoes"], ["Context|D"], ["All2"] ] }',
-                         status
-                       ])
+                       .and_return([frontend_json, status])
   end
 
   describe '::HamlParser' do
@@ -79,6 +79,41 @@ RSpec.describe Tooling::GettextExtractor, feature_category: :tooling do
       allow(instance).to receive(:parse_backend_file).and_raise(StandardError)
 
       expect { instance.parse([]) }.to raise_error(StandardError)
+    end
+
+    context 'when a backend and a frontend string have different plurals' do
+      before do
+        File.write(files[:rb_file], 'n_("Mango", "Mangos", size)')
+      end
+
+      it 'raises an error' do
+        expect { instance.parse([]) }
+          .to raise_error(StandardError, "Incompatible plurals found for 'Mango' ('Mangos' and 'Mangoes')")
+      end
+    end
+
+    context 'when two frontend strings have different plurals' do
+      let(:frontend_json) { '{"a.js": [["Mango\u0000Mangoes"]], "b.js": [["Mango\u0000Mangos"]]}' }
+
+      it 'raises an error' do
+        expect { instance.parse([]) }
+          .to raise_error(StandardError, "Incompatible plurals found for 'Mango' ('Mangoes' and 'Mangos')")
+      end
+    end
+
+    context 'when a string is extracted both with and without a plural' do
+      where(:frontend_json) do
+        [
+          ['{"a.js": [["Mango"]], "b.js": [["Mango\u0000Mangoes"]]}'],
+          ['{"a.js": [["Mango\u0000Mangoes"]], "b.js": [["Mango"]]}']
+        ]
+      end
+
+      with_them do
+        it 'keeps the plural' do
+          expect(instance.parse([])['Mango'].msgid_plural).to eq('Mangoes')
+        end
+      end
     end
 
     context 'when frontend extraction raises an error' do

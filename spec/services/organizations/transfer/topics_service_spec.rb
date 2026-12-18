@@ -317,6 +317,18 @@ RSpec.describe Organizations::Transfer::TopicsService, :aggregate_failures, feat
       end
     end
 
+    context 'when the topic has an avatar' do
+      let!(:old_topic) { create(:topic, :with_avatar, name: 'with-avatar', organization: old_organization) }
+      let!(:project_topic) { create(:project_topic, project: topic_project, topic: old_topic) }
+
+      it 'schedules the avatar transfer to the copy' do
+        expect { service.execute }.to change { Organizations::TransferTopicAvatarWorker.jobs.size }.by(1)
+
+        new_topic = Projects::Topic.find_by(organization_id: new_organization.id, name: 'with-avatar')
+        expect(Organizations::TransferTopicAvatarWorker.jobs.last['args']).to eq([old_topic.id, new_topic.id])
+      end
+    end
+
     context 'when projects have no topics' do
       it 'completes without error' do
         expect { service.execute }.not_to raise_error
@@ -380,19 +392,17 @@ RSpec.describe Organizations::Transfer::TopicsService, :aggregate_failures, feat
       end
     end
 
-    context 'with several batches mixing inserted, reused and slug-conflicting topics' do
+    context 'with topics that are inserted, reused and slug-conflicting' do
       let!(:inserted_topic) { create(:topic, name: 'alpha', organization: old_organization, slug: 'alpha') }
       let!(:reused_topic) { create(:topic, name: 'beta', organization: old_organization, slug: 'beta') }
       let!(:slug_conflict_topic) { create(:topic, name: 'gamma', organization: old_organization, slug: 'g') }
-      let!(:last_batch_topic) { create(:topic, name: 'delta', organization: old_organization, slug: 'delta') }
+      let!(:delta_topic) { create(:topic, name: 'delta', organization: old_organization, slug: 'delta') }
 
       let!(:existing_beta) { create(:topic, name: 'beta', organization: new_organization, slug: 'beta') }
       let!(:slug_owner) { create(:topic, name: 'other', organization: new_organization, slug: 'g') }
 
       before do
-        stub_const("#{described_class}::BATCH_SIZE", 3)
-
-        [inserted_topic, reused_topic, slug_conflict_topic, last_batch_topic].each do |topic|
+        [inserted_topic, reused_topic, slug_conflict_topic, delta_topic].each do |topic|
           create(:project_topic, project: topic_project, topic: topic)
         end
       end

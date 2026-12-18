@@ -59,3 +59,5 @@ module NotificationRecipients
     end
   end
 end
+
+NotificationRecipients::Builder::NewNote.prepend_mod_with('NotificationRecipients::Builder::NewNote')

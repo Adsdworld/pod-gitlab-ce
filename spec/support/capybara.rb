@@ -151,8 +151,10 @@ end
 # Keep only the screenshots generated from the last failing test suite
 Capybara::Screenshot.prune_strategy = :keep_last_run
 # From https://github.com/mattheworiordan/capybara-screenshot/issues/84#issuecomment-41219326
-Capybara::Screenshot.register_driver(:chrome) do |driver, path|
-  driver.browser.save_screenshot(path)
+%i[chrome firefox].each do |driver_name|
+  Capybara::Screenshot.register_driver(driver_name) do |driver, path|
+    driver.browser.save_screenshot(path)
+  end
 end
 
 RSpec.configure do |config|
@@ -302,3 +304,4 @@ RSpec.configure do |config|
     raise console_error if console_error
   end
 end
+# rubocop:enable Style/GlobalVars

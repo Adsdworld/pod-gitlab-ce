@@ -19,6 +19,8 @@ monitored.
 1. `global_search_indexing_apdex`
 1. `openbao_client_calls`
 1. [`rails_request`](rails_request.md)
+1. `semantic_code_search_apdex`
+1. `semantic_code_search_error_rate`
 1. [`sidekiq_execution`](sidekiq_execution.md)
 1. [`zoekt_tasks`](zoekt_tasks.md)
 

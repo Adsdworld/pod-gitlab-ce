@@ -28,8 +28,8 @@ module API
         end
         route_setting :authorization, permissions: :read_container_registry_protection_tag_rule,
           boundary_type: :project
-        get do
-          authorize! :admin_container_image, user_project
+        get do # rubocop:disable API/ListEndpointPagination -- capped at MAX_TAG_RULES_PER_PROJECT (5)
+          authorize! :read_container_registry_protection_tag_rule, user_project
 
           present user_project.container_registry_protection_tag_rules.mutable,
             with: Entities::Projects::ContainerRegistry::Protection::TagRule
@@ -63,7 +63,7 @@ module API
         route_setting :authorization, permissions: :create_container_registry_protection_tag_rule,
           boundary_type: :project
         post do
-          authorize! :admin_container_image, user_project
+          authorize! :create_container_registry_protection_tag_rule, user_project
 
           response =
             ::ContainerRegistry::Protection::CreateTagRuleService
@@ -111,7 +111,7 @@ module API
           route_setting :authorization, permissions: :update_container_registry_protection_tag_rule,
             boundary_type: :project
           patch do
-            authorize! :admin_container_image, user_project
+            authorize! :update_container_registry_protection_tag_rule, user_project
 
             protection_rule = user_project.container_registry_protection_tag_rules.find(params[:protection_rule_id])
             response = ::ContainerRegistry::Protection::UpdateTagRuleService.new(protection_rule,
@@ -141,7 +141,7 @@ module API
           delete do
             protection_rule = user_project.container_registry_protection_tag_rules.find(params[:protection_rule_id])
 
-            authorize! :destroy_container_registry_protection_tag_rule, protection_rule
+            authorize! :delete_container_registry_protection_tag_rule, protection_rule
 
             destroy_conditionally!(protection_rule) do |protection_rule|
               response = ::ContainerRegistry::Protection::DeleteTagRuleService.new(protection_rule,

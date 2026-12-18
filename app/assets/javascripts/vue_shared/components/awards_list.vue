@@ -6,12 +6,7 @@ import EmojiPicker from '~/emoji/components/picker.vue';
 import { __, sprintf } from '~/locale';
 import { glEmojiTag } from '~/emoji';
 import { EMOJI_THUMBS_UP, EMOJI_THUMBS_DOWN } from '~/emoji/constants';
-import {
-  baseName,
-  isSkinTonePreferenceEnabled,
-  preferredVariant,
-  variantsFor,
-} from '~/emoji/skin_tone';
+import { baseName, preferredVariant, variantsFor } from '~/emoji/skin_tone';
 
 // Internal constant, specific to this component, used when no `currentUserId` is given
 const NO_USER_ID = -1;
@@ -69,14 +64,15 @@ export default {
   computed: {
     groupedDefaultAwards() {
       return this.defaultAwards.reduce(
-        (obj, key) => Object.assign(obj, { [this.groupName(key)]: [] }),
+        (obj, key) => Object.assign(obj, { [baseName(key)]: [] }),
         {},
       );
     },
+    // Every tone of an emoji shares one group named after the plain emoji.
     groupedAwards() {
       const { thumbsup, thumbsdown, ...rest } = {
         ...this.groupedDefaultAwards,
-        ...groupBy(this.awards, (x) => this.groupName(x.name)),
+        ...groupBy(this.awards, (x) => baseName(x.name)),
       };
 
       return [
@@ -106,10 +102,6 @@ export default {
 
       return awardList.find((award) => award.user.id === this.currentUserId);
     },
-    // With the skin tone preference, every tone of an emoji shares one group named after the plain emoji.
-    groupName(name) {
-      return isSkinTonePreferenceEnabled() ? baseName(name) : name;
-    },
     createAwardList(name, list) {
       const ownAward = this.currentUserAward(list);
       const awardsByName = this.awardsByName(list, name);
@@ -126,15 +118,12 @@ export default {
           .join('\n\n'),
         classes: this.getAwardClassBindings(list),
         html: names.map((awardName) => glEmojiTag(awardName)).join(''),
-        toggleName: ownAward?.name ?? this.toggleNameFor(name),
+        toggleName: ownAward?.name ?? preferredVariant(name),
       };
-    },
-    toggleNameFor(name) {
-      return isSkinTonePreferenceEnabled() ? preferredVariant(name) : name;
     },
     // A pill without reactions shows the default award as the mount site gave it, which may be toned.
     defaultAwardName(name) {
-      return this.defaultAwards.find((award) => this.groupName(award) === name) ?? name;
+      return this.defaultAwards.find((award) => baseName(award) === name) ?? name;
     },
     // The group's awards per emoji name, the plain emoji first and then the skin tones light to dark.
     awardsByName(awardsList, name) {
@@ -197,7 +186,7 @@ export default {
     toggleAward(groupName) {
       const awardList = this.groupedAwards.find(({ name }) => name === groupName);
 
-      this.handleAward(awardList ? awardList.toggleName : this.toggleNameFor(groupName));
+      this.handleAward(awardList ? awardList.toggleName : preferredVariant(groupName));
     },
     handleAward(awardName) {
       if (!this.canAwardEmoji) {
@@ -225,7 +214,7 @@ export default {
     <gl-button
       v-for="awardList in groupedAwards"
       :key="awardList.name"
-      v-gl-tooltip="{ customClass: 'gl-tooltip gl-whitespace-pre-line' }"
+      v-gl-tooltip="{ customClass: 'gl-whitespace-pre-line' }"
       :class="awardList.classes"
       :title="awardList.title"
       :data-emoji-name="awardList.name"

@@ -283,8 +283,69 @@ RSpec.describe Ci::Components::FetchService, feature_category: :pipeline_composi
           content: content,
           path: 'templates/scan.yml',
           bundle: have_attributes(name: 'scan', version: '1.2.0', sha: 'bundle-sha'),
+          full_path: 'components/sast',
           reference: '1.2.0'
         )
+      end
+
+      context 'when the reference is not a released version' do
+        let(:address) { "#{Gitlab.config.gitlab.server_fqdn}/components/sast/scan@#{version}" }
+
+        context 'when the source project does not exist on this instance' do
+          where(:version) { ['a' * 40, 'main', 'release-1'] }
+
+          with_them do
+            it 'returns an invalid usage error' do
+              expect(result).to be_error
+              expect(result.message).to eq(
+                "Component '#{address}' - " \
+                'Only released versions of GitLab-maintained components can be used on this instance. ' \
+                'Use a version such as `1.2.3`, `1.2`, or `~latest` instead.'
+              )
+              expect(result.reason).to eq(:invalid_usage)
+            end
+          end
+        end
+
+        context 'when the source project exists' do
+          let_it_be(:source_project) do
+            create(:project, :custom_repo, path: 'sast', namespace: create(:group, path: 'components'),
+              files: { 'templates/scan.yml' => content }).tap do |project|
+              project.repository.add_tag(project.creator, 'release-1', project.repository.commit.sha)
+              project.add_developer(user)
+            end
+          end
+
+          let(:commit_sha) { source_project.repository.commit.sha }
+
+          where(:ref_type) { %i[commit_sha default_branch non_semver_tag] }
+
+          with_them do
+            let(:version) do
+              case ref_type
+              when :commit_sha then commit_sha
+              when :default_branch then source_project.default_branch
+              when :non_semver_tag then 'release-1'
+              end
+            end
+
+            it 'resolves from the repository' do
+              expect(result).to be_success
+              expect(result.payload).to include(
+                content: content, project: source_project, sha: commit_sha, reference: version
+              )
+            end
+          end
+        end
+      end
+
+      context 'when a semantic version has no bundle and no source project' do
+        let(:address) { "#{Gitlab.config.gitlab.server_fqdn}/components/sast/scan@3.0.0" }
+
+        it 'returns a content not found error' do
+          expect(result).to be_error
+          expect(result.reason).to eq(:content_not_found)
+        end
       end
     end
   end

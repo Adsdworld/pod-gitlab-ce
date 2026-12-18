@@ -1,5 +1,5 @@
-import Vue from 'vue';
 import { parseBoolean } from '@gitlab/frontend-utils';
+import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';
 import NotificationsDropdown from './components/notifications_dropdown.vue';
 import NotificationEmailListboxInput from './components/notification_email_listbox_input.vue';
 
@@ -10,7 +10,7 @@ const initNotificationEmailListboxInputs = () => {
   els.forEach((el, index) => {
     const { label, name, emptyValueText, value = '', placement } = el.dataset;
 
-    return new Vue({
+    return initVueApp({
       el,
       name: `NotificationEmailListboxInputRoot${index + 1}`,
       provide: {
@@ -22,11 +22,8 @@ const initNotificationEmailListboxInputs = () => {
         disabled: parseBoolean(el.dataset.disabled),
         placement,
       },
-      render(h) {
-        return h(NotificationEmailListboxInput, {
-          class: el.className.replace(CLASS_NAME, '').trim(),
-        });
-      },
+      component: NotificationEmailListboxInput,
+      attrs: { class: el.className.replace(CLASS_NAME, '').trim() },
     });
   });
 };
@@ -51,7 +48,7 @@ export default () => {
       showLabel,
     } = el.dataset;
 
-    return new Vue({
+    return initVueApp({
       el,
       name: 'NotificationsDropdownRoot',
       provide: {
@@ -65,9 +62,7 @@ export default () => {
         groupId,
         showLabel: parseBoolean(showLabel),
       },
-      render(h) {
-        return h(NotificationsDropdown);
-      },
+      component: NotificationsDropdown,
     });
   });
 };

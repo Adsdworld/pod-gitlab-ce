@@ -8,24 +8,23 @@ module Gitlab
       DEFAULT_SHARD_KEY = 'default'
 
       class << self
-        include ::Gitlab::Utils::StrongMemoize
         include ::Gitlab::Instrumentation::RedisPayload
 
         # TODO: To be used by https://gitlab.com/gitlab-com/gl-infra/scalability/-/issues/395
         # as a 'label' alias.
         # The 2 acceptable formats for a demodulized name are: <storage>_shard_<shard> or <storage>.
         def storage_key
-          strong_memoize(:storage_key) do
+          @storage_key ||= begin
             re = /(?<storage>.+)_shard_.+/
-            md = re.match(self.name.demodulize.underscore)
-            (md && md[:storage]) || self.name.demodulize.underscore
+            md = re.match(name.demodulize.underscore)
+            (md && md[:storage]) || name.demodulize.underscore
           end
         end
 
         def shard_key
-          strong_memoize(:shard_key) do
+          @shard_key ||= begin
             re = /.+_shard_(?<shard>.+)/
-            md = re.match(self.name.demodulize.underscore)
+            md = re.match(name.demodulize.underscore)
             (md && md[:shard]) || DEFAULT_SHARD_KEY
           end
         end
@@ -191,31 +190,31 @@ module Gitlab
         end
 
         def request_count_key
-          strong_memoize(:request_count_key) { build_key(:redis_request_count) }
+          @request_count_key ||= build_key(:redis_request_count)
         end
 
         def read_bytes_key
-          strong_memoize(:read_bytes_key) { build_key(:redis_read_bytes) }
+          @read_bytes_key ||= build_key(:redis_read_bytes)
         end
 
         def write_bytes_key
-          strong_memoize(:write_bytes_key) { build_key(:redis_write_bytes) }
+          @write_bytes_key ||= build_key(:redis_write_bytes)
         end
 
         def call_duration_key
-          strong_memoize(:call_duration_key) { build_key(:redis_call_duration) }
+          @call_duration_key ||= build_key(:redis_call_duration)
         end
 
         def call_details_key
-          strong_memoize(:call_details_key) { build_key(:redis_call_details) }
+          @call_details_key ||= build_key(:redis_call_details)
         end
 
         def cross_slots_key
-          strong_memoize(:cross_slots_key) { build_key(:redis_cross_slot_request_count) }
+          @cross_slots_key ||= build_key(:redis_cross_slot_request_count)
         end
 
         def allowed_cross_slots_key
-          strong_memoize(:allowed_cross_slots_key) { build_key(:redis_allowed_cross_slot_request_count) }
+          @allowed_cross_slots_key ||= build_key(:redis_allowed_cross_slot_request_count)
         end
 
         def build_key(namespace)

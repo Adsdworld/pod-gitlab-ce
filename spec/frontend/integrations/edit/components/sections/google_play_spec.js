@@ -27,7 +27,7 @@ describe('IntegrationSectionGooglePlay', () => {
     });
 
     wrapper = shallowMount(IntegrationSectionGooglePlay, {
-      pinia,
+      global: { plugins: [pinia] },
     });
   };
 

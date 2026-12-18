@@ -27,7 +27,7 @@ module Gitlab
         end
 
         def concat(other_tag_list)
-          super(other_tag_list).clean!
+          super.clean!
           self
         end
 

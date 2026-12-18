@@ -79,7 +79,7 @@ describe('DiffExpansionCell', () => {
     };
     const propsData = { ...defaults, ...options };
 
-    return mount(DiffExpansionCell, { propsData, pinia });
+    return mount(DiffExpansionCell, { propsData, global: { plugins: [pinia] } });
   };
 
   const findExpandUp = (wrapper) => wrapper.find(EXPAND_UP_CLASS);

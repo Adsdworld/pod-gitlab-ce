@@ -23,7 +23,7 @@ describe('DiffDiscussions', () => {
 
   const createComponent = (props, discussions = getDiscussionsMockData()) => {
     wrapper = mount(DiffDiscussions, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         discussions,
         ...props,

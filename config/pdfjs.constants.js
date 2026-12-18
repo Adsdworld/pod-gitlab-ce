@@ -1,12 +1,11 @@
 const path = require('path');
 
 const ROOT_PATH = path.resolve(__dirname, '..');
-const WEBPACK_OUTPUT_PATH = path.join(ROOT_PATH, 'public/assets/webpack');
-const WEBPACK_PUBLIC_PATH = '/assets/webpack/';
 
 const PDFJS_PACKAGE = 'pdfjs-dist';
 
 const PDF_JS_VERSION = require('pdfjs-dist/package.json').version;
+const { WEBPACK_OUTPUT_PATH, WEBPACK_PUBLIC_PATH } = require('./helpers/output_path');
 
 const PDF_JS_WORKER_FILE_NAME = 'pdf.worker.min.mjs';
 const PDF_JS_WORKER_PATH = path.join('pdfjs', PDF_JS_VERSION, '/');

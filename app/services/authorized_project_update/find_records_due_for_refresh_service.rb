@@ -63,9 +63,7 @@ module AuthorizedProjectUpdate
         # rows not in the new list or with a different access level should be
         # removed.
 
-        if incorrect_auth_found_callback
-          incorrect_auth_found_callback.call(project_id, access_level)
-        end
+        incorrect_auth_found_callback.call(project_id, access_level) if incorrect_auth_found_callback
 
         array << project_id
       end
@@ -76,9 +74,7 @@ module AuthorizedProjectUpdate
         # rows not in the old list or with a different access level should be
         # added.
 
-        if missing_auth_found_callback
-          missing_auth_found_callback.call(project_id, level)
-        end
+        missing_auth_found_callback.call(project_id, level) if missing_auth_found_callback
 
         array << {
           user_id: user.id,

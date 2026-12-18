@@ -60,7 +60,10 @@ RSpec.describe ::RapidDiffs::ComparePresenter, feature_category: :source_code_ma
       it { is_expected.to eq("#{base_path}/diffs_stream#{url_params}&view=#{diff_view}") }
 
       context 'when linked file is present and page has more diffs to stream' do
-        let(:diff_file) { build(:diff_file, old_path: 'test.txt', new_path: 'test.txt') }
+        let(:diff_file) do
+          build(:diff_file, diff: Gitlab::Git::Diff.new({ old_path: 'test.txt', new_path: 'test.txt', diff: '' }))
+        end
+
         let(:diff_files) do
           raw = instance_double(Gitlab::Git::DiffCollection)
           allow(raw).to receive_messages(first: diff_file, decorate!: raw)

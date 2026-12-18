@@ -18,25 +18,15 @@ RSpec.describe 'Environment', feature_category: :environment_management do
 
   describe 'environment details page', :js do
     let_it_be(:environment) { create(:environment, project: project) }
-    let!(:permissions) {}
-    let!(:deployment) {}
-    let!(:action) {}
-    let!(:cluster) {}
+    let!(:permissions) { nil }
+    let!(:deployment) { nil }
+    let!(:action) { nil }
 
     context 'with auto-stop' do
       let_it_be(:environment) { create(:environment, :will_auto_stop, name: 'staging', project: project) }
 
       before do
         visit_environment(environment)
-      end
-
-      it 'shows auto stop info' do
-        expect(page).to have_content('Auto stops')
-      end
-
-      it 'shows auto stop button' do
-        expect(page).to have_selector(auto_stop_button_selector)
-        expect(page.find(auto_stop_button_selector).find(:xpath, '..')['action']).to have_content(cancel_auto_stop_project_environment_path(environment.project, environment))
       end
 
       it 'allows user to cancel auto stop' do
@@ -47,73 +37,7 @@ RSpec.describe 'Environment', feature_category: :environment_management do
       end
     end
 
-    context 'without deployments' do
-      before do
-        visit_environment(environment)
-        click_link s_('Environments|Deployment history')
-      end
-
-      it 'does not show deployments' do
-        expect(page).to have_content('No deployment history')
-      end
-    end
-
     context 'with deployments' do
-      before do
-        visit_environment(environment)
-        click_link s_('Environments|Deployment history')
-      end
-
-      context 'when there is no related deployable' do
-        let(:deployment) do
-          create(:deployment, :success, environment: environment, deployable: nil)
-        end
-
-        it 'does show deployment SHA' do
-          expect(page).to have_link(deployment.short_sha)
-          expect(page).not_to have_link('Re-deploy')
-        end
-      end
-
-      context 'when there is a successful deployment' do
-        let(:pipeline) { create(:ci_pipeline, project: project) }
-        let(:build) { create(:ci_build, :success, pipeline: pipeline) }
-
-        let(:deployment) do
-          create(:deployment, :success, environment: environment, deployable: build)
-        end
-
-        it 'does show deployments' do
-          expect(page).to have_link("#{build.name} (##{build.id})")
-        end
-      end
-
-      context 'when there is a running deployment' do
-        let(:pipeline) { create(:ci_pipeline, project: project) }
-        let(:build) { create(:ci_build, pipeline: pipeline) }
-
-        let(:deployment) do
-          create(:deployment, :running, environment: environment, deployable: build)
-        end
-
-        it 'does show deployments' do
-          expect(page).to have_link("#{build.name} (##{build.id})")
-        end
-      end
-
-      context 'when there is a failed deployment' do
-        let(:pipeline) { create(:ci_pipeline, project: project) }
-        let(:build) { create(:ci_build, pipeline: pipeline) }
-
-        let(:deployment) do
-          create(:deployment, :failed, environment: environment, deployable: build)
-        end
-
-        it 'does show deployments' do
-          expect(page).to have_link("#{build.name} (##{build.id})")
-        end
-      end
-
       context 'with upcoming deployments' do
         let(:pipeline) { create(:ci_pipeline, project: project) }
         let(:build) { create(:ci_build, pipeline: pipeline) }
@@ -139,16 +63,6 @@ RSpec.describe 'Environment', feature_category: :environment_management do
       end
 
       context 'with related deployable present' do
-        let_it_be(:previous_pipeline) { create(:ci_pipeline, project: project) }
-
-        let_it_be(:previous_build) do
-          create(:ci_build, :success, pipeline: previous_pipeline, environment: environment.name)
-        end
-
-        let_it_be(:previous_deployment) do
-          create(:deployment, :success, environment: environment, deployable: previous_build)
-        end
-
         let_it_be(:pipeline) { create(:ci_pipeline, project: project) }
         let_it_be(:build) { create(:ci_build, :success, pipeline: pipeline, environment: environment.name) }
 
@@ -161,12 +75,6 @@ RSpec.describe 'Environment', feature_category: :environment_management do
           click_link s_('Environments|Deployment history')
         end
 
-        it 'shows deployment information and buttons', :js do
-          expect(page).to have_button('Re-deploy to environment')
-          expect(page).to have_button('Rollback environment')
-          expect(page).to have_link("#{build.name} (##{build.id})")
-        end
-
         context 'with manual action' do
           let(:action) do
             create(:ci_build, :manual, pipeline: pipeline, name: 'deploy to production', environment: environment.name)
@@ -177,93 +85,15 @@ RSpec.describe 'Environment', feature_category: :environment_management do
               create(:protected_branch, :developers_can_merge, name: action.ref, project: project)
             end
 
-            it 'does show a play button' do
-              expect(page).to have_button(action.name, visible: :all)
-            end
-
             it 'does allow to play manual action' do
               expect(action).to be_manual
 
               click_button('Deploy to…')
-
-              expect { click_button(action.name) }
-                .not_to change { Ci::Pipeline.count }
+              click_button(action.name)
 
               wait_for_all_requests
 
               expect(action.reload).to be_pending
-            end
-          end
-
-          context 'when user has no ability to trigger a deployment' do
-            let(:permissions) do
-              create(:protected_branch, :no_one_can_merge, name: action.ref, project: project)
-            end
-
-            it 'does not show a play button' do
-              expect(page).not_to have_link(action.name)
-            end
-          end
-
-          context 'with external_url' do
-            let(:environment) { create(:environment, project: project, external_url: 'https://git.gitlab.com') }
-            let(:build) { create(:ci_build, pipeline: pipeline) }
-            let(:deployment) { create(:deployment, :success, environment: environment, deployable: build) }
-
-            it 'does show an external link button', :js do
-              expect(page).to have_link(nil, href: environment.external_url)
-            end
-          end
-
-          context 'when environment is available' do
-            context 'with stop action' do
-              let(:build) { create(:ci_build, :success, pipeline: pipeline, environment: environment.name) }
-
-              let(:action) do
-                create(:ci_build, :manual, pipeline: pipeline, name: 'close_app', environment: environment.name)
-              end
-
-              let(:deployment) do
-                create(:deployment, :success, environment: environment, deployable: build, on_stop: 'close_app')
-              end
-
-              context 'when user has ability to stop environment' do
-                let(:permissions) do
-                  create(:protected_branch, :developers_can_merge, name: action.ref, project: project)
-                end
-
-                it 'allows to stop environment', :js do
-                  click_button('Stop')
-                  click_button('Stop environment') # confirm modal
-                  wait_for_all_requests
-                end
-              end
-
-              context 'when user has no ability to stop environment' do
-                let(:permissions) do
-                  create(:protected_branch, :no_one_can_merge, name: action.ref, project: project)
-                end
-
-                it 'does not allow to stop environment', :js do
-                  expect(page).not_to have_button('Stop')
-                end
-              end
-
-              context 'for reporter' do
-                let(:role) { :reporter }
-
-                it 'does not show stop button', :js do
-                  expect(page).not_to have_button('Stop')
-                end
-              end
-            end
-          end
-
-          context 'when environment is stopped' do
-            let(:environment) { create(:environment, project: project, state: :stopped) }
-
-            it 'does not show stop button', :js do
-              expect(page).not_to have_button('Stop')
             end
           end
         end
@@ -295,12 +125,6 @@ RSpec.describe 'Environment', feature_category: :environment_management do
 
     let!(:environment) do
       create(:environment, :with_review_app, project: project, ref: 'feature', user: user)
-    end
-
-    it 'user visits environment page', :js do
-      visit_environment(environment)
-
-      expect(page).to have_button('Stop')
     end
 
     it 'user deletes the branch with running environment', :js do

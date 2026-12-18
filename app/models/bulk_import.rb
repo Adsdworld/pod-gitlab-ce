@@ -29,6 +29,7 @@ class BulkImport < ApplicationRecord
   scope :order_by_updated_at_and_id, ->(direction) { order(updated_at: direction, id: :asc) }
   scope :order_by_created_at, ->(direction) { order(created_at: direction) }
   scope :with_configuration, -> { includes(:configuration) }
+  scope :with_offline_configuration, -> { preload(:offline_configuration) }
 
   state_machine :status, initial: :created do
     state :created, value: 0

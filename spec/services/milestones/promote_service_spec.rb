@@ -30,7 +30,7 @@ RSpec.describe Milestones::PromoteService, feature_category: :team_planning do
 
       it 'does not promote milestone and update issuables if promoted milestone is not valid' do
         issue = create(:issue, milestone: milestone, project: project)
-        merge_request = create(:merge_request, milestone: milestone, source_project: project)
+        merge_request = create(:merge_request, :skip_diff_creation, milestone: milestone, source_project: project)
         allow_next_instance_of(Milestone) do |instance|
           allow(instance).to receive(:valid?).and_return(false)
         end
@@ -52,7 +52,10 @@ RSpec.describe Milestones::PromoteService, feature_category: :team_planning do
 
       it 'does not update issuables without milestone with the new promoted milestone' do
         issue_without_milestone = create(:issue, project: project, milestone: nil)
-        merge_request_without_milestone = create(:merge_request, milestone: nil, source_project: project)
+        merge_request_without_milestone = create(
+          :merge_request, :skip_diff_creation,
+          milestone: nil, source_project: project
+        )
 
         service.execute(milestone)
 
@@ -64,7 +67,7 @@ RSpec.describe Milestones::PromoteService, feature_category: :team_planning do
         issue = create(:issue, milestone: milestone, project: project)
         create(:resource_milestone_event, issue: issue, milestone: milestone)
 
-        merge_request = create(:merge_request, milestone: milestone, source_project: project)
+        merge_request = create(:merge_request, :skip_diff_creation, milestone: milestone, source_project: project)
         create(:resource_milestone_event, merge_request: merge_request, milestone: milestone)
 
         promoted_milestone = service.execute(milestone)
@@ -95,8 +98,14 @@ RSpec.describe Milestones::PromoteService, feature_category: :team_planning do
       it 'does not update issuables without milestone with the new promoted milestone' do
         issue_without_milestone_1 = create(:issue, project: project, milestone: nil)
         issue_without_milestone_2 = create(:issue, project: project_2, milestone: nil)
-        merge_request_without_milestone_1 = create(:merge_request, milestone: nil, source_project: project)
-        merge_request_without_milestone_2 = create(:merge_request, milestone: nil, source_project: project_2)
+        merge_request_without_milestone_1 = create(
+          :merge_request, :skip_diff_creation,
+          milestone: nil, source_project: project
+        )
+        merge_request_without_milestone_2 = create(
+          :merge_request, :skip_diff_creation,
+          milestone: nil, source_project: project_2
+        )
 
         service.execute(milestone)
 
@@ -112,9 +121,9 @@ RSpec.describe Milestones::PromoteService, feature_category: :team_planning do
         issue_2 = create(:issue, milestone: milestone_2, project: project_2)
         create(:resource_milestone_event, issue: issue_2, milestone: milestone_2)
 
-        merge_request = create(:merge_request, milestone: milestone, source_project: project)
+        merge_request = create(:merge_request, :skip_diff_creation, milestone: milestone, source_project: project)
         create(:resource_milestone_event, merge_request: merge_request, milestone: milestone)
-        merge_request_2 = create(:merge_request, milestone: milestone_2, source_project: project_2)
+        merge_request_2 = create(:merge_request, :skip_diff_creation, milestone: milestone_2, source_project: project_2)
         create(:resource_milestone_event, merge_request: merge_request_2, milestone: milestone_2)
 
         promoted_milestone = service.execute(milestone)

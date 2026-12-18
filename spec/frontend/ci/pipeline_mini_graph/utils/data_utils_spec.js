@@ -141,7 +141,7 @@ describe('Data utils', () => {
       ]);
     });
 
-    it('returns empty array when jobs is undefined', () => {
+    it('returns an empty array for undefined jobs', () => {
       expect(sortJobsByStatus(undefined)).toStrictEqual([]);
     });
   });

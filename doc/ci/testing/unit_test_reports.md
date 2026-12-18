@@ -66,6 +66,7 @@ GitLab parses a subset of JUnit XML elements and attributes to display test resu
 
 The following elements and attributes are not parsed:
 
+- Text directly inside `testsuites` and `testsuite` elements
 - `testsuite` attributes (tests, failures, errors, timestamp)
 - `testcase` attributes (assertions, line, status)
 - `properties` elements
@@ -148,33 +149,36 @@ ruby:
       junit: rspec.xml
 ```
 
+For examples in other languages, including Go, Java, JavaScript, PHP, and Python,
+see [unit test report examples](unit_test_report_examples.md).
+
 You can view test results:
 
-- In the **Tests** tab of pipeline details after your test job completes.
-- In the **Test summary** panel of merge requests after your pipeline completes.
+- In the {{< ui text="Tests" >}} tab of pipeline details after your test job completes.
+- In the {{< ui text="Reports|Test summary" >}} panel of merge requests after your pipeline completes.
 
 ## View test results in merge requests
 
 View detailed information about test failures in merge requests.
 
-The **Test summary** panel shows an overview of your test results,
+The {{< ui text="Reports|Test summary" >}} panel shows an overview of your test results,
 including how many tests failed and passed.
 
 ![Expanded Test summary panel that shows one failed test with the View details link](img/test_summary_panel_expanded_v18_1.png)
 
 To view test failure details:
 
-1. In a merge request, go to the **Test summary** panel.
-1. To expand the **Test summary** panel, select **Show details** ({{< icon name="chevron-lg-down" >}}).
-1. Select **View details** next to a failed test.
+1. In a merge request, go to the {{< ui text="Reports|Test summary" >}} panel.
+1. To expand the {{< ui text="Reports|Test summary" >}} panel, select {{< ui text="Reports|Expand test summary" >}} ({{< icon name="chevron-lg-down" >}}).
+1. Select {{< ui text="View details" >}} next to a failed test.
 
 The dialog displays the test name, file path, execution time, screenshot attachment (if configured),
 and error output.
 
 To view all test results:
 
-- From the **Test summary** panel, select **Full report**
-  to go to the **Tests** tab in the pipeline details.
+- From the {{< ui text="Reports|Test summary" >}} panel, select {{< ui text="Reports|Full report" >}}
+  to go to the {{< ui text="Tests" >}} tab in the pipeline details.
 
 ### Copy failed test names
 
@@ -186,15 +190,15 @@ Prerequisites:
 
 To copy all failed test names:
 
-- From the **Test summary** panel, select **Copy failed tests** ({{< icon name="copy-to-clipboard" >}}).
+- From the {{< ui text="Reports|Test summary" >}} panel, select {{< ui text="Reports|Copy failed tests" >}} ({{< icon name="copy-to-clipboard" >}}).
 
 The failed tests are copied as a space-separated string.
 
 To copy a single failed test name:
 
-1. To expand the **Test summary** panel, select **Show details** ({{< icon name="chevron-lg-down" >}}).
-1. Select **View details** next to the test you want to copy.
-1. In the dialog, select **Copy test name to rerun locally** ({{< icon name="copy-to-clipboard" >}}).
+1. To expand the {{< ui text="Reports|Test summary" >}} panel, select {{< ui text="Reports|Expand test summary" >}} ({{< icon name="chevron-lg-down" >}}).
+1. Select {{< ui text="View details" >}} next to the test you want to copy.
+1. In the dialog, select {{< ui text="TestReports|Copy test name to rerun locally" >}} ({{< icon name="copy-to-clipboard" >}}).
 
 The test name is copied to your clipboard.
 
@@ -205,12 +209,36 @@ View all test suites and cases in pipeline details, including results from child
 To view pipeline test results:
 
 1. Go to your pipeline details page.
-1. Select the **Tests** tab.
+1. Select the {{< ui text="Tests" >}} tab.
 1. Select any test suite to see individual test cases.
 
 ![Test results showing 1671 tests with 1 minute 11 seconds total execution time and individual job execution times.](img/pipelines_junit_test_report_v18_3.png)
 
 You can also retrieve test reports with the [Pipelines API](../../api/pipelines.md#retrieve-a-test-report-for-a-pipeline).
+
+### Search test results in a pipeline
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/213691) in GitLab 19.5 [with a feature flag](../../administration/feature_flags/_index.md) named `junit_test_report_search`. Disabled by default.
+- [Generally available](https://gitlab.com/gitlab-org/gitlab/-/work_items/631716) in GitLab 19.7. Feature flag `junit_test_report_search` removed.
+
+{{< /history >}}
+
+Search for a test case by name or class across the jobs in a pipeline, instead of opening each job's test suite individually.
+
+To search test results:
+
+1. Go to the pipeline details page.
+1. Select the {{< ui text="Tests" >}} tab.
+1. Enter a test name or class in the search box.
+
+When you search from the summary view, results come from all jobs in the pipeline.
+When you search after selecting a job's test suite, results are scoped to that job.
+Select {{< ui text="TestReports|Search all jobs" >}} to expand the search to every job in the pipeline.
+
+Pipelines with more than 20 jobs show a confirmation prompt before searching across all jobs,
+because each job's test results are fetched individually.
 
 ### Test timing metrics
 
@@ -271,7 +299,7 @@ To add screenshots to test reports:
 1. Run your pipeline.
 
 You can access the screenshot link in the test details dialog
-when you select **View details** for a failed test in the **Test summary** panel.
+when you select {{< ui text="View details" >}} for a failed test in the {{< ui text="Reports|Test summary" >}} panel.
 
 ![A failed unit test report with test details and screenshot attachment](img/unit_test_report_screenshot_v18_1.png)
 
@@ -279,7 +307,7 @@ when you select **View details** for a failed test in the **Test summary** panel
 
 ### Test report appears empty
 
-You might see an empty **Test summary** panel in merge requests.
+You might see an empty {{< ui text="Reports|Test summary" >}} panel in merge requests.
 
 This issue occurs when:
 
@@ -307,7 +335,7 @@ To resolve this issue, ensure all test names and classes are unique.
 
 ### No test reports appear in merge requests
 
-You might not see the **Test summary** panel at all in merge requests.
+You might not see the {{< ui text="Reports|Test summary" >}} panel at all in merge requests.
 
 This issue occurs when the pipeline shown in the merge request has no JUnit report.
 For example:

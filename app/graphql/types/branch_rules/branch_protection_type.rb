@@ -7,6 +7,11 @@ module Types
       description 'Branch protection details for a branch rule.'
       accepts ::ProtectedBranch
       authorize :read_protected_branch
+      authorize_granular_token permissions: :read_protected_branch,
+        boundaries: [
+          { boundary: :project, boundary_type: :project },
+          { boundary: :group, boundary_type: :group }
+        ]
 
       field :merge_access_levels,
         type: Types::BranchProtections::MergeAccessLevelType.connection_type,

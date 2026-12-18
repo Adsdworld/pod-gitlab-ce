@@ -3,7 +3,7 @@
 module RuboCop
   module Cop
     module Sidekiq
-      # This cop enforces the use of `defer_on_database_health_signal` for low urgency workers
+      # Enforces the use of `defer_on_database_health_signal` for low urgency workers
       #
       # @example
       #

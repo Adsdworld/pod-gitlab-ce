@@ -9,12 +9,12 @@ import {
   GlSprintf,
   GlTooltipDirective,
   GlAnimatedChevronLgRightDownIcon,
+  hideGlTooltip,
 } from '@gitlab/ui';
 import { parseBoolean } from '@gitlab/frontend-utils';
 import { getBoardListTitleId, isListDraggable } from '~/boards/boards_util';
 import { isScopedLabel } from '~/lib/utils/common_utils';
 import { fetchPolicies } from '~/lib/graphql';
-import { hideGlTooltip } from '~/vue_shared/utils/tooltips';
 import { n__, s__ } from '~/locale';
 import Tracking from '~/tracking';
 import { TYPE_ISSUE } from '~/issues/constants';
@@ -36,11 +36,6 @@ export default {
     newIssue: s__('Boards|Create new issue'),
     newEpic: s__('Boards|Create new epic'),
     listSettings: s__('Boards|Edit list settings'),
-    expand: s__('Boards|Expand'),
-    collapse: s__('Boards|Collapse'),
-    fetchError: s__(
-      "Boards|An error occurred while fetching list's information. Please try again.",
-    ),
   },
   components: {
     GlAvatar,
@@ -88,6 +83,11 @@ export default {
       required: false,
     },
     isSwimlanesHeader: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+    listDragDisabled: {
       type: Boolean,
       required: false,
       default: false,
@@ -170,7 +170,7 @@ export default {
       return n__(`%d issue`, `%d issues`, this.itemsCount);
     },
     chevronTooltip() {
-      return this.list.collapsed ? this.$options.i18n.expand : this.$options.i18n.collapse;
+      return this.list.collapsed ? s__('Boards|Expand') : s__('Boards|Collapse');
     },
     isNewIssueShown() {
       return (this.listType === ListType.backlog || this.showListHeaderButton) && !this.isEpicBoard;
@@ -196,7 +196,7 @@ export default {
       return { borderTopColor: this.list?.label?.color };
     },
     userCanDrag() {
-      return !this.disabled && isListDraggable(this.list);
+      return !this.disabled && !this.listDragDisabled && isListDraggable(this.list);
     },
     // due to the issues with cache-and-network, we need this hack to check if there is any data for the query in the cache.
     // if we have cached data, we disregard the loading state
@@ -213,7 +213,7 @@ export default {
       return parseInt(this.boardList?.totalIssueWeight, 10);
     },
     canShowTotalWeight() {
-      return this.weightFeatureAvailable && !this.isLoading;
+      return this.weightFeatureAvailable && !this.isLoading && !Number.isNaN(this.totalIssueWeight);
     },
     countQueryVariables() {
       return {
@@ -237,7 +237,9 @@ export default {
       error(error) {
         setError({
           error,
-          message: this.$options.i18n.fetchError,
+          message: s__(
+            "Boards|An error occurred while fetching list's information. Please try again.",
+          ),
         });
       },
     },
@@ -283,7 +285,7 @@ export default {
 
       // When expanding/collapsing, the tooltip on the caret button sometimes stays open.
       // Close all tooltips manually to prevent dangling tooltips.
-      hideGlTooltip(this);
+      hideGlTooltip();
 
       this.track('click_toggle_button', {
         label: 'toggle_list',
@@ -387,7 +389,7 @@ export default {
 
       <a
         v-if="showAssigneeListDetails"
-        :href="list.assignee.webUrl"
+        :href="list.assignee.webPath"
         class="user-avatar-link js-no-trigger"
         :class="{
           'gl-mt-5 gl-rotate-90': list.collapsed,
@@ -495,7 +497,7 @@ export default {
           </gl-sprintf>
         </div>
         <div v-else-if="hasItemsCount">• {{ itemsTooltipLabel }}</div>
-        <div v-if="weightFeatureAvailable && !isLoading">
+        <div v-if="canShowTotalWeight">
           •
           <gl-sprintf :message="__('%{totalIssueWeight} total weight')">
             <template #totalIssueWeight>{{ totalIssueWeight }}</template>

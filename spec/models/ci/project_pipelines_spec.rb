@@ -207,4 +207,151 @@ RSpec.describe Ci::ProjectPipelines, feature_category: :continuous_integration d
       end
     end
   end
+
+  describe '#build_with_artifacts_in_latest_successful_pipeline' do
+    let_it_be(:project) { create(:project, :repository) }
+    let_it_be(:pipeline) { create_pipeline(project) }
+
+    describe 'latest successful build for sha or ref', quarantine: {
+      issue: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/43943', type: :flaky
+    } do
+      it_behaves_like 'latest successful build for sha or ref'
+    end
+
+    subject { project_pipelines.build_with_artifacts_in_latest_successful_pipeline(name: build_name) }
+
+    context 'with a specified ref' do
+      let(:build) { create_build }
+
+      subject do
+        project_pipelines.build_with_artifacts_in_latest_successful_pipeline(
+          name: build.name, ref: project.default_branch)
+      end
+
+      it { is_expected.to eq(build) }
+    end
+
+    context 'with a sha' do
+      it_behaves_like 'latest successful build for sha or ref'
+
+      subject do
+        project_pipelines.build_with_artifacts_in_latest_successful_pipeline(name: build_name, sha: project.commit.sha)
+      end
+    end
+
+    context 'with a sha of another ref' do
+      it 'does not restrict the lookup to the default branch' do
+        feature_sha = project.commit('feature').sha
+        feature_build = create_build(create(:ci_pipeline, :success, project: project, ref: 'feature', sha: feature_sha))
+        create_build(create_pipeline(project))
+
+        expect(project_pipelines.build_with_artifacts_in_latest_successful_pipeline(
+          name: feature_build.name, sha: feature_sha))
+          .to eq(feature_build)
+      end
+    end
+
+    context 'with a ref and a nil sha' do
+      it 'falls back to the ref' do
+        feature_build = create_build(create(:ci_pipeline, :success, project: project, ref: 'feature'))
+        create_build(create_pipeline(project))
+
+        expect(project_pipelines.build_with_artifacts_in_latest_successful_pipeline(
+          name: feature_build.name, ref: 'feature', sha: nil))
+          .to eq(feature_build)
+      end
+    end
+
+    context 'with a nil ref and no sha' do
+      it 'returns nil' do
+        build = create_build
+
+        expect(project_pipelines.build_with_artifacts_in_latest_successful_pipeline(name: build.name, ref: nil))
+          .to be_nil
+      end
+    end
+  end
+
+  describe '#build_with_artifacts_in_latest_successful_pipeline!' do
+    let_it_be(:project) { create(:project, :repository) }
+    let_it_be_with_reload(:pipeline) { create_pipeline(project) }
+
+    context 'with many builds' do
+      it 'gives the latest builds from latest pipeline' do
+        pipeline1 = create_pipeline(project)
+        pipeline2 = create_pipeline(project)
+        create_build(pipeline1, 'test')
+        create_build(pipeline1, 'test2')
+        build1_p2 = create_build(pipeline2, 'test')
+        create_build(pipeline2, 'test2')
+
+        expect(project_pipelines.build_with_artifacts_in_latest_successful_pipeline!(name: build1_p2.name))
+          .to eq(build1_p2)
+      end
+    end
+
+    context 'with succeeded pipeline' do
+      let!(:build) { create_build }
+
+      context 'with a standalone pipeline' do
+        it 'returns builds for ref for default_branch' do
+          expect(project_pipelines.build_with_artifacts_in_latest_successful_pipeline!(name: build.name))
+            .to eq(build)
+        end
+
+        it 'returns exception if the build cannot be found' do
+          expect do
+            project_pipelines.build_with_artifacts_in_latest_successful_pipeline!(name: build.name, ref: 'TAIL')
+          end.to raise_error(ActiveRecord::RecordNotFound)
+        end
+
+        it 'raises an error with a nil ref and no sha' do
+          expect { project_pipelines.build_with_artifacts_in_latest_successful_pipeline!(name: build.name, ref: nil) }
+            .to raise_error(ActiveRecord::RecordNotFound)
+        end
+      end
+
+      context 'with some pending pipeline' do
+        before do
+          create_build(create_pipeline(project, 'pending'))
+        end
+
+        it 'gives the latest build from latest pipeline' do
+          expect(project_pipelines.build_with_artifacts_in_latest_successful_pipeline!(name: build.name))
+            .to eq(build)
+        end
+      end
+    end
+
+    context 'with pending pipeline' do
+      it 'returns empty relation' do
+        pipeline.update!(status: 'pending')
+        pending_build = create_build(pipeline)
+
+        expect { project_pipelines.build_with_artifacts_in_latest_successful_pipeline!(name: pending_build.name) }
+          .to raise_error(ActiveRecord::RecordNotFound)
+      end
+    end
+  end
+
+  def create_pipeline(project, status = 'success')
+    create(
+      :ci_pipeline,
+      project: project,
+      sha: project.commit.sha,
+      ref: project.default_branch,
+      status: status
+    )
+  end
+
+  def create_build(new_pipeline = pipeline, name = 'test')
+    create(
+      :ci_build,
+      :success,
+      :artifacts,
+      pipeline: new_pipeline,
+      status: new_pipeline.status,
+      name: name
+    )
+  end
 end

@@ -3,9 +3,6 @@
 Rails/RedundantForeignKey:
   Exclude:
     - 'app/models/alert_management/metric_image.rb'
-    - 'app/models/ci/build.rb'
-    - 'app/models/ci/daily_build_group_report_result.rb'
-    - 'app/models/ci/job_variable.rb'
     - 'app/models/ci/pipeline.rb'
     - 'app/models/ci/sources/pipeline.rb'
     - 'app/models/ci/unit_test_failure.rb'
@@ -42,4 +39,3 @@ Rails/RedundantForeignKey:
     - 'ee/app/models/incident_management/pending_escalations/issue.rb'
     - 'ee/app/models/issuable_metric_image.rb'
     - 'ee/app/models/iteration.rb'
-    - 'ee/app/models/security/orchestration_policy_configuration.rb'

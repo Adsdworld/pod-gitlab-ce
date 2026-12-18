@@ -1,6 +1,6 @@
 ---
-source_checksum: a85f17a0f37c0f2e
-distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
+source_checksum: 4455bf43bbde0b12
+distilled_at_sha: aaf3967a4fe590e54615cf25852b208757c3a290
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -10,14 +10,14 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 
 ### Approval Requirements
 
-- Ensure `~backend` changes are approved by a Backend maintainer (note: specs other than JS specs are `~backend`; Ruby code in Haml templates is `~backend`).
+- Ensure `~backend` changes are approved by a Backend maintainer (note: specs other than JS specs are `~backend`; Ruby code in Haml templates is `~backend`). Exceptions: a Frontend or Backend maintainer can approve Capybara feature specs in `spec/features/` and `ee/spec/features/`, and mechanical edits to `spec/support/rspec_order_todo.yml`, `spec/support/rspec_order_failures.yml`, `spec/support/helpers/user_with_namespace_shim.yml`, and `.rubocop_todo/` files; a Frontend maintainer can approve Ruby files in `spec/frontend/` and `ee/spec/frontend/` (for example, frontend fixtures).
 - Ensure `~database` migrations or expensive query changes are approved by a Database maintainer.
 - Ensure `~workhorse` changes are approved by a Workhorse maintainer.
 - Ensure `~frontend` changes are approved by a Frontend maintainer (note: Haml markup is `~frontend`).
 - Ensure `~UX` user-facing changes (visual or DOM changes affecting screen readers) are approved by a Product Designer, unless the team has no dedicated designer.
 - Ensure new JavaScript libraries with significant bundle size impact are approved by a Frontend Design System member.
 - Ensure new JavaScript libraries with unapproved licenses are approved by the legal department.
-- Ensure new dependencies or filesystem changes are approved by a Distribution team member; for RubyGems, also request an AppSec review.
+- Ensure new dependencies or filesystem changes are approved by a Build group member; for RubyGems, also request an AppSec review.
 - Ensure `~documentation` or `~UI text` changes are approved by the Technical Writer assigned to the relevant DevOps stage group.
 - Ensure changes to development guidelines follow the development guidelines review process and get the approvals that process requires.
 - Ensure end-to-end changes (all files in `qa/`) combined with non-QA changes are approved by a Software Engineer in Test.
@@ -135,16 +135,20 @@ distilled_at_sha: b0b7e1628f9fb689a18cee2ec91c621c6a26dd2d
 - DO NOT add `TODO` comments to source code unless a reviewer requires it; if added, include a link to the relevant issue.
 - Request maintainer review only when tests pass; if tests are failing, explain why in a comment.
 - Ensure reviewers have access to any projects, snippets, or assets needed to validate the solution.
-- When assigning multiple reviewers, comment to specify which domain each reviewer should focus on.
+- If a reviewer needs more context, add a comment to the review request. Name the domain to focus on if the reviewer has expertise in multiple domains. Specify if you want an initial or domain review instead of a review and merge.
+- If a maintainer gets a review request without a specified review type, they can approve and merge after they confirm all required approvals, including CODEOWNERS approvals.
 
 ### Code Comments
 
-- Focus comments on the "why" (rationale, constraints, edge cases, business logic) rather than the "what" or "how"; the code itself should express what it does.
+- Focus comments on the "why" (rationale, constraints, or business logic) rather than the "what" or "how"; the code itself should express what it does.
 - Keep comments as close as possible to the code they reference; maintain and update them as the code evolves.
-- Limit a comment to three lines of prose and put longer rationale in the MR description or issue (enforced by the `Gitlab/CommentLength` RuboCop cop, which does not count YARD tag lines, `@example` blocks, blank lines, magic comments, RuboCop directives, or the comment directly above a class or module).
-- When adding a comment for a follow-up action, create a technical debt issue and include a link to it in the comment.
-- Document every new or updated method with a YARD comment: include `@param` for each argument and `@return` for methods with an explicit return value; add a one-line description only when the name and signature do not explain the method, and separate it from YARD tags with a blank line; use linkable references (e.g. `{ClassName#method}`) when referring to other methods or classes, and consider adding `@see`.
-- Annotate void methods with `@return [void]` and explicitly return `nil` to prevent accidental use of the return value in chains or assignments.
+- Keep comment prose within three lines and move longer rationale to the merge request or issue. `Gitlab/CommentLength` skips YARD tag lines and `@example` blocks, blank lines, magic comments, RuboCop directives, `# noinspection` comments, and the comment immediately above a class or module. It counts indented continuation lines in wrapped tag descriptions as prose.
+- When adding a comment for a follow-up action, create a technical debt issue and include a link to it in the comment; for a Ruby method or scope, use a YARD `@todo` tag with the issue URL instead of a `# TODO:` comment.
+- DO NOT document Ruby method parameters and return values with YARD `@param`, `@option`, or `@return` tags; remove them when changing a method that has them. Exception: keep them in Lookbook previews in `spec/components/previews/`, in code that uses YARD types for RubyMine type checks (`remote_development`, `lib/gitlab/fp/`, `tooling/ai_harness/`), and in vendored gems in `vendor/`.
+- Document a Ruby library's options, or anything else a name doesn't explain, in a Markdown page, the comment above the class or module, or a `@note` tag (DO NOT use `@param` or `@option` for this).
+- DO NOT add a prose description above a Ruby method (rename the method if its name and signature are unclear); write a comment explaining why as YARD tags: the why in `@note`, a follow-up in `@todo` with the issue URL, and related code or docs in `@see`, using linkable references (e.g. `{#find_payment}`) for other methods or classes, as enforced by the `Gitlab/MethodCommentYardOnly` RuboCop cop.
+- Give each top-level exported Go name outside `_test.go` files a doc comment; follow the type hinting guidelines for JavaScript.
+- DO NOT add comments to tests that describe what they check; use descriptive test names (`describe`, `context`, `it`, `t.Run`) and cover edge cases with a named test instead. Remove such comments when changing a test; keep magic comments, linter directives, and follow-up comments with an issue URL.
 
 ### Troubleshooting Failing Pipelines
 

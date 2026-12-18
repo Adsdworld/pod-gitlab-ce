@@ -69,7 +69,7 @@ module Snippets
     end
 
     def repository_error_message(error)
-      message = self.is_a?(Snippets::CreateService) ? _("Error creating the snippet") : _("Error updating the snippet")
+      message = is_a?(Snippets::CreateService) ? _("Error creating the snippet") : _("Error updating the snippet")
 
       # We only want to include additional error detail in the message
       # if the error is not a CommitError because we cannot guarantee the message

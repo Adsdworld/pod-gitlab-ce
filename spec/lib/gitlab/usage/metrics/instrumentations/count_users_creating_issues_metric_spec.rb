@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::Usage::Metrics::Instrumentations::CountUsersCreatingIssuesMetric do
+RSpec.describe Gitlab::Usage::Metrics::Instrumentations::CountUsersCreatingIssuesMetric, feature_category: :team_planning do
   let_it_be(:author) { create(:user) }
   let_it_be(:issues) { create_list(:issue, 2, author: author, created_at: 4.days.ago) }
   let_it_be(:old_issue) { create(:issue, author: author, created_at: 2.months.ago) }

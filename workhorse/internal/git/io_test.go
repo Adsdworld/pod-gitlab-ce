@@ -3,8 +3,10 @@ package git
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"testing"
 	"testing/iotest"
 	"time"
@@ -188,4 +190,30 @@ func (comp *complainingWriter) Write(data []byte) (int, error) {
 
 func (comp *complainingWriter) CheerUp() {
 	comp.happy = true
+}
+
+func TestDiscardAfterErrorWriter(t *testing.T) {
+	failing := &failAfterWriter{n: 1}
+	w := &discardAfterErrorWriter{Writer: failing}
+
+	for _, s := range []string{"a", "b", "c"} {
+		n, err := w.Write([]byte(s))
+		require.NoError(t, err)
+		require.Equal(t, 1, n)
+	}
+	require.Equal(t, "a", failing.written.String())
+	require.EqualError(t, w.Err(), "write failed")
+}
+
+type failAfterWriter struct {
+	n       int
+	written strings.Builder
+}
+
+func (w *failAfterWriter) Write(p []byte) (int, error) {
+	if w.n == 0 {
+		return 0, errors.New("write failed")
+	}
+	w.n--
+	return w.written.Write(p)
 }

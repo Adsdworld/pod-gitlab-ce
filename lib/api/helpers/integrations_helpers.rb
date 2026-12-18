@@ -154,6 +154,15 @@ module API
         }
       end
 
+      # @note Filtering is only meaningful for chat notifications right now.
+      # @return [Array<String>] slugs of the integrations that accept event filter rules
+      def self.chat_integration_slugs
+        @chat_integration_slugs ||= integration_classes
+          .select { |klass| klass.include?(::Integrations::Base::ChatNotification) }
+          .map { |klass| klass.to_param.dasherize }
+          .freeze
+      end
+
       def self.integration_classes
         [
           ::Integrations::AppleAppStore,
@@ -213,6 +222,11 @@ module API
 
       def self.integration_tier(_slug)
         nil
+      end
+
+      # @note Called after an integration is disabled through the API. Overridden in EE.
+      def self.after_disable(_integration, _current_user)
+        # no-op
       end
 
       def self.inheritance_field

@@ -8,6 +8,8 @@ module Types
         graphql_name 'AccessTokenGranularScope'
         description 'Granular scope applied to an access token.'
 
+        authorize_granular_token parent_authorizes: :read_personal_access_token
+
         field :access,
           Types::Authz::AccessTokens::GranularScopeAccessEnum,
           null: false,

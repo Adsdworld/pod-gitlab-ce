@@ -5,11 +5,12 @@
     .gl-animate-skeleton-loader.gl-h-4.gl-rounded-base{ class: 'gl-w-3/4' }
 
   - if @sidebar
-    .gl-detail-layout-sidebar.gl-flex.gl-flex-col.gl-gap-6{ class: '!gl-h-auto', data: { testid: 'detail-layout-skeleton-sidebar' } }
-      - SIDEBAR_ATTRIBUTES.times do
-        .gl-flex.gl-flex-col.gl-gap-3
-          .gl-animate-skeleton-loader.gl-h-3.gl-rounded-base{ class: 'gl-w-1/5' }
-          .gl-animate-skeleton-loader.gl-h-4.gl-max-w-full.gl-rounded-base
+    .gl-detail-layout-sidebar{ class: '!gl-h-auto', data: { testid: 'detail-layout-skeleton-sidebar' } }
+      .gl-flex.gl-flex-col.gl-gap-6{ aria: { hidden: 'true' } }
+        - SIDEBAR_ATTRIBUTES.times do
+          .gl-flex.gl-flex-col.gl-gap-3
+            .gl-animate-skeleton-loader.gl-h-3.gl-rounded-base{ class: 'gl-w-1/5' }
+            .gl-animate-skeleton-loader.gl-h-4.gl-max-w-full.gl-rounded-base
 
   - if @widgets
     .gl-detail-layout-widgets.gl-flex.gl-flex-col.gl-gap-5{ data: { testid: 'detail-layout-skeleton-widgets' } }

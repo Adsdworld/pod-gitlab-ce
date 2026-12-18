@@ -18,14 +18,10 @@ describe('board cache_updates', () => {
     restWorkItems: { nodes, ...(pageInfo ? { pageInfo } : {}) },
   });
 
-  const buildGraphqlData = (nodes, pageInfo) => ({
-    namespace: { workItems: { nodes, ...(pageInfo ? { pageInfo } : {}) } },
-  });
-
   const buildCountData = (count) => ({
     namespace: {
       workItems: {
-        ...(typeof count === 'number' ? { count } : {}),
+        ...(typeof count === 'number' ? { timeLimitedCount: count } : {}),
       },
     },
   });
@@ -46,33 +42,16 @@ describe('board cache_updates', () => {
     };
   };
 
-  // The list helpers read from a different cache path depending on the query: `restWorkItems`
-  // for the REST-backed board, `namespace.workItems` for the GraphQL one. `useRestApi` says
-  // which, so we run every test below against both paths.
-  describe.each([
-    {
-      label: 'when useRestApi is true (top-level restWorkItems path)',
-      useRestApi: true,
-      buildData: buildRestData,
-      getConnection: (data) => data?.restWorkItems,
-    },
-    {
-      label: 'when useRestApi is false (nested namespace.workItems path)',
-      useRestApi: false,
-      buildData: buildGraphqlData,
-      getConnection: (data) => data?.namespace?.workItems,
-    },
-  ])('$label', ({ useRestApi, buildData, getConnection }) => {
+  describe('column helpers', () => {
     describe('readWorkItemFromColumn', () => {
       it('returns a deep clone of the matching node', () => {
-        const cache = createCache(buildData([workItemA, workItemB]));
+        const cache = createCache(buildRestData([workItemA, workItemB]));
 
         const result = readWorkItemFromColumn({
           cache,
           query,
           variables,
           workItemId: workItemA.id,
-          useRestApi,
         });
 
         expect(result).toEqual(workItemA);
@@ -80,14 +59,13 @@ describe('board cache_updates', () => {
       });
 
       it('returns null when the item is not present', () => {
-        const cache = createCache(buildData([workItemA]));
+        const cache = createCache(buildRestData([workItemA]));
 
         const result = readWorkItemFromColumn({
           cache,
           query,
           variables,
           workItemId: workItemB.id,
-          useRestApi,
         });
 
         expect(result).toBeNull();
@@ -101,7 +79,6 @@ describe('board cache_updates', () => {
           query,
           variables,
           workItemId: workItemA.id,
-          useRestApi,
         });
 
         expect(result).toBeNull();
@@ -111,9 +88,9 @@ describe('board cache_updates', () => {
     describe('readWorkItemConnectionFromColumn', () => {
       it('returns the connection, including pageInfo', () => {
         const pageInfo = { hasNextPage: true };
-        const cache = createCache(buildData([workItemA, workItemB], pageInfo));
+        const cache = createCache(buildRestData([workItemA, workItemB], pageInfo));
 
-        const result = readWorkItemConnectionFromColumn({ cache, query, variables, useRestApi });
+        const result = readWorkItemConnectionFromColumn({ cache, query, variables });
 
         expect(result).toEqual({ nodes: [workItemA, workItemB], pageInfo });
       });
@@ -121,7 +98,7 @@ describe('board cache_updates', () => {
       it('returns null when the connection is missing', () => {
         const cache = createCache({});
 
-        const result = readWorkItemConnectionFromColumn({ cache, query, variables, useRestApi });
+        const result = readWorkItemConnectionFromColumn({ cache, query, variables });
 
         expect(result).toBeNull();
       });
@@ -129,9 +106,9 @@ describe('board cache_updates', () => {
 
     describe('readWorkItemsFromColumn', () => {
       it('returns the connection nodes', () => {
-        const cache = createCache(buildData([workItemA, workItemB]));
+        const cache = createCache(buildRestData([workItemA, workItemB]));
 
-        const result = readWorkItemsFromColumn({ cache, query, variables, useRestApi });
+        const result = readWorkItemsFromColumn({ cache, query, variables });
 
         expect(result).toEqual([workItemA, workItemB]);
       });
@@ -139,7 +116,7 @@ describe('board cache_updates', () => {
       it('returns an empty array when the connection is missing', () => {
         const cache = createCache({});
 
-        const result = readWorkItemsFromColumn({ cache, query, variables, useRestApi });
+        const result = readWorkItemsFromColumn({ cache, query, variables });
 
         expect(result).toEqual([]);
       });
@@ -147,17 +124,16 @@ describe('board cache_updates', () => {
 
     describe('removeWorkItemFromColumn', () => {
       it('removes the matching node from the connection', () => {
-        const cache = createCache(buildData([workItemA, workItemB]));
+        const cache = createCache(buildRestData([workItemA, workItemB]));
 
         removeWorkItemFromColumn({
           cache,
           query,
           variables,
           workItemId: workItemA.id,
-          useRestApi,
         });
 
-        expect(getConnection(cache.getStored()).nodes).toEqual([workItemB]);
+        expect(cache.getStored().restWorkItems.nodes).toEqual([workItemB]);
       });
 
       it('is a no-op when the connection is missing', () => {
@@ -168,7 +144,6 @@ describe('board cache_updates', () => {
           query,
           variables,
           workItemId: workItemA.id,
-          useRestApi,
         });
 
         expect(cache.getStored()).toEqual({});
@@ -177,7 +152,7 @@ describe('board cache_updates', () => {
 
     describe('addWorkItemToColumn', () => {
       it('inserts the work item at the given index', () => {
-        const cache = createCache(buildData([workItemA, workItemC]));
+        const cache = createCache(buildRestData([workItemA, workItemC]));
 
         addWorkItemToColumn({
           cache,
@@ -185,14 +160,13 @@ describe('board cache_updates', () => {
           variables,
           workItem: workItemB,
           index: 1,
-          useRestApi,
         });
 
-        expect(getConnection(cache.getStored()).nodes).toEqual([workItemA, workItemB, workItemC]);
+        expect(cache.getStored().restWorkItems.nodes).toEqual([workItemA, workItemB, workItemC]);
       });
 
       it('does not insert duplicates', () => {
-        const cache = createCache(buildData([workItemA, workItemB]));
+        const cache = createCache(buildRestData([workItemA, workItemB]));
 
         addWorkItemToColumn({
           cache,
@@ -200,14 +174,13 @@ describe('board cache_updates', () => {
           variables,
           workItem: workItemA,
           index: 0,
-          useRestApi,
         });
 
-        expect(getConnection(cache.getStored()).nodes).toEqual([workItemA, workItemB]);
+        expect(cache.getStored().restWorkItems.nodes).toEqual([workItemA, workItemB]);
       });
 
       it('runs patchCard on the cloned inserted node', () => {
-        const cache = createCache(buildData([workItemA]));
+        const cache = createCache(buildRestData([workItemA]));
         const patchCard = jest.fn((node) => {
           // eslint-disable-next-line no-param-reassign
           node.title = 'patched';
@@ -220,11 +193,10 @@ describe('board cache_updates', () => {
           workItem: workItemB,
           index: 1,
           patchCard,
-          useRestApi,
         });
 
         expect(patchCard).toHaveBeenCalledTimes(1);
-        expect(getConnection(cache.getStored()).nodes[1]).toEqual({
+        expect(cache.getStored().restWorkItems.nodes[1]).toEqual({
           ...workItemB,
           title: 'patched',
         });
@@ -241,7 +213,6 @@ describe('board cache_updates', () => {
           variables,
           workItem: workItemA,
           index: 0,
-          useRestApi,
         });
 
         expect(cache.getStored()).toEqual({});
@@ -250,14 +221,14 @@ describe('board cache_updates', () => {
   });
 
   // The count-only query is a regular GraphQL query, so its cache entry always
-  // lives at namespace.workItems.count regardless of the REST API flag.
+  // lives at namespace.workItems.timeLimitedCount regardless of the REST API flag.
   describe('adjustWorkItemCountInColumn', () => {
     it('increments the count by delta', () => {
       const cache = createCache(buildCountData(5));
 
       adjustWorkItemCountInColumn({ cache, query, variables, delta: 2 });
 
-      expect(cache.getStored().namespace.workItems.count).toBe(7);
+      expect(cache.getStored().namespace.workItems.timeLimitedCount).toBe(7);
     });
 
     it('clamps the count to zero when delta would drop it below zero', () => {
@@ -265,7 +236,7 @@ describe('board cache_updates', () => {
 
       adjustWorkItemCountInColumn({ cache, query, variables, delta: -5 });
 
-      expect(cache.getStored().namespace.workItems.count).toBe(0);
+      expect(cache.getStored().namespace.workItems.timeLimitedCount).toBe(0);
     });
 
     it('is a no-op when count is not a number', () => {
@@ -273,7 +244,15 @@ describe('board cache_updates', () => {
 
       adjustWorkItemCountInColumn({ cache, query, variables, delta: 1 });
 
-      expect(cache.getStored().namespace.workItems.count).toBeUndefined();
+      expect(cache.getStored().namespace.workItems.timeLimitedCount).toBeUndefined();
+    });
+
+    it('leaves a count that exceeded the time limit unknown', () => {
+      const cache = createCache({ namespace: { workItems: { timeLimitedCount: null } } });
+
+      adjustWorkItemCountInColumn({ cache, query, variables, delta: 1 });
+
+      expect(cache.getStored().namespace.workItems.timeLimitedCount).toBeNull();
     });
 
     it('leaves a capped count alone', () => {
@@ -282,7 +261,7 @@ describe('board cache_updates', () => {
 
       adjustWorkItemCountInColumn({ cache, query, variables: cappedVariables, delta: -1 });
 
-      expect(cache.getStored().namespace.workItems.count).toBe(1001);
+      expect(cache.getStored().namespace.workItems.timeLimitedCount).toBe(1001);
     });
 
     it('adjusts a count at the limit, so the header can tip over to the capped label', () => {
@@ -291,7 +270,87 @@ describe('board cache_updates', () => {
 
       adjustWorkItemCountInColumn({ cache, query, variables: cappedVariables, delta: 1 });
 
-      expect(cache.getStored().namespace.workItems.count).toBe(1001);
+      expect(cache.getStored().namespace.workItems.timeLimitedCount).toBe(1001);
+    });
+
+    describe('with totals', () => {
+      const cappedVariables = { ...variables, countLimit: 1000 };
+      const buildTotalsData = (totals) => ({
+        namespace: { workItems: { timeLimitedTotals: totals } },
+      });
+      const storedTotals = (cache) => cache.getStored().namespace.workItems.timeLimitedTotals;
+
+      it('adjusts the count and the weight', () => {
+        const cache = createCache(buildTotalsData({ count: 5, weight: '8' }));
+
+        adjustWorkItemCountInColumn({
+          cache,
+          query,
+          variables: cappedVariables,
+          delta: -1,
+          weightDelta: -3,
+        });
+
+        expect(storedTotals(cache)).toEqual({ count: 4, weight: '5' });
+      });
+
+      it('leaves the weight unchanged when no weight delta is given', () => {
+        const cache = createCache(buildTotalsData({ count: 5, weight: '8' }));
+
+        adjustWorkItemCountInColumn({ cache, query, variables: cappedVariables, delta: 1 });
+
+        expect(storedTotals(cache)).toEqual({ count: 6, weight: '8' });
+      });
+
+      it('keeps an unavailable weight unavailable', () => {
+        const cache = createCache(buildTotalsData({ count: 5, weight: null }));
+
+        adjustWorkItemCountInColumn({
+          cache,
+          query,
+          variables: cappedVariables,
+          delta: 1,
+          weightDelta: 2,
+        });
+
+        expect(storedTotals(cache)).toEqual({ count: 6, weight: null });
+      });
+
+      it('drops the weight when the count tips over the limit', () => {
+        const cache = createCache(buildTotalsData({ count: 1000, weight: '40' }));
+
+        adjustWorkItemCountInColumn({
+          cache,
+          query,
+          variables: cappedVariables,
+          delta: 1,
+          weightDelta: 2,
+        });
+
+        expect(storedTotals(cache)).toEqual({ count: 1001, weight: null });
+      });
+
+      it('leaves capped totals alone', () => {
+        const cache = createCache(buildTotalsData({ count: 1001, weight: null }));
+
+        adjustWorkItemCountInColumn({
+          cache,
+          query,
+          variables: cappedVariables,
+          delta: -1,
+          weightDelta: -2,
+        });
+
+        expect(storedTotals(cache)).toEqual({ count: 1001, weight: null });
+      });
+
+      it('is a no-op when the totals exceeded the time limit', () => {
+        const cache = createCache(buildTotalsData(null));
+
+        adjustWorkItemCountInColumn({ cache, query, variables, delta: 1, weightDelta: 2 });
+
+        expect(storedTotals(cache)).toBeNull();
+      });
     });
   });
 });

@@ -12,8 +12,6 @@ class Packages::DependencyLink < ApplicationRecord
 
   enum :dependency_type, { dependencies: 1, devDependencies: 2, bundleDependencies: 3, peerDependencies: 4 }
 
-  scope :with_dependency_type, ->(dependency_type) { where(dependency_type: dependency_type) }
-  scope :includes_dependency, -> { includes(:dependency) }
   scope :for_package, ->(package) { where(package_id: package.id) }
   scope :for_packages, ->(packages) { where(package: packages) }
   scope :preload_dependency, -> { preload(:dependency) }

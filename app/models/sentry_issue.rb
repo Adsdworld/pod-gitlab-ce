@@ -20,10 +20,10 @@ class SentryIssue < ApplicationRecord
   end
 
   def ensure_sentry_issue_identifier_is_unique_per_project
-    if issue && self.class.for_project_and_identifier(issue.project, sentry_issue_identifier).present?
-      # Custom message because field is hidden
-      errors.add(:_, _('is already associated to a GitLab Issue. New issue will not be associated.'))
-    end
+    return unless issue && self.class.for_project_and_identifier(issue.project, sentry_issue_identifier).present?
+
+    # Custom message because field is hidden
+    errors.add(:_, _('is already associated to a GitLab Issue. New issue will not be associated.'))
   end
 
   def enqueue_sentry_sync_job

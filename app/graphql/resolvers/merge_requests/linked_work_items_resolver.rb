@@ -14,6 +14,8 @@ module Resolvers
         description: 'Filter by link types. Returns all types if not specified.'
 
       def resolve(types: nil)
+        check_rate_limit!
+
         types = [CLOSES, MENTIONED] if types.blank?
 
         items = []
@@ -26,6 +28,38 @@ module Resolvers
       end
 
       private
+
+      # @note Shares the limit with the REST closes_issues endpoint. Both link types read the closing issues,
+      #   which projects with an external issue tracker load from Gitaly.
+      # @see API::MergeRequests#check_merge_request_closes_issues_rate_limit!
+      def check_rate_limit!
+        return unless object.target_project.has_external_issue_tracker?
+        return unless throttled?
+
+        raise_resource_not_available_error!(Gitlab::ApplicationRateLimiter.throttled_error_message)
+      end
+
+      # @return [Boolean] whether the request is over the limit
+      def throttled?
+        request = context[:request]
+
+        scope = if current_user
+                  { user: current_user }
+                else
+                  # GraphqlChannel carries no request; the ActionCable worker sets IpAddressState.
+                  ip = request&.ip.presence || ::Gitlab::IpAddressState.current.presence
+                  return true unless ip
+
+                  { ip: ip }
+                end
+
+        if request
+          ::Gitlab::ApplicationRateLimiter.throttled_request?(request, current_user, :merge_request_closes_issues,
+            scope: scope)
+        else
+          ::Gitlab::ApplicationRateLimiter.throttled?(:merge_request_closes_issues, scope: scope)
+        end
+      end
 
       def closing_items
         closing_issues = object.visible_closing_issues_for(current_user).first(MAX_ISSUES)

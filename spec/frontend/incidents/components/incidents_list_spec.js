@@ -1,4 +1,4 @@
-import { GlLoadingIcon, GlTable, GlAvatar, GlEmptyState } from '@gitlab/ui';
+import { GlLoadingIcon, GlTable, GlAvatar, GlAvatarLink, GlEmptyState } from '@gitlab/ui';
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
 import createMockApollo from 'helpers/mock_apollo_helper';
@@ -51,7 +51,7 @@ const buildAssignees = (assignees) => {
       name: null,
       username: null,
       avatarUrl: null,
-      webUrl: null,
+      webPath: null,
       ...assignee,
     })),
   };
@@ -270,7 +270,7 @@ describe('Incidents List', () => {
       emptyState: { title, emptyClosedTabTitle, description, cannotCreateIncidentDescription },
     } = I18N;
 
-    it.each`
+    describe.each`
       statusFilter | all  | closed | expectedTitle          | canCreateIncident | expectedDescription
       ${'all'}     | ${2} | ${1}   | ${title}               | ${true}           | ${description}
       ${'open'}    | ${2} | ${0}   | ${title}               | ${true}           | ${description}
@@ -278,24 +278,21 @@ describe('Incidents List', () => {
       ${'closed'}  | ${2} | ${0}   | ${emptyClosedTabTitle} | ${true}           | ${undefined}
       ${'all'}     | ${2} | ${1}   | ${title}               | ${false}          | ${cannotCreateIncidentDescription}
     `(
-      `when active tab is $statusFilter and there are $all incidents in total and $closed closed incidents, the empty state
-      has title: $expectedTitle and description: $expectedDescription`,
-      async ({
-        statusFilter,
-        all,
-        closed,
-        expectedTitle,
-        expectedDescription,
-        canCreateIncident,
-      }) => {
-        await mountComponent({
-          data: { incidents: { list: [] }, incidentsCount: { all, closed }, statusFilter },
-          provide: { canCreateIncident },
-          loading: false,
+      'when active tab is $statusFilter and there are $all incidents in total and $closed closed incidents (canCreateIncident: $canCreateIncident)',
+      ({ statusFilter, all, closed, expectedTitle, expectedDescription, canCreateIncident }) => {
+        beforeEach(async () => {
+          await mountComponent({
+            data: { incidents: { list: [] }, incidentsCount: { all, closed }, statusFilter },
+            provide: { canCreateIncident },
+            loading: false,
+          });
         });
-        expect(findEmptyState().exists()).toBe(true);
-        expect(findEmptyState().attributes('title')).toBe(expectedTitle);
-        expect(findEmptyState().attributes('description')).toBe(expectedDescription);
+
+        it('shows the empty state with the expected title and description', () => {
+          expect(findEmptyState().exists()).toBe(true);
+          expect(findEmptyState().attributes('title')).toBe(expectedTitle);
+          expect(findEmptyState().attributes('description')).toBe(expectedDescription);
+        });
       },
     );
   });
@@ -335,18 +332,36 @@ describe('Incidents List', () => {
     });
 
     describe('Assignees', () => {
-      it('shows Unassigned when there are no assignees', () => {
-        expect(findAssignees().at(0).text()).toBe(I18N.unassigned);
+      describe('when there are no assignees', () => {
+        it('shows Unassigned', () => {
+          expect(findAssignees().at(0).text()).toBe(I18N.unassigned);
+        });
       });
 
-      it('renders an avatar component when there is an assignee', () => {
-        const avatar = findAssignees().at(1).findComponent(GlAvatar);
-        const { src, label } = avatar.attributes();
-        const { name, avatarUrl } = mockIncidents[1].assignees.nodes[0];
+      describe('when there is an assignee', () => {
+        let avatar;
+        let src;
+        let label;
+        let name;
+        let avatarUrl;
 
-        expect(avatar.exists()).toBe(true);
-        expect(label).toBe(name);
-        expect(src).toBe(avatarUrl);
+        beforeEach(() => {
+          avatar = findAssignees().at(1).findComponent(GlAvatar);
+          ({ src, label } = avatar.attributes());
+          [{ name, avatarUrl }] = mockIncidents[1].assignees.nodes;
+        });
+
+        it('renders an avatar component', () => {
+          expect(avatar.exists()).toBe(true);
+          expect(label).toBe(name);
+          expect(src).toBe(avatarUrl);
+        });
+      });
+
+      it('links the assignee avatar to the user `webPath`', () => {
+        const link = findAssignees().at(1).findComponent(GlAvatarLink);
+
+        expect(link.attributes('href')).toBe(mockIncidents[1].assignees.nodes[0].webPath);
       });
 
       it('renders a closed icon for closed incidents', () => {
@@ -389,7 +404,7 @@ describe('Incidents List', () => {
       });
     });
 
-    it('shows the button linking to new incidents page with pre-filled incident template when clicked', () => {
+    it('shows the button linking to new incidents page with pre-filled incident template', () => {
       expect(findCreateIncidentBtn().exists()).toBe(true);
       findCreateIncidentBtn().trigger('click');
       expect(mergeUrlParams).toHaveBeenCalledWith(
@@ -418,21 +433,31 @@ describe('Incidents List', () => {
       expect(findCreateIncidentBtn().attributes('loading')).toBe('true');
     });
 
-    it("doesn't show the button when list is empty", async () => {
-      await mountComponent({
-        data: { incidents: { list: [] }, incidentsCount: {} },
-        loading: false,
+    describe('when list is empty', () => {
+      beforeEach(async () => {
+        await mountComponent({
+          data: { incidents: { list: [] }, incidentsCount: {} },
+          loading: false,
+        });
       });
-      expect(findCreateIncidentBtn().exists()).toBe(false);
+
+      it("doesn't show the button", () => {
+        expect(findCreateIncidentBtn().exists()).toBe(false);
+      });
     });
 
-    it("doesn't show the button when user does not have incident creation permissions", async () => {
-      await mountComponent({
-        data: { incidents: { list: mockIncidents }, incidentsCount: {} },
-        provide: { canCreateIncident: false },
-        loading: false,
+    describe('when user does not have incident creation permissions', () => {
+      beforeEach(async () => {
+        await mountComponent({
+          data: { incidents: { list: mockIncidents }, incidentsCount: {} },
+          provide: { canCreateIncident: false },
+          loading: false,
+        });
       });
-      expect(findCreateIncidentBtn().exists()).toBe(false);
+
+      it("doesn't show the button", () => {
+        expect(findCreateIncidentBtn().exists()).toBe(false);
+      });
     });
 
     it('should track create new incident button', async () => {
@@ -454,18 +479,22 @@ describe('Incidents List', () => {
     const ascSort = 'ascending';
     const noneSort = 'none';
 
-    it.each`
+    describe.each`
       description        | selector                        | initialSort | firstSort   | nextSort
       ${'creation date'} | ${TH_CREATED_AT_TEST_ID}        | ${descSort} | ${ascSort}  | ${descSort}
       ${'severity'}      | ${TH_SEVERITY_TEST_ID}          | ${noneSort} | ${descSort} | ${ascSort}
       ${'status'}        | ${TH_ESCALATION_STATUS_TEST_ID} | ${noneSort} | ${descSort} | ${ascSort}
       ${'publish date'}  | ${TH_PUBLISHED_TEST_ID}         | ${noneSort} | ${descSort} | ${ascSort}
       ${'due date'}      | ${TH_INCIDENT_SLA_TEST_ID}      | ${noneSort} | ${descSort} | ${ascSort}
-    `(
-      'updates sort with new direction when sorting by $description',
-      async ({ selector, initialSort, firstSort, nextSort }) => {
+    `('when sorting by $description', ({ selector, initialSort, firstSort, nextSort }) => {
+      let columnHeader;
+
+      beforeEach(() => {
         const [[attr, value]] = Object.entries(selector);
-        const columnHeader = () => wrapper.find(`[${attr}="${value}"]`);
+        columnHeader = () => wrapper.find(`[${attr}="${value}"]`);
+      });
+
+      it('updates sort with new direction', async () => {
         expect(columnHeader().attributes('aria-sort')).toBe(initialSort);
         columnHeader().trigger('click');
         await waitForPromises();
@@ -473,8 +502,8 @@ describe('Incidents List', () => {
         columnHeader().trigger('click');
         await waitForPromises();
         expect(columnHeader().attributes('aria-sort')).toBe(nextSort);
-      },
-    );
+      });
+    });
 
     it('passes the new sort direction back to the table', async () => {
       const [[attr, value]] = Object.entries(TH_CREATED_AT_TEST_ID);

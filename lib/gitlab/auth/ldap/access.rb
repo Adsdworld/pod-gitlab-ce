@@ -12,15 +12,17 @@ module Gitlab
 
         def self.open(user, &block)
           Gitlab::Auth::Ldap::Adapter.open(user.ldap_identity.provider) do |adapter|
-            yield(self.new(user, adapter))
+            yield(new(user, adapter))
           end
         end
 
         def self.allowed?(user, options = {})
+          return false unless user.ldap_user?
+
           self.open(user) do |access|
             # Whether user is allowed, or not, we should update
             # permissions to keep things clean
-            if access.allowed?
+            if access.allowed?(raise_on_connection_failure: options[:raise_on_connection_failure])
               unless Gitlab::Database.read_only?
                 access.update_user
                 Users::UpdateService.new(user, user: user, last_credential_check_at: Time.now).execute
@@ -31,6 +33,12 @@ module Gitlab
               false
             end
           end
+        rescue ConnectionFailedError
+          # Adapter.open fails before the block runs, so #allowed? never sees this. Bulk callers
+          # pass raise_on_connection_failure so an outage is not read as every user leaving LDAP.
+          raise if options[:raise_on_connection_failure]
+
+          false
         end
 
         def initialize(user, adapter = nil)
@@ -40,7 +48,7 @@ module Gitlab
           @provider = adapter&.provider || ldap_identity&.provider
         end
 
-        def allowed?
+        def allowed?(raise_on_connection_failure: false)
           if ldap_user
             unless ldap_config.active_directory
               unblock_user(user, 'is available again') if user.ldap_blocked?
@@ -61,6 +69,8 @@ module Gitlab
             false
           end
         rescue LdapConnectionError
+          raise if raise_on_connection_failure
+
           false
         end
 
@@ -85,7 +95,45 @@ module Gitlab
         end
 
         def find_ldap_user
-          Gitlab::Auth::Ldap::Person.find_by_dn(ldap_identity.extern_uid, adapter)
+          Gitlab::Auth::Ldap::Person.find_by_dn(ldap_identity.extern_uid, adapter) ||
+            find_and_recover_ldap_user_with_stale_dn_by_email
+        end
+
+        # @note The stored DN goes stale when the LDAP entry moves (e.g. to another OU), so the
+        #   corrected DN is persisted for future direct lookups.
+        # @return [Gitlab::Auth::Ldap::Person, nil]
+        def find_and_recover_ldap_user_with_stale_dn_by_email
+          person = find_ldap_user_by_email
+
+          update_stale_dn_for_user(person) if person
+
+          person
+        end
+
+        def find_ldap_user_by_email
+          Gitlab::Auth::Ldap::Person.find_by_email(user.email, adapter)
+        end
+
+        def update_stale_dn_for_user(person)
+          stale_dn = ldap_identity.extern_uid
+
+          # Assigned in memory even on a read-only instance,
+          # so the `Gitlab::Auth::Ldap::Person.disabled_via_active_directory?` check uses the new DN.
+          ldap_identity.extern_uid = person.dn
+
+          return if Gitlab::Database.read_only?
+
+          if ldap_identity.save
+            Gitlab::AppLogger.info(
+              "LDAP account for GitLab user \"#{user.name}\" (#{user.email}) found at a new DN " \
+              "\"#{person.dn}\" (was \"#{stale_dn}\"), updating stored DN"
+            )
+          else
+            Gitlab::AppLogger.error(
+              "Could not update stale DN for GitLab user \"#{user.name}\" (#{user.email}) " \
+              "to \"#{person.dn}\": #{ldap_identity.errors.full_messages}"
+            )
+          end
         end
 
         def block_user(user, reason)

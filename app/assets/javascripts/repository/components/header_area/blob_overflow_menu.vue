@@ -144,7 +144,7 @@ export default {
       disclosureDropdown.addEventListener('mouseleave', this.updateDropdownTooltipText);
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     const disclosureDropdown = this.$refs.disclosureDropdown?.$el;
     if (disclosureDropdown) {
       disclosureDropdown.removeEventListener('mouseover', this.updateDropdownTooltipText);

@@ -13,12 +13,12 @@ module Ci
     self.table_name = 'ci_builds_runner_session'
 
     belongs_to :build,
-      ->(runner_session) { in_partition(runner_session) },
       class_name: 'Ci::Build',
-      partition_foreign_key: :partition_id,
+      foreign_key: [:build_id, :partition_id],
+      primary_key: [:id, :partition_id],
       inverse_of: :runner_session
 
-    partitionable scope: :build
+    partitionable
 
     validates :build, presence: true
     validates :url, public_url: { schemes: %w[https] }

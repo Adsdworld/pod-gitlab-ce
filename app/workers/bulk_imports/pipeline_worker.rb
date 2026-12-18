@@ -234,10 +234,9 @@ module BulkImports
       end
     end
 
-    # Offline transfer cannot yet distinguish a relation that was exported with
-    # zero records from a relation export file that is genuinely missing, so skip
-    # the pipeline and log the missing file instead of failing it.
-    # See https://gitlab.com/gitlab-org/gitlab/-/work_items/597294.
+    # Offline exports made before the relation metadata file existed cannot distinguish
+    # a relation that was exported with zero records from a relation export file that is
+    # genuinely missing, so skip the pipeline and log the missing file instead of failing it.
     def missing_offline_export_file?
       return false unless entity.bulk_import.offline_export?
       return false unless export_failed?

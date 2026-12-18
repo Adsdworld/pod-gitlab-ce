@@ -4,11 +4,6 @@ import { __ } from '~/locale';
 
 export default {
   name: 'ListItemInactiveBadge',
-  i18n: {
-    deletionInProgress: __('Deletion in progress'),
-    pendingDeletion: __('Pending deletion'),
-    archived: __('Archived'),
-  },
   components: {
     GlBadge,
   },
@@ -32,21 +27,21 @@ export default {
       if (this.isSelfDeletionInProgress) {
         return {
           variant: 'warning',
-          text: this.$options.i18n.deletionInProgress,
+          text: __('Deletion in progress'),
         };
       }
 
       if (this.isPendingDeletion) {
         return {
           variant: 'warning',
-          text: this.$options.i18n.pendingDeletion,
+          text: __('Pending deletion'),
         };
       }
 
       if (this.isArchived) {
         return {
           variant: 'info',
-          text: this.$options.i18n.archived,
+          text: __('Archived'),
         };
       }
 

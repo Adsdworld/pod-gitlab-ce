@@ -6,6 +6,7 @@ description: >-
   profile's triggers and configuration, and which projects it covers.
 boundaries:
   - group
+  - instance
   - project
 available_for:
   - granular_access_token

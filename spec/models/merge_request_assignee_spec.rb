@@ -4,7 +4,7 @@ require 'spec_helper'
 
 RSpec.describe MergeRequestAssignee, feature_category: :code_review_workflow do
   let(:assignee) { create(:user) }
-  let(:merge_request) { create(:merge_request) }
+  let(:merge_request) { create(:merge_request, :skip_diff_creation) }
 
   subject { merge_request.merge_request_assignees.build(assignee: assignee) }
 
@@ -21,7 +21,12 @@ RSpec.describe MergeRequestAssignee, feature_category: :code_review_workflow do
   describe 'scopes' do
     let_it_be(:user) { create(:user) }
     let_it_be(:project) { create(:project) }
-    let_it_be(:project_merge_request) { create(:merge_request, target_project: project, source_project: project, assignee_ids: [user.id]) }
+    let_it_be(:project_merge_request) do
+      create(
+        :merge_request, :skip_diff_creation,
+        target_project: project, source_project: project, assignee_ids: [user.id]
+      )
+    end
 
     before do
       merge_request.update!(assignee_ids: [user.id])
@@ -41,7 +46,12 @@ RSpec.describe MergeRequestAssignee, feature_category: :code_review_workflow do
 
     context 'for_assignee' do
       let_it_be(:another_user) { create(:user) }
-      let_it_be(:merge_request_assignee) { create(:merge_request, source_project: project, source_branch: 'another-branch-1', assignee_ids: [another_user.id]) }
+      let_it_be(:merge_request_assignee) do
+        create(
+          :merge_request, :skip_diff_creation,
+          source_project: project, source_branch: 'another-branch-1', assignee_ids: [another_user.id]
+        )
+      end
 
       let(:assignees) { described_class.for_assignee(user) }
 

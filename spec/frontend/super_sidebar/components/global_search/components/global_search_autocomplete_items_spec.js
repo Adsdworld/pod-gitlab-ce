@@ -4,6 +4,7 @@ import {
   GlLoadingIcon,
   GlAvatar,
   GlAlert,
+  GlIcon,
 } from '@gitlab/ui';
 import { mount } from '@vue/test-utils';
 import Vue from 'vue';
@@ -156,6 +157,41 @@ describe('GlobalSearchAutocompleteItems', () => {
             Boolean,
           );
           expect(findAvatars()).toStrictEqual(expectedAvatars);
+        });
+
+        describe('with an item that has an icon and a target', () => {
+          beforeEach(() => {
+            createComponent(
+              {},
+              {
+                autocompleteGroupedSearchOptions: () => [
+                  {
+                    name: 'Arcade',
+                    items: [
+                      {
+                        id: 'arcade-cherry-pick',
+                        text: 'Cherry Pick',
+                        href: 'https://arcade-0d52c9.gitlab.io/cherry-pick',
+                        icon: 'joystick',
+                        target: '_blank',
+                      },
+                    ],
+                  },
+                ],
+              },
+            );
+          });
+
+          it('renders the icon', () => {
+            expect(wrapper.findComponent(GlIcon).props('name')).toBe('joystick');
+          });
+
+          it('opens the link in a new tab', () => {
+            expect(findItems().at(0).find('a').attributes()).toMatchObject({
+              target: '_blank',
+              rel: 'noopener noreferrer',
+            });
+          });
         });
 
         it('does not render no-results-found component', () => {

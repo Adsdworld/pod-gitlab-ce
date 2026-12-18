@@ -58,7 +58,7 @@ module BulkInsertableAssociations
   end
 
   def bulk_insert_associations!
-    self.class.reflections.each do |_, reflection|
+    self.class.reflections.each_value do |reflection|
       _bulk_insert_association!(reflection)
     end
   end
@@ -94,16 +94,13 @@ module BulkInsertableAssociations
 
   def _bulk_insert_configure_foreign_key(reflection, items)
     primary_key_column = reflection.active_record_primary_key
-    raise "Classes including `BulkInsertableAssociations` must define a `primary_key`" unless primary_key_column
+    primary_key_values = Array(primary_key_column).map { |column| self[column] }
+    raise "No value found for primary key `#{primary_key_column}`" if primary_key_values.any?(&:nil?)
 
-    primary_key_value = self[primary_key_column]
-    raise "No value found for primary key `#{primary_key_column}`" unless primary_key_value
+    owner_attributes = Array(reflection.foreign_key).zip(primary_key_values).to_h
+    owner_attributes[reflection.type] = self.class.polymorphic_name if reflection.type
 
-    items.each do |item|
-      item[reflection.foreign_key] = primary_key_value
-
-      item[reflection.type] = self.class.polymorphic_name if reflection.type
-    end
+    items.each { |item| item.assign_attributes(owner_attributes) }
   end
 
   included do

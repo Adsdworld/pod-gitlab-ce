@@ -158,7 +158,7 @@ module Tasks
           return if confirmed
 
           log('Aborting')
-          abort
+          abort # rubocop:disable Rails/Exit -- used only in rake tasks
         end
 
         def update_mfa_requirement_setting(required)

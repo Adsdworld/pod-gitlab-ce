@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 module MergeRequests
-  # Warms the merge request diffs highlight/stats cache off the critical path of
-  # MergeRequests::AfterCreateService. The cache is display-only and is not
-  # required for the merge request to be marked as prepared, so writing it can
-  # be deferred to a worker instead of blocking new-MR preparation.
+  # No-op, pending removal per the Sidekiq worker deprecation process:
+  # https://docs.gitlab.com/development/sidekiq/compatibility_across_updates/#removing-worker-classes
+  # Nothing enqueues this worker anymore. The class stays until the job removal
+  # migration has shipped, so already queued jobs drain harmlessly.
   class WriteDiffsCacheWorker
     include ApplicationWorker
 
@@ -19,11 +19,6 @@ module MergeRequests
 
     defer_on_database_health_signal :gitlab_main
 
-    def perform(merge_request_id)
-      merge_request = MergeRequest.find_by_id(merge_request_id)
-      return unless merge_request
-
-      merge_request.diffs(include_stats: false).write_cache
-    end
+    def perform(merge_request_id); end
   end
 end

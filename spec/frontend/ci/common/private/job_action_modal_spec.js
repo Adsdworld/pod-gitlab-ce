@@ -48,11 +48,16 @@ describe('JobActionModal', () => {
     expect(findModal().text()).not.toContain('&#39;');
   });
 
-  it('emits change event when modal visibility changes', async () => {
-    createComponent();
+  describe('when the modal visibility changes', () => {
+    beforeEach(async () => {
+      createComponent();
 
-    await findModal().vm.$emit('change', true);
-    expect(wrapper.emitted('change')).toEqual([[true]]);
+      await findModal().vm.$emit('change', true);
+    });
+
+    it('emits the change event', () => {
+      expect(wrapper.emitted('change')).toEqual([[true]]);
+    });
   });
 
   it('passes visible prop to gl-modal', () => {

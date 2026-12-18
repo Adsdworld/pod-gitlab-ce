@@ -20,6 +20,8 @@ module Gitlab
 
       WAL_LOCATION_KEYS = %w[wal_locations wal_location_sources dedup_wal_locations].freeze
       ACTIVE_JOB_KEYS = %w[wrapped queue retry].freeze
+      # ActiveJob arguments of a mail job: [mailer class name, mailer method name, delivery method, ...]
+      MAILER_ARGUMENT_COUNT = 2
 
       def initialize
         @metrics = init_metrics
@@ -41,8 +43,13 @@ module Gitlab
       #    for all workers.
       # 2. Gitlab::Database::HealthStatus, on evaluating the db health status if it returns any indicator
       #    with stop signal, the jobs will be delayed by 'x' seconds (set in worker). Consecutive deferrals
-      #    back off exponentially from that delay, capped at DATABASE_HEALTH_MAX_DELAY (behind the
-      #    :incremental_database_health_defer_delay feature flag).
+      #    back off exponentially from that delay, capped at DATABASE_HEALTH_MAX_DELAY.
+      #
+      # PAUSING ONE MAILER
+      # All `deliver_later` emails run as ActionMailer::MailDeliveryJob. Besides the flag for that class, the mailer and
+      # method are read from the job payload (no deserialization) and deferred through the same
+      # `run_sidekiq_jobs_` flags: `run_sidekiq_jobs_#{mailer}` (e.g. `run_sidekiq_jobs_Notify`) and
+      # `run_sidekiq_jobs_#{mailer}:#{method}` (e.g. `run_sidekiq_jobs_Notify:new_note_email`).
       #
       # Dropping jobs takes higher priority over deferring jobs. For example, when `drop_sidekiq_jobs` is enabled and
       # `run_sidekiq_jobs` is disabled, it results to jobs being dropped.
@@ -66,7 +73,7 @@ module Gitlab
       private
 
       def defer_job?(worker_class, job)
-        if !run_job_by_ff?(worker_class)
+        if !run_job_by_ff?(worker_class.name) || mailer_paused?(worker_class, job)
           @delay = DELAY
           @deferred_by = :feature_flag
           true
@@ -77,10 +84,27 @@ module Gitlab
         end
       end
 
-      def run_job_by_ff?(worker_class)
+      def mailer_paused?(worker_class, job)
+        return false unless worker_class == ActionMailer::MailDeliveryJob
+
+        mailer, mailer_method = mailer_and_method(job)
+        return false unless mailer
+
+        !run_job_by_ff?(mailer) || !run_job_by_ff?("#{mailer}:#{mailer_method}")
+      end
+
+      def mailer_and_method(job)
+        payload = job['args']&.first
+        return unless payload.is_a?(Hash)
+
+        mailer, mailer_method = Array(payload['arguments']).first(MAILER_ARGUMENT_COUNT)
+        [mailer, mailer_method] if mailer.is_a?(String) && mailer_method.is_a?(String)
+      end
+
+      def run_job_by_ff?(name)
         # always returns true by default for all workers unless the FF is specifically disabled, e.g. during an incident
         Feature.enabled?(
-          :"#{RUN_FEATURE_FLAG_PREFIX}_#{worker_class.name}",
+          :"#{RUN_FEATURE_FLAG_PREFIX}_#{name}",
           Feature.current_request,
           type: :worker,
           default_enabled_if_undefined: true
@@ -141,6 +165,8 @@ module Gitlab
         job['deferred_by'] = @deferred_by
         job['deferred_count'] ||= 0
         job['deferred_count'] += 1
+        # Mail job arguments are filtered from the logs, so this is the only place the mailer shows up.
+        job['deferred_mailer'] = mailer_and_method(job)&.join(':') if worker_class == ActionMailer::MailDeliveryJob
 
         # The same job is pushed again, so it keeps its place in the call chain.
         chain_keys = job.slice(*::Gitlab::SidekiqMiddleware::WorkerContext::Client::CHAIN_KEYS)
@@ -175,7 +201,6 @@ module Gitlab
       def deferral_delay(job)
         count = job['deferred_count']
         return @delay unless @deferred_by == :database_health_check && count > 1
-        return @delay if Feature.disabled?(:incremental_database_health_defer_delay, Feature.current_request)
 
         # Backing off avoids cycling the job through Redis at a fixed interval for as long as the
         # stop signal lasts (autovacuum alone can run for hours). The cap is a hard ceiling on how

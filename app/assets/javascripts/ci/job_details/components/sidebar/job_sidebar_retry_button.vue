@@ -110,6 +110,7 @@ export default {
       :aria-label="retryButtonTitle"
       category="primary"
       :variant="variant"
+      size="small"
       data-testid="retry-job-button"
     >
       {{ retryButtonTitle }}
@@ -120,6 +121,7 @@ export default {
       :aria-label="retryButtonTitle"
       category="primary"
       :variant="variant"
+      size="small"
       data-testid="manual-run-again-btn"
       :loading="isLoading"
       @click="retryManualJob"
@@ -133,6 +135,7 @@ export default {
       :aria-label="retryButtonTitle"
       category="primary"
       :variant="variant"
+      size="small"
       data-method="post"
       data-testid="retry-job-link"
     >
@@ -143,6 +146,7 @@ export default {
       v-if="showRetryWithModifiedValues"
       category="primary"
       :variant="variant"
+      size="small"
       placement="bottom-end"
       :aria-label="$options.i18n.retryWithModifiedValue"
     >

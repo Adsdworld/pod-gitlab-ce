@@ -89,7 +89,7 @@ RSpec.describe Ci::BuildFinishedWorker, feature_category: :continuous_integratio
         end
 
         it 'removes the token' do
-          expect { subject }.to change { build.reload.token }.to(nil)
+          expect { subject }.to change { build.reload.token_encrypted }.from(be_present).to(nil)
         end
       end
 

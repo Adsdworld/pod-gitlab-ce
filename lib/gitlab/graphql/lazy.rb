@@ -46,7 +46,7 @@ module Gitlab
       end
 
       def self.with_value(unforced, &block)
-        self.new { unforced }.then(&block)
+        new { unforced }.then(&block)
       end
     end
   end

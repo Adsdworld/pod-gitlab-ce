@@ -16,7 +16,7 @@ RSpec.describe Gitlab::Database::DatabaseInformation, feature_category: :databas
   describe '.execute' do
     subject(:result) { described_class.execute }
 
-    it 'returns the timeout, vacuum, autovacuum and statistics snapshots for the main database by default',
+    it 'returns the timeout, vacuum, autovacuum, statistics and migration snapshots for the main database by default',
       :aggregate_failures do
       expect(result[:databases].keys).to eq(%w[main])
 
@@ -24,7 +24,9 @@ RSpec.describe Gitlab::Database::DatabaseInformation, feature_category: :databas
       expect(payload[:timeouts]).to include(:settings, :overrides, :findings)
       expect(payload[:vacuums]).to eq([])
       expect(payload[:autovacuum_config]).to include(:settings)
+      expect(payload[:autovacuum_backlog]).to include(:stats_reset, :workers, :tables, :findings)
       expect(payload[:planner_statistics]).to include(:stats_reset, :relations, :findings)
+      expect(payload[:pending_migrations]).to include(:migrations, :findings)
     end
 
     context 'with vacuum progress' do
@@ -73,7 +75,9 @@ RSpec.describe Gitlab::Database::DatabaseInformation, feature_category: :databas
         stub_checks(
           Gitlab::Database::Diagnostics::Checks::Timeouts,
           Gitlab::Database::Diagnostics::Checks::AutovacuumSettings,
-          Gitlab::Database::Diagnostics::Checks::PlannerStatistics
+          Gitlab::Database::Diagnostics::Checks::PlannerStatistics,
+          Gitlab::Database::Diagnostics::Checks::PendingMigrations,
+          Gitlab::Database::Diagnostics::Checks::AutovacuumBacklog
         )
       end
 
@@ -227,7 +231,9 @@ RSpec.describe Gitlab::Database::DatabaseInformation, feature_category: :databas
       before do
         stub_checks(
           Gitlab::Database::Diagnostics::Checks::Timeouts,
-          Gitlab::Database::Diagnostics::Checks::PlannerStatistics
+          Gitlab::Database::Diagnostics::Checks::PlannerStatistics,
+          Gitlab::Database::Diagnostics::Checks::PendingMigrations,
+          Gitlab::Database::Diagnostics::Checks::AutovacuumBacklog
         )
       end
 
@@ -240,6 +246,32 @@ RSpec.describe Gitlab::Database::DatabaseInformation, feature_category: :databas
       end
     end
 
+    context 'with the autovacuum backlog' do
+      let(:check_result) do
+        { stats_reset: nil, workers: { running: 0, max: 3 }, tables: [], tables_count: 0, findings: [], severity: nil,
+          counts: {} }
+      end
+
+      subject(:backlog) { described_class.execute[:databases]['main'][:autovacuum_backlog] }
+
+      before do
+        stub_checks(
+          Gitlab::Database::Diagnostics::Checks::Timeouts,
+          Gitlab::Database::Diagnostics::Checks::AutovacuumSettings,
+          Gitlab::Database::Diagnostics::Checks::PlannerStatistics,
+          Gitlab::Database::Diagnostics::Checks::PendingMigrations
+        )
+      end
+
+      it 'embeds the autovacuum backlog check result' do
+        expect_next_instance_of(Gitlab::Database::Diagnostics::Checks::AutovacuumBacklog) do |check|
+          expect(check).to receive(:execute).and_return(check_result)
+        end
+
+        expect(backlog).to eq(check_result)
+      end
+    end
+
     context 'with planner statistics' do
       let(:check_result) { { stats_reset: nil, relations: [], findings: [], severity: nil, counts: {} } }
 
@@ -248,7 +280,9 @@ RSpec.describe Gitlab::Database::DatabaseInformation, feature_category: :databas
       before do
         stub_checks(
           Gitlab::Database::Diagnostics::Checks::Timeouts,
-          Gitlab::Database::Diagnostics::Checks::AutovacuumSettings
+          Gitlab::Database::Diagnostics::Checks::AutovacuumSettings,
+          Gitlab::Database::Diagnostics::Checks::PendingMigrations,
+          Gitlab::Database::Diagnostics::Checks::AutovacuumBacklog
         )
       end
 
@@ -261,13 +295,38 @@ RSpec.describe Gitlab::Database::DatabaseInformation, feature_category: :databas
       end
     end
 
-    it 'runs the timeouts, autovacuum settings and planner statistics checks on the primary' do
+    context 'with pending migrations' do
+      let(:check_result) { { migrations: [], migrations_capped: false, findings: [], severity: nil, counts: {} } }
+
+      subject(:pending_migrations) { described_class.execute[:databases]['main'][:pending_migrations] }
+
+      before do
+        stub_checks(
+          Gitlab::Database::Diagnostics::Checks::Timeouts,
+          Gitlab::Database::Diagnostics::Checks::AutovacuumSettings,
+          Gitlab::Database::Diagnostics::Checks::PlannerStatistics,
+          Gitlab::Database::Diagnostics::Checks::AutovacuumBacklog
+        )
+      end
+
+      it 'embeds the pending migrations check result' do
+        expect_next_instance_of(Gitlab::Database::Diagnostics::Checks::PendingMigrations) do |check|
+          expect(check).to receive(:execute).and_return(check_result)
+        end
+
+        expect(pending_migrations).to eq(check_result)
+      end
+    end
+
+    it 'runs every check on the primary' do
       Gitlab::Database::LoadBalancing::SessionMap.clear_session
       session = Gitlab::Database::LoadBalancing::SessionMap.current(ApplicationRecord.load_balancer)
       checks = [
         Gitlab::Database::Diagnostics::Checks::Timeouts,
         Gitlab::Database::Diagnostics::Checks::AutovacuumSettings,
-        Gitlab::Database::Diagnostics::Checks::PlannerStatistics
+        Gitlab::Database::Diagnostics::Checks::PlannerStatistics,
+        Gitlab::Database::Diagnostics::Checks::PendingMigrations,
+        Gitlab::Database::Diagnostics::Checks::AutovacuumBacklog
       ]
       on_primary = {}
 

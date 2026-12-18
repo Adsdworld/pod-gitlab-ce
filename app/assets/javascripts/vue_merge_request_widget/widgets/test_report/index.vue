@@ -284,7 +284,6 @@ export default {
           :key="suite.id"
           :level="2"
           :status-icon-name="suite.icon.name"
-          :widget-name="$options.name"
           data-testid="extension-list-item"
         >
           <template #header>
@@ -320,7 +319,6 @@ export default {
                     <mr-widget-row
                       :key="item.id"
                       :level="3"
-                      :widget-name="$options.name"
                       :status-icon-name="item.icon.name"
                       :action-buttons="item.actions"
                       class="gl-mt-2"

@@ -25,7 +25,7 @@ describe('GroupsListItem', () => {
     store = useJiraConnectSubscriptions();
 
     wrapper = mountFn(GroupsListItem, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         group: mockGroup1,
       },

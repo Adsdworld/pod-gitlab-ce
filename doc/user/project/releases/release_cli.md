@@ -5,11 +5,9 @@ info: To determine the technical writer assigned to the Stage/Group associated w
 title: GitLab Release CLI tool (deprecated)
 ---
 
-<!--- start_remove The following content will be removed on remove_date: '2027-08-18' -->
-
 > [!warning]
 > This feature was [deprecated](https://gitlab.com/gitlab-org/cli/-/issues/7859) in GitLab 18.0
-> and is planned for removal in 20.0. Use the [GitLab CLI](../../../editor_extensions/gitlab_cli/_index.md) instead.
+> and might be removed in the future. Use the [GitLab CLI](https://docs.gitlab.com/cli/) instead.
 >
 > This change is a breaking change.
 
@@ -104,7 +102,4 @@ if the required `glab` version is not available on the runner. The fallback logi
 is a safeguard to ensure that projects that have not yet migrated to use `glab` CLI
 can continue working.
 
-This fallback is [scheduled to be removed](https://gitlab.com/gitlab-org/gitlab/-/issues/537919)
-in GitLab 20.0 with the removal of `release-cli`.
-
-<!--- end_remove -->
+[Issue 537919](https://gitlab.com/gitlab-org/gitlab/-/issues/537919) proposes removing this fallback.

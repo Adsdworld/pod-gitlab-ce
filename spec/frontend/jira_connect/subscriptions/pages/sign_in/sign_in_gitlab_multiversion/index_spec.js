@@ -42,7 +42,7 @@ describe('SignInGitlabMultiversion', () => {
   const createComponent = () => {
     const pinia = createTestingPinia();
     store = useJiraConnectSubscriptions();
-    wrapper = shallowMountExtended(SignInGitlabMultiversion, { pinia });
+    wrapper = shallowMountExtended(SignInGitlabMultiversion, { global: { plugins: [pinia] } });
   };
 
   describe('when version is not selected', () => {
@@ -114,7 +114,7 @@ describe('SignInGitlabMultiversion', () => {
       });
 
       it('renders correct subtitle', () => {
-        expect(findSubtitle().text()).toBe(SignInGitlabMultiversion.i18n.signInSubtitle);
+        expect(findSubtitle().text()).toBe('Sign in to GitLab to link groups.');
       });
 
       it('renders sign in button', () => {

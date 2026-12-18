@@ -4,6 +4,7 @@ require 'spec_helper'
 
 RSpec.describe IssuePolicy, feature_category: :team_planning do
   include ExternalAuthorizationServiceHelpers
+  include DesignManagementTestHelpers
 
   let_it_be(:group) { create(:group, :public) }
   let_it_be(:admin) { create(:user, :admin) }
@@ -62,6 +63,20 @@ RSpec.describe IssuePolicy, feature_category: :team_planning do
           )
         end
       end
+
+      context 'with design management enabled' do
+        before do
+          enable_design_management
+        end
+
+        it { expect_allowed(:read_design) }
+
+        context 'on a confidential issue' do
+          let(:issue) { confidential_issue }
+
+          it { expect_disallowed(:read_design) }
+        end
+      end
     end
 
     context 'for a reporter' do
@@ -82,13 +97,13 @@ RSpec.describe IssuePolicy, feature_category: :team_planning do
       let(:user) { author }
 
       context 'on an issue' do
-        it { expect_allowed(:update_issue, :reopen_issue, :destroy_issue) }
+        it { expect_allowed(:update_issue, :reopen_issue, :delete_issue) }
       end
 
       context 'on an issue they did not create' do
         let(:issue) { issue_no_assignee }
 
-        it { expect_disallowed(:update_issue, :reopen_issue, :destroy_issue) }
+        it { expect_disallowed(:update_issue, :reopen_issue, :delete_issue) }
       end
 
       context 'on a confidential issue' do
@@ -113,7 +128,7 @@ RSpec.describe IssuePolicy, feature_category: :team_planning do
 
       context 'on an issue' do
         it { expect_allowed(:update_issue, :reopen_issue) }
-        it { expect_disallowed(:destroy_issue) }
+        it { expect_disallowed(:delete_issue) }
       end
 
       context 'on an issue they are not assigned to' do
@@ -271,7 +286,7 @@ RSpec.describe IssuePolicy, feature_category: :team_planning do
       context 'on a hidden issue' do
         let(:issue) { hidden_issue }
 
-        it { expect_disallowed(:read_issue, :update_issue, :admin_issue) }
+        it { expect_disallowed(:read_issue, :update_issue, :admin_issue, :admin_work_item) }
       end
     end
 
@@ -304,7 +319,7 @@ RSpec.describe IssuePolicy, feature_category: :team_planning do
 
       context 'on an issue' do
         it { expect_allowed(:update_issue, :reopen_issue) }
-        it { expect_disallowed(:destroy_issue) }
+        it { expect_disallowed(:delete_issue) }
       end
 
       context 'on a locked issue' do
@@ -336,10 +351,21 @@ RSpec.describe IssuePolicy, feature_category: :team_planning do
         it { expect_allowed(:read_issue) }
       end
 
+      context 'on a confidential issue when their personal agent acts', :request_store do
+        let(:issue) { confidential_issue }
+        let(:agent) { create(:user, :personal_agent, provisioned_by_user: admin) }
+
+        before do
+          ::Gitlab::Auth::Identity.new(agent).link!(admin, context: :authentication)
+        end
+
+        it { expect_disallowed(:read_issue) }
+      end
+
       context 'on a hidden issue', :enable_admin_mode do
         let(:issue) { hidden_issue }
 
-        it { expect_allowed(:read_issue, :update_issue, :admin_issue) }
+        it { expect_allowed(:read_issue, :update_issue, :admin_issue, :admin_work_item) }
       end
     end
 
@@ -551,13 +577,13 @@ RSpec.describe IssuePolicy, feature_category: :team_planning do
       let(:user) { planner }
 
       context 'on an issue' do
-        it { expect_allowed(:update_issue, :admin_issue, :destroy_issue) }
+        it { expect_allowed(:update_issue, :admin_issue, :delete_issue) }
       end
 
       context 'on an incident' do
         let(:issue) { incident }
 
-        it { expect_disallowed(:update_issue, :admin_issue, :destroy_issue) }
+        it { expect_disallowed(:update_issue, :admin_issue, :delete_issue) }
       end
     end
 
@@ -577,7 +603,7 @@ RSpec.describe IssuePolicy, feature_category: :team_planning do
       context 'on an incident' do
         let(:issue) { incident }
 
-        it { expect_allowed(:destroy_issue) }
+        it { expect_allowed(:delete_issue) }
       end
     end
   end

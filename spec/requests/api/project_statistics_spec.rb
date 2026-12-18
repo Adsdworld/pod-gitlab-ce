@@ -38,8 +38,7 @@ RSpec.describe API::ProjectStatistics, feature_category: :source_code_management
     end
 
     it 'responds with 403 when the user is not a reporter of the repository' do
-      guest = create(:user)
-      public_project.add_guest(guest)
+      guest = create(:user, guest_of: public_project)
 
       get api("/projects/#{public_project.id}/statistics", guest)
 

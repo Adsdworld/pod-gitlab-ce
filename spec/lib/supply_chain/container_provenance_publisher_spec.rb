@@ -72,9 +72,9 @@ RSpec.describe SupplyChain::ContainerProvenancePublisher, feature_category: :art
     end
 
     it 'calls cosign with the appropriate parameters' do
-      expected_parameters = ["cosign", "attest-blob", "--new-bundle-format", "--predicate", "-", "--type",
+      expected_parameters = ["cosign", "attest-blob", "--predicate", "-", "--type",
         "slsaprovenance1", "--hash", hash, "--yes", "--bundle", anything, "--identity-token", id_token,
-        "--oidc-issuer", "http://localhost", '--use-signing-config=false', "--",
+        '--use-signing-config=false', "--",
         "./#{hash}"]
 
       expect(Gitlab::Popen).to receive(:popen_with_detail).with(expected_parameters, nil, {})

@@ -202,7 +202,7 @@ include a visual representation to help readers understand it, you can:
 #### Add the image link to content
 
 The Markdown code for including an image in a document is:
-`![Image description, used for alt tag](img/document_image_title_vX_Y.png)`
+`![Image description, used for alt tag](img/document-image-title-vX_Y.png)`
 
 #### Alternative text
 
@@ -216,11 +216,11 @@ if you were helping someone read and interact with the page and they couldn't se
 
 Do:
 
-`![A runner sending a request to the Docker API.](img/document_image_title_vX_Y.png)`
+`![A runner sending a request to the Docker API.](img/document-image-title-vX_Y.png)`
 
 Do not:
 
-`![Runner and Docker architecture](img/document_image_title_vX_Y.png)`
+`![Runner and Docker architecture](img/document-image-title-vX_Y.png)`
 
 When writing alt text:
 

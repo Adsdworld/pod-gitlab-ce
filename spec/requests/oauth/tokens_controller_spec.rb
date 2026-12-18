@@ -738,11 +738,11 @@ RSpec.describe Oauth::TokensController, feature_category: :system_access do
       create(:oauth_application, owner: user, scopes: 'api', redirect_uri: 'http://example.com')
     end
 
-    context 'with the authorization_code grant' do
+    context 'with the authorization_code grant recorded in another organization' do
       let_it_be(:oauth_access_grant) do
         create(:oauth_access_grant, resource_owner_id: user.id, application: oauth_application,
           scopes: 'api', redirect_uri: oauth_application.redirect_uri,
-          organization_id: maintenance_organization.id)
+          organization_id: create(:organization).id)
       end
 
       subject(:request) do
@@ -756,6 +756,33 @@ RSpec.describe Oauth::TokensController, feature_category: :system_access do
       end
 
       it_behaves_like 'an OAuth token request blocked by organization maintenance mode'
+    end
+
+    context 'when only the organization recorded on the authorization_code grant is under maintenance' do
+      let_it_be(:other_user) { create(:user, organization: organization) }
+      let_it_be(:oauth_access_grant) do
+        create(:oauth_access_grant, resource_owner_id: other_user.id, application: oauth_application,
+          scopes: 'api', redirect_uri: oauth_application.redirect_uri,
+          organization_id: maintenance_organization.id)
+      end
+
+      before do
+        maintenance_organization.start_maintenance(maintenance_reason: 'migration')
+        maintenance_organization.confirm_maintenance
+      end
+
+      it "issues a token in the resource owner's organization", :aggregate_failures do
+        post('/oauth/token', params: {
+          grant_type: 'authorization_code',
+          client_id: oauth_application.uid,
+          client_secret: oauth_application.secret,
+          redirect_uri: oauth_application.redirect_uri,
+          code: oauth_access_grant.plaintext_token
+        })
+
+        expect(response).to have_gitlab_http_status(:ok)
+        expect(OauthAccessToken.by_token(response.parsed_body['access_token']).organization_id).to eq(organization.id)
+      end
     end
 
     context 'with the refresh_token grant' do
@@ -774,6 +801,29 @@ RSpec.describe Oauth::TokensController, feature_category: :system_access do
       end
 
       it_behaves_like 'an OAuth token request blocked by organization maintenance mode'
+    end
+  end
+
+  describe 'POST /oauth/token with an authorization code whose resource owner no longer exists' do
+    let_it_be(:oauth_application) { create(:oauth_application, owner: nil, scopes: 'api') }
+    let_it_be(:oauth_access_grant) do
+      create(:oauth_access_grant, resource_owner_id: non_existing_record_id, application: oauth_application,
+        scopes: 'api', redirect_uri: oauth_application.redirect_uri)
+    end
+
+    it 'responds with invalid_grant without issuing a token', :aggregate_failures do
+      expect do
+        post('/oauth/token', params: {
+          grant_type: 'authorization_code',
+          client_id: oauth_application.uid,
+          client_secret: oauth_application.secret,
+          redirect_uri: oauth_application.redirect_uri,
+          code: oauth_access_grant.plaintext_token
+        })
+      end.not_to change { OauthAccessToken.count }
+
+      expect(response).to have_gitlab_http_status(:bad_request)
+      expect(response.parsed_body['error']).to eq('invalid_grant')
     end
   end
 
@@ -805,7 +855,7 @@ RSpec.describe Oauth::TokensController, feature_category: :system_access do
     before do
       stub_config_cell(id: 7)
       allow(Authn::IamService::GrpcClient).to receive(:new)
-        .with(timeout: 2, report_transient_errors: false, report_not_found: false)
+        .with(timeout: 2, report_transient_errors: false)
         .and_return(grpc_client)
     end
 

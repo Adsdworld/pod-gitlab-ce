@@ -143,10 +143,32 @@ describe('BlobRepositoryActionsGroup', () => {
       });
     });
 
-    it('does not render while blame is shown', () => {
-      createComponent({ route: { query: { blame: '1' }, hash: '' } });
+    describe('while blame is shown', () => {
+      beforeEach(() => {
+        setWindowLocation('#L42');
+        createComponent({ route: { query: { blame: '1', ref_type: 'heads' }, hash: '' } });
+      });
 
-      expect(findBlameDropdownItem().exists()).toBe(false);
+      it('renders a Hide blame item', () => {
+        expect(findBlameDropdownItem().props('item').text).toBe('Hide blame');
+      });
+
+      it('removes the blame param and keeps the source viewer and line hash when clicked', () => {
+        findBlameDropdownItem().vm.$emit('action');
+
+        expect(mockRouterPush).toHaveBeenCalledWith({
+          query: { ref_type: 'heads', plain: '1' },
+          hash: '#L42',
+        });
+      });
+
+      it('does not track opening blame when clicked', () => {
+        const { trackEventSpy } = bindInternalEventDocument(wrapper.element);
+
+        findBlameDropdownItem().vm.$emit('action');
+
+        expect(trackEventSpy).not.toHaveBeenCalled();
+      });
     });
   });
 

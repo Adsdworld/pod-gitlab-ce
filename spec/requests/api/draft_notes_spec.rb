@@ -598,6 +598,75 @@ RSpec.describe API::DraftNotes, feature_category: :code_review_workflow do
       end
     end
 
+    shared_examples "publishing only the listed draft notes" do
+      def bulk_publish_draft_notes_with(params)
+        post api("#{base_url}/bulk_publish", user), params: params, as: :json
+      end
+
+      it "publishes only the listed draft notes", :aggregate_failures do
+        expect { bulk_publish_draft_notes_with(ids: [draft_note_by_current_user.id]) }.to change { Note.count }.by(1)
+
+        expect(response).to have_gitlab_http_status(:no_content)
+        expect(DraftNote.exists?(draft_note_by_current_user.id)).to be(false)
+        expect(DraftNote.exists?(draft_note_by_current_user_2.id)).to be(true)
+      end
+
+      it "does not publish another user's draft notes", :aggregate_failures do
+        expect { bulk_publish_draft_notes_with(ids: [draft_note_by_random_user.id]) }.not_to change { Note.count }
+
+        expect(response).to have_gitlab_http_status(:no_content)
+        expect(DraftNote.exists?(draft_note_by_random_user.id)).to be(true)
+      end
+
+      it "charges the rate limit only for the listed draft notes", :clean_gitlab_redis_rate_limiting do
+        stub_application_setting(notes_create_limit: 2)
+
+        bulk_publish_draft_notes_with(ids: [draft_note_by_current_user.id])
+        expect(response).to have_gitlab_http_status(:no_content)
+
+        bulk_publish_draft_notes_with(ids: [], note: 'Summary')
+        expect(response).to have_gitlab_http_status(:no_content)
+      end
+
+      context "when ids is empty" do
+        before_all do
+          merge_request.reviewers << user
+        end
+
+        it "publishes no draft notes but adds the summary note and sets the reviewer state", :aggregate_failures do
+          expect do
+            bulk_publish_draft_notes_with(ids: [], note: 'Summary', reviewer_state: 'reviewed')
+          end.not_to change { DraftNote.count }
+
+          expect(response).to have_gitlab_http_status(:no_content)
+          expect(merge_request.notes.where(system: false).order(:id).last.note).to eq('Summary')
+          expect(merge_request.find_reviewer(user)).to be_reviewed
+        end
+
+        it "does not set the reviewer state when the user can't create notes", :aggregate_failures do
+          allow(Ability).to receive(:allowed?).and_call_original
+          allow(Ability).to receive(:allowed?).with(user, :create_note, merge_request).and_return(false)
+
+          bulk_publish_draft_notes_with(ids: [], reviewer_state: 'reviewed')
+
+          expect(response).to have_gitlab_http_status(:internal_server_error)
+          expect(merge_request.find_reviewer(user)).not_to be_reviewed
+        end
+      end
+    end
+
+    context "when ids is provided" do
+      it_behaves_like "publishing only the listed draft notes"
+
+      context "with ordered_review_decisions disabled" do
+        before do
+          stub_feature_flags(ordered_review_decisions: false)
+        end
+
+        it_behaves_like "publishing only the listed draft notes"
+      end
+    end
+
     context "when DraftNotes::PublishService returns a non-success" do
       it "returns an :internal_server_error and a message" do
         expect_next_instance_of(DraftNotes::PublishService) do |instance|
@@ -632,7 +701,7 @@ RSpec.describe API::DraftNotes, feature_category: :code_review_workflow do
       end
     end
 
-    context "when reviewer_state is provided" do
+    shared_examples "publishing with a reviewer_state" do
       before_all do
         merge_request.reviewers << user
       end
@@ -722,6 +791,18 @@ RSpec.describe API::DraftNotes, feature_category: :code_review_workflow do
         end.not_to change { merge_request.approvals.count }
 
         expect(response).to have_gitlab_http_status(:bad_request)
+      end
+    end
+
+    context "when reviewer_state is provided" do
+      it_behaves_like "publishing with a reviewer_state"
+
+      context "with ordered_review_decisions disabled" do
+        before do
+          stub_feature_flags(ordered_review_decisions: false)
+        end
+
+        it_behaves_like "publishing with a reviewer_state"
       end
     end
 

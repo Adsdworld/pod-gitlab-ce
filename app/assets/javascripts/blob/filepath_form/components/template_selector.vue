@@ -69,7 +69,7 @@ export default {
       return this.selectedTemplate?.key;
     },
     dropdownToggleText() {
-      return this.selectedTemplate?.name || this.$options.i18n.templateSelectorTxt;
+      return this.selectedTemplate?.name || __('Apply a template');
     },
     dropdownItems() {
       return Object.entries(this.activeTemplatesList)
@@ -117,10 +117,6 @@ export default {
       this.searchTerm = searchTerm.trim().toLowerCase();
     },
   },
-  i18n: {
-    templateSelectorTxt: __('Apply a template'),
-    searchPlaceholder: __('Filter'),
-  },
 };
 </script>
 <template>
@@ -132,7 +128,7 @@ export default {
       class="gl-font-regular"
       data-testid="template-selector"
       :toggle-text="dropdownToggleText"
-      :search-placeholder="$options.i18n.searchPlaceholder"
+      :search-placeholder="__('Filter')"
       :items="dropdownItems"
       :selected="selectedTemplateKey"
       :loading="loading"

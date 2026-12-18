@@ -1,6 +1,5 @@
 <script>
 import { GlButton, GlLink, GlSprintf, GlTooltipDirective, GlTruncate } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import ListItem from '~/vue_shared/components/registry/list_item.vue';
 import timeagoMixin from '~/vue_shared/mixins/timeago';
 import {
@@ -72,9 +71,6 @@ export default {
       return this.disabledRow || !this.packageEntity._links.delete_api_path;
     },
   },
-  i18n: {
-    erroredPackageText: s__('PackageRegistry|Invalid Package: failed metadata extraction'),
-  },
 };
 </script>
 
@@ -93,7 +89,9 @@ export default {
 
         <gl-button
           v-if="showWarningIcon"
-          v-gl-tooltip="{ title: $options.i18n.erroredPackageText }"
+          v-gl-tooltip="{
+            title: s__('PackageRegistry|Invalid Package: failed metadata extraction'),
+          }"
           class="hover:!gl-bg-transparent"
           icon="warning"
           category="tertiary"

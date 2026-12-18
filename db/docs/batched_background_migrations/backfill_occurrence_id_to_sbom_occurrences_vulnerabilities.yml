@@ -5,4 +5,4 @@ feature_category: vulnerability_management
 introduced_by_url: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/254774
 milestone: '19.5'
 queued_migration_version: 20260910125548
-finalized_by: # version of the migration that finalized this BBM
+finalized_by: '20261130235302'

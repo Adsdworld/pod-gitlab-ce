@@ -19,7 +19,7 @@ RSpec.describe Gitlab::GithubImport::Importer::IssueImporter, :clean_gitlab_redi
   let_it_be(:milestone) { create(:milestone, project: project) }
 
   let(:client) { instance_double(Gitlab::GithubImport::Client, web_endpoint: 'https://github.com') }
-  let(:created_at) { Time.new(2017, 1, 1, 12, 00) }
+  let(:created_at) { Time.new(2017, 1, 1, 12, 0) }
   let(:updated_at) { Time.new(2017, 1, 1, 12, 15) }
   let(:description) { 'This is my issue' }
   let(:author) { Gitlab::GithubImport::Representation::User.new(id: 4, login: 'alice') }
@@ -48,7 +48,15 @@ RSpec.describe Gitlab::GithubImport::Importer::IssueImporter, :clean_gitlab_redi
 
   let(:cached_references) { placeholder_user_references(::Import::SOURCE_GITHUB, project.import_state.id) }
 
+  let(:multiple_assignees_allowed) { true }
+
   subject(:importer) { described_class.new(issue, project, client) }
+
+  before do
+    allow(project).to receive(:licensed_feature_available?).and_call_original
+    allow(project).to receive(:licensed_feature_available?)
+      .with(:multiple_issue_assignees).and_return(multiple_assignees_allowed)
+  end
 
   describe '.import_if_issue' do
     it 'imports an issuable if it is a regular issue' do
@@ -158,6 +166,42 @@ RSpec.describe Gitlab::GithubImport::Importer::IssueImporter, :clean_gitlab_redi
             'user_id', source_user_bob.id
           ]
         )
+      end
+    end
+
+    context 'when the license allows only one assignee' do
+      let(:multiple_assignees_allowed) { false }
+
+      it 'imports only the first assignee and pushes a reference for it only' do
+        importer.execute
+
+        created_issue = Issue.last
+
+        expect(created_issue.assignee_ids).to contain_exactly(source_user_alice.mapped_user_id)
+        expect(cached_references).to contain_exactly(
+          ['Issue', created_issue.id, 'author_id', source_user_alice.id],
+          [
+            'IssueAssignee', { 'user_id' => source_user_alice.mapped_user_id, 'issue_id' => created_issue.id },
+            'user_id', source_user_alice.id
+          ]
+        )
+      end
+
+      it 'does not look up assignees beyond the first' do
+        expect(importer.user_finder).not_to receive(:user_id_for).with(bob, ghost: false)
+        allow(importer.user_finder).to receive(:user_id_for).and_call_original
+
+        importer.import_attributes
+      end
+
+      context 'when the first assignee is the GitHub ghost user' do
+        let(:assignees) { [Gitlab::GithubImport::Representation::User.new(id: 6, login: 'ghost'), bob] }
+
+        it 'imports the first mapped assignee' do
+          importer.execute
+
+          expect(Issue.last.assignee_ids).to contain_exactly(source_user_bob.mapped_user_id)
+        end
       end
     end
 

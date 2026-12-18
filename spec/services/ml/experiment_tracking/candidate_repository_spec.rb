@@ -113,7 +113,14 @@ RSpec.describe ::Ml::ExperimentTracking::CandidateRepository, feature_category: 
     subject { repository.add_metric!(candidate, props[:name], props[:value], props[:tracked], props[:step]) }
 
     it 'adds a new metric' do
-      expect { subject }.to change { candidate.metrics.size }.by(1)
+      expect { subject }.to change { candidate.metrics.count }.by(1)
+    end
+
+    it 'stores the metric as the latest of its name' do
+      subject
+
+      expect(Ml::CandidateLatestMetric.find_by(candidate: candidate, name: 'abc'))
+        .to have_attributes(value: 1234, step: 0, tracked_at: 12345678)
     end
 
     context 'when name missing' do
@@ -121,6 +128,17 @@ RSpec.describe ::Ml::ExperimentTracking::CandidateRepository, feature_category: 
 
       it 'does not add metric' do
         expect { subject }.to raise_error(ActiveRecord::RecordInvalid)
+      end
+    end
+
+    context 'when write_ml_candidate_latest_metrics is disabled' do
+      before do
+        stub_feature_flags(write_ml_candidate_latest_metrics: false)
+      end
+
+      it 'adds a new metric without a latest row' do
+        expect { subject }.to change { candidate.metrics.count }.by(1)
+        expect(Ml::CandidateLatestMetric.where(candidate: candidate)).to be_empty
       end
     end
   end
@@ -243,10 +261,18 @@ RSpec.describe ::Ml::ExperimentTracking::CandidateRepository, feature_category: 
       ]
     end
 
+    let(:latest_values) { Ml::CandidateLatestMetric.where(candidate: candidate).pluck(:name, :value) }
+
     subject { repository.add_metrics(candidate, metrics) }
 
     it 'adds the metrics' do
       expect { subject }.to change { candidate.reload.metrics.size }.by(2)
+    end
+
+    it 'stores the latest metric of each name' do
+      subject
+
+      expect(latest_values).to contain_exactly(['mae', 2.5], ['rmse', 2.7])
     end
 
     context 'when metrics have repeated keys' do
@@ -254,12 +280,29 @@ RSpec.describe ::Ml::ExperimentTracking::CandidateRepository, feature_category: 
         [
           { key: 'mae', value: 2.5, timestamp: 1552550804 },
           { key: 'rmse', value: 2.7, timestamp: 1552550804 },
-          { key: 'mae', value: 2.7, timestamp: 1552550805 }
+          { key: 'mae', value: 2.8, timestamp: 1552550805 }
         ]
       end
 
       it 'adds all of them' do
         expect { subject }.to change { candidate.reload.metrics.size }.by(3)
+      end
+
+      it 'stores the last metric of each key' do
+        subject
+
+        expect(latest_values).to contain_exactly(['mae', 2.8], ['rmse', 2.7])
+      end
+    end
+
+    context 'when write_ml_candidate_latest_metrics is disabled' do
+      before do
+        stub_feature_flags(write_ml_candidate_latest_metrics: false)
+      end
+
+      it 'adds the metrics without latest rows' do
+        expect { subject }.to change { candidate.reload.metrics.size }.by(2)
+        expect(latest_values).to be_empty
       end
     end
   end

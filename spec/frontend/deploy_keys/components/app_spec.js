@@ -161,42 +161,53 @@ describe('Deploy keys app component', () => {
     expect(captureException).toHaveBeenCalledWith(error, { tags: { deployKeyScope: scope } });
   });
 
-  it('hasKeys returns true when there are keys', async () => {
-    const deployKeys = enabledKeys.keys.map(mapDeployKey);
-    deployKeyMock.mockReturnValue({
-      data: {
-        project: { id: 1, deployKeys, __typename: 'Project' },
-      },
+  describe('when there are keys', () => {
+    beforeEach(async () => {
+      const deployKeys = enabledKeys.keys.map(mapDeployKey);
+      deployKeyMock.mockReturnValue({
+        data: {
+          project: { id: 1, deployKeys, __typename: 'Project' },
+        },
+      });
+      await mountComponent();
     });
-    await mountComponent();
 
-    expect(findNavigationTabs().exists()).toBe(true);
-    expect(findLoadingIcon().exists()).toBe(false);
+    it('renders the navigation tabs and hides the loading icon', () => {
+      expect(findNavigationTabs().exists()).toBe(true);
+      expect(findLoadingIcon().exists()).toBe(false);
+    });
   });
 
   describe('disabling keys', () => {
     const key = mapDeployKey(enabledKeys.keys[0]);
 
-    beforeEach(() => {
+    beforeEach(async () => {
       deployKeyMock.mockReturnValue({
         data: {
           project: { id: 1, deployKeys: [key], __typename: 'Project' },
         },
       });
-    });
-
-    it('re-fetches deploy keys when disabling a key', async () => {
       currentScopeMock.mockResolvedValue('enabledKeys');
       currentPageMock.mockResolvedValue(1);
       confirmRemoveKeyMock.mockReturnValue(key);
       await mountComponent();
-      expect(deployKeyMock).toHaveBeenCalledTimes(1);
-
       await nextTick();
+    });
+
+    it('fetches the deploy keys once and shows the confirm modal', () => {
+      expect(deployKeyMock).toHaveBeenCalledTimes(1);
       expect(findModal().props('visible')).toBe(true);
-      findModal().vm.$emit('remove');
-      await waitForPromises();
-      expect(deployKeyMock).toHaveBeenCalledTimes(2);
+    });
+
+    describe('when the key removal is confirmed', () => {
+      beforeEach(async () => {
+        findModal().vm.$emit('remove');
+        await waitForPromises();
+      });
+
+      it('re-fetches the deploy keys', () => {
+        expect(deployKeyMock).toHaveBeenCalledTimes(2);
+      });
     });
   });
 
@@ -331,7 +342,7 @@ describe('Deploy keys app component', () => {
       });
     });
 
-    it('renders as view-only when the query is loading', async () => {
+    it('renders as view-only until the submitted search resolves', async () => {
       await findFilteredSearch().vm.$emit('submit', [{ type: 'key', value: { data: 'test' } }]);
       expect(findFilteredSearch().props('viewOnly')).toBe(true);
 
@@ -339,12 +350,17 @@ describe('Deploy keys app component', () => {
       expect(findFilteredSearch().props('viewOnly')).toBe(false);
     });
 
-    it('clears search value when tab changes', async () => {
-      await findFilteredSearch().vm.$emit('submit', [{ type: 'title', value: { data: 'test' } }]);
-      await findNavigationTabs().vm.$emit('on-change-tab', 'enabled');
-      expect(findFilteredSearch().props('value')).toEqual([
-        { id: expect.anything(), type: 'filtered-search-term', value: { data: '' } },
-      ]);
+    describe('when the tab changes', () => {
+      beforeEach(async () => {
+        await findFilteredSearch().vm.$emit('submit', [{ type: 'title', value: { data: 'test' } }]);
+        await findNavigationTabs().vm.$emit('on-change-tab', 'enabled');
+      });
+
+      it('clears the search value', () => {
+        expect(findFilteredSearch().props('value')).toEqual([
+          { id: expect.anything(), type: 'filtered-search-term', value: { data: '' } },
+        ]);
+      });
     });
 
     it('passes hasSearch prop to KeysPanel', async () => {

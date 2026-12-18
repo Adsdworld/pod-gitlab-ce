@@ -13,11 +13,14 @@ module Members
         :merge_request_id
       end
 
-      def payload(processed:, skipped:, still_assigned:)
+      def payload(processed:, skipped:, still_assigned:, batches:, lookup_duration_s:, update_duration_s:)
         {
           processed_merge_requests_count: processed,
           skipped_merge_requests_count: skipped,
-          still_assigned_merge_requests_count: still_assigned
+          still_assigned_merge_requests_count: still_assigned,
+          merge_requests_batches_count: batches,
+          merge_requests_lookup_duration_s: lookup_duration_s,
+          merge_requests_update_duration_s: update_duration_s
         }
       end
 
@@ -28,7 +31,7 @@ module Members
       def save_assignees(merge_request, assignee_ids)
         ::MergeRequests::UpdateAssigneesService.new(
           project: merge_request.project, current_user: requesting_user, params: { assignee_ids: assignee_ids }
-        ).execute(merge_request)
+        ).execute_without_rate_limiting(merge_request)
       end
     end
   end

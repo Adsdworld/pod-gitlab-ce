@@ -6,11 +6,11 @@ module Projects
       feature_category :not_owned # rubocop:disable Gitlab/AvoidFeatureCategoryNotOwned -- removing code in https://gitlab.com/gitlab-org/gitlab/-/issues/478491
       urgency :low
 
-      before_action :admin_project_aws!
+      before_action :authorize_update_aws_configuration!
       before_action :feature_flag_enabled!
 
-      def admin_project_aws!
-        return if can?(current_user, :admin_project_aws, project)
+      def authorize_update_aws_configuration!
+        return if can?(current_user, :update_aws_configuration, project)
 
         track_event(:error_invalid_user)
         access_denied!

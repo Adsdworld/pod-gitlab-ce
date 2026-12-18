@@ -11,7 +11,7 @@ RSpec.describe DesignManagement::SaveDesignsService, feature_category: :design_m
   let(:project) { issue.project }
   let(:user) {  create(:user) }
   let(:files) { [rails_sample] }
-  let(:design_repository) { project.find_or_create_design_management_repository.repository }
+  let(:design_repository) { DesignManagement.repository_for(project) }
 
   let(:rails_sample_name) { 'rails_sample.jpg' }
   let(:rails_sample) { sample_image(rails_sample_name) }
@@ -116,17 +116,25 @@ RSpec.describe DesignManagement::SaveDesignsService, feature_category: :design_m
         )
       end
 
-      it 'can run the same command in parallel',
-        quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/18760' do
-        parellism = 4
+      it 'can run the same command in parallel' do
+        parallelism = 4
 
-        blocks = Array.new(parellism).map do
+        blocks = Array.new(parallelism).map do
           unique_files = [RenameableUpload.unique_file('rails_sample.jpg')]
 
           -> { run_service(unique_files) }
         end
 
-        expect { run_parallel(blocks) }.to change { DesignManagement::Version.count }.by(parellism)
+        expect do
+          # Threads share the transactional test connection, so an inner transaction
+          # on one thread would otherwise raise LeaseWithinTransactionError in others.
+          Gitlab::ExclusiveLease.skipping_transaction_check do
+            run_parallel(
+              blocks,
+              max_concurrency: DesignManagement::Version::LOCK_RETRY_COUNT - 2
+            )
+          end
+        end.to change { DesignManagement::Version.count }.by(parallelism)
       end
 
       context 'when the design collection is in the process of being copied', :clean_gitlab_redis_shared_state do

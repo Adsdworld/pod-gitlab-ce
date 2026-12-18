@@ -39,9 +39,7 @@ class Projects::IssuesController < Projects::ApplicationController
   before_action :issue, unless: ->(c) { ISSUES_EXCEPT_ACTIONS.include?(c.action_name.to_sym) }
   before_action :require_incident_for_incident_routes, only: :show
 
-  before_action :set_issuables_index, if: ->(c) {
-    SET_ISSUABLES_INDEX_ONLY_ACTIONS.include?(c.action_name.to_sym) && !index_html_request?
-  }
+  before_action :set_issuables_index, only: SET_ISSUABLES_INDEX_ONLY_ACTIONS, if: :issuables_feed_request?
   before_action :check_search_rate_limit!, if: ->(c) {
     SET_ISSUABLES_INDEX_ONLY_ACTIONS.include?(c.action_name.to_sym) && !index_html_request? &&
       issue_view_params[:search].present?
@@ -66,12 +64,7 @@ class Projects::IssuesController < Projects::ApplicationController
     push_force_frontend_feature_flag(:glql_load_on_click, Banzai::FeatureFlags.glql_load_on_click_enabled?(project))
     push_frontend_feature_flag(:hide_incident_management_features, project)
     push_frontend_feature_flag(:todo_for_comment, current_user)
-    push_force_frontend_feature_flag(:work_item_features_field, true)
-    push_frontend_feature_flag(:work_item_ticket_migration, project&.root_ancestor)
-  end
-
-  before_action only: :service_desk do
-    push_frontend_feature_flag(:work_item_rest_api_frontend_users, current_user)
+    push_frontend_feature_flag(:work_item_test_case_migration, project&.root_ancestor)
   end
 
   after_action :log_issue_show, only: :show
@@ -289,6 +282,12 @@ class Projects::IssuesController < Projects::ApplicationController
 
   def index_html_request?
     action_name.to_sym == :index && html_request?
+  end
+
+  def issuables_feed_request?
+    return request.formats.any?(&:ics?) if action_name.to_sym == :calendar
+
+    !index_html_request? && request.formats.any?(&:atom?)
   end
 
   def sorting_field

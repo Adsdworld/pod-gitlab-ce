@@ -200,7 +200,10 @@ module Gitlab
               .project([*order_by_columns.original_column_names_as_arel_string, Arel.sql('position')])
               .from("UNNEST(#{list(order_by_columns.array_aggregated_column_names)}) WITH ORDINALITY AS u(#{list(order_by_columns.original_column_names)}, position)")
 
-            order_by_columns.each { |c| q.where(Arel.sql(c.original_column_name).not_eq(nil)) unless c.column.nullable? } # ignore rows where all columns are NULL
+            # ignore rows where all columns are NULL
+            order_by_columns.each do |c|
+              q.where(Arel.sql(c.original_column_name).not_eq(nil)) unless c.column.nullable?
+            end
 
             q.order(Arel.sql(order_by_without_table_references)).take(1)
           end

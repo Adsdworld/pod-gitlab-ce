@@ -7,8 +7,8 @@ RSpec.describe RapidDiffs::Viewers::ImageViewComponent, feature_category: :code_
   let(:viewer) { page.find('[data-image-data]') }
 
   before do
-    allow(diff_file).to receive_message_chain(:old_blob, :size).and_return('200')
-    allow(diff_file).to receive_message_chain(:new_blob, :size).and_return('300')
+    allow(diff_file).to receive_message_chain(:old_blob, :raw_size).and_return('200')
+    allow(diff_file).to receive_message_chain(:new_blob, :raw_size).and_return('300')
   end
 
   it 'provides image diff data' do
@@ -36,6 +36,27 @@ RSpec.describe RapidDiffs::Viewers::ImageViewComponent, feature_category: :code_
 
       expect(image_data['old_path']).to be_nil
       expect(image_data['new_path']).to be_nil
+    end
+  end
+
+  context 'when the image is stored in LFS' do
+    include FakeBlobHelpers
+
+    let(:project) { diff_file.repository.project }
+
+    before do
+      stub_lfs_setting(enabled: true)
+      allow(diff_file).to receive_messages(
+        old_blob: fake_blob(path: 'image.png', size: 128, lfs: true),
+        new_blob: fake_blob(path: 'image.png', size: 128, lfs: true)
+      )
+      allow(diff_file.new_blob).to receive(:external_size).and_return(3.megabytes)
+    end
+
+    it 'provides the LFS object sizes instead of the pointer sizes' do
+      render_component
+
+      expect(image_data).to include('old_size' => 1.megabyte, 'new_size' => 3.megabytes)
     end
   end
 

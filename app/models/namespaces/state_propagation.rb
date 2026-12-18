@@ -21,6 +21,12 @@ module Namespaces
     scope :stale_pending, ->(threshold) { pending.where(created_at: ..threshold) }
     scope :with_namespace_route, -> { preload(namespace: :route) }
 
+    scope :for_self_and_hierarchy, ->(namespace) do
+      where('(traversal_ids[1]) = ?', namespace.traversal_ids.first).merge(
+        where(namespace_id: namespace.traversal_ids).or(where("traversal_ids @> '{?}'", namespace.id))
+      )
+    end
+
     # Records for one namespace are applied in id order, which matches commit order
     # because the transition holds the namespace row lock when it inserts the record.
     #
@@ -32,6 +38,40 @@ module Namespaces
 
     def self.counts_by_status
       group(:status).count
+    end
+
+    # Copies the current traversal ids onto the records of a namespace and its descendants
+    # after the namespace moved to another parent.
+    #
+    # @param namespace_id [Integer] the moved namespace
+    # @param root_id [Integer] the root of the hierarchy it moved out of
+    def self.refresh_traversal_ids_for_subtree(namespace_id, root_id:)
+      where('(traversal_ids[1]) = ?', root_id)
+        .where("traversal_ids @> '{?}'", namespace_id)
+        .update_all(
+          'traversal_ids = (SELECT namespaces.traversal_ids FROM namespaces ' \
+            'WHERE namespaces.id = namespace_state_propagations.namespace_id)'
+        )
+    end
+
+    # Nested walks overwrite each other's states, so an older record on an ancestor or
+    # descendant must finish first. Ids follow commit order because outbox writes take a
+    # per-root lock, see {Namespaces::Stateful#insert_state_propagation_outbox}.
+    def blocked?
+      self.class.for_self_and_hierarchy(namespace).where(id: ...id).exists?
+    end
+
+    # Other namespaces in this hierarchy with records that may be waiting on this one, preferring
+    # the oldest records. StatePropagationCronWorker picks up namespaces past the limit.
+    def overlapping_namespaces(limit)
+      waiting_namespace_ids = self.class.for_self_and_hierarchy(namespace)
+        .where.not(namespace_id: namespace_id)
+        .group(:namespace_id)
+        .order(self.class.arel_table[:id].minimum)
+        .limit(limit)
+        .select(:namespace_id)
+
+      Namespace.id_in(waiting_namespace_ids).preload(:route)
     end
 
     def claim

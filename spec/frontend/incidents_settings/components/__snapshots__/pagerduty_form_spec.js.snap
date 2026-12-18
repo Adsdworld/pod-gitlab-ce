@@ -23,8 +23,8 @@ exports[`Alert integration settings form should match the default snapshot 1`] =
     <gl-form-group-stub
       class="gl-col-8 gl-col-md-9 gl-p-0"
       label="Webhook URL"
-      label-for="url"
       labeldescription=""
+      labelfor="url"
       optionaltext="(optional)"
     >
       <gl-form-input-group-stub

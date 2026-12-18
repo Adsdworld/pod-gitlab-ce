@@ -16,6 +16,18 @@ module Authn
         /\A(?:#{INSTANCE_PREFIX_PATTERN.source}-)?#{Regexp.escape(prefix)}/
       end
 
+      # @note A token keeps the instance prefix it was created with, so any well-formed one is accepted. The current
+      #   one is matched exactly because values saved before the format validation was tightened can contain hyphens.
+      # @param token [String]
+      # @param prefix [String] the token type prefix, for example `glcbt-`
+      # @return [String, nil] the matched prefix, including any instance prefix
+      def self.matched_prefix(token, prefix)
+        current_prefix = prepend_instance_prefix(prefix)
+        return current_prefix if token.start_with?(current_prefix)
+
+        token[optional_instance_prefix_pattern(prefix)]
+      end
+
       def self.prepend_instance_prefix(prefix)
         configured_prefix = instance_prefix
         return prefix if configured_prefix.blank?

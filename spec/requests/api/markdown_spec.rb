@@ -47,7 +47,7 @@ RSpec.describe API::Markdown, feature_category: :markdown do
     end
 
     context 'when not logged in' do
-      let(:user) {}
+      let(:user) { nil }
       let(:params) { {} }
 
       context 'and authenticate_markdown_api turned on' do
@@ -146,6 +146,17 @@ RSpec.describe API::Markdown, feature_category: :markdown do
                                         .and exclude("<a href=\"#{issue_url}\"")
                                         .and exclude("#1</a>")
           end
+
+          context 'with a user alias in the current organization' do
+            let(:org_user_detail) { create(:organization_user_detail, organization: user.organization) }
+            let(:text) { "Hey #{org_user_detail.to_reference}" }
+
+            it 'links the alias to its user' do
+              link = Nokogiri::HTML5.fragment(json_response['html']).at_css('a.gfm')
+
+              expect(link['href']).to eq(Gitlab::Routing.url_helpers.user_url(org_user_detail.user))
+            end
+          end
         end
 
         context "with project" do
@@ -184,7 +195,7 @@ RSpec.describe API::Markdown, feature_category: :markdown do
           end
 
           context 'when not logged in' do
-            let(:user) {}
+            let(:user) { nil }
             let(:disable_authenticate_markdown_api) { true }
 
             it_behaves_like 'user without proper access'
@@ -228,7 +239,7 @@ RSpec.describe API::Markdown, feature_category: :markdown do
           end
 
           context 'when not logged in and authenticate_markdown_api turned off' do
-            let(:user) {}
+            let(:user) { nil }
             let(:disable_authenticate_markdown_api) { true }
 
             it_behaves_like 'user without proper access'

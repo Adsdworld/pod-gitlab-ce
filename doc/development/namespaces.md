@@ -374,3 +374,16 @@ The locking logic is in `Namespace::TraversalHierarchy.acquire_locks` which:
 1. Acquires shared locks on ancestors (if node has a parent)
 1. Acquires an exclusive lock on the node itself
 1. Uses a `LOCK_TIMEOUT` of 1000ms to prevent indefinite blocking
+
+## Hierarchy consistency
+
+`namespaces.parent_id` is the source of truth for the namespace hierarchy.
+`namespaces.traversal_ids` is derived from `parent_id`, and GitLab updates it in the same transaction as the `parent_id` change, as described in [Namespace locking](#namespace-locking).
+Use `traversal_ids` for hierarchy queries.
+
+Other tables keep denormalized copies of the hierarchy, for example [`ci_namespace_mirrors`](database/ci_mirrored_tables.md).
+GitLab updates these copies asynchronously after the change commits, so they are eventually consistent.
+The group that owns a copy decides whether the delay suits its use case, and how to handle stale values.
+
+Do not use a denormalized copy as the final input to an authorization decision.
+Check the hierarchy against the `namespaces` table at the point where GitLab makes the decision.

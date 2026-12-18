@@ -1,7 +1,6 @@
 ---
 table_name: targeted_messages
-classes:
-- Notifications::TargetedMessage
+classes: []
 feature_categories:
 - acquisition
 description: In-app messages targeted at specific namespaces

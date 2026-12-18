@@ -7,6 +7,8 @@ module Types
       graphql_name 'PushEventPayload'
       description 'Represents the payload of a push event.'
 
+      authorize_granular_token parent_authorizes: :read_event
+
       field :action, GraphQL::Types::String,
         null: false,
         description: 'Action performed on the ref. One of `created`, `removed`, or `pushed`.'

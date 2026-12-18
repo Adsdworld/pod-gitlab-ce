@@ -9,7 +9,8 @@ require_relative '../support/knapsack_wall_clock_fix'
 RSpec.describe Support::KnapsackWallClockFix, feature_category: :tooling do # rubocop:disable RSpec/SpecFilePathFormat -- support_specs is the conventional location for specs testing spec/support files
   let(:output) { StringIO.new }
   let(:formatter) { described_class.new(output) }
-  let(:tracker) { Knapsack.tracker }
+  # Stubbed so the spec never writes to the global tracker, which holds this job's knapsack report.
+  let(:tracker) { instance_double(Knapsack::Tracker, test_files_with_time: {}) }
 
   let(:example_group_stub) { Struct.new(:metadata, keyword_init: true) }
   let(:group_notification_stub) { Struct.new(:group, keyword_init: true) }
@@ -20,7 +21,7 @@ RSpec.describe Support::KnapsackWallClockFix, feature_category: :tooling do # ru
   end
 
   before do
-    tracker.reset!
+    allow(Knapsack).to receive(:tracker).and_return(tracker)
 
     tracker.test_files_with_time['spec/models/user_spec.rb'] = 10.0
     tracker.test_files_with_time['spec/migrations/some_migration_spec.rb'] = 5.0

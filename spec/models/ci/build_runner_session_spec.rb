@@ -8,7 +8,11 @@ RSpec.describe Ci::BuildRunnerSession, :model, feature_category: :continuous_int
 
   subject { build.runner_session }
 
-  it { is_expected.to belong_to(:build) }
+  it 'belongs to a build through composite keys, as the inverse of its runner_session' do
+    is_expected.to belong_to(:build).class_name('Ci::Build')
+      .with_query_constraints([:build_id, :partition_id]).with_primary_key([:id, :partition_id])
+      .inverse_of(:runner_session)
+  end
 
   it { is_expected.to validate_presence_of(:build) }
   it { is_expected.to validate_presence_of(:url).with_message('must be a valid URL') }
@@ -172,22 +176,6 @@ RSpec.describe Ci::BuildRunnerSession, :model, feature_category: :continuous_int
       it 'returns the new subprotocol' do
         expect(specification[:subprotocols]).to eq [subprotocols]
       end
-    end
-  end
-
-  describe 'partitioning' do
-    include Ci::PartitioningHelpers
-
-    let(:new_pipeline) { create(:ci_pipeline) }
-    let(:new_build) { create(:ci_build, pipeline: new_pipeline) }
-    let(:build_runner_session) { create(:ci_build_runner_session, build: new_build) }
-
-    before do
-      stub_current_partition_id(ci_testing_partition_id)
-    end
-
-    it 'assigns the same partition id as the one that build has' do
-      expect(build_runner_session.partition_id).to eq(ci_testing_partition_id)
     end
   end
 end

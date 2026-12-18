@@ -255,8 +255,16 @@ export const DETAIL_VIEW_DESIGN_VERSION_PARAM_NAME = 'version';
 export const WORK_ITEM_DETAIL_PANEL = 'work-item-detail';
 export const WORKPLAN_PANEL = 'workplan';
 export const DECISION_LOG_PANEL = 'decision-log';
+export const READINESS_PANEL = 'readiness';
+export const SOFTWARE_FACTORY_PANEL = 'software-factory';
 // Every value `show` can hold that is a panel key rather than an encoded child reference.
-export const CONTEXTUAL_PANEL_KEYS = [WORK_ITEM_DETAIL_PANEL, WORKPLAN_PANEL, DECISION_LOG_PANEL];
+export const CONTEXTUAL_PANEL_KEYS = [
+  WORK_ITEM_DETAIL_PANEL,
+  WORKPLAN_PANEL,
+  DECISION_LOG_PANEL,
+  READINESS_PANEL,
+  SOFTWARE_FACTORY_PANEL,
+];
 export const ROUTES = {
   index: 'planningView',
   workItem: 'workItem',
@@ -318,6 +326,7 @@ export const CUSTOM_FIELDS_TYPE_NUMBER = 'NUMBER';
 export const CUSTOM_FIELDS_TYPE_TEXT = 'TEXT';
 export const CUSTOM_FIELDS_TYPE_SINGLE_SELECT = 'SINGLE_SELECT';
 export const CUSTOM_FIELDS_TYPE_MULTI_SELECT = 'MULTI_SELECT';
+export const CUSTOM_FIELDS_TYPE_DATE = 'DATE';
 
 export const optimisticUserPermissions = {
   adminParentLink: false,
@@ -369,6 +378,7 @@ export const WORK_ITEM_LIST_PREFERENCES_METADATA_FIELDS = [
     label: __('Status'),
     icon: 'status',
     isAvailableInBoard: true,
+    licensedFeature: 'hasStatusFeature',
   },
   {
     key: 'assignee',
@@ -387,6 +397,7 @@ export const WORK_ITEM_LIST_PREFERENCES_METADATA_FIELDS = [
     label: __('Weight'),
     icon: 'weight',
     isAvailableInBoard: true,
+    licensedFeature: 'hasIssueWeightsFeature',
   },
   {
     key: 'milestone',
@@ -399,6 +410,7 @@ export const WORK_ITEM_LIST_PREFERENCES_METADATA_FIELDS = [
     label: __('Iteration'),
     icon: 'iteration',
     isAvailableInBoard: true,
+    licensedFeature: 'hasIterationsFeature',
   },
   {
     key: 'dates',
@@ -411,6 +423,7 @@ export const WORK_ITEM_LIST_PREFERENCES_METADATA_FIELDS = [
     label: __('Health'),
     icon: 'status-health',
     isAvailableInBoard: true,
+    licensedFeature: 'hasIssuableHealthStatusFeature',
   },
   {
     key: 'blocked',
@@ -474,9 +487,12 @@ export const VIEW_CONTEXT = {
 export const VIEW_MODE_LIST = 'list';
 export const VIEW_MODE_BOARD = 'board';
 export const VIEW_MODE_TABLE = 'table';
+export const PARAM_VIEW_MODE = 'view_mode';
 
 // Remove the board view popover and its callout once this date has passed; see https://gitlab.com/gitlab-org/gitlab/-/work_items/635037.
 export const BOARD_VIEW_POPOVER_END_DATE = '2026-12-31';
 
 export const DISPLAY_SETTINGS_PAGE_ROOT = 'root';
 export const DISPLAY_SETTINGS_PAGE_GROUP_BY = 'groupBy';
+
+export const GROUP_BY_NONE = 'none';

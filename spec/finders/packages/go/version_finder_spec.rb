@@ -151,7 +151,8 @@ RSpec.describe Packages::Go::VersionFinder, feature_category: :package_registry 
     end
 
     context 'with a pseudo-version with an invalid timestamp' do
-      it_behaves_like '#find with an invalid argument', 'invalid pseudo-version: does not match version-control timestamp' do
+      it_behaves_like '#find with an invalid argument',
+        'invalid pseudo-version: does not match version-control timestamp' do
         let(:commit) { project.repository.head_commit }
         let(:target) { "v0.0.0-#{'0' * 14}-#{commit.sha[0..11]}" }
       end

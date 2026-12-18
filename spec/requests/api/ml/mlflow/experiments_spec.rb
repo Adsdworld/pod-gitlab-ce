@@ -249,6 +249,12 @@ RSpec.describe API::Ml::Mlflow::Experiments, feature_category: :mlops do
       expect(json_response).to include('experiment_id')
     end
 
+    it_behaves_like 'MLflow|an endpoint that validates tags' do
+      let(:created_tags) do
+        Ml::Experiment.find_by(project: project, name: 'new_experiment').metadata.pluck(:name, :value)
+      end
+    end
+
     describe 'tags limit' do
       let(:params) { { name: 'new_experiment', tags: Array.new(tags_count) { |i| { key: "tag#{i}", value: 'v' } } } }
       let(:request) { post api(route), params: params, headers: headers, as: :json }

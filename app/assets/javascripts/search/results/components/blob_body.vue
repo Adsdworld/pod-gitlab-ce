@@ -45,7 +45,7 @@ export default {
   mounted() {
     eventHub.$on('show-more', this.toggleShowMore);
   },
-  destroyed() {
+  unmounted() {
     eventHub.$off('show-more', this.toggleShowMore);
   },
   methods: {

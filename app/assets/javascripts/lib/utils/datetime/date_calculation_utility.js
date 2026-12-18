@@ -588,12 +588,12 @@ export const approximateDuration = (seconds = 0) => {
     return __('less than a minute');
   }
   if (seconds < MINUTES_LIMIT) {
-    return n__('1 minute', '%d minutes', seconds < ONE_MINUTE_LIMIT ? 1 : minutes);
+    return n__('%d minute', '%d minutes', seconds < ONE_MINUTE_LIMIT ? 1 : minutes);
   }
   if (seconds < HOURS_LIMIT) {
-    return n__('about 1 hour', 'about %d hours', seconds < ONE_HOUR_LIMIT ? 1 : hours);
+    return n__('about %d hour', 'about %d hours', seconds < ONE_HOUR_LIMIT ? 1 : hours);
   }
-  return n__('1 day', '%d days', seconds < ONE_DAY_LIMIT ? 1 : days);
+  return n__('%d day', '%d days', seconds < ONE_DAY_LIMIT ? 1 : days);
 };
 
 /**

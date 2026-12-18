@@ -32,8 +32,9 @@ describe('CommitListItem', () => {
     });
   };
 
-  const createFullComponent = (props = {}) => {
+  const createFullComponent = (props = {}, stubs = {}) => {
     wrapper = mountExtended(CommitListItem, {
+      stubs,
       attachTo: document.body,
       propsData: {
         commit: mockCommit,
@@ -244,29 +245,57 @@ describe('CommitListItem', () => {
         expect(findActionButtons().props('isCollapsed')).toBe(true);
       });
 
-      it('toggles via keyboard Enter key', async () => {
-        await findCommitRow().trigger('keydown.enter');
-        expect(findDescription().isVisible()).toBe(true);
-      });
-
-      it('toggles via keyboard Space key', async () => {
-        await findCommitRow().trigger('keydown.space');
-        expect(findDescription().isVisible()).toBe(true);
-      });
-
       it('applies cursor-pointer class', () => {
         expect(findCommitRow().classes()).toContain('gl-cursor-pointer');
       });
 
-      it('sets tabindex="0"', () => {
-        expect(findCommitRow().attributes('tabindex')).toBe('0');
+      it('does not make the row itself a focusable toggle', () => {
+        expect(findCommitRow().attributes('tabindex')).toBeUndefined();
+        expect(findCommitRow().attributes('aria-expanded')).toBeUndefined();
+        expect(findCommitRow().attributes('role')).toBeUndefined();
       });
 
-      it('sets aria-expanded to false initially and true immediately on click', async () => {
-        expect(findCommitRow().attributes('aria-expanded')).toBe('false');
+      it('does not toggle on keydown on the row', async () => {
+        await findCommitRow().trigger('keydown.enter');
+        await findCommitRow().trigger('keydown.space');
+        expect(findActionButtons().props('isCollapsed')).toBe(true);
+      });
+    });
 
-        await findCommitRow().trigger('click');
-        expect(findCommitRow().attributes('aria-expanded')).toBe('true');
+    describe.each`
+      layout      | findToggle
+      ${'wide'}   | ${() => wrapper.findComponent(CommitListItemActionButtons).find('button[aria-expanded]')}
+      ${'narrow'} | ${() => wrapper.findByTestId('narrow-screen-expand-collapse-button-container').find('button')}
+    `('$layout layout toggle button', ({ findToggle }) => {
+      beforeEach(() => {
+        createFullComponent({}, { Description: true });
+      });
+
+      it('toggles the description', async () => {
+        await findToggle().trigger('click');
+        expect(findDescription().exists()).toBe(true);
+        expect(findActionButtons().props('isCollapsed')).toBe(false);
+
+        emitDescriptionLoaded();
+        await nextTick();
+        await findToggle().trigger('click');
+        expect(findActionButtons().props('isCollapsed')).toBe(true);
+      });
+
+      it('is labelled by the commit title alone', () => {
+        expect(findToggle().attributes('aria-label')).toBe(mockCommit.title);
+      });
+
+      it('reflects the expanded state in aria-expanded', async () => {
+        expect(findToggle().attributes('aria-expanded')).toBe('false');
+
+        await findToggle().trigger('click');
+        expect(findToggle().attributes('aria-expanded')).toBe('true');
+
+        emitDescriptionLoaded();
+        await nextTick();
+        await findToggle().trigger('click');
+        expect(findToggle().attributes('aria-expanded')).toBe('false');
       });
     });
 
@@ -320,11 +349,8 @@ describe('CommitListItem', () => {
         expect(findCommitRow().classes()).not.toContain('gl-cursor-pointer');
       });
 
-      it('sets tabindex="-1"', () => {
-        expect(findCommitRow().attributes('tabindex')).toBe('-1');
-      });
-
-      it('does not set aria-expanded', () => {
+      it('does not set tabindex or aria-expanded on the row', () => {
+        expect(findCommitRow().attributes('tabindex')).toBeUndefined();
         expect(findCommitRow().attributes('aria-expanded')).toBeUndefined();
       });
     });

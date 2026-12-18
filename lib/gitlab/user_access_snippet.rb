@@ -3,7 +3,7 @@
 module Gitlab
   class UserAccessSnippet < UserAccess
     extend ::Gitlab::Utils::Override
-    extend ::Gitlab::Cache::RequestCache
+    extend ::Gitlab::SafeRequestStore::RequestCache
 
     # TODO: apply override check https://gitlab.com/gitlab-org/gitlab/issues/205677
 

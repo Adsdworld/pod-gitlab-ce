@@ -64,7 +64,7 @@ RSpec.describe Packages::Cargo::ExtractMetadataContentService, feature_category:
   describe '#execute' do
     subject(:result) { service.execute }
 
-    # Helper to build Cargo publish format: [4-byte JSON length][JSON][4-byte crate length][crate data]
+    # @note Builds the Cargo publish format: [4-byte JSON length][JSON][4-byte crate length][crate data]
     def build_cargo_publish_request(index_content:, crate_data:)
       json_bytes = Gitlab::Json.dump(index_content)
       json_length = [json_bytes.bytesize].pack('L<') # little-endian uint32

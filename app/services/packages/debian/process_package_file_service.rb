@@ -100,7 +100,7 @@ module Packages
 
           if package_in_other_distribution
             raise ArgumentError, "Debian package #{package_name} #{package_version} exists " \
-                                 "in distribution #{package_in_other_distribution.distribution.codename}"
+              "in distribution #{package_in_other_distribution.distribution.codename}"
           end
         end
 
@@ -161,7 +161,7 @@ module Packages
       end
 
       def update_files_metadata
-        file_metadata[:files].each do |_, entry|
+        file_metadata[:files].each_value do |entry|
           file_metadata = ::Packages::Debian::ExtractMetadataService.new(entry.package_file).execute
 
           ::Packages::UpdatePackageFileService.new(entry.package_file, package_id: package.id)

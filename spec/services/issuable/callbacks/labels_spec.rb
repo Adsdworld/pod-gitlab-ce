@@ -3,6 +3,8 @@
 require 'spec_helper'
 
 RSpec.describe Issuable::Callbacks::Labels, feature_category: :team_planning do
+  using RSpec::Parameterized::TableSyntax
+
   let_it_be(:group) { create(:group) }
   let_it_be(:project) { create(:project, :private, group: group) }
   let_it_be(:labels) { create_list(:label, 4, project: project) }
@@ -34,6 +36,55 @@ RSpec.describe Issuable::Callbacks::Labels, feature_category: :team_planning do
         described_class.new(issuable: issue, current_user: current_user, params: { add_label_ids: labels.map(&:id) })
           .after_initialize
       end.not_to exceed_query_limit(control).for_query(/FROM (find_namespaces_by_id|"namespaces")/)
+    end
+
+    describe 'removing labels by title' do
+      let_it_be(:twin_project_label) { create(:label, project: project, title: 'twin') }
+      let_it_be(:twin_group_label) { create(:group_label, group: group, title: 'twin') }
+
+      context 'when the issuable has the project label' do
+        let(:existing_labels) { [labels.first, twin_project_label] }
+        let(:params) { { remove_labels: ['twin'] } }
+
+        it 'removes the project label' do
+          apply_labels
+
+          expect(issuable.reload.label_ids).to contain_exactly(labels.first.id)
+        end
+      end
+
+      context 'when the issuable has the group label' do
+        let(:existing_labels) { [labels.first, twin_group_label] }
+        let(:params) { { remove_labels: ['twin'] } }
+
+        it 'removes the group label' do
+          apply_labels
+
+          expect(issuable.reload.label_ids).to contain_exactly(labels.first.id)
+        end
+      end
+
+      context 'when the issuable has both labels' do
+        let(:existing_labels) { [labels.first, twin_project_label, twin_group_label] }
+        let(:params) { { remove_labels: 'twin' } }
+
+        it 'removes both labels' do
+          apply_labels
+
+          expect(issuable.reload.label_ids).to contain_exactly(labels.first.id)
+        end
+      end
+
+      context 'when the title does not exist' do
+        let(:existing_labels) { [labels.first] }
+        let(:params) { { remove_labels: ['missing'] } }
+
+        it 'does not create a label or change the labels' do
+          expect { apply_labels }.not_to change { Label.count }
+
+          expect(issuable.reload.label_ids).to contain_exactly(labels.first.id)
+        end
+      end
     end
 
     describe 'archived labels' do
@@ -172,7 +223,7 @@ RSpec.describe Issuable::Callbacks::Labels, feature_category: :team_planning do
 
     describe 'labels limit' do
       before do
-        stub_const('Issue::MAX_NUMBER_OF_LABELS', 2)
+        stub_const('Issuable::MAX_NUMBER_OF_LABELS', 2)
       end
 
       context 'when adding labels within the limit' do
@@ -216,6 +267,93 @@ RSpec.describe Issuable::Callbacks::Labels, feature_category: :team_planning do
         end
       end
 
+      context 'when the new titles alone are past the limit' do
+        let(:params) { { add_labels: 'one, two, three' } }
+
+        it 'raises an error before creating any label', :aggregate_failures do
+          expect { apply_labels }.to raise_error(Issuable::Callbacks::Base::Error, /Cannot add more than 2 labels/)
+
+          expect(project.labels.pluck(:title)).not_to include('one', 'two', 'three')
+          expect(issuable.reload.label_ids).to be_empty
+        end
+
+        context 'when labels are removed in the same request' do
+          let(:existing_labels) { labels.first(2) }
+          let(:params) { { add_labels: 'one, two, three', remove_labels: labels.first.title } }
+
+          it 'still raises an error before creating any label', :aggregate_failures do
+            expect { apply_labels }.to raise_error(Issuable::Callbacks::Base::Error)
+
+            expect(project.labels.pluck(:title)).not_to include('one', 'two', 'three')
+          end
+        end
+
+        context 'when replacing the labels' do
+          let(:existing_labels) { labels.first(2) }
+          let(:params) { { labels: 'one, two, three' } }
+
+          it 'raises an error before creating any label', :aggregate_failures do
+            expect { apply_labels }.to raise_error(Issuable::Callbacks::Base::Error)
+
+            expect(project.labels.pluck(:title)).not_to include('one', 'two', 'three')
+          end
+        end
+      end
+
+      context 'when the existing labels and a new title are past the limit' do
+        let(:existing_labels) { labels.first(2) }
+        let(:params) { { add_labels: 'one' } }
+
+        it 'creates the label and leaves the rejection to the final check', :aggregate_failures do
+          expect { apply_labels }.to raise_error(Issuable::Callbacks::Base::Error)
+
+          expect(project.labels.pluck(:title)).to include('one')
+          expect(issuable.reload.label_ids).to match_array(existing_labels.map(&:id))
+        end
+      end
+
+      context 'when replacing the labels with new titles within the limit' do
+        let(:existing_labels) { labels.first(2) }
+        let(:params) { { labels: 'one, two' } }
+
+        it 'creates the labels and sets them', :aggregate_failures do
+          expect { apply_labels }.to change { project.labels.count }.by(2)
+
+          expect(issuable.reload.labels.map(&:title)).to contain_exactly('one', 'two')
+        end
+      end
+
+      context 'when ids are sent together with more new titles than the limit' do
+        where(:id_param, :title_param) do
+          :label_ids     | :labels
+          :add_label_ids | :add_labels
+        end
+
+        with_them do
+          let(:params) { { id_param => [labels.first.id], title_param => 'one, two, three' } }
+
+          it 'ignores the titles and applies the ids', :aggregate_failures do
+            expect { apply_labels }.not_to change { project.labels.count }
+
+            expect(issuable.reload.label_ids).to eq([labels.first.id])
+          end
+        end
+      end
+
+      context 'when the user cannot create labels' do
+        let(:params) { { add_labels: 'one, two, three' } }
+
+        before do
+          stub_ability(reporter, project, create_label: false)
+        end
+
+        it 'ignores the titles instead of raising', :aggregate_failures do
+          expect { apply_labels }.not_to raise_error
+
+          expect(issuable.reload.label_ids).to be_empty
+        end
+      end
+
       context 'when the issuable is already over the limit' do
         let(:issuable) { create(:issue, project: project, labels: labels.first(3)) }
 
@@ -242,6 +380,26 @@ RSpec.describe Issuable::Callbacks::Labels, feature_category: :team_planning do
             expect { apply_labels }.not_to raise_error
           end
         end
+
+        context 'when adding more new titles than the limit' do
+          let(:params) { { add_labels: 'one, two, three' } }
+
+          it 'raises an error before creating any label', :aggregate_failures do
+            expect { apply_labels }.to raise_error(Issuable::Callbacks::Base::Error)
+
+            expect(project.labels.pluck(:title)).not_to include('one', 'two', 'three')
+          end
+        end
+
+        context 'when replacing with as many new titles as the current labels' do
+          let(:params) { { labels: 'one, two, three' } }
+
+          it 'creates the labels and sets them', :aggregate_failures do
+            expect { apply_labels }.to change { project.labels.count }.by(3)
+
+            expect(issuable.reload.labels.map(&:title)).to contain_exactly('one', 'two', 'three')
+          end
+        end
       end
 
       context 'when the issuable is a work item' do
@@ -260,8 +418,22 @@ RSpec.describe Issuable::Callbacks::Labels, feature_category: :team_planning do
         let(:current_user) { developer }
         let(:params) { { add_label_ids: labels.first(3).map(&:id) } }
 
-        it 'does not enforce the limit' do
-          expect { apply_labels }.to change { issuable.label_ids.size }.from(0).to(3)
+        it 'raises an error naming the merge request and does not persist any label links' do
+          expect { apply_labels }.to raise_error(
+            Issuable::Callbacks::Base::Error, 'Cannot add more than 2 labels to a merge request.'
+          )
+
+          expect(issuable.reload.label_ids).to be_empty
+        end
+
+        context 'when the limit_labels_per_merge_request feature flag is disabled' do
+          before do
+            stub_feature_flags(limit_labels_per_merge_request: false)
+          end
+
+          it 'does not enforce the limit' do
+            expect { apply_labels }.to change { issuable.label_ids.size }.from(0).to(3)
+          end
         end
       end
     end

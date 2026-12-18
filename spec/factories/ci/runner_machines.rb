@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 FactoryBot.define do
-  factory :ci_runner_machine, class: 'Ci::RunnerManager' do
+  factory :ci_runner_manager, class: 'Ci::RunnerManager', aliases: [:ci_runner_machine] do
     runner factory: :ci_runner
     system_xid { "r_#{SecureRandom.hex.slice(0, 10)}" }
 

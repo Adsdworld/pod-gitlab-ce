@@ -215,9 +215,7 @@ RSpec.describe Issuable, feature_category: :team_planning do
 
   describe '.participant_includes' do
     it 'returns participant associations' do
-      expect(issuable_class.participant_includes).to contain_exactly(
-        :assignees, :author, :award_emoji, { notes_with_possible_mentions: [:author, :award_emoji] }
-      )
+      expect(issuable_class.participant_includes).to contain_exactly(:assignees, :author, :award_emoji)
     end
   end
 
@@ -606,14 +604,13 @@ RSpec.describe Issuable, feature_category: :team_planning do
           .to receive(:new).with(issue).and_return(builder)
       end
 
-      it 'delegates to Gitlab::DataBuilder::Issuable#build',
-        quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/issues/16826' do
+      it 'delegates to Gitlab::DataBuilder::Issuable#build' do
         expect(builder).to receive(:build).with(
           user: user,
           action: 'update',
           actioned_at: nil,
           changes: hash_including(
-            'assignees' => [[user.hook_attrs], [user.hook_attrs, user2.hook_attrs]]
+            'assignees' => match([[user.hook_attrs], contain_exactly(user.hook_attrs, user2.hook_attrs)])
           ))
 
         issue.to_hook_data(user, old_associations: { assignees: [user] }, action: 'update')
@@ -637,7 +634,7 @@ RSpec.describe Issuable, feature_category: :team_planning do
           action: 'update',
           actioned_at: nil,
           changes: hash_including(
-            'assignees' => [[user.hook_attrs], [user.hook_attrs, user2.hook_attrs]]
+            'assignees' => match([[user.hook_attrs], contain_exactly(user.hook_attrs, user2.hook_attrs)])
           ))
 
         merge_request.to_hook_data(user, old_associations: { assignees: [user] }, action: 'update')
@@ -738,6 +735,40 @@ RSpec.describe Issuable, feature_category: :team_planning do
           },
           action: 'update'
         )
+      end
+    end
+
+    context 'when a merge request with reviewers has old_associations without reviewers_hook_attrs' do
+      let(:merge_request) { create(:merge_request, reviewers: [user]) }
+
+      before do
+        expect(Gitlab::DataBuilder::Issuable)
+          .to receive(:new).with(merge_request).and_return(builder)
+      end
+
+      shared_examples 'does not report a reviewer change' do
+        it 'excludes reviewers from the changes' do
+          expect(builder).to receive(:build).with(
+            user: user,
+            action: 'update',
+            actioned_at: nil,
+            changes: hash_excluding('reviewers')
+          )
+
+          merge_request.to_hook_data(user, old_associations: old_associations, action: 'update')
+        end
+      end
+
+      context 'when assignees change' do
+        let(:old_associations) { { assignees: [] } }
+
+        it_behaves_like 'does not report a reviewer change'
+      end
+
+      context 'when time is spent' do
+        let(:old_associations) { { total_time_spent: 0 } }
+
+        it_behaves_like 'does not report a reviewer change'
       end
     end
 
@@ -1163,7 +1194,7 @@ RSpec.describe Issuable, feature_category: :team_planning do
       it_behaves_like 'matches_cross_reference_regex? fails fast'
     end
 
-    context "note with long path string" do
+    context "commit with long path string" do
       let_it_be(:project) { create(:project, :public, :small_repo) }
       let(:mentionable) { project.commit }
 
@@ -1256,7 +1287,9 @@ RSpec.describe Issuable, feature_category: :team_planning do
   end
 
   describe '#max_number_of_labels' do
-    it 'has no limit by default' do
+    it 'has no limit when the merge request limit is disabled' do
+      stub_feature_flags(limit_labels_per_merge_request: false)
+
       expect(build_stubbed(:merge_request).max_number_of_labels).to be_nil
     end
   end

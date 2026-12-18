@@ -207,7 +207,6 @@ describe('WikiCommentForm', () => {
             props: {
               discussionId: '1',
               noteableId: '1',
-              internal: false,
               ...props,
             },
           });

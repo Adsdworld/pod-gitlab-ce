@@ -14,7 +14,9 @@ module Gitlab
     # descendants_base - An instance of ActiveRecord::Relation for which to
     #                    get child objects. If omitted, ancestors_base is used.
     def initialize(ancestors_base, descendants_base = ancestors_base, options: {})
-      raise ArgumentError, "Model of ancestors_base does not match model of descendants_base" if ancestors_base.model != descendants_base.model
+      if ancestors_base.model != descendants_base.model
+        raise ArgumentError, "Model of ancestors_base does not match model of descendants_base"
+      end
 
       @ancestors_base = ancestors_base
       @descendants_base = descendants_base
@@ -82,7 +84,8 @@ module Gitlab
     # and incremented as we go down the descendant tree
     def base_and_descendants(with_depth: false)
       outer_select_relation = unscoped_model.all
-      outer_select_relation = outer_select_relation.select(objects_table[Arel.star]) if with_depth # Otherwise Active Record will not select `depth` as it's not a table column
+      # Otherwise Active Record will not select `depth` as it's not a table column
+      outer_select_relation = outer_select_relation.select(objects_table[Arel.star]) if with_depth
 
       read_only(base_and_descendants_cte(with_depth: with_depth).apply_to(outer_select_relation))
     end
@@ -156,7 +159,9 @@ module Gitlab
       cte = SQL::RecursiveCTE.new(:base_and_ancestors)
 
       base_query = ancestors_base.except(:order)
-      base_query = base_query.select("1 as #{DEPTH_COLUMN}", "ARRAY[#{objects_table.name}.id] AS tree_path", "false AS tree_cycle", base_query.default_select_columns) if hierarchy_order
+      if hierarchy_order
+        base_query = base_query.select("1 as #{DEPTH_COLUMN}", "ARRAY[#{objects_table.name}.id] AS tree_path", "false AS tree_cycle", base_query.default_select_columns)
+      end
 
       cte << base_query
 
@@ -189,7 +194,9 @@ module Gitlab
       cte = SQL::RecursiveCTE.new(:base_and_descendants)
 
       base_query = descendants_base.except(:order)
-      base_query = base_query.select("1 AS #{DEPTH_COLUMN}", "ARRAY[#{objects_table.name}.id] AS tree_path", "false AS tree_cycle", base_query.default_select_columns) if with_depth
+      if with_depth
+        base_query = base_query.select("1 AS #{DEPTH_COLUMN}", "ARRAY[#{objects_table.name}.id] AS tree_path", "false AS tree_cycle", base_query.default_select_columns)
+      end
 
       cte << base_query
 

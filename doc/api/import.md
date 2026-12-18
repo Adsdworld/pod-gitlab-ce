@@ -18,6 +18,7 @@ description: "Import repositories from GitHub or Bitbucket Server with the REST 
 - Reassigning contributions to a personal namespace owner when importing to a personal namespace [introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/525342) in GitLab 18.3 [with a feature flag](../administration/feature_flags/_index.md) named `user_mapping_to_personal_namespace_owner`. Disabled by default.
 - Reassigning contributions to a personal namespace owner when importing to a personal namespace [generally available](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/211626) in GitLab 18.6. Feature flag `user_mapping_to_personal_namespace_owner` removed.
 - `single_endpoint_notes_import` [made always enabled](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/250959) for newly configured imports in GitLab 19.4, and can no longer be disabled. Imports configured on earlier GitLab versions keep their previously configured value.
+- `continuous_sync` in `optional_stages` for `POST /import/github` [introduced](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/271321) in GitLab 19.7 [with a feature flag](../administration/feature_flags/_index.md) named `github_continuous_import`. Disabled by default.
 
 {{< /history >}}
 
@@ -80,6 +81,11 @@ The following keys are available for `optional_stages`:
 
 - `attachments_import`, for Markdown attachments import.
 - `collaborators_import`, for importing direct repository collaborators who are not outside collaborators.
+- `continuous_sync`, to keep the project updated from GitHub after the import. Only available for GitHub.com,
+  in a group with a Premium or Ultimate license. The request returns `422` if `github_hostname` is set to
+  another host, if the feature is not enabled for your account, or if the group is not licensed.
+  For the limits of a personal access token, see
+  [continuous sync with a personal access token](#continuous-sync-with-a-personal-access-token).
 - `single_endpoint_notes_import`, for an alternative and more thorough comments import method that is
   optional on GitLab 19.3 and earlier. On GitLab 19.4 and later, this method is mandatory for newly
   configured imports.
@@ -99,10 +105,43 @@ Example response:
     "import_status": "scheduled",
     "human_import_status_name": "scheduled",
     "provider_link": "/my-github/repo",
-    "relation_type": null,
-    "import_warning": null
+    "relation_type": null
 }
 ```
+
+### Continuous sync with a personal access token
+
+`POST /import/github` reads from GitHub with the token in `personal_access_token`.
+When you set `continuous_sync`, GitLab keeps using this token after the import to update the project.
+The token then has limits that the GitHub OAuth flow does not have.
+
+Personal access tokens:
+
+- Cannot be refreshed. Updates stop when the token expires. Use a token with no expiration,
+  or a long one.
+- Must have permission to create a webhook on the GitHub repository, so that GitHub can send changes
+  to GitLab. Use one of the following:
+
+  - A classic token with the `repo` or `admin:repo_hook` scope.
+  - A fine-grained token with read and write access to webhooks.
+    The GitHub importer supports only classic tokens, so other import stages might fail
+    with a fine-grained token.
+    For a repository in an organization, set the organization as the resource owner of the token.
+    Otherwise, GitHub returns `404` for every request.
+
+If GitHub does not allow GitLab to create the webhook, the import still succeeds, and the project
+stays connected to GitHub without a webhook.
+The import response and the import status don't report the missing webhook.
+To check whether GitLab created the webhook, view the webhooks in the settings of the GitHub repository.
+Changes then reach GitLab when GitLab checks GitHub, about every 30 minutes, and in the final update
+when you stop updates.
+
+If GitHub keeps rejecting the token, for example because the token expired or was revoked,
+GitLab disconnects the project from GitHub.
+For more information, see [reconnect GitHub](../user/project/import/github_sync.md#reconnect-github).
+To reconnect a project imported with a personal access token, use the
+[restore endpoint](#restore-github-updates-with-a-new-personal-access-token) with a new token.
+The new token can belong to a different GitHub account, but it must read the same GitHub repository.
 
 ### Import a public project through the API using a group access token
 
@@ -155,6 +194,105 @@ Returns the following status codes:
 - `200 OK`: the project import is being canceled.
 - `400 Bad Request`: the project import cannot be canceled.
 - `404 Not Found`: the project associated with `project_id` does not exist.
+
+### Restore GitHub updates with a new personal access token
+
+{{< details >}}
+
+- Tier: Premium, Ultimate
+- Offering: GitLab.com, GitLab Self-Managed, GitLab Dedicated
+
+{{< /details >}}
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/634424) in GitLab 19.7. This endpoint is not behind a feature flag, but only applies to projects with GitHub updates, which depend on the `github_continuous_import` [feature flag](../administration/feature_flags/_index.md). Disabled by default.
+
+{{< /history >}}
+
+Reconnects GitHub updates for a project that was imported with a personal access token
+and continuous sync.
+Use this endpoint after GitLab disconnects GitHub updates because GitHub revoked the token or the token expired.
+The new token replaces the stored token.
+GitLab records a [`github_updates_restored`](../user/compliance/audit_event_types.md) audit event for the project.
+
+This endpoint shares a rate limit with starting imports from the UI and with file-based project imports.
+By default, the limit is six requests per minute for each user.
+Administrators can [change this limit](../administration/settings/import_export_rate_limits.md).
+
+Prerequisites:
+
+- You must have the Maintainer or Owner role for the project.
+- GitHub updates for the project must be disconnected.
+- The new token must have read access to the GitHub repository that the project was imported from.
+
+```plaintext
+POST /projects/:id/import/github/sync/restore
+```
+
+| Attribute               | Type              | Required | Description |
+|-------------------------|-------------------|----------|-------------|
+| `id`                    | integer or string | Yes      | ID or [URL-encoded path](rest/_index.md#namespaced-paths) of the project. |
+| `personal_access_token` | string            | Yes      | New GitHub personal access token. |
+
+```shell
+curl --request POST \
+  --url "https://gitlab.example.com/api/v4/projects/12345/import/github/sync/restore" \
+  --header "content-type: application/json" \
+  --header "PRIVATE-TOKEN: <your_access_token>" \
+  --data '{
+    "personal_access_token": "<new_github_personal_access_token>"
+}'
+```
+
+If the token can't manage repository webhooks, GitHub updates are restored without a webhook,
+and the response contains a `warning`. Changes are then checked on a schedule.
+For the token permissions that create a webhook, see
+[continuous sync with a personal access token](#continuous-sync-with-a-personal-access-token).
+
+If successful, returns `200` and the following response attributes:
+
+| Attribute               | Type    | Description |
+|-------------------------|---------|-------------|
+| `state`                 | string  | Which side owns the repository. After a restore, this is the state the repository had before it was disconnected, usually `provider_canonical`. |
+| `read_only`             | boolean | If `true`, the project is read-only because GitHub is the source of truth. |
+| `final_pass_incomplete` | boolean | If `true`, a stop finished without every data type being current. |
+| `data`                  | object  | Update status for each type of data, keyed by the type. |
+| `data.<type>.state`     | string  | State of the updates for this type of data. |
+| `data.<type>.last_updated_at` | string | Time of the last successful update, in ISO 8601 format. |
+| `data.<type>.last_checked_at` | string | Time of the last check, in ISO 8601 format. |
+| `warning`               | string  | Only present when the webhook could not be created. Explains that changes are checked on a schedule. |
+
+Example response:
+
+```json
+{
+    "state": "provider_canonical",
+    "read_only": true,
+    "final_pass_incomplete": false,
+    "data": {
+        "source": {
+            "state": "current",
+            "last_updated_at": "2026-11-18T10:15:00.000Z",
+            "last_checked_at": "2026-11-18T10:15:00.000Z"
+        }
+    },
+    "warning": "Updates are not received instantly because GitHub did not allow creating a webhook. Changes are checked on a schedule instead. Use a token that can manage repository webhooks to receive them sooner."
+}
+```
+
+Returns the following status codes:
+
+- `200 OK`: GitHub updates are restored.
+- `400 Bad Request`: `personal_access_token` is missing or blank.
+- `401 Unauthorized`: GitHub rejected the personal access token.
+- `403 Forbidden`: you do not have permission to restore GitHub updates for the project.
+- `404 Not Found`: the project does not exist, or it has no GitHub updates.
+- `409 Conflict`: GitHub updates are not disconnected, or another change to them is in progress.
+- `422 Unprocessable Entity`: the project was not imported with a personal access token,
+  or the token can't read the GitHub repository that the project was imported from.
+- `429 Too Many Requests`: you exceeded the rate limit of this endpoint.
+- `503 Service Unavailable`: GitHub is not available.
 
 ### Import GitHub gists into GitLab snippets
 

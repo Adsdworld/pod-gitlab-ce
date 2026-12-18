@@ -88,7 +88,7 @@ export default {
       if (this.emailsDisabled) {
         return this.subscribeDisabledDescription;
       }
-      return this.subscribed ? this.$options.i18n.labelOn : this.$options.i18n.labelOff;
+      return this.subscribed ? __('Notifications are on') : __('Notifications are off');
     },
     parentIsGroup() {
       return this.issuableType === TYPE_EPIC;
@@ -161,8 +161,6 @@ export default {
     },
   },
   i18n: {
-    labelOn: __('Notifications are on'),
-    labelOff: __('Notifications are off'),
     label: __('Notifications'),
   },
 };
@@ -190,7 +188,7 @@ export default {
     <gl-button
       v-if="!isMergeRequest"
       ref="tooltip"
-      v-gl-tooltip.left.viewport
+      v-gl-tooltip.left
       category="tertiary"
       data-testid="subscribe-button"
       :title="notificationTooltip"

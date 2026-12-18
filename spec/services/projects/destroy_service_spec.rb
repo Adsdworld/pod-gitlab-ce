@@ -290,6 +290,53 @@ RSpec.describe Projects::DestroyService, :aggregate_failures, :event_store_publi
       expect(diff_table_statements.grep(/\bmerge_requests\b/)).to be_empty
     end
 
+    context 'when the merge request has more diffs than BATCH_SIZE' do
+      let!(:extra_diffs) { create_list(:merge_request_diff, 2, merge_request: merge_request) }
+
+      before do
+        stub_const("#{described_class}::BATCH_SIZE", 1)
+
+        extra_diffs.each { |diff| create(:merge_request_diff_file, merge_request_diff: diff) }
+      end
+
+      it 'deletes the MergeRequestDiffFile records one diff slice at a time', :aggregate_failures do
+        diff_ids = merge_request.merge_request_diffs.pluck(:id)
+
+        recorder = ActiveRecord::QueryRecorder.new { destroy_project(project, user, {}) }
+        delete_statements = recorder.log.grep(/DELETE FROM "merge_request_diff_files"/)
+
+        expect(MergeRequestDiffFile.where(merge_request_diff_id: diff_ids)).to be_empty
+        slice_ids = delete_statements.map { |sql| sql[/"merge_request_diff_files"\."merge_request_diff_id" = (\d+) LIMIT/, 1] }
+
+        expect(slice_ids).to all(be_present)
+        expect(slice_ids.uniq.map(&:to_i)).to match_array(diff_ids)
+      end
+    end
+
+    context 'when other projects have merge request diffs' do
+      let_it_be(:other_merge_request) { create(:merge_request) }
+
+      let_it_be_with_reload(:upstream_project) { create(:project, :repository, namespace: user.namespace) }
+
+      let!(:merge_request_into_upstream) do
+        fork_project(upstream_project, user, target_project: project)
+
+        create(:merge_request, source_project: project, target_project: upstream_project)
+      end
+
+      it 'keeps the MergeRequestDiffFile records of merge requests that target other projects' do
+        other_diff_ids = MergeRequestDiff.where(merge_request: [other_merge_request, merge_request_into_upstream]).pluck(:id)
+        other_files_count = MergeRequestDiffFile.where(merge_request_diff_id: other_diff_ids).count
+        own_diff_ids = merge_request.merge_request_diffs.pluck(:id)
+
+        destroy_project(project, user, {})
+
+        expect(other_files_count).to be_positive
+        expect(MergeRequestDiffFile.where(merge_request_diff_id: other_diff_ids).count).to eq(other_files_count)
+        expect(MergeRequestDiffFile.where(merge_request_diff_id: own_diff_ids)).to be_empty
+      end
+    end
+
     it "does not delete MergeRequestDiffCommit records directly (handled by loose foreign key worker)" do
       merge_request_diffs = merge_request.merge_request_diffs
       expect(merge_request_diffs.size).to eq(1)
@@ -421,25 +468,11 @@ RSpec.describe Projects::DestroyService, :aggregate_failures, :event_store_publi
       expect(ml_delete_statement_counts(recorder).values).to all(eq(0))
     end
 
-    context 'when the batch_delete_ml_records_on_project_destroy flag is disabled' do
-      before do
-        stub_feature_flags(batch_delete_ml_records_on_project_destroy: false)
-      end
-
-      it 'leaves the ML rows to the cascade of the project row' do
-        create_ml_records(project, candidate_count: 1)
-
-        recorder = ActiveRecord::QueryRecorder.new { destroy_project(project, user, {}) }
-
-        expect(ml_delete_statement_counts(recorder).values).to all(eq(0))
-        expect(ml_row_counts(project).values).to all(eq(0))
-      end
-    end
-
     def create_ml_records(project, candidate_count:)
       experiment = create(:ml_experiments, :with_metadata, project: project)
-      create_list(:ml_candidates, candidate_count, :with_metrics_and_params, :with_metadata,
+      candidates = create_list(:ml_candidates, candidate_count, :with_metrics_and_params, :with_metadata,
         experiment: experiment, project: project)
+      candidates.each { |candidate| create(:ml_candidate_latest_metrics, metric: candidate.metrics.first) }
       model = create(:ml_models, :with_metadata, project: project)
       model_version = create(:ml_model_versions, model: model, project: project)
       create(:ml_model_version_metadata, model_version: model_version, project: project)
@@ -919,7 +952,7 @@ RSpec.describe Projects::DestroyService, :aggregate_failures, :event_store_publi
       # 3. Design repository
 
       it 'Repositories::DestroyService is called for existing repos' do
-        project.find_or_create_design_management_repository
+        DesignManagement.repository_for(project)
 
         expect_next_instances_of(::Repositories::DestroyService, 3) do |instance|
           expect(instance).to receive(:execute).and_return(status: :success)
@@ -947,7 +980,7 @@ RSpec.describe Projects::DestroyService, :aggregate_failures, :event_store_publi
         let(:mock_error) { instance_double(::Repositories::DestroyService, execute: { message: 'foo', status: :error }) }
         let(:project_repository) { project.repository }
         let(:wiki_repository) { project.wiki.repository }
-        let(:design_repository) { project.design_repository }
+        let(:design_repository) { DesignManagement.repository_for(project) }
 
         where(:repo, :message) do
           ref(:project_repository) | 'Failed to remove project repository. Please try again or contact administrator.'
@@ -979,9 +1012,9 @@ RSpec.describe Projects::DestroyService, :aggregate_failures, :event_store_publi
     end
 
     it 'removes design repository' do
-      project.design_repository.create_if_not_exists
+      DesignManagement.repository_for(project).create_if_not_exists
 
-      expect { destroy_project(project, user, {}) }.to change { project.design_repository.exists? }.from(true).to(false)
+      expect { destroy_project(project, user, {}) }.to change { DesignManagement.repository_for(project).exists? }.from(true).to(false)
     end
 
     it 'does not create a design repository record when none exists' do
@@ -1358,6 +1391,169 @@ RSpec.describe Projects::DestroyService, :aggregate_failures, :event_store_publi
         expect { service.send(:delete_notes) }
           .to  change { Note.where(project_id: project.id).count }.from(3).to(0)
           .and change { AwardEmoji.where(awardable_type: 'Note').count }.by(-3)
+      end
+    end
+  end
+
+  describe '#delete_label_links' do
+    let(:service) { described_class.new(project, user, {}) }
+    let(:label) { create(:label, project: project) }
+    let(:issue) { create(:issue, project: project) }
+    let(:merge_request) { create(:merge_request, source_project: project) }
+    let(:issue_link) { create(:label_link, label: label, target: issue) }
+    let(:merge_request_link) { create(:label_link, label: label, target: merge_request) }
+
+    context 'when there are no label links' do
+      it 'does not delete anything and logs zero count' do
+        expect(Gitlab::AppLogger).to receive(:info).with(
+          class: described_class.name,
+          project_id: project.id,
+          message: 'Deleting label links completed',
+          deleted_label_link_count: 0
+        )
+
+        expect { service.send(:delete_label_links) }.not_to change { LabelLink.count }
+      end
+    end
+
+    context 'when project labels have label links' do
+      let!(:group_label_link) { create(:label_link, label: create(:group_label), target: issue) }
+      let!(:other_project_link) { create(:label_link) }
+
+      before do
+        issue_link
+        merge_request_link
+      end
+
+      it 'deletes label links of project labels only and logs the count' do
+        expect(Gitlab::AppLogger).to receive(:info).with(
+          class: described_class.name,
+          project_id: project.id,
+          message: 'Deleting label links completed',
+          deleted_label_link_count: 2
+        )
+
+        expect { service.send(:delete_label_links) }
+          .to change { LabelLink.where(label: label).count }.from(2).to(0)
+
+        expect(LabelLink.where(id: [group_label_link.id, other_project_link.id]).count).to eq(2)
+      end
+
+      context 'when a label has more label links than the label links batch size' do
+        before do
+          stub_const("#{described_class}::LABEL_LINKS_BATCH_SIZE", 1)
+        end
+
+        it 'deletes the label links in batches of the label links batch size and logs the total count' do
+          expect(Gitlab::AppLogger).to receive(:info).with(
+            class: described_class.name,
+            project_id: project.id,
+            message: 'Deleting label links completed',
+            deleted_label_link_count: 2
+          )
+
+          recorder = ActiveRecord::QueryRecorder.new { service.send(:delete_label_links) }
+
+          expect(LabelLink.where(label: project.labels)).to be_empty
+          expect(recorder.log.count { |query| query.include?('DELETE FROM "label_links"') }).to eq(2)
+        end
+      end
+
+      context 'when the project has more labels than the label batch size' do
+        let(:other_label) { create(:label, project: project) }
+
+        before do
+          stub_const("#{described_class}::BATCH_SIZE", 1)
+          create(:label_link, label: other_label, target: issue)
+        end
+
+        it 'deletes the label links of every label batch and logs the total count' do
+          expect(Gitlab::AppLogger).to receive(:info).with(
+            class: described_class.name,
+            project_id: project.id,
+            message: 'Deleting label links completed',
+            deleted_label_link_count: 3
+          )
+
+          recorder = ActiveRecord::QueryRecorder.new { service.send(:delete_label_links) }
+
+          label_id_plucks = recorder.log.grep(%r{\ASELECT "labels"."id" FROM "labels" WHERE .*"labels"."id" >= \d+( AND "labels"."id" < \d+)? /\*})
+
+          expect(LabelLink.where(label: [label, other_label])).to be_empty
+          expect(label_id_plucks.size).to eq(2)
+        end
+      end
+
+      context 'when a project label link has a namespace other than the project namespace' do
+        let!(:foreign_namespace_link) do
+          create(:label_link, label: label, target: create(:issue, project: project)).tap do |link|
+            link.update_column(:namespace_id, create(:group).id)
+          end
+        end
+
+        it 'leaves the link for the label destroy to remove' do
+          service.send(:delete_label_links)
+
+          expect(LabelLink.where(label: label)).to contain_exactly(foreign_namespace_link)
+        end
+
+        it 'removes the link when destroying the project' do
+          destroy_project(project, user, {})
+
+          expect(LabelLink.exists?(foreign_namespace_link.id)).to be(false)
+        end
+      end
+
+      context 'when the project shares a group with other projects' do
+        let_it_be(:group) { create(:group) }
+        let_it_be(:sibling_project) { create(:project, group: group) }
+        let_it_be(:sibling_issue) { create(:issue, project: sibling_project) }
+
+        let!(:project) { create(:project, :repository, group: group) }
+        let!(:sibling_links) do
+          [
+            create(:label_link, label: create(:label, project: sibling_project), target: sibling_issue),
+            create(:label_link, label: create(:group_label, group: group), target: sibling_issue),
+            create(:label_link, label: label, target: sibling_issue)
+          ]
+        end
+
+        it 'deletes only the label links in the project namespace' do
+          expect(sibling_links.map(&:namespace_id)).to all(eq(sibling_project.project_namespace_id))
+
+          expect { service.send(:delete_label_links) }
+            .to change { LabelLink.where(label: label).count }.from(3).to(1)
+
+          expect(LabelLink.where(id: [issue_link, merge_request_link])).to be_empty
+          expect(LabelLink.where(id: sibling_links)).to match_array(sibling_links)
+        end
+      end
+
+      it 'deletes label links in batches when destroying the project' do
+        create(:label_link, label: label, target: create(:issue, project: project))
+
+        recorder = ActiveRecord::QueryRecorder.new { destroy_project(project, user, {}) }
+
+        expect(LabelLink.where(label_id: label.id)).to be_empty
+        expect(recorder.log).to include(
+          a_string_matching(
+            /\ADELETE FROM "label_links" WHERE "label_links"."namespace_id" = #{project.project_namespace_id} AND "label_links"."label_id" = #{label.id} AND "label_links"."id" >= \d+/
+          )
+        )
+        expect(recorder.log).not_to include(a_string_including('DELETE FROM "label_links" WHERE "label_links"."id" ='))
+      end
+
+      context 'when the batch_delete_label_links_on_project_destroy flag is disabled' do
+        before do
+          stub_feature_flags(batch_delete_label_links_on_project_destroy: false)
+        end
+
+        it 'leaves the label links to the label destroy' do
+          recorder = ActiveRecord::QueryRecorder.new { destroy_project(project, user, {}) }
+
+          expect(LabelLink.where(label_id: label.id)).to be_empty
+          expect(recorder.log).not_to include(a_string_matching(/\ADELETE FROM "label_links" WHERE "label_links"."namespace_id" =/))
+        end
       end
     end
   end

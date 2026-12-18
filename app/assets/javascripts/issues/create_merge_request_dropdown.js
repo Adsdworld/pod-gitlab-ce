@@ -66,6 +66,9 @@ export default class CreateMergeRequestDropdown {
     this.branchMessage = this.wrapperEl.querySelector('.js-branch-message');
     this.createMergeRequestButton = this.wrapperEl.querySelector('.js-create-merge-request');
     this.createMergeRequestLoading = this.createMergeRequestButton.querySelector('.js-spinner');
+    this.createMergeRequestText =
+      this.createMergeRequestButton.querySelector('.js-create-merge-request-text') ||
+      this.createMergeRequestButton;
     this.createTargetButton = this.wrapperEl.querySelector('.js-create-target');
     this.dropdownList = this.wrapperEl.querySelector('.dropdown-menu');
     this.dropdownToggle = this.wrapperEl.querySelector('.js-dropdown-toggle');
@@ -271,7 +274,7 @@ export default class CreateMergeRequestDropdown {
           inputAttribute: 'data-action',
         },
         {
-          input: this.createMergeRequestButton,
+          input: this.createMergeRequestText,
           valueAttribute: 'data-text',
         },
         {

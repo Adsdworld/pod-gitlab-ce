@@ -26,6 +26,7 @@ The Documentation Style Guide is split into these pages.
 
 | Page | Contents |
 |------|----------|
+| [Files and folders](files-and-folders.md) | Rules for naming files and directories and cross-linking in GitLab documentation. |
 | [Images, diagrams, and icons](images_and_diagrams.md) | Rules for screenshots, diagrams, and icons in GitLab documentation. |
 | [Links and videos](links.md) | Rules for links, link text, videos, and click-through demos in GitLab documentation. |
 | [Markdown and lists](markdown.md) | Markdown, heading levels, and list rules for GitLab documentation. |
@@ -171,6 +172,11 @@ Incorrect scope
 : A new page has been created for a concept or procedure when a suitable
   page already exists.
   Do not create a new page for a single concept, term, or procedure step.
+
+Product perspective
+: Content that describes what the product does or how a feature was implemented,
+  instead of what the reader does.
+  Describe the reader's goal, the steps to reach it, and the result.
 
 ## Promising features in future versions
 

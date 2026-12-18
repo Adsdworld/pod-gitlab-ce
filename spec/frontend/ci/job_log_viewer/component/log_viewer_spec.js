@@ -75,6 +75,59 @@ describe('LogViewer', () => {
     expect(wrapper.text()).toBe('Loading…');
   });
 
+  it('displays a hyperlink', () => {
+    createWrapper({
+      props: {
+        log: [
+          {
+            content: [
+              {
+                style: [],
+                text: 'yaml[line-length]',
+                url: 'https://ansible.readthedocs.io/projects/lint/rules/yaml/',
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    const link = wrapper.findByRole('link', {
+      name: 'yaml[line-length]',
+    });
+
+    expect(link.attributes()).toMatchObject({
+      href: 'https://ansible.readthedocs.io/projects/lint/rules/yaml/',
+      rel: 'nofollow noopener noreferrer',
+    });
+    expect(link.text()).toBe('yaml[line-length]');
+  });
+
+  it('escapes hyperlink text', () => {
+    createWrapper({
+      props: {
+        log: [
+          {
+            content: [
+              {
+                style: [],
+                text: '<script>alert(1)</script>',
+                url: 'https://example.com',
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    const link = wrapper.findByRole('link', {
+      name: '<script>alert(1)</script>',
+    });
+
+    expect(link.text()).toBe('<script>alert(1)</script>');
+    expect(link.find('script').exists()).toBe(false);
+  });
+
   describe('when displaying a section', () => {
     let log;
 
@@ -118,6 +171,24 @@ describe('LogViewer', () => {
 
       expect(findLogLineAt(1).findComponent(GlIcon).props('name')).toBe('chevron-lg-right');
       expect(getShownLines()).toEqual(['1 level 0', '2 level 1']);
+    });
+
+    describe('when clicking a hyperlink', () => {
+      beforeEach(async () => {
+        log[0].content = [{ style: [], text: 'docs link', url: 'https://example.com' }];
+        createWrapper({ props: { log } });
+
+        const link = wrapper.findByRole('link', { name: 'docs link' });
+        // jsdom follows anchor clicks and logs a navigation error after the
+        // tests finished; prevent the default to keep the test deterministic.
+        link.element.addEventListener('click', (event) => event.preventDefault());
+
+        await link.trigger('click');
+      });
+
+      it('does not collapse a section', () => {
+        expect(findLogLineAt(0).findComponent(GlIcon).props('name')).toBe('chevron-lg-down');
+      });
     });
 
     describe('when displaying a pre-collapsed section', () => {

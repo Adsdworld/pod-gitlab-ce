@@ -6,8 +6,8 @@ RSpec.describe Gitlab::GithubImport::Importer::MilestonesImporter, :clean_gitlab
   let(:project) { create(:project, import_source: 'foo/bar') }
   let(:client) { instance_double(Gitlab::GithubImport::Client, web_endpoint: 'https://github.com') }
   let(:importer) { described_class.new(project, client) }
-  let(:due_on) { Time.new(2017, 2, 1, 12, 00) }
-  let(:created_at) { Time.new(2017, 1, 1, 12, 00) }
+  let(:due_on) { Time.new(2017, 2, 1, 12, 0) }
+  let(:created_at) { Time.new(2017, 1, 1, 12, 0) }
   let(:updated_at) { Time.new(2017, 1, 1, 12, 15) }
 
   let(:milestone) do

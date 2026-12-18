@@ -148,7 +148,7 @@ export default {
     this.debouncedSearch = debounce(this.search, SEARCH_DEBOUNCE_DELAY);
     this.fetchMostRecentlyUpdatedRefs();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.debouncedSearch?.cancel();
     this.searchAbortController?.abort();
   },

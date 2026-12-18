@@ -58,24 +58,15 @@ export const generateSkeletonItem = (parentPath, level) => ({
   isSkeleton: true,
 });
 
-/**
- * Checks if a directory contains a specific child by name
- * @param {Object} directoryContents - Directory contents object
- * @param {Array} directoryContents.trees - Array of tree objects in the directory
- * @param {string} childName - Name of the child to search for
- * @returns {boolean} True if the child exists in the directory
- */
-export const directoryContainsChild = (directoryContents, childName) =>
-  directoryContents.trees.some((tree) => tree.name === childName);
+export const findChild = ({ trees, submodules, blobs }, childName) =>
+  [...trees, ...submodules, ...blobs].find((entry) => entry.name === childName);
 
 /**
- * Checks if we've reached pagination limits or if the path is currently loading
+ * Checks if we've reached pagination limits
  * @param {number} currentPage - Current page number
- * @param {boolean} isPathLoading - Whether the path is currently being loaded
  * @returns {boolean} True if pagination should stop
  */
-export const shouldStopPagination = (currentPage, isPathLoading) =>
-  currentPage >= FTB_MAX_PAGES || isPathLoading;
+export const shouldStopPagination = (currentPage) => currentPage >= FTB_MAX_PAGES;
 
 /**
  * Checks if there are more pages available to fetch

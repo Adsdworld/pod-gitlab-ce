@@ -54,7 +54,7 @@ module Projects
 
       ## Trigger root statistics refresh, to skip project_statistics of
       ## projects marked for deletion
-      ::Namespaces::ScheduleAggregationWorker.perform_async(resource.namespace_id)
+      ::Namespaces::ScheduleAggregationWorker.schedule_for(resource.namespace)
     end
   end
 end

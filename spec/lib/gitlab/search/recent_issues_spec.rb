@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ::Gitlab::Search::RecentIssues do
+RSpec.describe ::Gitlab::Search::RecentIssues, feature_category: :global_search do
   let(:parent_type) { :project }
 
   def create_item(content:, parent:)

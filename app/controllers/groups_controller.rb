@@ -42,6 +42,9 @@ class GroupsController < Groups::ApplicationController
   # admin intervention for every affected group. Non-admin users still require step-up auth.
   skip_before_action :enforce_step_up_auth_for_namespace, if: :skip_step_up_auth_for_owner_on_edit_and_update?
 
+  # After step-up authentication, so a redirected request doesn't count against the limit.
+  before_action :check_transfer_rate_limit!, only: [:transfer]
+
   before_action :set_group_markdown_flags
 
   before_action :group_projects, only: [:activity, :merge_requests] # rubocop:disable Rails/LexicallyScopedActionFilter -- merge_requests defined in IssuableCollectionsAction concern
@@ -51,6 +54,10 @@ class GroupsController < Groups::ApplicationController
 
   before_action :check_export_rate_limit!, only: [:export, :download_export]
   before_action :check_create_rate_limit!, only: [:create]
+  before_action :check_update_rate_limit!, only: [:update]
+  before_action :check_restore_rate_limit!, only: [:restore]
+  before_action :check_delete_rate_limit!, only: [:destroy]
+  before_action :check_create_organization_rate_limit!, only: [:create_organization_from_group]
 
   skip_cross_project_access_check :index, :new, :create, :edit, :update, :destroy
   # When loading show as an atom feed, we render events that could leak cross
@@ -152,6 +159,7 @@ class GroupsController < Groups::ApplicationController
   end
 
   def create_organization_from_group
+    return create_linked_organization_from_group if helpers.link_group_to_new_organization?(@group)
     return render_404 unless Organizations::Release.enabled?(:create_org_from_group_settings, @group)
 
     result = Organizations::CreateFromGroupService.new(
@@ -327,6 +335,17 @@ class GroupsController < Groups::ApplicationController
     render layout: 'xml', template: 'groups/show'
   end
 
+  def create_linked_organization_from_group
+    result = Organizations::LinkedGroups::CreateService.new(group: @group, current_user: current_user).execute
+
+    if result.success?
+      redirect_to organization_path(result.payload[:organization]),
+        notice: s_('GroupSettings|Organization created. Members of the group are being added to it.')
+    else
+      redirect_to edit_group_path(@group, anchor: 'js-advanced-settings'), alert: result.message.to_sentence
+    end
+  end
+
   # rubocop: disable CodeReuse/ActiveRecord
   def authorize_create_group!
     parent_id = parent_id_params[:parent_id]
@@ -415,7 +434,46 @@ class GroupsController < Groups::ApplicationController
     check_rate_limit!(:groups_create, scope: { user: current_user })
   end
 
+  def check_update_rate_limit!
+    return unless Feature.enabled?(:namespace_update_rate_limit, current_user)
+
+    check_rate_limit!(:namespace_update, scope: { user: current_user })
+  end
+
+  def check_restore_rate_limit!
+    return unless Feature.enabled?(:namespace_update_rate_limit, current_user)
+
+    check_rate_limit!(:namespace_restore, scope: { user: current_user })
+  end
+
+  def check_delete_rate_limit!
+    return unless Feature.enabled?(:group_and_project_delete_rate_limit, current_user)
+
+    # Shared with the REST API so the same action has one limit. Permanent removal only
+    # applies to a group that is already scheduled for deletion.
+    permanent = group.self_deletion_scheduled? && ::Gitlab::Utils.to_boolean(permitted_params[:permanently_remove])
+    key = permanent ? :group_permanent_delete_api : :group_delete_api
+
+    check_rate_limit!(key, scope: { user: current_user })
+  end
+
+  def check_transfer_rate_limit!
+    check_rate_limit!(:group_transfer, scope: { user: current_user })
+  end
+
   private
+
+  def check_create_organization_rate_limit!
+    return unless Feature.enabled?(:organization_rate_limit, current_user)
+
+    # Shared with the REST API so the same action has one limit.
+    if helpers.link_group_to_new_organization?(@group)
+      # The linked path is a form submit, so show the limit as an alert.
+      check_rate_limit!(:create_organization_api, scope: { user: current_user }, redirect_back: true)
+    elsif Organizations::Release.enabled?(:create_org_from_group_settings, @group)
+      check_rate_limit!(:create_organization_api, scope: { user: current_user })
+    end
+  end
 
   # Kept separate from permitted_params because it is passed whole to Group.new,
   # where the exact key set is the behaviour.

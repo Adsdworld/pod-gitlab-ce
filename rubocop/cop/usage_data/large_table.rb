@@ -5,7 +5,7 @@ require_relative '../../usage_data_helpers'
 module RuboCop
   module Cop
     module UsageData
-      # This cop checks that batch count and distinct_count are used in usage_data.rb files in metrics based on ActiveRecord models.
+      # Checks that batch count and distinct_count are used in usage_data.rb files in metrics based on ActiveRecord models.
       #
       # @example
       #

@@ -5,10 +5,8 @@ require 'spec_helper'
 RSpec.describe Packages::Nuget::ExtractMetadataFileService, feature_category: :package_registry do
   include PackagesManagerApiSpecHelpers
 
-  # `freeze: false` is required in this spec: one or more `let_it_be` subjects
-  # cannot be frozen by default (deep_freeze traversal failure, a non-AR
-  # subject, or an in-memory mutation that survives reload/refind). Do not
-  # drop these opt-outs or convert them to `let_it_be_with_reload`/`refind`
+  # `freeze: false` is required: some `let_it_be` subjects can't be frozen by default.
+  # Don't drop these opt-outs or convert them to `let_it_be_with_reload`/`refind`
   # (see gitlab-org/gitlab#602925).
   let_it_be(:package_file, freeze: false) { build(:package_file, :nuget) }
   let_it_be(:package_zip_file, freeze: false) { Zip::File.new(package_file.file) }
@@ -16,7 +14,7 @@ RSpec.describe Packages::Nuget::ExtractMetadataFileService, feature_category: :p
   let(:service) { described_class.new(package_zip_file) }
 
   describe '#execute' do
-    subject { service.execute }
+    subject(:extraction_result) { service.execute }
 
     shared_examples 'raises an error' do |error_message|
       it { expect { subject }.to raise_error(described_class::ExtractionError, error_message) }
@@ -43,7 +41,7 @@ RSpec.describe Packages::Nuget::ExtractMetadataFileService, feature_category: :p
       XML
 
       it 'returns the nuspec file content' do
-        expect(subject.payload.squish).to include(expected_metadata)
+        expect(extraction_result.payload.squish).to include(expected_metadata)
       end
 
       context 'with InputStream zip' do
@@ -54,7 +52,7 @@ RSpec.describe Packages::Nuget::ExtractMetadataFileService, feature_category: :p
         end
 
         it 'returns the nuspec file content' do
-          expect(subject.payload.squish).to include(expected_metadata)
+          expect(extraction_result.payload.squish).to include(expected_metadata)
         end
       end
     end

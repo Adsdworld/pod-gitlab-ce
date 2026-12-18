@@ -71,10 +71,13 @@ describe('FilteredSearchBarRoot', () => {
   useLocalStorageSpy();
   let wrapper;
 
-  const createComponent = ({ shallow = true, propsData = {} } = {}) => {
+  const createComponent = ({ shallow = true, propsData = {}, attachTo } = {}) => {
     const mountMethod = shallow ? shallowMount : mount;
 
-    wrapper = mountMethod(FilteredSearchBarRoot, { propsData: { ...defaultProps, ...propsData } });
+    wrapper = mountMethod(FilteredSearchBarRoot, {
+      propsData: { ...defaultProps, ...propsData },
+      attachTo,
+    });
   };
 
   const findGlSorting = () => wrapper.findComponent(GlSorting);
@@ -114,10 +117,14 @@ describe('FilteredSearchBarRoot', () => {
       });
     });
 
-    it('does not initialize the sort dropdown when `sortOptions` are not provided', () => {
-      createComponent();
+    describe('when `sortOptions` are not provided', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findGlSorting().exists()).toBe(false);
+      it('does not initialize the sort dropdown', () => {
+        expect(findGlSorting().exists()).toBe(false);
+      });
     });
   });
 
@@ -153,11 +160,15 @@ describe('FilteredSearchBarRoot', () => {
         expect(findGlSorting().props('isAscending')).toBe(false);
       });
 
-      it('renders `sort-lowest` ascending icon when the sort button is clicked', async () => {
-        findGlSorting().vm.$emit('sort-direction-change', true);
-        await nextTick();
+      describe('when the sort button is clicked', () => {
+        beforeEach(async () => {
+          findGlSorting().vm.$emit('sort-direction-change', true);
+          await nextTick();
+        });
 
-        expect(findGlSorting().props('isAscending')).toBe(true);
+        it('renders `sort-lowest` ascending icon', () => {
+          expect(findGlSorting().props('isAscending')).toBe(true);
+        });
       });
     });
 
@@ -187,22 +198,31 @@ describe('FilteredSearchBarRoot', () => {
         ]);
       });
 
-      it('returns no searches when recentSearchesStorageKey prop is not set on component', () => {
-        createComponent({ propsData: { recentSearchesStorageKey: '' } });
+      describe('when recentSearchesStorageKey prop is not set on component', () => {
+        beforeEach(() => {
+          createComponent({ propsData: { recentSearchesStorageKey: '' } });
+        });
 
-        expect(findGlFilteredSearch().props('historyItems')).toBeNull();
+        it('returns no searches', () => {
+          expect(findGlFilteredSearch().props('historyItems')).toBeNull();
+        });
       });
     });
   });
 
   describe('events', () => {
-    it('emits component event `on-filter` with empty array and true when initially selected filter value was cleared', async () => {
-      createComponent({ propsData: { initialFilterValue: [tokenValueLabel] } });
+    describe('when initially selected filter value was cleared', () => {
+      beforeEach(async () => {
+        createComponent({ propsData: { initialFilterValue: [tokenValueLabel] } });
 
-      wrapper.findComponent(GlFilteredSearch).vm.$emit('clear');
+        wrapper.findComponent(GlFilteredSearch).vm.$emit('clear');
 
-      await nextTick();
-      expect(wrapper.emitted('on-filter')[0]).toEqual([[], true]);
+        await nextTick();
+      });
+
+      it('emits component event `on-filter` with empty array and true', () => {
+        expect(wrapper.emitted('on-filter')[0]).toEqual([[], true]);
+      });
     });
 
     it('emits component event `on-input` on filteredsearch input component', async () => {
@@ -299,13 +319,26 @@ describe('FilteredSearchBarRoot', () => {
     });
 
     describe('handleClearHistory', () => {
-      it('clears search history from recent searches store', () => {
+      beforeEach(async () => {
+        mockServiceResults(mockHistoryItems);
         createComponent();
-        jest.spyOn(wrapper.vm.recentSearchesStore, 'setRecentSearches').mockReturnValue([]);
+        await waitForPromises();
+      });
+
+      it('clears the history items shown in the search bar', async () => {
+        expect(findGlFilteredSearch().props('historyItems')).not.toHaveLength(0);
+
+        findGlFilteredSearch().vm.$emit('clear-history');
+        await nextTick();
+
+        expect(findGlFilteredSearch().props('historyItems')).toEqual([]);
+      });
+
+      it('saves the cleared history', () => {
         findGlFilteredSearch().vm.$emit('clear-history');
 
-        expect(wrapper.vm.recentSearchesStore.setRecentSearches).toHaveBeenCalledWith([]);
-        expect(wrapper.vm.recentSearches).toEqual([]);
+        const { save } = RecentSearchesService.mock.instances.at(-1);
+        expect(save).toHaveBeenLastCalledWith([]);
       });
     });
 
@@ -324,15 +357,11 @@ describe('FilteredSearchBarRoot', () => {
         expect(uniqueTokens).toHaveBeenCalledWith(wrapper.vm.filterValue);
       });
 
-      it('calls `recentSearchesStore.addRecentSearch` with serialized value of provided `filters` param', async () => {
-        jest.spyOn(wrapper.vm.recentSearchesStore, 'addRecentSearch');
-
+      it('adds the submitted filters to the history items', async () => {
         findGlFilteredSearch().vm.$emit('submit');
-        await nextTick();
+        await waitForPromises();
 
-        return wrapper.vm.recentSearchesPromise.then(() => {
-          expect(wrapper.vm.recentSearchesStore.addRecentSearch).toHaveBeenCalledWith(mockFilters);
-        });
+        expect(findGlFilteredSearch().props('historyItems')).toEqual([mockFilters]);
       });
 
       it('calls `recentSearchesService.save` with array of searches removing empty filter tokens', async () => {
@@ -354,20 +383,29 @@ describe('FilteredSearchBarRoot', () => {
         expect(save).toHaveBeenLastCalledWith([mockFilters]);
       });
 
-      it('calls `blurSearchInput` method to remove focus from filter input field', () => {
-        jest.spyOn(wrapper.vm, 'blurSearchInput');
-
-        findGlFilteredSearch().vm.$emit('submit', mockFilters);
-
-        expect(wrapper.vm.blurSearchInput).toHaveBeenCalled();
-      });
-
       it('emits component event `on-filter` with provided filters param', async () => {
         expect(wrapper.emitted('on-filter')).toEqual(undefined);
         findGlFilteredSearch().vm.$emit('submit');
         await nextTick();
 
         expect(wrapper.emitted('on-filter')[0]).toEqual([mockFilters]);
+      });
+    });
+
+    describe('handleFilterSubmit with a fully mounted search input', () => {
+      beforeEach(() => {
+        createComponent({ shallow: false, attachTo: document.body });
+      });
+
+      it('removes focus from the filter input field', async () => {
+        await wrapper.find('[data-testid="filtered-search-token-segment"]').trigger('mousedown');
+        const input = wrapper.find('.gl-filtered-search-token-segment-input').element;
+        input.focus();
+        expect(document.activeElement).toBe(input);
+
+        findGlFilteredSearch().vm.$emit('submit');
+
+        expect(document.activeElement).not.toBe(input);
       });
     });
 
@@ -410,15 +448,25 @@ describe('FilteredSearchBarRoot', () => {
       ]);
     });
 
-    it('renders unchecked checkbox when `showCheckbox` prop is true', () => {
-      createComponent({ propsData: { showCheckbox: true } });
-      expect(findGlFormCheckbox().exists()).toBe(true);
-      expect(findGlFormCheckbox().attributes('checked')).not.toBeDefined();
+    describe('when `showCheckbox` prop is true', () => {
+      beforeEach(() => {
+        createComponent({ propsData: { showCheckbox: true } });
+      });
+
+      it('renders unchecked checkbox', () => {
+        expect(findGlFormCheckbox().exists()).toBe(true);
+        expect(findGlFormCheckbox().attributes('checked')).not.toBeDefined();
+      });
     });
 
-    it('renders checked checkbox when `checkboxChecked` prop is true', () => {
-      createComponent({ propsData: { showCheckbox: true, checkboxChecked: true } });
-      expect(findGlFormCheckbox().attributes('checked')).toBe('true');
+    describe('when `checkboxChecked` prop is true', () => {
+      beforeEach(() => {
+        createComponent({ propsData: { showCheckbox: true, checkboxChecked: true } });
+      });
+
+      it('renders checked checkbox', () => {
+        expect(findGlFormCheckbox().attributes('checked')).toBe('true');
+      });
     });
 
     it('renders search history items dropdown with formatting done using token symbols', async () => {
@@ -432,7 +480,7 @@ describe('FilteredSearchBarRoot', () => {
     });
 
     describe('when token options have `title` attribute defined', () => {
-      it('renders search history items using the provided `title` attribute', async () => {
+      beforeEach(async () => {
         createComponent({
           propsData: {
             sortOptions: mockSortOptions,
@@ -443,12 +491,15 @@ describe('FilteredSearchBarRoot', () => {
 
         wrapper.vm.recentSearchesStore.addRecentSearch([tokenValueMembership]);
         await waitForPromises();
+      });
+
+      it('renders search history items using the provided `title` attribute', () => {
         expect(findGlDisclosureDropdownItem().text()).toBe('Membership := Direct');
       });
     });
 
     describe('when token options do not have `title` attribute defined', () => {
-      it('renders search history items using the provided `value` attribute', async () => {
+      beforeEach(async () => {
         createComponent({
           propsData: {
             sortOptions: mockSortOptions,
@@ -458,6 +509,9 @@ describe('FilteredSearchBarRoot', () => {
         });
         wrapper.vm.recentSearchesStore.addRecentSearch([tokenValueMembership]);
         await waitForPromises();
+      });
+
+      it('renders search history items using the provided `value` attribute', () => {
         expect(findGlDisclosureDropdownItem().text()).toBe('Membership := exclude');
       });
     });
@@ -488,9 +542,14 @@ describe('FilteredSearchBarRoot', () => {
     });
 
     describe('showSearchButton', () => {
-      it('sets showSearchButton on the filteredsearch component when provided', () => {
-        createComponent({ propsData: { showSearchButton: false } });
-        expect(findGlFilteredSearch().props('showSearchButton')).toBe(false);
+      describe('when `showSearchButton` is false', () => {
+        beforeEach(() => {
+          createComponent({ propsData: { showSearchButton: false } });
+        });
+
+        it('sets showSearchButton on the filteredsearch component', () => {
+          expect(findGlFilteredSearch().props('showSearchButton')).toBe(false);
+        });
       });
 
       it('sets defaults to true', () => {
@@ -517,22 +576,30 @@ describe('FilteredSearchBarRoot', () => {
       expect(findGlFilteredSearch().props('value')).toEqual([tokenValue]);
     });
 
-    it('keeps the token being typed when the parent passes an equal filter value', async () => {
-      await wrapper.setProps({ initialFilterValue: [tokenValue], syncFilterAndSort: true });
+    describe('when filter sync is enabled and an initial filter value is set', () => {
+      beforeEach(async () => {
+        await wrapper.setProps({ initialFilterValue: [tokenValue], syncFilterAndSort: true });
+      });
 
-      const typedToken = { id: 'id-2', type: 'label', value: { data: 'bug', operator: '=' } };
-      findGlFilteredSearch().vm.$emit('input', [tokenValue, typedToken]);
-      await nextTick();
+      it('keeps the token being typed after the parent passes an equal filter value', async () => {
+        const typedToken = { id: 'id-2', type: 'label', value: { data: 'bug', operator: '=' } };
+        findGlFilteredSearch().vm.$emit('input', [tokenValue, typedToken]);
+        await nextTick();
 
-      await wrapper.setProps({ initialFilterValue: [{ ...tokenValue }] });
+        await wrapper.setProps({ initialFilterValue: [{ ...tokenValue }] });
 
-      expect(findGlFilteredSearch().props('value')).toEqual([tokenValue, typedToken]);
+        expect(findGlFilteredSearch().props('value')).toEqual([tokenValue, typedToken]);
+      });
     });
 
-    it('does not sync filter value when syncFilterAndSort=false', async () => {
-      await wrapper.setProps({ initialFilterValue: [tokenValue], syncFilterAndSort: false });
+    describe('when syncFilterAndSort=false', () => {
+      beforeEach(async () => {
+        await wrapper.setProps({ initialFilterValue: [tokenValue], syncFilterAndSort: false });
+      });
 
-      expect(findGlFilteredSearch().props('value')).toEqual([]);
+      it('does not sync filter value', () => {
+        expect(findGlFilteredSearch().props('value')).toEqual([]);
+      });
     });
 
     it('syncs sort values', async () => {
@@ -544,37 +611,39 @@ describe('FilteredSearchBarRoot', () => {
       });
     });
 
-    it('does not sync sort values when syncFilterAndSort=false', async () => {
-      await wrapper.setProps({ initialSortBy: 'updated_asc', syncFilterAndSort: false });
+    describe('when syncFilterAndSort=false and initialSortBy is set', () => {
+      beforeEach(async () => {
+        await wrapper.setProps({ initialSortBy: 'updated_asc', syncFilterAndSort: false });
+      });
 
-      expect(findGlSorting().props()).toMatchObject({
-        sortBy: 1,
-        isAscending: false,
+      it('does not sync sort values', () => {
+        expect(findGlSorting().props()).toMatchObject({
+          sortBy: 1,
+          isAscending: false,
+        });
       });
     });
 
-    it('resets sort to first option when initialSortBy changes to empty string', async () => {
-      // Set a specific sort first...
-      await wrapper.setProps({ initialSortBy: 'updated_asc', syncFilterAndSort: true });
+    describe('when initialSortBy is set and syncFilterAndSort=true', () => {
+      beforeEach(async () => {
+        await wrapper.setProps({ initialSortBy: 'updated_asc', syncFilterAndSort: true });
+      });
 
-      expect(findGlSorting().props()).toMatchObject({ sortBy: 2, isAscending: true });
+      it('resets sort to first option after initialSortBy changes to empty string', async () => {
+        expect(findGlSorting().props()).toMatchObject({ sortBy: 2, isAscending: true });
 
-      // ...then reset to empty string (directionless default)...
-      await wrapper.setProps({ initialSortBy: '' });
+        await wrapper.setProps({ initialSortBy: '' });
 
-      // ...the sort state resets to the first option.
-      expect(findGlSorting().props()).toMatchObject({ sortBy: 1, isAscending: false });
-    });
+        expect(findGlSorting().props()).toMatchObject({ sortBy: 1, isAscending: false });
+      });
 
-    it('does not sync sort values when initialSortBy does not change', async () => {
-      await wrapper.setProps({ initialSortBy: 'updated_asc', syncFilterAndSort: true });
+      it('does not sync sort values after the same initialSortBy is set again', async () => {
+        const { sortBy, isAscending } = findGlSorting().props();
 
-      const { sortBy, isAscending } = findGlSorting().props();
+        await wrapper.setProps({ initialSortBy: 'updated_asc' });
 
-      // Setting the same value should not trigger an update.
-      await wrapper.setProps({ initialSortBy: 'updated_asc' });
-
-      expect(findGlSorting().props()).toMatchObject({ sortBy, isAscending });
+        expect(findGlSorting().props()).toMatchObject({ sortBy, isAscending });
+      });
     });
   });
 });

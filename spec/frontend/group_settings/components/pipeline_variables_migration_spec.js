@@ -60,7 +60,7 @@ describe('PipelineVariablesMigration', () => {
 
     it('renders the form group with correct label', () => {
       expect(findFormGroup().exists()).toBe(true);
-      expect(findFormGroup().attributes('label')).toBe(
+      expect(findFormGroup().props('label')).toBe(
         "Disable pipeline variables in projects that don't use them",
       );
     });

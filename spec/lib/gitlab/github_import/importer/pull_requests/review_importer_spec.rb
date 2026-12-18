@@ -345,6 +345,45 @@ RSpec.describe Gitlab::GithubImport::Importer::PullRequests::ReviewImporter, :cl
 
       it_behaves_like 'importing a review', push_placeholder_references: false
     end
+
+    context 'when applying later changes to a review' do
+      let_it_be(:author) { source_user.mapped_user }
+      let(:updated_at) { Time.new(2017, 1, 2, 12).utc }
+      let(:review_importer) { described_class.new(review, project, client_double) }
+
+      describe '#update_review_note!' do
+        let(:review) { create_review(type: 'APPROVED', note: 'edited text', updated_at: updated_at.to_s) }
+        let!(:review_note) do
+          create(:note, project: project, noteable: merge_request, author: author,
+            note: "**Review:** Approved\n\nold text", created_at: submitted_at, updated_at: submitted_at)
+        end
+
+        it 'rewrites the note text from the review and keeps the note' do
+          expect { review_importer.update_review_note!(review_note) }.not_to change { Note.count }
+
+          expect(review_note.reload).to have_attributes(
+            note: "**Review:** Approved\n\nedited text", created_at: submitted_at, updated_at: updated_at
+          )
+        end
+
+        context 'when the review is dismissed' do
+          let(:review) { create_review(type: 'DISMISSED', note: 'edited text', updated_at: updated_at.to_s) }
+
+          it 'rewrites the header to the dismissed state' do
+            review_importer.update_review_note!(review_note)
+
+            expect(review_note.reload.note).to eq("**Review:** Dismissed\n\nedited text")
+          end
+        end
+
+        it 'leaves a system note alone' do
+          system_note = create(:system_note, project: project, noteable: merge_request, author: author,
+            note: 'approved this merge request')
+
+          expect { review_importer.update_review_note!(system_note) }.not_to change { system_note.reload.note }
+        end
+      end
+    end
   end
 
   def create_review(type:, **extra)

@@ -224,9 +224,7 @@ RSpec.describe API::CommitStatuses, :clean_gitlab_redis_cache, feature_category:
                 expect(json_response['description']).to be_nil
                 expect(json_response['pipeline_id']).not_to be_nil
 
-                if status == 'failed'
-                  expect(CommitStatus.find(json_response['id'])).to be_api_failure
-                end
+                expect(CommitStatus.find(json_response['id'])).to be_api_failure if status == 'failed'
 
                 expect(::Ci::Pipeline.last.iid).not_to be_nil
               end

@@ -38,7 +38,7 @@ describe('NewLineDiscussionForm', () => {
     const { discussion = createDiscussion() } = props;
     store.discussionForms = [discussion];
     wrapper = shallowMount(NewLineDiscussionForm, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: merge({ discussion }, props),
       provide: merge({ store }, provide),
       stubs: { LineRangeHeadline: stubComponent(LineRangeHeadline), ...stubs },
@@ -197,7 +197,7 @@ describe('NewLineDiscussionForm', () => {
       const focusSpy = jest.fn();
       store.discussionForms = [discussion];
       wrapper = shallowMount(NewLineDiscussionForm, {
-        pinia,
+        global: { plugins: [pinia] },
         propsData: { discussion },
         provide: { store },
         stubs: {

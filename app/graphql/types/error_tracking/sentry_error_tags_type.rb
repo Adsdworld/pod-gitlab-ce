@@ -7,6 +7,8 @@ module Types
       graphql_name 'SentryErrorTags'
       description 'State of a Sentry error'
 
+      authorize_granular_token parent_authorizes: :read_sentry_issue
+
       field :level, GraphQL::Types::String,
         null: true,
         description: "Severity level of the Sentry Error."

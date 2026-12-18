@@ -65,18 +65,22 @@ describe('FormErrorsAlert', () => {
         createComponent({ propsData: { scrollOnError: true } });
       });
 
-      it('scrolls to error when errors appear', async () => {
-        // setProps is justified here because we are testing the component's
-        // reactive behavior to when an alert appears.
-        // See https://docs.gitlab.com/ee/development/fe_guide/style/vue.html#setting-component-state
-        wrapper.setProps({ errors: ['foo'] });
+      describe('when errors appear', () => {
+        beforeEach(async () => {
+          // setProps is justified here because we are testing the component's
+          // reactive behavior to when an alert appears.
+          // See https://docs.gitlab.com/ee/development/fe_guide/style/vue.html#setting-component-state
+          wrapper.setProps({ errors: ['foo'] });
 
-        await nextTick();
-        await nextTick(); // Wait two ticks to allow alert to render, followed by scrollIntoView to activate
+          await nextTick();
+          await nextTick(); // Wait two ticks to allow alert to render, followed by scrollIntoView to activate
+        });
 
-        expect(wrapper.element.scrollIntoView).toHaveBeenCalledWith({
-          behavior: 'smooth',
-          block: 'center',
+        it('scrolls to error', () => {
+          expect(wrapper.element.scrollIntoView).toHaveBeenCalledWith({
+            behavior: 'smooth',
+            block: 'center',
+          });
         });
       });
     });
@@ -86,16 +90,20 @@ describe('FormErrorsAlert', () => {
         createComponent({ propsData: { scrollOnError: false } });
       });
 
-      it('does not scroll to error when errors appear', async () => {
-        // setProps is justified here because we are testing the component's
-        // reactive behavior to when an alert appears.
-        // See https://docs.gitlab.com/ee/development/fe_guide/style/vue.html#setting-component-state
-        wrapper.setProps({ errors: ['foo'] });
+      describe('when errors appear', () => {
+        beforeEach(async () => {
+          // setProps is justified here because we are testing the component's
+          // reactive behavior to when an alert appears.
+          // See https://docs.gitlab.com/ee/development/fe_guide/style/vue.html#setting-component-state
+          wrapper.setProps({ errors: ['foo'] });
 
-        await nextTick();
-        await nextTick(); // Wait two ticks to allow alert to render, followed by scrollIntoView to activate
+          await nextTick();
+          await nextTick(); // Wait two ticks to allow alert to render, followed by scrollIntoView to activate
+        });
 
-        expect(wrapper.element.scrollIntoView).not.toHaveBeenCalled();
+        it('does not scroll to error', () => {
+          expect(wrapper.element.scrollIntoView).not.toHaveBeenCalled();
+        });
       });
     });
   });

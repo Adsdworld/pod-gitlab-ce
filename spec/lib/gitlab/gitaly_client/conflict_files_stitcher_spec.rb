@@ -12,14 +12,14 @@ RSpec.describe Gitlab::GitalyClient::ConflictFilesStitcher do
       ancestor_path_1 = 'ancestor/path/1'
       our_path_1 = 'our/path/1'
       their_path_1 = 'their/path/1'
-      our_mode_1 = 0744
+      our_mode_1 = 0o744
       commit_oid_1 = 'f00'
       content_1 = 'content of the first file'
 
       ancestor_path_2 = 'ancestor/path/2'
       our_path_2 = 'our/path/2'
       their_path_2 = 'their/path/2'
-      our_mode_2 = 0600
+      our_mode_2 = 0o600
       commit_oid_2 = 'ba7'
       content_2 = 'content of the second file'
 
@@ -78,7 +78,7 @@ RSpec.describe Gitlab::GitalyClient::ConflictFilesStitcher do
       ancestor_path_1 = String.new('ancestor/テスト.txt', encoding: Encoding::US_ASCII)
       our_path_1 = String.new('our/テスト.txt', encoding: Encoding::US_ASCII)
       their_path_1 = String.new('their/テスト.txt', encoding: Encoding::US_ASCII)
-      our_mode_1 = 0744
+      our_mode_1 = 0o744
       commit_oid_1 = 'f00'
       content_1 = 'content of the first file'
 
@@ -123,7 +123,7 @@ RSpec.describe Gitlab::GitalyClient::ConflictFilesStitcher do
         ancestor_path: 'utf8.txt',
         our_path: 'utf8.txt',
         their_path: 'utf8.txt',
-        our_mode: 0644
+        our_mode: 0o644
       )
 
       messages = [double(files: [double(header: header)])] +
@@ -146,7 +146,7 @@ RSpec.describe Gitlab::GitalyClient::ConflictFilesStitcher do
         ancestor_path: 'large.json',
         our_path: 'large.json',
         their_path: 'large.json',
-        our_mode: 0644
+        our_mode: 0o644
       )
 
       messages = [double(files: [double(header: header)])] +

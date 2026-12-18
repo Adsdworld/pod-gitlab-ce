@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe 'getting a detailed sentry error', feature_category: :observability do
+RSpec.describe 'getting a detailed sentry error', feature_category: :incident_management do
   include GraphqlHelpers
 
   let_it_be_with_reload(:project) { create(:project) }
@@ -77,6 +77,39 @@ RSpec.describe 'getting a detailed sentry error', feature_category: :observabili
       first_frequency = error_data['frequency'].first
       expect(Time.parse(first_frequency['time'])).to eql Time.at(sentry_detailed_error.frequency[0][0], in: 0)
       expect(first_frequency['count']).to eql sentry_detailed_error.frequency[0][1]
+    end
+  end
+
+  context 'when authenticated with a granular personal access token' do
+    let(:user) { current_user }
+    let(:boundary_object) { project }
+    let(:fields) { 'id tags { level } frequency { count }' }
+    let(:request) { post_graphql(query, token: { personal_access_token: pat }) }
+
+    before do
+      allow_next_found_instance_of(ErrorTracking::ProjectErrorTrackingSetting) do |setting|
+        allow(setting).to receive(:issue_details).and_return(issue: sentry_detailed_error)
+      end
+    end
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+      [:read_project, :read_sentry_issue] do
+      let(:skipped_data_path) { %i[project sentry_detailed_error id] }
+    end
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+      [:read_project, :read_sentry_issue] do
+      let(:skipped_data_path) { %i[project sentry_detailed_error tags level] }
+    end
+
+    it_behaves_like 'authorizing granular token permissions for GraphQL with a skipped child type',
+      [:read_project, :read_sentry_issue] do
+      let(:skipped_data_path) { [:project, :sentry_detailed_error, :frequency, 0, :count] }
+    end
+
+    it_behaves_like 'denying a granular token that only authorizes the parent of a field', :read_project do
+      let(:parent_data_path) { %i[project] }
+      let(:field_data_path) { %i[project sentry_detailed_error] }
     end
   end
 end

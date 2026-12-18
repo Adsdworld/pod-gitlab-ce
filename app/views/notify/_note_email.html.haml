@@ -4,6 +4,7 @@
 - note_style = local_assigns.fetch(:note_style, "")
 - include_stylesheet_link = local_assigns.fetch(:include_stylesheet_link, true)
 - show_header = local_assigns.fetch(:show_header, true)
+- show_project_visibility = local_assigns.fetch(:show_project_visibility, true)
 
 - author = local_assigns.fetch(:author) { note.author }
 - discussion = local_assigns.fetch(:discussion) { note.discussion } if note.part_of_discussion?
@@ -38,6 +39,10 @@
           discussion on #{link_to(discussion.file_path, target_url)}
         - else
           = link_to 'discussion', target_url
+
+- if show_project_visibility && project.present? && !project.public?
+  %p{ style: "color: #626168; font-size: 12px; margin: 0 0 10px;" }
+    🔒 #{project.private? ? s_('Notify|Private project') : s_('Notify|Internal project')}
 
 - if discussion&.diff_discussion? && discussion.on_text? && project.show_diff_preview_in_email?
   - if include_stylesheet_link

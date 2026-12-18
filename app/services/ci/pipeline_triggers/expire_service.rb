@@ -3,15 +3,13 @@
 module Ci
   module PipelineTriggers
     class ExpireService
-      include Gitlab::Allowable
-
       def initialize(user:, trigger:)
         @current_user = user
         @trigger = trigger
       end
 
       def execute
-        unless can?(current_user, :manage_trigger, trigger)
+        unless Ability.allowed?(current_user, :delete_trigger, trigger)
           return ServiceResponse.error(
             message: _('The current user is not authorized to manage the pipeline trigger token'),
             reason: :forbidden

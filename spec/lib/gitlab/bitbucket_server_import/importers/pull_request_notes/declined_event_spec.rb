@@ -12,7 +12,7 @@ RSpec.describe Gitlab::BitbucketServerImport::Importers::PullRequestNotes::Decli
     )
   end
 
-  let_it_be(:merge_request) { create(:merge_request, source_project: project) }
+  let_it_be(:merge_request) { create(:merge_request, :skip_diff_creation, source_project: project) }
   let_it_be(:declined_event) do
     {
       id: 7,

@@ -71,73 +71,78 @@ describe('Confirm Rollback Modal Component', () => {
         environment = environmentData;
       });
 
-      it('should show "Rollback" when isLastDeployment is false', () => {
-        createComponent({
-          environment: {
-            ...environment,
-            isLastDeployment: false,
-          },
-          hasMultipleCommits,
-          retryUrl,
+      describe('when isLastDeployment is false', () => {
+        beforeEach(() => {
+          createComponent({
+            environment: {
+              ...environment,
+              isLastDeployment: false,
+            },
+            hasMultipleCommits,
+            retryUrl,
+          });
         });
 
-        const modal = findModal();
+        it('should show "Rollback"', () => {
+          const modal = findModal();
 
-        expect(modal.attributes('title')).toContain('Rollback');
-        expect(modal.attributes('title')).toContain('test');
-        expect(modal.props('actionPrimary').text).toBe('Rollback environment');
-        expect(modal.props('actionPrimary').attributes).toEqual(primaryPropsAttrs);
-        expect(trimText(modal.text())).toContain('commit abc0123');
-        expect(modal.text()).toContain('Are you sure you want to continue?');
+          expect(modal.attributes('title')).toContain('Rollback');
+          expect(modal.attributes('title')).toContain('test');
+          expect(modal.props('actionPrimary').text).toBe('Rollback environment');
+          expect(modal.props('actionPrimary').attributes).toEqual(primaryPropsAttrs);
+          expect(trimText(modal.text())).toContain('commit abc0123');
+          expect(modal.text()).toContain('Are you sure you want to continue?');
+        });
       });
 
-      it('should show "Re-deploy" when isLastDeployment is true', () => {
-        createComponent({
-          environment: {
-            ...environment,
-            isLastDeployment: true,
-          },
-          hasMultipleCommits,
+      describe('when isLastDeployment is true', () => {
+        beforeEach(() => {
+          createComponent({
+            environment: {
+              ...environment,
+              isLastDeployment: true,
+            },
+            hasMultipleCommits,
+          });
         });
 
-        const modal = findModal();
+        it('should show "Re-deploy"', () => {
+          const modal = findModal();
 
-        expect(modal.attributes('title')).toContain('Re-deploy');
-        expect(modal.attributes('title')).toContain('test');
-        expect(modal.props('actionPrimary').text).toBe('Re-deploy environment');
-        expect(trimText(modal.text())).toContain('commit abc0123');
-        expect(modal.text()).toContain('Are you sure you want to continue?');
+          expect(modal.attributes('title')).toContain('Re-deploy');
+          expect(modal.attributes('title')).toContain('test');
+          expect(modal.props('actionPrimary').text).toBe('Re-deploy environment');
+          expect(trimText(modal.text())).toContain('commit abc0123');
+          expect(modal.text()).toContain('Are you sure you want to continue?');
+        });
       });
 
-      it('should commit the "rollback" mutation when primary action is clicked', async () => {
-        const env = { ...environmentData, isLastDeployment: true };
+      describe('when primary action is clicked', () => {
+        let env;
 
-        createComponent({
-          environment: env,
-          hasMultipleCommits,
+        beforeEach(async () => {
+          env = { ...environmentData, isLastDeployment: true };
+
+          createComponent({
+            environment: env,
+            hasMultipleCommits,
+          });
+
+          await confirmModal();
         });
 
-        await confirmModal();
-
-        expect(rollbackResolver).toHaveBeenCalledWith(
-          expect.anything(),
-          { environment: env },
-          expect.anything(),
-          expect.anything(),
-        );
-      });
-
-      it('should emit the "rollback" event when primary action is clicked', async () => {
-        const env = { ...environmentData, isLastDeployment: true };
-
-        createComponent({
-          environment: env,
-          hasMultipleCommits,
+        it('should commit the "rollback" mutation', () => {
+          expect(rollbackResolver).toHaveBeenCalledWith(
+            expect.anything(),
+            { environment: env },
+            expect.anything(),
+            expect.anything(),
+          );
         });
 
-        await confirmModal();
-
-        expect(component.emitted('rollback')).toEqual([[]]);
+        it('should emit the "rollback" event', () => {
+          expect(component.emitted('rollback')).toEqual([[]]);
+        });
       });
     },
   );
@@ -159,7 +164,7 @@ describe('Confirm Rollback Modal Component', () => {
       await confirmModal();
     });
 
-    it('should render alert when the rollback action failed', () => {
+    it('should render alert', () => {
       expect(createAlert).toHaveBeenCalledWith({
         message: error,
         error: new Error(error),
@@ -188,7 +193,7 @@ describe('Confirm Rollback Modal Component', () => {
       await confirmModal();
     });
 
-    it('should render alert when the rollback action failed', () => {
+    it('should render alert', () => {
       expect(createAlert).toHaveBeenCalledWith({
         message: 'Something went wrong. Please try again.',
         error,

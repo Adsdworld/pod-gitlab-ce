@@ -41,12 +41,17 @@ describe('Pipeline Editor messages', () => {
       expect(findAlert().text()).toBe(wrapper.vm.$options.errors[expectedFailureType]);
     });
 
-    it('show failure reasons when there are some', () => {
+    describe('when there are failure reasons', () => {
       const failureReasons = ['There was a problem', 'ouppps'];
-      createComponent({ failureType: COMMIT_FAILURE, failureReasons, showFailure: true });
 
-      expect(wrapper.html()).toContain(failureReasons[0]);
-      expect(wrapper.html()).toContain(failureReasons[1]);
+      beforeEach(() => {
+        createComponent({ failureType: COMMIT_FAILURE, failureReasons, showFailure: true });
+      });
+
+      it('shows the failure reasons', () => {
+        expect(wrapper.html()).toContain(failureReasons[0]);
+        expect(wrapper.html()).toContain(failureReasons[1]);
+      });
     });
 
     it('does not show a message for error with a disabled visibility', () => {
@@ -55,15 +60,26 @@ describe('Pipeline Editor messages', () => {
       expect(findAlert().exists()).toBe(false);
     });
 
-    it('emit `hide-failure` event when clicking on the dismiss button', async () => {
+    describe('dismissing the failure alert', () => {
       const expectedEvent = 'hide-failure';
 
-      createComponent({ failureType: COMMIT_FAILURE, showFailure: true });
-      expect(wrapper.emitted(expectedEvent)).not.toBeDefined();
+      beforeEach(() => {
+        createComponent({ failureType: COMMIT_FAILURE, showFailure: true });
+      });
 
-      await findAlert().vm.$emit('dismiss');
+      it('does not emit `hide-failure` event before dismissing', () => {
+        expect(wrapper.emitted(expectedEvent)).not.toBeDefined();
+      });
 
-      expect(wrapper.emitted(expectedEvent)).toBeDefined();
+      describe('when the alert is dismissed', () => {
+        beforeEach(async () => {
+          await findAlert().vm.$emit('dismiss');
+        });
+
+        it('emits `hide-failure` event', () => {
+          expect(wrapper.emitted(expectedEvent)).toBeDefined();
+        });
+      });
     });
   });
 

@@ -2,6 +2,7 @@
 const Vue = require('vue');
 const VTU = require('@vue/test-utils');
 const { installCompat: installVTUCompat, fullCompatConfig } = require('vue-test-utils-compat');
+const { installCompatWarnings } = require('./__helpers__/vue_compat_warnings');
 
 function getComponentName(component) {
   if (!component) {
@@ -77,6 +78,8 @@ if (global.document) {
   });
 
   VTU.config.global.renderStubDefaultSlot = true;
+
+  installCompatWarnings(Vue);
 
   const noop = () => {};
   const invalidProperties = new Set();
@@ -199,3 +202,10 @@ if (global.document) {
     return stub;
   };
 }
+
+// Vuex 4 registers a devtools plugin for every app it is installed on. With no devtools
+// hook, @vue/devtools-api keeps them on this global array, pinning every mounted app.
+afterEach(() => {
+  // eslint-disable-next-line no-underscore-dangle
+  delete globalThis.__VUE_DEVTOOLS_PLUGINS__;
+});

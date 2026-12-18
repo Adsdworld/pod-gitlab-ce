@@ -33,9 +33,6 @@ export default {
     GlResizeObserver: GlResizeObserverDirective,
   },
   mixins: [GlToastMixin],
-  i18n: {
-    defaultViewTitle: s__('WorkItem|All items'),
-  },
   inject: ['subscribedSavedViewLimit'],
   props: {
     fullPath: {
@@ -103,7 +100,7 @@ export default {
   mounted() {
     this.$nextTick(this.detectViewsOverflow);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.debouncedDetectOverflow.cancel();
   },
   methods: {
@@ -407,7 +404,7 @@ export default {
         data-testid="saved-views-default-view-selector"
         @click="$emit('navigate-to-all-items')"
       >
-        {{ $options.i18n.defaultViewTitle }}
+        {{ s__('WorkItem|All items') }}
       </button>
 
       <vue-draggable

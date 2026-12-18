@@ -40,11 +40,11 @@ RSpec.describe 'Users views raw design image files', feature_category: :design_m
   end
 
   def workhorse_blob_params_for_version(ref)
-    blob = project.design_repository.blob_at(ref, design.full_path)
+    blob = DesignManagement.repository_for(project).blob_at(ref, design.full_path)
 
     {
       'GetBlobRequest' => {
-        'repository' => project.design_repository.gitaly_repository.to_h.deep_stringify_keys,
+        'repository' => DesignManagement.repository_for(project).gitaly_repository.to_h.deep_stringify_keys,
         'oid' => blob.id,
         'limit' => -1
       }

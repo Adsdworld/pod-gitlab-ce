@@ -3,7 +3,6 @@
 module Gitlab
   module ImportExport
     class Importer
-      include Gitlab::Allowable
       include Gitlab::Utils::StrongMemoize
 
       def self.imports_repository?
@@ -168,7 +167,7 @@ module Gitlab
       def overwrite_project
         return true unless overwrite_project?
 
-        unless can?(current_user, :admin_namespace, project.namespace)
+        unless Ability.allowed?(current_user, :admin_namespace, project.namespace)
           message = "User #{current_user&.username} (#{current_user&.id}) cannot overwrite a project in #{project.namespace.path}"
           @shared.error(::Projects::ImportService::PermissionError.new(message))
           return false

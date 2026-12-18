@@ -19,9 +19,7 @@ import {
   ALERT_DANGER_TAG,
   ALERT_SUCCESS_TAGS,
   ALERT_DANGER_TAGS,
-  REMOVE_TAGS_BUTTON_TITLE,
   REMOVE_TAG_DISABLED_FOR_ARCHIVED,
-  TAGS_LIST_TITLE,
   GRAPHQL_PAGE_SIZE,
   GRAPHQL_PAGE_SIZE_METADATA_ENABLED,
   FETCH_IMAGES_LIST_ERROR_MESSAGE,
@@ -73,9 +71,7 @@ export default {
   },
   emits: ['delete'],
   i18n: {
-    REMOVE_TAGS_BUTTON_TITLE,
     REMOVE_TAG_DISABLED_FOR_ARCHIVED,
-    TAGS_LIST_TITLE,
   },
   apollo: {
     containerRepository: {
@@ -301,7 +297,7 @@ export default {
     <div v-if="!isDeleteInProgress" class="gl-flex gl-justify-center">
       <persisted-pagination
         use-router
-        class="gl-mt-3"
+        pagination-class="gl-mt-3"
         :pagination="tagsPageInfo"
         @prev="fetchPreviousPage"
         @next="fetchNextPage"

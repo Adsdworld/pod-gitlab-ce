@@ -82,7 +82,7 @@ RSpec.describe Projects::BlobController, feature_category: :source_code_manageme
 
           it 'redirects' do
             expect(subject)
-                .to redirect_to("/#{project.full_path}/-/tree/master")
+                .to redirect_to("/#{project.full_path}/-/tree/master?ref_type=heads")
           end
         end
       end
@@ -93,7 +93,7 @@ RSpec.describe Projects::BlobController, feature_category: :source_code_manageme
         it { is_expected.to respond_with(:not_found) }
       end
 
-      context 'wrong sha ref, valid file' do
+      context 'with wrong sha ref, valid file' do
         let(:id) { '0000000000000000000000000000000000000000/README.md' }
 
         it { is_expected.to respond_with(:not_found) }
@@ -102,20 +102,20 @@ RSpec.describe Projects::BlobController, feature_category: :source_code_manageme
       context 'when default branch was renamed' do
         let_it_be_with_reload(:project) { create(:project, :public, :repository, previous_default_branch: 'old-default-branch') }
 
-        context "renamed default branch, valid file" do
+        context "with renamed default branch, valid file" do
           let(:id) { 'old-default-branch/README.md' }
 
           it { is_expected.to redirect_to("/#{project.full_path}/-/blob/#{project.default_branch}/README.md") }
         end
 
-        context "renamed default branch, invalid file" do
+        context "with renamed default branch, invalid file" do
           let(:id) { 'old-default-branch/invalid-path.rb' }
 
           it { is_expected.to redirect_to("/#{project.full_path}/-/blob/#{project.default_branch}/invalid-path.rb") }
         end
       end
 
-      context "binary file" do
+      context "with binary file" do
         let(:id) { 'binary-encoding/encoding/binary-1.bin' }
 
         it { is_expected.to respond_with(:success) }
@@ -142,7 +142,7 @@ RSpec.describe Projects::BlobController, feature_category: :source_code_manageme
     end
 
     context 'with file path and JSON format' do
-      context "valid branch, valid file" do
+      context "with valid branch, valid file" do
         let(:id) { 'master/README.md' }
 
         before do
@@ -217,7 +217,7 @@ RSpec.describe Projects::BlobController, feature_category: :source_code_manageme
         controller.instance_variable_set(:@blob, nil)
       end
 
-      context 'redirect to tree' do
+      context 'when redirecting to tree' do
         let(:id) { 'markdown/doc' }
 
         it 'redirects' do
@@ -354,7 +354,7 @@ RSpec.describe Projects::BlobController, feature_category: :source_code_manageme
       }
     end
 
-    context 'anonymous' do
+    context 'when user is anonymous' do
       before do
         get :edit, params: default_params
       end
@@ -388,6 +388,32 @@ RSpec.describe Projects::BlobController, feature_category: :source_code_manageme
 
       it 'allows to edit the file' do
         expect(response).to have_gitlab_http_status(:ok)
+      end
+    end
+
+    context 'for a commit SHA' do
+      let(:sha) { project.repository.commit('master').parent_id }
+      let(:params) { default_params.merge(id: "#{sha}/CHANGELOG") }
+      let(:user) { create(:user) }
+
+      before do
+        sign_in(user)
+      end
+
+      it 'allows a developer to edit the file' do
+        project.add_developer(user)
+
+        get :edit, params: params
+
+        expect(response).to have_gitlab_http_status(:ok)
+      end
+
+      it 'redirects a reporter to the tree' do
+        project.add_reporter(user)
+
+        get :edit, params: params
+
+        expect(response).to redirect_to(project_tree_path(project, sha))
       end
     end
 
@@ -488,6 +514,46 @@ RSpec.describe Projects::BlobController, feature_category: :source_code_manageme
       end
     end
 
+    context 'for a commit SHA' do
+      let_it_be(:project) { create(:project, :public, :repository) }
+      let(:repository) { project.repository }
+      let(:sha) { repository.commit('master').parent_id }
+      let(:user) { create(:user) }
+      let(:params) do
+        {
+          namespace_id: project.namespace,
+          project_id: project,
+          id: "#{sha}/CHANGELOG",
+          branch_name: 'update-from-sha',
+          content: 'Added changes',
+          commit_message: 'Update CHANGELOG'
+        }
+      end
+
+      before do
+        sign_in(user)
+      end
+
+      it 'lets a developer commit to a new branch started from the commit' do
+        project.add_developer(user)
+
+        put :update, params: params
+
+        expect(repository.commit('update-from-sha').parent_id).to eq(sha)
+        expect(repository.blob_at('update-from-sha', 'CHANGELOG').data).to eq('Added changes')
+        expect(response).to redirect_to(project_blob_path(project, 'update-from-sha/CHANGELOG'))
+      end
+
+      it 'does not let a reporter commit' do
+        project.add_reporter(user)
+
+        put :update, params: params.merge(branch_name: 'reporter-update-from-sha')
+
+        expect(response).to have_gitlab_http_status(:not_found)
+        expect(repository.branch_exists?('reporter-update-from-sha')).to be(false)
+      end
+    end
+
     context 'when file is renamed' do
       let(:default_params) do
         {
@@ -543,7 +609,7 @@ RSpec.describe Projects::BlobController, feature_category: :source_code_manageme
       end
     end
 
-    context '?from_merge_request_iid' do
+    context 'with ?from_merge_request_iid' do
       let(:merge_request) { create(:merge_request, source_project: project, target_project: project) }
       let(:mr_params) { default_params.merge(from_merge_request_iid: merge_request.iid) }
 
@@ -611,7 +677,7 @@ RSpec.describe Projects::BlobController, feature_category: :source_code_manageme
       end
     end
 
-    context 'events tracking' do
+    context 'for events tracking' do
       let(:target_event) { 'g_edit_by_sfe' }
 
       subject(:request) { put :update, params: default_params }
@@ -655,6 +721,67 @@ RSpec.describe Projects::BlobController, feature_category: :source_code_manageme
       project.add_maintainer(user)
 
       sign_in(user)
+    end
+
+    context 'for a commit SHA' do
+      let_it_be(:project) { create(:project, :repository) }
+      let(:repository) { project.repository }
+      let(:sha) { repository.commit('master').parent_id }
+
+      it 'deletes the file on a new branch started from the commit' do
+        delete :destroy, params: {
+          namespace_id: project.namespace,
+          project_id: project,
+          id: "#{sha}/CHANGELOG",
+          original_branch: sha,
+          branch_name: 'delete-from-sha',
+          commit_message: 'Delete CHANGELOG'
+        }
+
+        expect(repository.commit('delete-from-sha').parent_id).to eq(sha)
+        expect(repository.blob_at('delete-from-sha', 'CHANGELOG')).to be_nil
+        expect(repository.blob_at('master', 'CHANGELOG')).to be_present
+        expect(response.location).to include(project_tree_path(project, 'delete-from-sha'))
+      end
+
+      it 'redirects to a new branch with a regex character in its name' do
+        delete :destroy, params: {
+          namespace_id: project.namespace,
+          project_id: project,
+          id: "#{sha}/CHANGELOG",
+          original_branch: sha,
+          branch_name: 'delete$from-sha',
+          commit_message: 'Delete CHANGELOG'
+        }
+
+        expect(response.location).to include(project_tree_path(project, 'delete$from-sha'))
+      end
+
+      it 'targets the default branch in the new merge request' do
+        delete :destroy, params: {
+          namespace_id: project.namespace,
+          project_id: project,
+          id: "#{sha}/CHANGELOG",
+          original_branch: sha,
+          branch_name: 'delete-from-sha-mr',
+          commit_message: 'Delete CHANGELOG',
+          create_merge_request: '1'
+        }
+
+        expect(response).to redirect_to(
+          project_new_merge_request_path(
+            project,
+            merge_request: {
+              target_project_id: project.id,
+              source_branch: 'delete-from-sha-mr',
+              target_branch: project.default_branch
+            }
+          )
+        )
+        expect(flash[:notice]).to include(
+          _('You can now submit a merge request to get this change into the default branch.')
+        )
+      end
     end
 
     context 'for a file in a subdirectory' do
@@ -806,6 +933,58 @@ RSpec.describe Projects::BlobController, feature_category: :source_code_manageme
       request
 
       expect(response).to redirect_to(project_blob_path(project, 'master/docs/EXAMPLE_FILE'))
+    end
+
+    context 'for a commit SHA' do
+      let_it_be(:project) { create(:project, :repository) }
+      let(:repository) { project.repository }
+      let(:sha) { repository.commit('master').parent_id }
+      let(:default_params) { super().merge(id: sha, branch_name: 'new-from-sha') }
+
+      it 'commits the file to a new branch started from the commit' do
+        request
+
+        expect(repository.commit('new-from-sha').parent_id).to eq(sha)
+        expect(repository.blob_at('new-from-sha', 'docs/EXAMPLE_FILE')).to be_present
+        expect(response).to redirect_to(project_blob_path(project, 'new-from-sha/docs/EXAMPLE_FILE'))
+      end
+
+      context 'without a branch name' do
+        let(:default_params) { super().except(:branch_name) }
+
+        it 'commits to a generated branch instead of one named after the SHA' do
+          request
+
+          expect(repository.branch_exists?(sha)).to be(false)
+          expect(repository.commit('patch-1').parent_id).to eq(sha)
+        end
+      end
+    end
+
+    context 'when user has forked project' do
+      let(:guest) { create(:user, :with_namespace) }
+      let!(:forked_project) { fork_project(project, guest, namespace: guest.namespace, repository: true) }
+      let(:default_params) { super().merge(branch_name: 'fork-test-1', create_merge_request: 1) }
+
+      before do
+        sign_in(guest)
+      end
+
+      it 'commits the file to the fork and redirects to its new merge request', :aggregate_failures do
+        request
+
+        expect(forked_project.repository.blob_at('fork-test-1', 'docs/EXAMPLE_FILE')).to be_present
+        expect(response).to redirect_to(
+          project_new_merge_request_path(
+            forked_project,
+            merge_request: {
+              target_project_id: project.id,
+              source_branch: 'fork-test-1',
+              target_branch: 'master'
+            }
+          )
+        )
+      end
     end
 
     context 'when commit message is missing' do

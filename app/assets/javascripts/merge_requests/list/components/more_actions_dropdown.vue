@@ -49,7 +49,7 @@ export default {
     },
     subscribeToRSSItem() {
       return {
-        text: this.$options.i18n.subscribeToRSS,
+        text: __('Subscribe to RSS feed'),
         href: this.rssUrl,
       };
     },
@@ -64,14 +64,13 @@ export default {
   },
   i18n: {
     toggleText: __('More actions'),
-    subscribeToRSS: __('Subscribe to RSS feed'),
   },
 };
 </script>
 
 <template>
   <gl-disclosure-dropdown
-    v-gl-tooltip.bottom.viewport="moreActionsTooltip"
+    v-gl-tooltip.bottom="moreActionsTooltip"
     placement="bottom-end"
     no-caret
     icon="ellipsis_h"

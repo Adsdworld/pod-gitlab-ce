@@ -281,8 +281,8 @@ RSpec.describe 'Group show page', :with_current_organization, feature_category: 
       aggregate_failures do
         expect(page).to have_selector('.content[itemscope][itemtype="https://schema.org/Organization"]')
 
+        expect(page).to have_selector('header [itemprop="logo"]')
         within_testid('page-heading') do
-          expect(page).to have_selector('[itemprop="logo"]')
           expect(page).to have_selector('[itemprop="name"]', text: group.name)
         end
 

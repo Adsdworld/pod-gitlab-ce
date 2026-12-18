@@ -32,9 +32,7 @@ module Gitlab
         if compressed_et_request?(env)
           input = extract(env['rack.input'])
 
-          if input.length > MAXIMUM_BODY_SIZE
-            return too_large
-          end
+          return too_large if input.length > MAXIMUM_BODY_SIZE
 
           env.delete('HTTP_CONTENT_ENCODING')
           env['CONTENT_LENGTH'] = input.length

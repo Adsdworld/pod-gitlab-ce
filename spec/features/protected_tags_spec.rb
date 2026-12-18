@@ -25,7 +25,7 @@ RSpec.describe 'Protected Tags', :js, :with_license, feature_category: :source_c
       set_allowed_to('create')
       click_on_protect
 
-      within(".protected-tags-list") { expect(page).to have_content('some-tag') }
+      within(".protected-tags-list") { expect(page).to have_text('some-tag') }
       expect(ProtectedTag.count).to eq(1)
       expect(ProtectedTag.last.name).to eq('some-tag')
     end
@@ -43,7 +43,7 @@ RSpec.describe 'Protected Tags', :js, :with_license, feature_category: :source_c
         set_allowed_to('create')
         click_on_protect
 
-        within(".protected-tags-list") { expect(page).to have_content(commit.id[0..7]) }
+        within(".protected-tags-list") { expect(page).to have_text(commit.id[0..7]) }
       end
     end
 
@@ -55,7 +55,7 @@ RSpec.describe 'Protected Tags', :js, :with_license, feature_category: :source_c
       set_allowed_to('create')
       click_on_protect
 
-      within(".protected-tags-list") { expect(page).to have_content('tag was removed from repository') }
+      within(".protected-tags-list") { expect(page).to have_text('tag was removed from repository') }
     end
   end
 
@@ -67,7 +67,7 @@ RSpec.describe 'Protected Tags', :js, :with_license, feature_category: :source_c
       set_allowed_to('create')
       click_on_protect
 
-      within(".protected-tags-list") { expect(page).to have_content('*-stable') }
+      within(".protected-tags-list") { expect(page).to have_text('*-stable') }
       expect(ProtectedTag.count).to eq(1)
       expect(ProtectedTag.last.name).to eq('*-stable')
     end
@@ -91,9 +91,9 @@ RSpec.describe 'Protected Tags', :js, :with_license, feature_category: :source_c
         click_on "2 matching tags"
 
         within(".protected-tags-list") do
-          expect(page).to have_content("production-stable")
-          expect(page).to have_content("staging-stable")
-          expect(page).not_to have_content("development")
+          expect(page).to have_text("production-stable")
+          expect(page).to have_text("staging-stable")
+          expect(page).to have_no_text("development")
         end
       end
     end

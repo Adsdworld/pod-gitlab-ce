@@ -72,6 +72,18 @@ RSpec.describe Gitlab::Ci::Build::AutoRetry, feature_category: :pipeline_composi
       specify { expect(subject).to be(false) }
     end
 
+    context 'when retries are not configured' do
+      before do
+        allow(build).to receive(:retryable?).and_return(true)
+      end
+
+      it 'does not count the retries of the build' do
+        expect(build).not_to receive(:retries_count)
+
+        expect(subject).to be(false)
+      end
+    end
+
     context 'with legacy retry:when aliases' do
       using RSpec::Parameterized::TableSyntax
 

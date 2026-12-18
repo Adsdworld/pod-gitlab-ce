@@ -25,7 +25,7 @@ RSpec.shared_examples_for 'not serializable as super_sidebar_menu_args' do
 end
 
 RSpec.shared_examples_for 'a panel instantiable by the anonymous user' do
-  it do
+  it 'can be instantiated by the anonymous user' do
     context.instance_variable_set(:@current_user, nil)
     expect(described_class.new(context)).to be_a(described_class)
   end
@@ -38,7 +38,7 @@ RSpec.shared_examples_for 'a panel with uniquely identifiable menu items' do
   end
 
   it 'all menu_items have unique item_id' do
-    duplicated_ids = menu_items.group_by(&:item_id).reject { |_, v| (v.size < 2) }
+    duplicated_ids = menu_items.group_by(&:item_id).reject { |_, v| v.size < 2 }
 
     expect(duplicated_ids).to eq({})
   end

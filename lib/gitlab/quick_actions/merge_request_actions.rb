@@ -9,6 +9,10 @@ module Gitlab
       REBASE_FAILURE_UNMERGEABLE = N_('This merge request is currently in an unmergeable state, and cannot be rebased.')
       REBASE_FAILURE_PROTECTED_BRANCH = N_('This merge request branch is protected from force push.')
       REBASE_FAILURE_REBASE_IN_PROGRESS = N_('A rebase is already in progress.')
+      # /submit_review arguments and the reviewer states they submit
+      SUBMIT_REVIEW_DECISIONS = {
+        'approve' => 'approved', 'reviewed' => 'reviewed', 'requested_changes' => 'requested_changes'
+      }.freeze
 
       included do
         # MergeRequest only quick actions definitions
@@ -104,7 +108,7 @@ module Gitlab
 
           branch = quick_action_target.source_branch
 
-          @execution_message[:rebase] = _('Scheduled a rebase of branch %{branch}.') % { branch: branch }
+          @execution_message[:rebase] = format(_('Scheduled a rebase of branch %{branch}.'), branch: branch)
         end
 
         ########################################################################
@@ -114,16 +118,16 @@ module Gitlab
         desc { _('Set the Draft status') }
         explanation do
           noun = quick_action_target.to_ability_name.humanize(capitalize: false)
-          if quick_action_target.draft?
-            _("No change to this %{noun}'s draft status.")
-          else
-            _("Marks this %{noun} as a draft.")
-          end % { noun: noun }
+          format(if quick_action_target.draft?
+                   _("No change to this %{noun}'s draft status.")
+                 else
+                   _("Marks this %{noun} as a draft.")
+                 end, noun: noun)
         end
         execution_message do
           if quick_action_target.draft?
             noun = quick_action_target.to_ability_name.humanize(capitalize: false)
-            _("No change to this %{noun}'s draft status.") % { noun: noun }
+            format(_("No change to this %{noun}'s draft status."), noun: noun)
           else
             _("Marked as draft. Can only be merged when marked as ready.")
           end
@@ -145,18 +149,18 @@ module Gitlab
         desc { _('Set the Ready status') }
         explanation do
           noun = quick_action_target.to_ability_name.humanize(capitalize: false)
-          if quick_action_target.draft?
-            _("Marks this %{noun} as ready.")
-          else
-            _("No change to this %{noun}'s draft status.")
-          end % { noun: noun }
+          format(if quick_action_target.draft?
+                   _("Marks this %{noun} as ready.")
+                 else
+                   _("No change to this %{noun}'s draft status.")
+                 end, noun: noun)
         end
         execution_message do
           if quick_action_target.draft?
             _("Marked as ready. Merging is now allowed.")
           else
             noun = quick_action_target.to_ability_name.humanize(capitalize: false)
-            _("No change to this %{noun}'s draft status.") % { noun: noun }
+            format(_("No change to this %{noun}'s draft status."), noun: noun)
           end
         end
 
@@ -177,10 +181,10 @@ module Gitlab
         #
         desc { _('Set target branch') }
         explanation do |branch_name|
-          _('Sets target branch to %{branch_name}.') % { branch_name: branch_name }
+          format(_('Sets target branch to %{branch_name}.'), branch_name: branch_name)
         end
         execution_message do |branch_name|
-          _('Set target branch to %{branch_name}.') % { branch_name: branch_name }
+          format(_('Set target branch to %{branch_name}.'), branch_name: branch_name)
         end
         params '<Local branch name>'
         types MergeRequest
@@ -211,6 +215,19 @@ module Gitlab
 
           if review_publish_throttled?(pending_comments_count)
             @execution_message[:submit_review] = [review_publish_throttled_message]
+            next
+          end
+
+          if Feature.enabled?(:ordered_review_decisions, quick_action_target.project)
+            reviewer_state = state.strip.presence
+            # Read before the decision, which can add the user as a reviewer.
+            is_reviewer = quick_action_target.find_reviewer(current_user).present?.to_s
+            @execution_message[:submit_review] = submit_review_with_decision(reviewer_state)
+            @additional_properties[:submit_review] = {
+              is_reviewer: is_reviewer,
+              pending_comments: pending_comments_count,
+              state: reviewer_state
+            }
             next
           end
 
@@ -425,13 +442,11 @@ module Gitlab
         end
         explanation do |users = nil|
           reviewers = reviewers_for_removal(users)
-          _("Removes %{reviewer_text} %{reviewer_references}.") %
-            { reviewer_text: 'reviewer'.pluralize(reviewers.size), reviewer_references: reviewers.map(&:to_reference).to_sentence }
+          format(_("Removes %{reviewer_text} %{reviewer_references}."), reviewer_text: 'reviewer'.pluralize(reviewers.size), reviewer_references: reviewers.map(&:to_reference).to_sentence)
         end
         execution_message do |users = nil|
           reviewers = reviewers_for_removal(users)
-          _("Removed %{reviewer_text} %{reviewer_references}.") %
-            { reviewer_text: 'reviewer'.pluralize(reviewers.size), reviewer_references: reviewers.map(&:to_reference).to_sentence }
+          format(_("Removed %{reviewer_text} %{reviewer_references}."), reviewer_text: 'reviewer'.pluralize(reviewers.size), reviewer_references: reviewers.map(&:to_reference).to_sentence)
         end
         params do
           quick_action_target.allows_multiple_reviewers? ? '@user1 @user2' : ''
@@ -461,8 +476,7 @@ module Gitlab
           # only generate the message here if the change would not be traceable otherwise
           # because all reviewers have been assigned and removed immediately
           if removed_reviewers.present? && !reviewers_to_remove?(@updates)
-            @execution_message[:unassign_reviewer] = _("Removed %{reviewer_text} %{reviewer_references}.") %
-              { reviewer_text: 'reviewer'.pluralize(removed_reviewers.size), reviewer_references: removed_reviewers.map(&:to_reference).to_sentence }
+            @execution_message[:unassign_reviewer] = format(_("Removed %{reviewer_text} %{reviewer_references}."), reviewer_text: 'reviewer'.pluralize(removed_reviewers.size), reviewer_references: removed_reviewers.map(&:to_reference).to_sentence)
           end
         end
 
@@ -494,6 +508,36 @@ module Gitlab
         seconds = ::Gitlab::ApplicationRateLimiter.period_for(:notes_create).to_i
 
         format(_('Too many notes have been created. Try again in %{seconds} seconds.'), seconds: seconds)
+      end
+
+      # @return [Array<String>] the execution messages for /submit_review
+      def submit_review_with_decision(reviewer_state)
+        result = ::MergeRequests::SubmitReviewService.new(
+          project: quick_action_target.project,
+          current_user: current_user,
+          params: { reviewer_state: SUBMIT_REVIEW_DECISIONS[reviewer_state] }
+        ).execute(quick_action_target)
+
+        [
+          result[:status] == :success ? _('Submitted the current review.') : result[:message],
+          *submit_review_decision_messages(reviewer_state, result[:decision])
+        ]
+      end
+
+      def submit_review_decision_messages(reviewer_state, decision)
+        return [] unless decision
+        return Array(decision[:message]) unless reviewer_state == 'approve'
+
+        approved = decision[:state] == 'approved' && decision[:reason].nil?
+        messages = [
+          approved ? _('Approved the current merge request.') : _('Failed to approve the current merge request.')
+        ]
+
+        if decision[:reason] == :not_eligible && decision[:state] == 'reviewed'
+          messages << _("You can't approve this merge request, so your review was submitted as a comment.")
+        end
+
+        messages
       end
 
       def reviewer_users_sentence(users)
@@ -558,12 +602,12 @@ module Gitlab
 
       # Overridden in EE
       def request_review_explanation(users)
-        _('Requests a review from %{reviewer_users_sentence}.') % { reviewer_users_sentence: reviewer_users_sentence(users) }
+        format(_('Requests a review from %{reviewer_users_sentence}.'), reviewer_users_sentence: reviewer_users_sentence(users))
       end
 
       # Overridden in EE
       def request_review_execution_message(users)
-        _('Requested a review from %{reviewer_users_sentence}.') % { reviewer_users_sentence: reviewer_users_sentence(users) }
+        format(_('Requested a review from %{reviewer_users_sentence}.'), reviewer_users_sentence: reviewer_users_sentence(users))
       end
 
       # Overridden in EE

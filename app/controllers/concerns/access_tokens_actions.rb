@@ -4,10 +4,10 @@ module AccessTokensActions
   extend ActiveSupport::Concern
 
   included do
-    before_action -> { check_permission(:read_resource_access_tokens) }, only: [:index, :inactive]
-    before_action -> { check_permission(:destroy_resource_access_tokens) }, only: [:revoke]
-    before_action -> { check_permission(:manage_resource_access_tokens) }, only: [:rotate]
-    before_action -> { check_permission(:create_resource_access_tokens) }, only: [:create]
+    before_action -> { check_permission(:read_resource_access_token) }, only: [:index, :inactive]
+    before_action -> { check_permission(:delete_resource_access_token) }, only: [:revoke]
+    before_action -> { check_permission(:rotate_resource_access_token) }, only: [:rotate]
+    before_action -> { check_permission(:create_resource_access_token) }, only: [:create]
     before_action :validate_scopes_presence, only: [:create]
   end
 

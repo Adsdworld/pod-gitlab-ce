@@ -11,11 +11,16 @@ class Projects::CommitController < Projects::ApplicationController
   include RapidDiffs::Resource
   include RapidDiffs::DiscussionActions
   include HandlesGitalyErrors
+  include CheckRepositoryReadRateLimit
 
   # Authorize
   before_action :require_non_empty_project
   before_action :authorize_read_code!
   before_action :authorize_read_pipeline!, only: [:pipelines]
+  # rubocop:disable Rails/LexicallyScopedActionFilter -- diff_file/diff_files_metadata/diffs_stats come from the included RapidDiffs::Resource; diffs_stream from the CommitDiffsStreamController subclass
+  before_action -> { check_repository_read_rate_limit!(project) },
+    only: [:show, :diffs_stream, :diff_file, :diff_files_metadata, :diffs_stats]
+  # rubocop:enable Rails/LexicallyScopedActionFilter
   before_action :authorize_create_note!, only: [:create_discussions]
   before_action -> {
     check_rate_limit!(:notes_create,
@@ -24,9 +29,8 @@ class Projects::CommitController < Projects::ApplicationController
   }, only: [:create_discussions]
   before_action :commit
   before_action :verify_commit, only: [:show, :pipelines, :merge_requests, :discussions, :create_discussions]
-  before_action :define_commit_vars, only: [:pipelines, :merge_requests]
-  before_action :define_environment, only: [:show, :pipelines, :merge_requests]
-  before_action :define_commit_box_vars, only: [:show, :pipelines]
+  before_action :define_commit_vars, only: [:pipelines]
+  before_action :define_commit_box_vars, only: [:show, :pipelines], unless: -> { request.format.json? }
   before_action :define_note_vars, only: [:discussions, :create_discussions]
   before_action :authorize_edit_tree!, only: [:revert, :cherry_pick]
 
@@ -224,8 +228,8 @@ class Projects::CommitController < Projects::ApplicationController
     if in_reply_to_discussion_id.present?
       create_params[:in_reply_to_discussion_id] = in_reply_to_discussion_id
     elsif create_params[:position].present?
-      create_params[:position][:old_line] = create_params[:position][:old_line]&.to_i.presence
-      create_params[:position][:new_line] = create_params[:position][:new_line]&.to_i.presence
+      create_params[:position][:old_line] = create_params[:position][:old_line].presence&.to_i
+      create_params[:position][:new_line] = create_params[:position][:new_line].presence&.to_i
       cast_line_range_lines(create_params[:position][:line_range])
       create_params[:type] = 'DiffNote' if create_params[:type].blank?
       create_params[:position][:position_type] = 'text' unless create_params[:position][:position_type].present?
@@ -241,8 +245,8 @@ class Projects::CommitController < Projects::ApplicationController
     points = Array(line_range&.values_at(:start, :end)).compact
 
     points.each do |point|
-      point[:old_line] = point[:old_line]&.to_i.presence
-      point[:new_line] = point[:new_line]&.to_i.presence
+      point[:old_line] = point[:old_line].presence&.to_i
+      point[:new_line] = point[:new_line].presence&.to_i
     end
   end
 
@@ -342,10 +346,17 @@ class Projects::CommitController < Projects::ApplicationController
       commit_id: @commit.id
     }
 
-    @grouped_diff_discussions = commit.grouped_diff_discussions
+    @grouped_diff_discussions = commit.notes
+      .inc_relations_for_view(commit)
+      .inc_duo_relations_for_view(commit)
+      .grouped_diff_discussions
       .transform_values { |discussions| discussions.select { |d| d.system_note_visible_for?(current_user) } }
       .reject { |_, discussions| discussions.empty? }
-    @discussions = commit.discussions.select { |d| d.system_note_visible_for?(current_user) }
+    @discussions = commit.discussion_notes
+      .inc_relations_for_view(commit)
+      .inc_duo_relations_for_view(commit)
+      .discussions(commit)
+      .select { |d| d.system_note_visible_for?(current_user) }
 
     if merge_request_iid = commit_params_safe[:merge_request_iid]
       @merge_request = MergeRequestsFinder.new(current_user, project_id: @project.id).find_by(iid: merge_request_iid)
@@ -356,7 +367,9 @@ class Projects::CommitController < Projects::ApplicationController
           noteable_id: @merge_request.id
         )
 
-        merge_request_commit_notes = @merge_request.notes.where(commit_id: @commit.id).inc_relations_for_view
+        merge_request_commit_notes = @merge_request.notes.where(commit_id: @commit.id)
+          .inc_relations_for_view
+          .inc_duo_relations_for_view(@merge_request)
         merge_request_commit_diff_discussions = merge_request_commit_notes.grouped_diff_discussions(@commit.diff_refs)
         @grouped_diff_discussions.merge!(merge_request_commit_diff_discussions) do |_line_code, left, right|
           left + right

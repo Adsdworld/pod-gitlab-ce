@@ -466,5 +466,30 @@ RSpec.shared_examples 'noteable API with confidential notes' do |parent_type, no
         expect(json_response['author']['username']).to eq(user.username)
       end
     end
+
+    context 'with both internal and deprecated confidential params' do
+      it 'uses internal when it is false' do
+        post api("/#{parent_type}/#{parent.id}/#{noteable_type}/#{noteable[id_name]}/notes", user, admin_mode: user.admin?), params: params.merge(internal: false, confidential: true)
+
+        expect(response).to have_gitlab_http_status(:created)
+        expect(json_response['internal']).to be(false)
+      end
+
+      it 'uses confidential when internal is null' do
+        post api("/#{parent_type}/#{parent.id}/#{noteable_type}/#{noteable[id_name]}/notes", user, admin_mode: user.admin?), params: params.merge(internal: nil, confidential: true), as: :json
+
+        expect(response).to have_gitlab_http_status(:created)
+        expect(json_response['internal']).to be(true)
+      end
+    end
+
+    context 'without internal or confidential params' do
+      it 'creates a public note' do
+        subject
+
+        expect(response).to have_gitlab_http_status(:created)
+        expect(json_response['internal']).to be(false)
+      end
+    end
   end
 end

@@ -44,9 +44,7 @@ module Gitlab
       # created manually. Ignore failures so we get the merge request itself if
       # the commits are missing.
       def create_source_branch
-        if @merge_request.open?
-          create_branch(@merge_request.source_branch, @diff_head_sha)
-        end
+        create_branch(@merge_request.source_branch, @diff_head_sha) if @merge_request.open?
       rescue InvalidBranchNameError => err
         log_invalid_branch_name(:source_branch, @merge_request.source_branch, err)
       rescue StandardError => err
@@ -86,9 +84,7 @@ module Gitlab
 
       # Authorization boundary for imported branches (see #604665).
       def create_branch(branch_name, sha)
-        if branch_name.to_s.start_with?('refs/')
-          raise InvalidBranchNameError, "invalid branch name: #{branch_name}"
-        end
+        raise InvalidBranchNameError, "invalid branch name: #{branch_name}" if branch_name.to_s.start_with?('refs/')
 
         @project.repository.add_branch(@user, branch_name, sha)
       end

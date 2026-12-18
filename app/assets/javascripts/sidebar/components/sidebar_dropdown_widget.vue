@@ -33,7 +33,6 @@ export default {
   i18n: {
     expired: __('(expired)'),
     none: __('None'),
-    edit: __('Edit'),
   },
   directives: {
     GlTooltip: GlTooltipDirective,
@@ -198,7 +197,7 @@ export default {
       return this.currentAttribute?.title || __('None');
     },
     attributeUrl() {
-      return this.currentAttribute?.webUrl;
+      return this.currentAttribute?.webPath;
     },
     loading() {
       return this.$apollo.queries.issuable.loading;
@@ -374,7 +373,7 @@ export default {
       >
         <template #toggle="{ accessibilityAttributes }">
           <gl-button
-            v-gl-tooltip.viewport.html
+            v-gl-tooltip.html
             v-bind="accessibilityAttributes"
             class="shortcut-sidebar-dropdown-toggle"
             category="tertiary"
@@ -386,7 +385,7 @@ export default {
             :data-track-property="tracking.property"
             :data-testid="`${formatIssuableAttribute.kebab}-edit`"
           >
-            {{ $options.i18n.edit }}
+            {{ __('Edit') }}
           </gl-button>
         </template>
         <template #group-label="{ group }">
@@ -409,7 +408,7 @@ export default {
       <slot name="value-collapsed" :current-attribute="currentAttribute">
         <div
           v-if="isClassicSidebar"
-          v-gl-tooltip.left.viewport
+          v-gl-tooltip.left
           :title="attributeTypeTitle"
           class="sidebar-collapsed-icon"
         >

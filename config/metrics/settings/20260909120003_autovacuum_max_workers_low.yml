@@ -1,7 +1,7 @@
 ---
 key_path: settings.database.autovacuum_max_workers_low
 description: Whether autovacuum_max_workers is set below 3, reducing parallelism of autovacuum maintenance operations.
-product_group: database_health
+product_group: self_managed_database
 product_categories:
 - database
 value_type: boolean

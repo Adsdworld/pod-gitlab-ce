@@ -6,8 +6,6 @@ class MergeRequestWidgetEntity < Grape::Entity
   include ApplicationHelper
   include ApplicationSettingsHelper
 
-  MIGRATE_FROM_JENKINS_BANNER = 'migrate_from_jenkins_banner'
-
   expose :id
   expose :iid
 
@@ -47,10 +45,6 @@ class MergeRequestWidgetEntity < Grape::Entity
     commit_change_content_project_merge_request_path(merge_request.project, merge_request)
   end
 
-  expose :conflicts_docs_path do |merge_request|
-    help_page_path('user/project/merge_requests/conflicts.md')
-  end
-
   expose :reviewing_and_managing_merge_requests_docs_path do |merge_request|
     help_page_path('user/project/merge_requests/merge_request_troubleshooting.md', anchor: "check-out-merge-requests-locally-through-the-head-ref")
   end
@@ -65,17 +59,6 @@ class MergeRequestWidgetEntity < Grape::Entity
 
   expose :user_callouts_path do |_merge_request|
     callouts_path
-  end
-
-  expose :migrate_jenkins_feature_id do |_merge_request|
-    MIGRATE_FROM_JENKINS_BANNER
-  end
-
-  expose :is_dismissed_jenkins_migration do |_merge_request|
-    next true unless current_user
-    next true unless Gitlab::CurrentSettings.show_migrate_from_jenkins_banner?
-
-    current_user.dismissed_callout?(feature_name: MIGRATE_FROM_JENKINS_BANNER)
   end
 
   expose :new_project_pipeline_path do |merge_request|

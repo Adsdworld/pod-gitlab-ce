@@ -6,7 +6,7 @@ module Import
       self.table_name = 'import_offline_configurations'
 
       KNOWN_IMPORT_HOSTS = %w[github.com bitbucket.org gitea.com].freeze
-      S3_BUCKET_REGEXP = %r{\A[a-z0-9.\-]*\z}
+      S3_BUCKET_REGEXP = %r{\A[a-z0-9.-]*\z}
 
       # The export prefix is used to build object storage keys (see Import::Offline::ObjectKeyBuilder),
       # so only allow characters that cannot change the key path.

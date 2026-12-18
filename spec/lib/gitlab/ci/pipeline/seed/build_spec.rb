@@ -405,6 +405,35 @@ RSpec.describe Gitlab::Ci::Pipeline::Seed::Build, feature_category: :pipeline_co
       end
     end
 
+    context 'with job:inputs declared out of length order' do
+      # Neither alphabetical nor length order, so the assertions fail if `inputs_order` is not recorded.
+      let(:attributes) do
+        {
+          name: 'rspec',
+          ref: 'master',
+          inputs: {
+            environment_name: { default: 'staging' },
+            a: { default: 'one' },
+            region_identifier_long: { default: 'us-east-1' }
+          }
+        }
+      end
+
+      it 'records the declared order of the inputs' do
+        expect(seed_resource.temp_job_definition.config[:options][:inputs_order])
+          .to eq(%w[environment_name a region_identifier_long])
+      end
+
+      context 'when the attributes already contain inputs_order' do
+        let(:attributes) { super().merge(options: { inputs_order: ['made-up'] }) }
+
+        it 'replaces it with the declared order' do
+          expect(seed_resource.temp_job_definition.config[:options][:inputs_order])
+            .to eq(%w[environment_name a region_identifier_long])
+        end
+      end
+    end
+
     context 'with cache:key' do
       let(:attributes) do
         {
@@ -861,6 +890,24 @@ RSpec.describe Gitlab::Ci::Pipeline::Seed::Build, feature_category: :pipeline_co
 
       expect(subject.object_id).to eq seed_build.to_resource.object_id
       expect(subject).not_to be_persisted
+    end
+
+    context 'with needs' do
+      let(:attributes) do
+        { name: 'rspec', ref: 'master', needs_attributes: [{ name: 'build', artifacts: false, optional: true }] }
+      end
+
+      it 'assigns the needs with the association loaded', :aggregate_failures do
+        expect(subject.association(:needs)).to be_loaded
+        expect(subject.needs.map { |need| need.slice(:name, :artifacts, :optional) })
+          .to eq([{ 'name' => 'build', 'artifacts' => false, 'optional' => true }])
+      end
+    end
+
+    context 'without needs' do
+      it 'assigns no needs with the association loaded' do
+        expect(subject.association(:needs)).to be_loaded
+      end
     end
   end
 

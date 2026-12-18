@@ -130,17 +130,24 @@ describe('~/deploy_keys/graphql/resolvers', () => {
       });
     });
 
-    it('should not write page info if the request fails', async () => {
-      const scope = 'enabledKeys';
-      const page = 1;
+    describe('when the request fails', () => {
+      let scope;
+      let page;
 
-      mock.onGet(ENDPOINTS.enabledKeysEndpoint).reply(HTTP_STATUS_NOT_FOUND);
+      beforeEach(() => {
+        scope = 'enabledKeys';
+        page = 1;
 
-      try {
-        await mockResolvers.Project.deployKeys(null, { scope, page }, { client });
-      } catch {
-        expect(client.writeQuery).not.toHaveBeenCalled();
-      }
+        mock.onGet(ENDPOINTS.enabledKeysEndpoint).reply(HTTP_STATUS_NOT_FOUND);
+      });
+
+      it('does not write the page info', async () => {
+        try {
+          await mockResolvers.Project.deployKeys(null, { scope, page }, { client });
+        } catch {
+          expect(client.writeQuery).not.toHaveBeenCalled();
+        }
+      });
     });
   });
 
@@ -262,12 +269,17 @@ describe('~/deploy_keys/graphql/resolvers', () => {
         data: { deployKeyToRemove: { id: key.id, __type: 'LocalDeployKey' } },
       });
     });
-    it('clears the value when null id is passed', () => {
-      mockResolvers.Mutation.confirmDisable(null, { id: null }, { client });
 
-      expect(client.writeQuery).toHaveBeenCalledWith({
-        query: confirmRemoveKeyQuery,
-        data: { deployKeyToRemove: null },
+    describe('when a null id is passed', () => {
+      beforeEach(() => {
+        mockResolvers.Mutation.confirmDisable(null, { id: null }, { client });
+      });
+
+      it('clears the key to remove', () => {
+        expect(client.writeQuery).toHaveBeenCalledWith({
+          query: confirmRemoveKeyQuery,
+          data: { deployKeyToRemove: null },
+        });
       });
     });
   });

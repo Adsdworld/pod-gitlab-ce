@@ -39,6 +39,17 @@ RSpec.describe Ci::TriggerEntity, feature_category: :continuous_integration do
       it 'returns has_token_exposed' do
         expect(as_json[:has_token_exposed]).to be(false)
       end
+
+      context 'when only delete_trigger is denied' do
+        before do
+          allow(Ability).to receive(:allowed?).and_call_original
+          allow(Ability).to receive(:allowed?).with(user, :delete_trigger, trigger).and_return(false)
+        end
+
+        it 'does not contain project_trigger_path' do
+          expect(as_json).not_to have_key(:project_trigger_path)
+        end
+      end
     end
 
     context 'when current user is the owner of the trigger' do

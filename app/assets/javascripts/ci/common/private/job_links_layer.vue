@@ -64,11 +64,11 @@ export default {
     v-bind="$attrs"
     v-on="glListeners()"
   >
-    <template v-if="glSlots().default" #default><slot></slot></template>
+    <template v-if="glSlots().default" #default><slot /></template>
   </links-inner>
   <div v-else>
     <div class="gl-relative gl-flex gl-flex-wrap @sm/panel:gl-flex-nowrap">
-      <slot></slot>
+      <slot />
     </div>
   </div>
 </template>

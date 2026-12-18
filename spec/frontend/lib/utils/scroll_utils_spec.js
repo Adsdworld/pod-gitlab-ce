@@ -259,61 +259,103 @@ describe('scroll utils', () => {
       expect(scrollSpy).toHaveBeenCalledWith({ top: 40, left: 50 });
     });
 
-    it('does nothing when the link has no hash', () => {
-      setupContainer('<a href="/some/path">Click me</a>');
-      const scrollSpy = jest.spyOn(getScrollingElement(), 'scrollTo');
-      const { preventDefault } = triggerOn('a');
-      expect(preventDefault).not.toHaveBeenCalled();
-      expect(scrollSpy).not.toHaveBeenCalled();
+    describe('when the link has no hash', () => {
+      let scrollSpy;
+
+      beforeEach(() => {
+        setupContainer('<a href="/some/path">Click me</a>');
+        scrollSpy = jest.spyOn(getScrollingElement(), 'scrollTo');
+      });
+
+      it('does not prevent the default action or scroll', () => {
+        const { preventDefault } = triggerOn('a');
+        expect(preventDefault).not.toHaveBeenCalled();
+        expect(scrollSpy).not.toHaveBeenCalled();
+      });
     });
 
-    it('does nothing when the link points to a different page', () => {
-      setupContainer('<a href="/other/page#target">Click me</a>');
-      const scrollSpy = jest.spyOn(getScrollingElement(), 'scrollTo');
-      const { preventDefault } = triggerOn('a');
-      expect(preventDefault).not.toHaveBeenCalled();
-      expect(scrollSpy).not.toHaveBeenCalled();
+    describe('when the link points to a different page', () => {
+      let scrollSpy;
+
+      beforeEach(() => {
+        setupContainer('<a href="/other/page#target">Click me</a>');
+        scrollSpy = jest.spyOn(getScrollingElement(), 'scrollTo');
+      });
+
+      it('does not prevent the default action or scroll', () => {
+        const { preventDefault } = triggerOn('a');
+        expect(preventDefault).not.toHaveBeenCalled();
+        expect(scrollSpy).not.toHaveBeenCalled();
+      });
     });
 
-    it('prevents scroll when the link points to the same path with different query', () => {
-      setupContainer(`<a href="${window.location.pathname}?foo=bar#target">Click me</a>`);
-      const scrollSpy = jest.spyOn(getScrollingElement(), 'scrollTo');
-      const { preventDefault } = triggerOn('a');
-      expect(preventDefault).toHaveBeenCalled();
-      expect(window.location.hash).toBe('#target');
-      expect(scrollSpy).toHaveBeenCalledWith({ top: 40, left: 50 });
+    describe('when the link points to the same path with different query', () => {
+      let scrollSpy;
+
+      beforeEach(() => {
+        setupContainer(`<a href="${window.location.pathname}?foo=bar#target">Click me</a>`);
+        scrollSpy = jest.spyOn(getScrollingElement(), 'scrollTo');
+      });
+
+      it('prevents the default action and keeps the scroll position', () => {
+        const { preventDefault } = triggerOn('a');
+        expect(preventDefault).toHaveBeenCalled();
+        expect(window.location.hash).toBe('#target');
+        expect(scrollSpy).toHaveBeenCalledWith({ top: 40, left: 50 });
+      });
     });
 
-    it('does nothing when the fragment does not exist on the page', () => {
-      setupContainer('<a href="#missing">Click me</a>');
-      const scrollSpy = jest.spyOn(getScrollingElement(), 'scrollTo');
-      const { preventDefault } = triggerOn('a');
-      expect(preventDefault).not.toHaveBeenCalled();
-      expect(scrollSpy).not.toHaveBeenCalled();
+    describe('when the fragment does not exist on the page', () => {
+      let scrollSpy;
+
+      beforeEach(() => {
+        setupContainer('<a href="#missing">Click me</a>');
+        scrollSpy = jest.spyOn(getScrollingElement(), 'scrollTo');
+      });
+
+      it('does not prevent the default action or scroll', () => {
+        const { preventDefault } = triggerOn('a');
+        expect(preventDefault).not.toHaveBeenCalled();
+        expect(scrollSpy).not.toHaveBeenCalled();
+      });
     });
 
-    it.each`
+    describe.each`
       description           | eventProps
       ${'meta key'}         | ${{ metaKey: true }}
       ${'ctrl key'}         | ${{ ctrlKey: true }}
       ${'shift key'}        | ${{ shiftKey: true }}
       ${'alt key'}          | ${{ altKey: true }}
       ${'auxiliary button'} | ${{ button: 1 }}
-    `('does nothing when clicked with $description', ({ eventProps }) => {
-      setupContainer('<a href="#target">Click me</a>');
-      const scrollSpy = jest.spyOn(getScrollingElement(), 'scrollTo');
-      const { preventDefault } = triggerOn('a', eventProps);
-      expect(preventDefault).not.toHaveBeenCalled();
-      expect(window.location.hash).toBe('');
-      expect(scrollSpy).not.toHaveBeenCalled();
+    `('when clicked with $description', ({ eventProps }) => {
+      let scrollSpy;
+
+      beforeEach(() => {
+        setupContainer('<a href="#target">Click me</a>');
+        scrollSpy = jest.spyOn(getScrollingElement(), 'scrollTo');
+      });
+
+      it('does not prevent the default action or scroll', () => {
+        const { preventDefault } = triggerOn('a', eventProps);
+        expect(preventDefault).not.toHaveBeenCalled();
+        expect(window.location.hash).toBe('');
+        expect(scrollSpy).not.toHaveBeenCalled();
+      });
     });
 
-    it('does nothing when the click is not on a link', () => {
-      setupContainer('<span>not a link</span>');
-      const scrollSpy = jest.spyOn(getScrollingElement(), 'scrollTo');
-      const { preventDefault } = triggerOn('span');
-      expect(preventDefault).not.toHaveBeenCalled();
-      expect(scrollSpy).not.toHaveBeenCalled();
+    describe('when the click is not on a link', () => {
+      let scrollSpy;
+
+      beforeEach(() => {
+        setupContainer('<span>not a link</span>');
+        scrollSpy = jest.spyOn(getScrollingElement(), 'scrollTo');
+      });
+
+      it('does not prevent the default action or scroll', () => {
+        const { preventDefault } = triggerOn('span');
+        expect(preventDefault).not.toHaveBeenCalled();
+        expect(scrollSpy).not.toHaveBeenCalled();
+      });
     });
   });
 });

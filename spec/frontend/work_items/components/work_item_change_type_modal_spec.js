@@ -1,5 +1,5 @@
 import { GlFormSelect, GlModal } from '@gitlab/ui';
-import { camelCase, cloneDeep } from 'lodash-es';
+import { cloneDeep } from 'lodash-es';
 import Vue, { nextTick } from 'vue';
 import VueApollo from 'vue-apollo';
 
@@ -81,14 +81,11 @@ describe('WorkItemChangeTypeModal component', () => {
 
   const defaultCrmContactsQueryHandler = jest
     .fn()
-    .mockResolvedValue(
-      workItemCrmContactsResponseFactory({ crmContacts: [], useWorkItemFeatures: true }),
-    );
+    .mockResolvedValue(workItemCrmContactsResponseFactory({ crmContacts: [] }));
 
   const createComponent = ({
     hasParent = false,
     hasChildren = false,
-    widgets = [],
     features = null,
     workItemType = WORK_ITEM_TYPE_NAME_TASK,
     namespaceQueryHandler = typesQuerySuccessHandler,
@@ -110,7 +107,6 @@ describe('WorkItemChangeTypeModal component', () => {
         workItemIid: '1',
         hasParent,
         hasChildren,
-        widgets,
         features,
         workItemType,
         allowedChildTypes: [{ name: WORK_ITEM_TYPE_NAME_TASK }],
@@ -157,7 +153,7 @@ describe('WorkItemChangeTypeModal component', () => {
       createComponent({
         workItemType: WORK_ITEM_TYPE_NAME_INCIDENT,
         hasParent: true,
-        widgets: workItemQueryResponse.data.workItem.widgets,
+        features: workItemQueryResponse.data.workItem.features,
         hasSubepicsFeature: false,
       });
 
@@ -172,18 +168,18 @@ describe('WorkItemChangeTypeModal component', () => {
     });
 
     it.each`
-      scenario                                    | widgets                                                      | hasSubepicsFeature | btnDisabled | parentType
-      ${'epic parent with subepics enabled'}      | ${workItemWithEpicParentQueryResponse.data.workItem.widgets} | ${true}            | ${false}    | ${''}
-      ${'epic parent with subepics disabled'}     | ${workItemWithEpicParentQueryResponse.data.workItem.widgets} | ${false}           | ${true}     | ${'epic'}
-      ${'non-epic parent with subepics enabled'}  | ${workItemQueryResponse.data.workItem.widgets}               | ${true}            | ${false}    | ${''}
-      ${'non-epic parent with subepics disabled'} | ${workItemQueryResponse.data.workItem.widgets}               | ${false}           | ${true}     | ${'issue'}
+      scenario                                    | features                                                      | hasSubepicsFeature | btnDisabled | parentType
+      ${'epic parent with subepics enabled'}      | ${workItemWithEpicParentQueryResponse.data.workItem.features} | ${true}            | ${false}    | ${''}
+      ${'epic parent with subepics disabled'}     | ${workItemWithEpicParentQueryResponse.data.workItem.features} | ${false}           | ${true}     | ${'epic'}
+      ${'non-epic parent with subepics enabled'}  | ${workItemQueryResponse.data.workItem.features}               | ${true}            | ${false}    | ${''}
+      ${'non-epic parent with subepics disabled'} | ${workItemQueryResponse.data.workItem.features}               | ${false}           | ${true}     | ${'issue'}
     `(
       'when promoting to Epic with $scenario',
-      async ({ widgets, hasSubepicsFeature, btnDisabled, parentType }) => {
+      async ({ features, hasSubepicsFeature, btnDisabled, parentType }) => {
         createComponent({
           workItemType: WORK_ITEM_TYPE_NAME_INCIDENT,
           hasParent: true,
-          widgets,
+          features,
           hasSubepicsFeature,
         });
 
@@ -213,7 +209,7 @@ describe('WorkItemChangeTypeModal component', () => {
         createComponent({
           workItemType: WORK_ITEM_TYPE_NAME_TASK,
           hasParent: true,
-          widgets: workItemQueryResponse.data.workItem.widgets,
+          features: workItemQueryResponse.data.workItem.features,
           hasSubepicsFeature: true,
         });
 
@@ -240,7 +236,7 @@ describe('WorkItemChangeTypeModal component', () => {
         createComponent({
           workItemType: WORK_ITEM_TYPE_NAME_KEY_RESULT,
           hasParent: true,
-          widgets: workItemQueryResponse.data.workItem.widgets,
+          features: workItemQueryResponse.data.workItem.features,
           hasSubepicsFeature: true,
         });
 
@@ -277,8 +273,8 @@ describe('WorkItemChangeTypeModal component', () => {
     createComponent({
       workItemType: WORK_ITEM_TYPE_NAME_ISSUE,
       hasChildren: true,
-      widgets: [
-        {
+      features: {
+        hierarchy: {
           type: 'HIERARCHY',
           hasChildren: true,
           // rolledUpCountsByType intentionally omitted to exercise the
@@ -286,7 +282,7 @@ describe('WorkItemChangeTypeModal component', () => {
           parent: null,
           __typename: 'WorkItemWidgetHierarchy',
         },
-      ],
+      },
     });
 
     await waitForPromises();
@@ -330,7 +326,7 @@ describe('WorkItemChangeTypeModal component', () => {
       createComponent({
         workItemType: WORK_ITEM_TYPE_NAME_ISSUE,
         hasChildren: true,
-        widgets: [hierarchyWithTaskChild],
+        features: { hierarchy: hierarchyWithTaskChild },
       });
 
       await waitForPromises();
@@ -347,7 +343,7 @@ describe('WorkItemChangeTypeModal component', () => {
       createComponent({
         workItemType: WORK_ITEM_TYPE_NAME_ISSUE,
         hasChildren: true,
-        widgets: [hierarchyWithTaskChild],
+        features: { hierarchy: hierarchyWithTaskChild },
       });
 
       await waitForPromises();
@@ -380,30 +376,18 @@ describe('WorkItemChangeTypeModal component', () => {
       expect(findChangeTypeModal().props('actionPrimary').attributes.disabled).toBe(false);
     });
 
-    const widgetsProps = (widget) => ({ widgets: [widget] });
-    // With `features`, the detail page still passes `widgets[]`, but each entry only carries `type`.
-    const featuresProps = (widget) => ({
-      widgets: [{ type: widget.type }],
-      features: { [camelCase(widget.type)]: widget },
-    });
-
-    describe.each`
-      source        | widgetDataProps
-      ${'widgets'}  | ${widgetsProps}
-      ${'features'} | ${featuresProps}
-    `('when widget data comes from $source', ({ widgetDataProps }) => {
+    describe('when widget data comes from features', () => {
       describe('when CRM contacts must be fetched on demand', () => {
         it('does not fetch contacts or warn when contactsAvailable is false', async () => {
           const queryHandler = jest.fn().mockResolvedValue(
             workItemCrmContactsResponseFactory({
               crmContacts: [mockCrmContacts[0]],
-              useWorkItemFeatures: true,
             }),
           );
 
           createComponent({
             workItemType: WORK_ITEM_TYPE_NAME_ISSUE,
-            ...widgetDataProps({ type: WIDGET_TYPE_CRM_CONTACTS, contactsAvailable: false }),
+            features: { crmContacts: { type: WIDGET_TYPE_CRM_CONTACTS, contactsAvailable: false } },
             crmContactsQueryHandler: queryHandler,
           });
 
@@ -423,13 +407,12 @@ describe('WorkItemChangeTypeModal component', () => {
         ])('warns about Contacts: %s', async (_, nodes, warns) => {
           const response = workItemCrmContactsResponseFactory({
             crmContacts: nodes,
-            useWorkItemFeatures: true,
           });
           const queryHandler = jest.fn().mockResolvedValue(response);
 
           createComponent({
             workItemType: WORK_ITEM_TYPE_NAME_ISSUE,
-            ...widgetDataProps({ type: WIDGET_TYPE_CRM_CONTACTS, contactsAvailable: true }),
+            features: { crmContacts: { type: WIDGET_TYPE_CRM_CONTACTS, contactsAvailable: true } },
             crmContactsQueryHandler: queryHandler,
           });
 
@@ -440,7 +423,6 @@ describe('WorkItemChangeTypeModal component', () => {
             expect.objectContaining({
               fullPath: 'gitlab-org/gitlab-test',
               iid: '1',
-              useWorkItemFeatures: true,
             }),
           );
 
@@ -477,7 +459,7 @@ describe('WorkItemChangeTypeModal component', () => {
           createComponent({
             workItemType: WORK_ITEM_TYPE_NAME_ISSUE,
             namespaceQueryHandler: jest.fn().mockResolvedValue(typesWithIssueCustomFields),
-            ...widgetDataProps(customFieldsWidget([{ id: '1', value: 'Premium' }])),
+            features: { customFields: customFieldsWidget([{ id: '1', value: 'Premium' }]) },
           });
 
           await waitForPromises();
@@ -493,15 +475,15 @@ describe('WorkItemChangeTypeModal component', () => {
       });
 
       it.each`
-        widgetType                              | widgetData                             | workItemType                 | typeTobeConverted | expectedString
-        ${WORK_ITEM_WIDGETS_NAME_MAP.ITERATION} | ${workItemChangeTypeWidgets.ITERATION} | ${WORK_ITEM_TYPE_NAME_ISSUE} | ${epicTypeId}     | ${'Iteration'}
-        ${WORK_ITEM_WIDGETS_NAME_MAP.WEIGHT}    | ${workItemChangeTypeWidgets.WEIGHT}    | ${WORK_ITEM_TYPE_NAME_ISSUE} | ${epicTypeId}     | ${'Weight'}
+        widgetType                              | features                                              | workItemType                 | typeTobeConverted | expectedString
+        ${WORK_ITEM_WIDGETS_NAME_MAP.ITERATION} | ${{ iteration: workItemChangeTypeWidgets.ITERATION }} | ${WORK_ITEM_TYPE_NAME_ISSUE} | ${epicTypeId}     | ${'Iteration'}
+        ${WORK_ITEM_WIDGETS_NAME_MAP.WEIGHT}    | ${{ weight: workItemChangeTypeWidgets.WEIGHT }}       | ${WORK_ITEM_TYPE_NAME_ISSUE} | ${epicTypeId}     | ${'Weight'}
       `(
         'shows warning message in case of $widgetType widget',
-        async ({ workItemType, widgetData, typeTobeConverted, expectedString }) => {
+        async ({ workItemType, features, typeTobeConverted, expectedString }) => {
           createComponent({
             workItemType,
-            ...widgetDataProps(widgetData),
+            features,
           });
 
           await waitForPromises();
@@ -521,7 +503,7 @@ describe('WorkItemChangeTypeModal component', () => {
       it('shows no value present message if value of the widget is not present on conversion', async () => {
         createComponent({
           workItemType: WORK_ITEM_TYPE_NAME_ISSUE,
-          ...widgetDataProps(workItemChangeTypeWidgets.MILESTONE),
+          features: { milestone: workItemChangeTypeWidgets.MILESTONE },
         });
 
         await waitForPromises();
@@ -575,7 +557,6 @@ describe('WorkItemChangeTypeModal component', () => {
           id: 'gid://gitlab/WorkItem/1',
           workItemTypeId: issueTypeId,
         },
-        useWorkItemFeatures: true,
       });
     });
 

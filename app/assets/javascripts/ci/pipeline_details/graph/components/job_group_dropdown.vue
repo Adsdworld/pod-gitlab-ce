@@ -91,7 +91,7 @@ export default {
   mounted() {
     PanelBreakpointInstance.addResizeListener(this.onResize);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     PanelBreakpointInstance.removeResizeListener(this.onResize);
   },
   methods: {
@@ -110,7 +110,7 @@ export default {
 <template>
   <gl-disclosure-dropdown
     :id="computedJobId"
-    v-gl-tooltip.viewport.left="{ customClass: 'ci-job-component-tooltip' }"
+    v-gl-tooltip.left="{ customClass: 'ci-job-component-tooltip' }"
     :title="dropdownTooltip"
     block
     fluid-width

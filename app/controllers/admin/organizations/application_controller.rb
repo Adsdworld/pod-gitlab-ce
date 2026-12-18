@@ -14,6 +14,13 @@ module Admin
 
       private
 
+      # @note On self-managed the only organization holds every user, so its
+      #   cohorts duplicate the instance admin area. Overridden in EE for SaaS.
+      override :cohorts_tab_available?
+      def cohorts_tab_available?
+        false
+      end
+
       override :authorization_subject
       def authorization_subject
         ::Current.organization

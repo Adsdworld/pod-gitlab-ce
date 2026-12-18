@@ -396,6 +396,28 @@ RSpec.describe 'getting merge request information nested in a project', feature_
       end
     end
 
+    context 'when the repository no longer exists' do
+      let_it_be(:project) { create(:project, :repository, :public) }
+      let_it_be(:merge_request) { create(:merge_request, source_project: project) }
+
+      let(:mr_fields) { 'diffStatsSummary { fileCount additions deletions changes }' }
+
+      before do
+        merge_request.metrics.update!(added_lines: nil, removed_lines: nil)
+        project.repository.remove
+        project.repository.expire_exists_cache
+      end
+
+      it 'returns empty stats instead of an error' do
+        post_graphql(query, current_user: current_user)
+
+        expect(graphql_errors).to be_blank
+        expect(merge_request_graphql_data['diffStatsSummary']).to eq(
+          'fileCount' => 0, 'additions' => 0, 'deletions' => 0, 'changes' => 0
+        )
+      end
+    end
+
     context 'when a path includes a non UTF-8 character' do
       let_it_be(:diff_stats) do
         diff_stat = Gitaly::DiffStats.new(
@@ -448,6 +470,88 @@ RSpec.describe 'getting merge request information nested in a project', feature_
         graphql_query
 
         expect(merged_at).to be_nil
+      end
+    end
+  end
+
+  describe 'timeToMerge' do
+    let(:time_to_merge) { merge_request_graphql_data['timeToMerge'] }
+
+    subject(:graphql_query) { post_graphql(query, current_user: current_user) }
+
+    context 'when the merge request is merged' do
+      let_it_be(:created_at) { 1.week.ago.change(usec: 0) }
+
+      before do
+        merge_request.update!(created_at: created_at)
+        merge_request.mark_as_merged
+        merge_request.metrics.update!(merged_at: created_at + 1.hour + 0.1.seconds)
+      end
+
+      it 'returns the seconds from creation to merge, rounded up' do
+        graphql_query
+
+        expect(time_to_merge).to eq(1.hour.to_i + 1)
+      end
+
+      context 'when the metrics row was created after the merge, as in imports' do
+        before do
+          merge_request.metrics.update!(created_at: created_at + 1.day)
+        end
+
+        it 'measures from the creation of the merge request' do
+          graphql_query
+
+          expect(time_to_merge).to eq(1.hour.to_i + 1)
+        end
+      end
+
+      context 'when the merge time is before the creation time' do
+        before do
+          merge_request.metrics.update!(merged_at: created_at - 1.minute)
+        end
+
+        it 'returns a negative value' do
+          graphql_query
+
+          expect(time_to_merge).to eq(-1.minute.to_i)
+        end
+      end
+
+      context 'when the metrics row has no merge time' do
+        before do
+          merge_request.metrics.update!(merged_at: nil)
+        end
+
+        it 'returns nil' do
+          graphql_query
+
+          expect(time_to_merge).to be_nil
+        end
+      end
+
+      context 'when the merge request has no metrics' do
+        before do
+          merge_request.metrics.destroy!
+        end
+
+        it 'returns nil' do
+          graphql_query
+
+          expect(time_to_merge).to be_nil
+        end
+      end
+    end
+
+    context 'when the merge request is not merged' do
+      before do
+        merge_request.metrics.update!(merged_at: 1.day.ago)
+      end
+
+      it 'returns nil even if the metrics row has a merge time' do
+        graphql_query
+
+        expect(time_to_merge).to be_nil
       end
     end
   end
@@ -714,7 +818,7 @@ RSpec.describe 'getting merge request information nested in a project', feature_
 
       shared_examples 'scalable query for interaction fields' do
         before do
-          ([user] + other_users).each { project.add_guest(_1) }
+          ([user] + other_users).each { |member| project.add_guest(member) }
         end
 
         it 'does not suffer from N+1' do

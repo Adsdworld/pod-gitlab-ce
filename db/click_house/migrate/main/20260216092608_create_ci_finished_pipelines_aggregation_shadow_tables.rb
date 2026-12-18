@@ -22,12 +22,14 @@ class CreateCiFinishedPipelinesAggregationShadowTables < ClickHouse::Migration
       CREATE TABLE IF NOT EXISTS ci_finished_pipelines_daily_new
       (#{COLUMNS})
       #{TABLE_OPTIONS}
+      #{allow_dimensions_outside_sorting_key}
     SQL
 
     execute <<~SQL
       CREATE TABLE IF NOT EXISTS ci_finished_pipelines_hourly_new
       (#{COLUMNS})
       #{TABLE_OPTIONS}
+      #{allow_dimensions_outside_sorting_key}
     SQL
   end
 

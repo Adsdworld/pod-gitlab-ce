@@ -9,9 +9,7 @@ module Gitlab
         # This class accepts an array of arrays/hashes/or objects
         # `with_allow_failure` will be removed when deleting ci_remove_ensure_stage_service
         def initialize(all_jobs, with_allow_failure: true, dag: false, project: nil)
-          unless all_jobs.respond_to?(:pluck)
-            raise ArgumentError, "all_jobs needs to respond to `.pluck`"
-          end
+          raise ArgumentError, "all_jobs needs to respond to `.pluck`" unless all_jobs.respond_to?(:pluck)
 
           @status_set = Set.new
           @status_key = 0

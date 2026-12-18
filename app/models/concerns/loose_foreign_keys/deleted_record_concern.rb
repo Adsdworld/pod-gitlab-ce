@@ -6,6 +6,7 @@ module LooseForeignKeys
 
     include PartitionedTable
     include FromUnion
+    include LooseIndexScan
 
     PARTITION_DURATION = 1.day
 

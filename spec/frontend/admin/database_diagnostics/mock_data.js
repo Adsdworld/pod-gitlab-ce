@@ -200,6 +200,7 @@ export const autovacuumConfig = {
     vacuum_cost_limit: { value: '200', unit: null },
     autovacuum_work_mem: { value: '-1', unit: 'kB' },
     maintenance_work_mem: { value: '65536', unit: 'kB' },
+    log_autovacuum_min_duration: { value: '600000', unit: 'ms' },
     autovacuum_freeze_max_age: { value: '200000000', unit: null },
     autovacuum_multixact_freeze_max_age: { value: '400000000', unit: null },
   },
@@ -390,11 +391,58 @@ export const plannerStatisticsEmpty = {
   counts: {},
 };
 
+// As Gitlab::Database::Diagnostics::Checks::PendingMigrations emits them: regular first.
+export const pendingMigrations = {
+  migrations: [
+    { version: '20260101000001', name: 'AddColumn', type: 'regular' },
+    { version: '20260101000002', name: 'BackfillColumn', type: 'post_deployment' },
+  ],
+  migrations_capped: false,
+  findings: [
+    {
+      severity: 'error',
+      code: 'regular_migrations_pending',
+      message: '1 regular migration has not run, so the database schema is behind the code.',
+    },
+    {
+      severity: 'warning',
+      code: 'post_deployment_migrations_pending',
+      message: '1 post-deployment migration has not run, so the upgrade is not complete.',
+    },
+  ],
+  severity: 'error',
+  counts: { error: 1, warning: 1 },
+};
+
+// No pending migration is listed, but the check could not read the post-deployment ones.
+export const pendingMigrationsNotChecked = {
+  migrations: [],
+  migrations_capped: false,
+  findings: [
+    {
+      severity: 'warning',
+      code: 'post_deployment_migrations_not_checked',
+      message: 'Post-deployment migrations were not checked.',
+    },
+  ],
+  severity: 'warning',
+  counts: { warning: 1 },
+};
+
+export const pendingMigrationsEmpty = {
+  migrations: [],
+  migrations_capped: false,
+  findings: [],
+  severity: null,
+  counts: {},
+};
+
 export const databaseInformationResults = {
   databases: {
     main: {
       timeouts: timeoutsWithoutFindings,
       planner_statistics: plannerStatisticsWithoutFindings,
+      pending_migrations: pendingMigrationsEmpty,
       vacuums: vacuumActivity,
       vacuum_activity_available: true,
       autovacuum_config: autovacuumConfig,
@@ -487,6 +535,7 @@ export const lfkBacklogResults = {
         capped: true,
         oldest_pending_age_seconds: 50000000,
         deferred_records: 0,
+        severity: 'warning',
       },
       {
         parent_table: 'public.users',
@@ -494,10 +543,49 @@ export const lfkBacklogResults = {
         capped: false,
         oldest_pending_age_seconds: 3600000,
         deferred_records: 1,
+        severity: 'warning',
       },
     ],
     ci: [],
   },
+  findings: [
+    {
+      severity: 'warning',
+      code: 'lfk_backlog_stale',
+      database: 'main',
+      parent_table: 'public.projects',
+    },
+    {
+      severity: 'warning',
+      code: 'lfk_backlog_stale',
+      database: 'main',
+      parent_table: 'public.users',
+    },
+  ],
+  severity: 'warning',
+  counts: { warning: 2 },
+};
+
+// Rows waiting for the cleanup worker's next run, which is healthy.
+export const lfkFreshBacklogResults = {
+  metadata: {
+    last_run_at: '2025-07-23T10:00:00Z',
+  },
+  connections: {
+    main: [
+      {
+        parent_table: 'public.projects',
+        pending_records: 12,
+        capped: false,
+        oldest_pending_age_seconds: 45,
+        deferred_records: 0,
+        severity: null,
+      },
+    ],
+  },
+  findings: [],
+  severity: null,
+  counts: {},
 };
 
 export const lfkNoBacklogResults = {
@@ -507,6 +595,9 @@ export const lfkNoBacklogResults = {
   connections: {
     main: [],
   },
+  findings: [],
+  severity: null,
+  counts: {},
 };
 
 export const timeoutsUnlimited = {

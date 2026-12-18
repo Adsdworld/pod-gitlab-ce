@@ -62,6 +62,36 @@ RSpec.describe Mutations::Integrations::Exclusions::Create, feature_category: :i
       let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
     end
 
+    describe 'reading the created exclusions with a granular token' do
+      let(:token_mutation) do
+        graphql_mutation(:integration_exclusion_create, args, 'exclusions { project { id } } errors')
+      end
+
+      def create_exclusions_with(instance_permissions)
+        pat = create(:granular_pat, user: admin_user, boundary: ::Authz::Boundary.for(:instance),
+          permissions: instance_permissions,
+          additional_scopes: [{ boundary: ::Authz::Boundary.for(project), permissions: [:read_project] }])
+
+        post_graphql_mutation(token_mutation, token: { personal_access_token: pat })
+      end
+
+      it 'returns the exclusions to a token that also holds read_integration_exclusion', :aggregate_failures do
+        create_exclusions_with(%i[create_integration_exclusion read_integration_exclusion])
+
+        expect_graphql_errors_to_be_empty
+        expect(graphql_data_at(:integration_exclusion_create, :exclusions, :project, :id))
+          .to eq([project.to_global_id.to_s])
+      end
+
+      it 'returns no exclusion to a token that only holds create_integration_exclusion', :aggregate_failures do
+        expect { create_exclusions_with([:create_integration_exclusion]) }.to change { Integration.count }.by(1)
+
+        expect_graphql_errors_to_be_empty
+        expect(graphql_data_at(:integration_exclusion_create, :errors)).to be_empty
+        expect(graphql_data_at(:integration_exclusion_create, :exclusions)).to be_empty
+      end
+    end
+
     it 'creates inactive integrations for the projects' do
       expect { resolve_mutation }.to change { Integration.count }.from(0).to(1)
     end

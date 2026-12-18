@@ -255,6 +255,46 @@ RSpec.describe TodosFinder, feature_category: :notifications do
       end
     end
 
+    context 'with organization isolation' do
+      include_context 'with to-dos in two organizations'
+
+      let(:all_todos) { organization_a_todos + organization_b_todos }
+
+      context 'when the current Organization is isolated' do
+        before do
+          allow(::Gitlab::Organizations::Isolation).to receive(:isolated_organization).and_return(organization_a)
+        end
+
+        it 'returns only the project, group and parentless to-dos of the Organization' do
+          expect(execute(users: todos_user, organization_id: organization_a.id)).to match_array(organization_a_todos)
+        end
+
+        it 'returns the Organization to-dos of a user whose home is another Organization' do
+          expect(execute(users: todos_user, organization_id: organization_b.id)).to match_array(organization_b_todos)
+        end
+
+        it 'combines with the project filter', :aggregate_failures do
+          expect(execute(users: todos_user, organization_id: organization_a.id, project_id: project_a.id))
+            .to contain_exactly(project_todo_a)
+          expect(execute(users: todos_user, organization_id: organization_a.id, project_id: project_b.id)).to be_empty
+        end
+
+        it 'returns to-dos from all Organizations without an organization_id' do
+          expect(execute(users: todos_user)).to match_array(all_todos)
+        end
+      end
+
+      context 'when the current Organization is not isolated' do
+        before do
+          allow(::Gitlab::Organizations::Isolation).to receive(:isolated_organization).and_return(nil)
+        end
+
+        it 'returns to-dos from all Organizations' do
+          expect(execute(users: todos_user, organization_id: organization_a.id)).to match_array(all_todos)
+        end
+      end
+    end
+
     describe '#sort' do
       context 'with by date' do
         let_it_be(:todo1) { create(:todo, user: user, project: project) }

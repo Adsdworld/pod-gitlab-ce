@@ -5,7 +5,6 @@ module Gitlab
     module Variables
       class Collection
         include Enumerable
-        include Gitlab::Utils::StrongMemoize
 
         MAX_EXPANDED_SIZE = 10.megabytes
 
@@ -28,14 +27,8 @@ module Gitlab
           end
         end
 
-        def self.expanded_size_limit_enabled?
-          Gitlab::SafeRequestStore.fetch(:ci_variable_expansion_size_limit_enabled) do
-            Feature.enabled?(:ci_variable_expansion_size_limit, :instance)
-          end
-        end
-
         def self.check_expanded_size!(size)
-          raise ExpandedSizeLimitError if size > MAX_EXPANDED_SIZE && expanded_size_limit_enabled?
+          raise ExpandedSizeLimitError if size > MAX_EXPANDED_SIZE
         end
 
         def self.log_expanded_size_limit_exceeded(**attributes)
@@ -79,7 +72,7 @@ module Gitlab
         def concat(resources)
           return self if resources.nil?
 
-          tap { resources.each { |variable| self.append(variable) } }
+          tap { resources.each { |variable| append(variable) } }
         end
 
         def each
@@ -88,7 +81,7 @@ module Gitlab
 
         def +(other)
           self.class.new.tap do |collection|
-            self.each { |variable| collection.append(variable) }
+            each { |variable| collection.append(variable) }
             other.each { |variable| collection.append(variable) }
           end
         end
@@ -109,15 +102,15 @@ module Gitlab
         # This method should only be called via runner_variables->to_runner_variables
         # because this is an expensive operation by initializing new objects in `to_runner_variable`.
         def to_runner_variables
-          self.filter_map(&:to_runner_variable)
+          filter_map(&:to_runner_variable)
         end
 
         def to_hash_variables
-          self.filter_map(&:to_hash_variable)
+          filter_map(&:to_hash_variable)
         end
 
         def to_hash
-          self.each_with_object(ActiveSupport::HashWithIndifferentAccess.new) do |variable, result|
+          each_with_object(ActiveSupport::HashWithIndifferentAccess.new) do |variable, result|
             value = variable.value
             result[variable.key] = value unless value.nil? && variable.is_a?(LazyItem)
           end
@@ -186,7 +179,8 @@ module Gitlab
             # we are trying to find a variable with key VARIABLE_NAME
             variable = self[variable_name]
 
-            if variable # VARIABLE_NAME is an existing variable
+            # Returning nil removes an undefined variable unless keep_undefined is set.
+            if variable
               if variable.file?
                 expand_file_refs ? variable.value : full_match
               elsif variable.raw?
@@ -210,8 +204,6 @@ module Gitlab
 
             elsif keep_undefined
               full_match # we do not touch the variable definition
-            else
-              nil # we remove the variable definition
             end
           end
         end
@@ -221,19 +213,12 @@ module Gitlab
         attr_reader :variables
 
         def gsub_within_limit(value)
-          return value.gsub(Item::VARIABLES_REGEXP) { yield(Regexp.last_match) } unless expanded_size_limit_enabled?
-
           value.gsub(Item::VARIABLES_REGEXP) do
             replacement = yield(Regexp.last_match)
             track_and_check_expanded_size(replacement)
             replacement
           end
         end
-
-        def expanded_size_limit_enabled?
-          self.class.expanded_size_limit_enabled?
-        end
-        strong_memoize_attr :expanded_size_limit_enabled?
 
         def track_and_check_expanded_size(replacement)
           @expanded_size += replacement.to_s.bytesize

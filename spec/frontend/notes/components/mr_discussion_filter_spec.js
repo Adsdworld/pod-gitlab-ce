@@ -5,7 +5,9 @@ import { createTestingPinia } from '@pinia/testing';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
 import { mockTracking } from 'helpers/tracking_helper';
 import DiscussionFilter from '~/notes/components/mr_discussion_filter.vue';
+import { getCookie, removeCookie } from '~/lib/utils/common_utils';
 import {
+  MR_DISCUSSIONS_SORT_COOKIE_NAME,
   MR_FILTER_OPTIONS,
   MR_FILTER_TRACKING_OPENED,
   MR_FILTER_TRACKING_USER_COMMENTS,
@@ -23,7 +25,7 @@ describe('Merge request discussion filter component', () => {
 
   function createComponent() {
     wrapper = mountExtended(DiscussionFilter, {
-      pinia,
+      global: { plugins: [pinia] },
     });
   }
 
@@ -40,18 +42,18 @@ describe('Merge request discussion filter component', () => {
 
   afterEach(() => {
     localStorage.removeItem('mr_activity_filters');
-    localStorage.removeItem('sort_direction_merge_request');
+    removeCookie(MR_DISCUSSIONS_SORT_COOKIE_NAME);
   });
 
-  describe('local sync sort direction', () => {
-    it('calls setDiscussionSortDirection when mounted', () => {
-      localStorage.setItem('sort_direction_merge_request', 'desc');
-
+  describe('sort direction toggle', () => {
+    it('sets the new direction in the store and the cookie', () => {
+      useNotes().isLoading = false;
       createComponent();
 
-      expect(useNotes().setDiscussionSortDirection).toHaveBeenCalledWith({
-        direction: 'desc',
-      });
+      wrapper.findComponentByTestId('mr-discussion-sort-direction').vm.$emit('click');
+
+      expect(useNotes().setDiscussionSortDirection).toHaveBeenCalledWith({ direction: 'desc' });
+      expect(getCookie(MR_DISCUSSIONS_SORT_COOKIE_NAME)).toBe('desc');
     });
   });
 
@@ -198,5 +200,14 @@ describe('Merge request discussion filter component', () => {
         });
       },
     );
+
+    it.each([true, false])('sets disabled to %s when isLoading matches', async (isLoading) => {
+      useNotes().isLoading = isLoading;
+      await nextTick();
+
+      expect(wrapper.findComponentByTestId('mr-discussion-sort-direction').props('disabled')).toBe(
+        isLoading,
+      );
+    });
   });
 });

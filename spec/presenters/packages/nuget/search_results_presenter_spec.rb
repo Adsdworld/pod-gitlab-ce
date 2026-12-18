@@ -25,8 +25,8 @@ RSpec.describe Packages::Nuget::SearchResultsPresenter, feature_category: :packa
   end
 
   let(:search_results) do
-    double(
-      'search_results',
+    instance_double(
+      ::Packages::Nuget::SearchService::Result,
       total_count: 3,
       results: packages
     )
@@ -60,12 +60,12 @@ RSpec.describe Packages::Nuget::SearchResultsPresenter, feature_category: :packa
     end
 
     context 'when total_count is 0' do
-      let(:search_results) { double('search_results', total_count: 0) }
+      let(:search_results) { instance_double(::Packages::Nuget::SearchService::Result, total_count: 0) }
 
       it { is_expected.to be_empty }
     end
 
-    def expect_package_result(package_json, name, versions, tags = [], with_metadatum: false) # rubocop:disable Metrics/AbcSize
+    def expect_package_result(package_json, name, versions, tags = [], with_metadatum: false) # rubocop:disable Metrics/AbcSize -- One assertion per field
       expect(package_json[:type]).to eq 'Package'
       expect(package_json[:name]).to eq(name)
       expect(package_json[:total_downloads]).to eq 0

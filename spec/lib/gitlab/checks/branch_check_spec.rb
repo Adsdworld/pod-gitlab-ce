@@ -221,6 +221,16 @@ RSpec.describe Gitlab::Checks::BranchCheck, feature_category: :source_code_manag
             expect { subject.validate! }.not_to raise_error
           end
         end
+
+        context 'when creating the branch' do
+          let(:oldrev) { Gitlab::Git::SHA1_BLANK_SHA }
+
+          it 'runs the push checks instead of the creation checks' do
+            allow(user_access).to receive_messages(can_push_to_branch?: false, can_merge_to_branch?: true)
+
+            expect { subject.validate! }.to raise_error(Gitlab::GitAccess::ForbiddenError, /You cannot push the initial commit/)
+          end
+        end
       end
 
       context 'branch creation' do

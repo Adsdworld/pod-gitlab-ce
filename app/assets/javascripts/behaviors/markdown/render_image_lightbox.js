@@ -108,7 +108,7 @@ function createTransparencyToggle(img) {
   return button;
 }
 
-const TRANSPARENT_IMAGE_FORMATS = /\.(png|webp|gif)(\?.*)?$/i;
+const TRANSPARENT_IMAGE_FORMATS = /\.(png|webp|gif|avif)(\?.*)?$/i;
 const ANALYZE_MAX_SIZE = 100;
 const TRANSPARENCY_THRESHOLD = 0.05;
 

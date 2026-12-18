@@ -13,10 +13,10 @@ describe('TodosFilterBar', () => {
   const mockGroupId = '33';
   const mockProjectId = '12';
   const mockAuthorId = '1';
-  const mockTypeParam = {
-    url: 'MergeRequest',
-    api: 'MERGEREQUEST',
-  };
+  const categoryCases = [
+    ['Merge request', 'MERGEREQUEST', 'MergeRequest'],
+    ['Wiki page', 'WIKIPAGEMETA', 'WikiPage%3A%3AMeta'],
+  ];
   const mockActionParam = {
     url: '8',
     api: 'merge_train_removed',
@@ -97,6 +97,23 @@ describe('TodosFilterBar', () => {
     expect(authorToken.status).toStrictEqual(['pending']);
   });
 
+  it('offers the supported categories in the category filter', () => {
+    createComponent();
+    const { options } = findGlFilteredSearch()
+      .props('availableTokens')
+      .find((token) => token.type === 'category');
+
+    expect(options.map(({ value }) => value).sort()).toEqual([
+      'ALERT',
+      'DESIGN',
+      'ISSUE',
+      'KEY',
+      'MERGEREQUEST',
+      'WIKIPAGEMETA',
+    ]);
+    expect(options.find(({ value }) => value === 'WIKIPAGEMETA').title).toBe('Wiki page');
+  });
+
   it('updates the author token status', async () => {
     createComponent();
     wrapper.setProps({ todosStatus: ['done'] });
@@ -106,37 +123,40 @@ describe('TodosFilterBar', () => {
     expect(authorToken.status).toStrictEqual(['done']);
   });
 
-  it('emits the `filters-changed` event and updates the URL when filters are submitted', () => {
-    createComponent();
+  it.each(categoryCases)(
+    'emits the `filters-changed` event and updates the URL when filters are submitted with the %s category',
+    (_category, apiType, urlType) => {
+      createComponent();
 
-    findGlFilteredSearch().vm.$emit(
-      'input',
-      generateFilterTokens({
-        groupId: mockGroupId,
-        projectId: mockProjectId,
-        authorId: mockAuthorId,
-        type: mockTypeParam.api,
-        action: mockActionParam.api,
-      }),
-    );
-    findGlFilteredSearch().vm.$emit('submit');
+      findGlFilteredSearch().vm.$emit(
+        'input',
+        generateFilterTokens({
+          groupId: mockGroupId,
+          projectId: mockProjectId,
+          authorId: mockAuthorId,
+          type: apiType,
+          action: mockActionParam.api,
+        }),
+      );
+      findGlFilteredSearch().vm.$emit('submit');
 
-    expect(wrapper.emitted('filters-changed')).toEqual([
-      [
-        {
-          groupId: [mockGroupId],
-          projectId: [mockProjectId],
-          authorId: [mockAuthorId],
-          type: [mockTypeParam.api],
-          action: [mockActionParam.api],
-          sort: 'CREATED_DESC',
-        },
-      ],
-    ]);
-    expect(window.location.search).toBe(
-      `?group_id=${mockGroupId}&project_id=${mockProjectId}&author_id=${mockAuthorId}&type=${mockTypeParam.url}&action_id=${mockActionParam.url}`,
-    );
-  });
+      expect(wrapper.emitted('filters-changed')).toEqual([
+        [
+          {
+            groupId: [mockGroupId],
+            projectId: [mockProjectId],
+            authorId: [mockAuthorId],
+            type: [apiType],
+            action: [mockActionParam.api],
+            sort: 'CREATED_DESC',
+          },
+        ],
+      ]);
+      expect(window.location.search).toBe(
+        `?group_id=${mockGroupId}&project_id=${mockProjectId}&author_id=${mockAuthorId}&type=${urlType}&action_id=${mockActionParam.url}`,
+      );
+    },
+  );
 
   it('emits telemetry events upon selecting new filters (not submit!)', async () => {
     createComponent();
@@ -177,7 +197,7 @@ describe('TodosFilterBar', () => {
     findGlFilteredSearch().vm.$emit(
       'input',
       generateFilterTokens({
-        type: mockTypeParam.api,
+        type: 'MERGEREQUEST',
       }),
     );
     await nextTick();
@@ -432,25 +452,28 @@ describe('TodosFilterBar', () => {
   });
 
   describe('initializing filter values from the URL search params', () => {
-    it('initializes the filters from the values passed as search params', () => {
-      setWindowLocation(
-        `?group_id=${mockGroupId}&project_id=${mockProjectId}&author_id=${mockAuthorId}&type=${mockTypeParam.url}&action_id=${mockActionParam.url}&sort=UPDATED_ASC`,
-      );
-      createComponent();
+    it.each(categoryCases)(
+      'initializes the filters from search params with the %s category',
+      (_category, apiType, urlType) => {
+        setWindowLocation(
+          `?group_id=${mockGroupId}&project_id=${mockProjectId}&author_id=${mockAuthorId}&type=${urlType}&action_id=${mockActionParam.url}&sort=UPDATED_ASC`,
+        );
+        createComponent();
 
-      expect(wrapper.emitted('filters-changed')).toEqual([
-        [
-          {
-            groupId: [mockGroupId],
-            projectId: [mockProjectId],
-            authorId: [mockAuthorId],
-            type: [mockTypeParam.api],
-            action: [mockActionParam.api],
-            sort: 'UPDATED_ASC',
-          },
-        ],
-      ]);
-    });
+        expect(wrapper.emitted('filters-changed')).toEqual([
+          [
+            {
+              groupId: [mockGroupId],
+              projectId: [mockProjectId],
+              authorId: [mockAuthorId],
+              type: [apiType],
+              action: [mockActionParam.api],
+              sort: 'UPDATED_ASC',
+            },
+          ],
+        ]);
+      },
+    );
 
     it('defaults to CREATED sort param if an illegal value is provided in the URL', () => {
       setWindowLocation('?sort=foo_bar');

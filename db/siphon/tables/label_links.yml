@@ -5,6 +5,15 @@ replication_targets:
   - name: clickhouse_main
     target: siphon_label_links
     priority: 101
+    consistency_checks:
+      - identifier: label_links
+        columns:
+          - id
+          - label_id
+          - target_id
+          - target_type
+          - updated_at
+          - namespace_id
     dedup_by:
       - id
     reconcile:

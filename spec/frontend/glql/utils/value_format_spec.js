@@ -173,6 +173,9 @@ describe('formatterFor', () => {
     ${'flowTypesCount'}           | ${3}       | ${'3'}
     ${'joinedUsersCount'}         | ${1200}    | ${'1,200'}
     ${'churnedUsersCount'}        | ${8}       | ${'8'}
+    ${'sessionsCount'}            | ${95}      | ${'95'}
+    ${'writeSessionsCount'}       | ${10}      | ${'10'}
+    ${'readOnlySessionsCount'}    | ${1200}    | ${'1,200'}
     ${'createdMrCountMin'}        | ${0}       | ${'0'}
     ${'createdMrCountMax'}        | ${4}       | ${'4'}
     ${'createdMrCountMean'}       | ${1.5}     | ${'1.5'}
@@ -297,6 +300,9 @@ describe('unitFor', () => {
     ${'durationMax'}              | ${'duration'}
     ${'durationSum'}              | ${'duration'}
     ${'projectsCount'}            | ${'count'}
+    ${'sessionsCount'}            | ${'count'}
+    ${'writeSessionsCount'}       | ${'count'}
+    ${'readOnlySessionsCount'}    | ${'count'}
     ${'creditsUsedMin'}           | ${'credits'}
     ${'creditsUsedMax'}           | ${'credits'}
     ${'creditsUsedMean'}          | ${'credits'}

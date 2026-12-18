@@ -30,9 +30,7 @@ module RuboCop
     def root_route?(node)
       first_argument = node.arguments.first
 
-      if first_argument.respond_to?(:value)
-        first_argument.value == '/'
-      end
+      first_argument.value == '/' if first_argument.respond_to?(:value)
     end
   end
 end

@@ -189,6 +189,59 @@ RSpec.describe Gitlab::Graphql::Tracers::InstrumentationTracer, :aggregate_failu
     end
   end
 
+  context 'when the request is rate limited' do
+    let(:query_type) do
+      Class.new(Graphql::FakeQueryType) do
+        graphql_name 'FakeQuery'
+
+        field :rate_limited_request, String, null: true
+        field :rate_limited_field, String, null: true
+        field :failing_field, String, null: true
+
+        def rate_limited_request
+          raise ::RateLimitedService::RateLimitedError.new(key: :search_rate_limit,
+            rate_limiter: ::Gitlab::ApplicationRateLimiter), 'Too many requests'
+        end
+
+        def rate_limited_field
+          raise ::Gitlab::Graphql::Errors::RateLimitedError.new('Too many requests', limit: :search_rate_limit)
+        end
+
+        def failing_field
+          raise GraphQL::ExecutionError, 'Something went wrong'
+        end
+      end
+    end
+
+    it 'logs the exception, records no error, and skips apdex when the request raises' do
+      expect { schema.execute('{ rateLimitedRequest }') }.to raise_error(::RateLimitedService::RateLimitedError)
+
+      expect(Gitlab::GraphqlLogger).to have_received(:info).once.with(a_hash_including(
+        'exception.class' => 'RateLimitedService::RateLimitedError'
+      ))
+      expect(error_rate).to have_received(:increment).once.with(a_hash_including(error: false))
+      expect(apdex).not_to have_received(:increment)
+    end
+
+    it 'logs the error, records no error, and skips apdex when a field returns the error' do
+      result = schema.execute('{ rateLimitedField }')
+
+      expect(result['errors']).to contain_exactly(a_hash_including(
+        'extensions' => a_hash_including('error_type' => ::Gitlab::Graphql::Errors::RateLimitedError::ERROR_TYPE)
+      ))
+      expect(Gitlab::GraphqlLogger).to have_received(:info).once.with(a_hash_including(:graphql_errors))
+      expect(error_rate).to have_received(:increment).once.with(a_hash_including(error: false))
+      expect(apdex).not_to have_received(:increment)
+    end
+
+    it 'records an error when another field returns an execution error' do
+      result = schema.execute('{ rateLimitedField failingField }')
+
+      expect(result['errors'].size).to eq(2)
+      expect(error_rate).to have_received(:increment).once.with(a_hash_including(error: true))
+    end
+  end
+
   context 'when every error is in IGNORED_ERRORS' do
     it 'logs the errors, records no error, and skips apdex' do
       result = schema.execute('{ unauthorizedSubscription }')

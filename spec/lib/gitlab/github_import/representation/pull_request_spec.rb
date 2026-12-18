@@ -3,7 +3,7 @@
 require 'fast_spec_helper'
 
 RSpec.describe Gitlab::GithubImport::Representation::PullRequest, feature_category: :importers do
-  let(:created_at) { Time.new(2017, 1, 1, 12, 00) }
+  let(:created_at) { Time.new(2017, 1, 1, 12, 0) }
   let(:updated_at) { Time.new(2017, 1, 1, 12, 15) }
   let(:merged_at) { Time.new(2017, 1, 1, 12, 17) }
 
@@ -59,6 +59,12 @@ RSpec.describe Gitlab::GithubImport::Representation::PullRequest, feature_catego
 
         expect(pr.assignee.id).to eq(4)
         expect(pr.assignee.login).to eq('alice')
+      end
+
+      it 'includes the assignees details' do
+        expect(pr.assignees).to contain_exactly(
+          an_instance_of(Gitlab::GithubImport::Representation::User).and(have_attributes(id: 4, login: 'alice'))
+        )
       end
 
       it 'includes the created timestamp' do
@@ -139,12 +145,30 @@ RSpec.describe Gitlab::GithubImport::Representation::PullRequest, feature_catego
       expect(pr.assignee.login).to eq('bob')
     end
 
+    it 'includes every assignee, in order' do
+      response[:assignees] = [{ id: 5, login: 'bob' }, { id: 4, login: 'alice' }]
+
+      pr = described_class.from_api_response(response)
+
+      expect(pr.assignees.map(&:login)).to eq(%w[bob alice])
+    end
+
     it 'does not set an assignee when there are no assignees' do
       response[:assignees] = []
 
       pr = described_class.from_api_response(response)
 
       expect(pr.assignee).to be_nil
+      expect(pr.assignees).to eq([])
+    end
+
+    it 'does not set assignees when the response has no assignees key' do
+      response.delete(:assignees)
+
+      pr = described_class.from_api_response(response)
+
+      expect(pr.assignee).to be_nil
+      expect(pr.assignees).to eq([])
     end
   end
 
@@ -198,6 +222,57 @@ RSpec.describe Gitlab::GithubImport::Representation::PullRequest, feature_catego
       pr = described_class.from_json_hash(hash)
 
       expect(pr.author).to be_nil
+    end
+
+    context 'with the assignees key' do
+      let(:hash) do
+        {
+          'iid' => 42,
+          'state' => 'opened',
+          'assignee' => { 'id' => 4, 'login' => 'alice' },
+          'assignees' => [{ 'id' => 4, 'login' => 'alice' }, { 'id' => 5, 'login' => 'bob' }]
+        }
+      end
+
+      it 'converts every assignee to a user representation' do
+        pr = described_class.from_json_hash(hash)
+
+        expect(pr.assignees).to all(be_an_instance_of(Gitlab::GithubImport::Representation::User))
+        expect(pr.assignees.map(&:login)).to eq(%w[alice bob])
+      end
+
+      it 'prefers assignees over the legacy assignee key' do
+        pr = described_class.from_json_hash(hash.merge('assignees' => []))
+
+        expect(pr.assignees).to eq([])
+      end
+    end
+
+    context 'with only the legacy assignee key, from a job queued before assignees was added' do
+      it 'builds assignees from the single assignee' do
+        pr = described_class.from_json_hash(
+          'iid' => 42, 'state' => 'opened', 'assignee' => { 'id' => 4, 'login' => 'alice' }
+        )
+
+        expect(pr.assignees.map(&:login)).to eq(['alice'])
+      end
+    end
+
+    context 'with neither assignee key' do
+      it 'has no assignees' do
+        pr = described_class.from_json_hash('iid' => 42, 'state' => 'opened')
+
+        expect(pr.assignees).to eq([])
+      end
+    end
+
+    it 'round-trips through to_hash' do
+      pr = described_class.from_json_hash(
+        'iid' => 42, 'state' => 'opened',
+        'assignees' => [{ 'id' => 4, 'login' => 'alice' }, { 'id' => 5, 'login' => 'bob' }]
+      )
+
+      expect(described_class.from_json_hash(pr.to_hash.deep_stringify_keys).assignees.map(&:id)).to eq([4, 5])
     end
   end
 

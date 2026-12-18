@@ -6,15 +6,13 @@ RSpec.shared_examples 'worker with data consistency' do |worker_class, data_cons
       expect(worker_class.get_data_consistency_feature_flag_enabled?).to be(true)
     end
 
-    if feature_flag
-      context "when feature flag :#{feature_flag} is disabled" do
-        before do
-          stub_feature_flags(feature_flag => false)
-        end
+    context "when feature flag :#{feature_flag} is disabled", if: feature_flag do
+      before do
+        stub_feature_flags(feature_flag => false)
+      end
 
-        it 'returns false' do
-          expect(worker_class.get_data_consistency_feature_flag_enabled?).to be(false)
-        end
+      it 'returns false' do
+        expect(worker_class.get_data_consistency_feature_flag_enabled?).to be(false)
       end
     end
   end

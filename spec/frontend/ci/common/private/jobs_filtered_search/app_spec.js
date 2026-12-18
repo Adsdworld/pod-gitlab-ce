@@ -121,10 +121,14 @@ describe('Jobs filtered search', () => {
     expect(wrapper.emitted('filter-jobs-by-search')).toEqual([[mockFailedSearchToken]]);
   });
 
-  it('filtered search value is empty array when no query string is passed', () => {
-    createComponent();
+  describe('when no query string is passed', () => {
+    beforeEach(() => {
+      createComponent();
+    });
 
-    expect(findFilteredSearch().props('value')).toEqual([]);
+    it('sets the filtered search value to an empty array', () => {
+      expect(findFilteredSearch().props('value')).toEqual([]);
+    });
   });
 
   describe('with query string passed', () => {

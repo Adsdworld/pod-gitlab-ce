@@ -1,7 +1,6 @@
 <script>
 import { GlTooltipDirective, GlIcon, GlLink } from '@gitlab/ui';
 import GlSafeHtmlDirective from '~/vue_shared/directives/safe_html';
-import { s__ } from '~/locale';
 import { InternalEvents } from '~/tracking';
 import { initLineHighlight } from '~/search/results/utils';
 import {
@@ -22,10 +21,6 @@ export default {
     SafeHtml: GlSafeHtmlDirective,
   },
   mixins: [trackingMixin],
-  i18n: {
-    viewBlame: s__('GlobalSearch|View blame'),
-    viewLine: s__('GlobalSearch|View line in repository'),
-  },
   props: {
     chunk: {
       type: Object,
@@ -107,7 +102,7 @@ export default {
               <gl-link
                 v-gl-tooltip
                 :href="`${blameLink}#L${line.lineNumber}`"
-                :title="$options.i18n.viewBlame"
+                :title="s__('GlobalSearch|View blame')"
                 class="js-navigation-open"
                 data-testid="search-blob-line-blame-link"
                 @click="trackBlameClick(line.lineNumber)"
@@ -118,7 +113,7 @@ export default {
               <gl-link
                 v-gl-tooltip
                 :href="`${fileUrl}#L${line.lineNumber}`"
-                :title="$options.i18n.viewLine"
+                :title="s__('GlobalSearch|View line in repository')"
                 class="!gl-flex gl-items-center gl-justify-end"
                 data-testid="search-blob-line-link"
                 @click="trackLineClick(line.lineNumber)"

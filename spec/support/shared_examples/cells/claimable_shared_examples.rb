@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-RSpec.shared_examples 'cells claimable model' do |subject_type:, subject_key:, source_type:, claiming_attributes:|
+RSpec.shared_examples 'cells claimable model' do |subject_type:, subject_key:, source_type:, claiming_attributes:,
+  organization_key: nil|
   it 'has the expected subject_type' do
     expect(described_class.cells_claims_subject_type).to eq(subject_type)
   end
@@ -19,6 +20,20 @@ RSpec.shared_examples 'cells claimable model' do |subject_type:, subject_key:, s
 
   it 'has the expected source_type' do
     expect(described_class.cells_claims_source_type).to eq(source_type)
+  end
+
+  it 'has the expected organization_key' do
+    be_expected =
+      case organization_key
+      when Class
+        be_a(organization_key)
+      when nil
+        be_nil
+      else
+        eq(organization_key)
+      end
+
+    expect(described_class.cells_claims_organization_key).to be_expected
   end
 
   it 'has the expected unique attributes' do

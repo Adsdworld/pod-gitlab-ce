@@ -28,9 +28,9 @@ module Gitlab
     end
 
     def initialize(settings = {})
-      @table = settings.dup
+      @table = (settings || {}).symbolize_keys
 
-      FakeApplicationSettings.define_properties(settings)
+      FakeApplicationSettings.define_properties(@table)
     end
 
     def read_attribute(key)

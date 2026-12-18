@@ -363,6 +363,15 @@ RSpec.describe API::DeployTokens, :aggregate_failures, feature_category: :contin
         subject
       end
 
+      context 'when only delete_deploy_token is denied' do
+        before do
+          allow(Ability).to receive(:allowed?).and_call_original
+          allow(Ability).to receive(:allowed?).with(user, :delete_deploy_token, project).and_return(false)
+        end
+
+        it { is_expected.to have_gitlab_http_status(:forbidden) }
+      end
+
       context 'invalid request' do
         it 'returns not found with invalid group id' do
           delete api("/projects/bad_id/deploy_tokens/#{group_deploy_token.id}", user)
@@ -588,6 +597,15 @@ RSpec.describe API::DeployTokens, :aggregate_failures, feature_category: :contin
           .and_return(true)
 
         subject
+      end
+
+      context 'when only delete_deploy_token is denied' do
+        before do
+          allow(Ability).to receive(:allowed?).and_call_original
+          allow(Ability).to receive(:allowed?).with(user, :delete_deploy_token, group).and_return(false)
+        end
+
+        it { is_expected.to have_gitlab_http_status(:forbidden) }
       end
 
       context 'invalid request' do

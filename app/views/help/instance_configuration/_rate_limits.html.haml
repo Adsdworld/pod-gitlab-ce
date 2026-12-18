@@ -40,6 +40,8 @@
           = render 'help/instance_configuration/rate_limit_row', title: _('Project export download requests'), rate_limit: rate_limits[:project_export_download]
           = render 'help/instance_configuration/rate_limit_row', title: _('Project import requests'), rate_limit: rate_limits[:project_import]
           = render 'help/instance_configuration/rate_limit_row', title: _('GitHub gists import requests'), rate_limit: rate_limits[:github_gists_import]
+          = render 'help/instance_configuration/rate_limit_row', title: _('Repository list requests (Bitbucket Server import)'), rate_limit: rate_limits[:bitbucket_server_import]
+          = render 'help/instance_configuration/rate_limit_row', title: _('Repository list requests (Gitea import)'), rate_limit: rate_limits[:gitea_import]
           = render 'help/instance_configuration/rate_limit_row', title: _('Group export requests'), rate_limit: rate_limits[:group_export]
           = render 'help/instance_configuration/rate_limit_row', title: _('Group export download requests'), rate_limit: rate_limits[:group_export_download]
           = render 'help/instance_configuration/rate_limit_row', title: _('Group import requests'), rate_limit: rate_limits[:group_import]

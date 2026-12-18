@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::UsageDataCounters::IpynbDiffActivityCounter, :clean_gitlab_redis_shared_state do
+RSpec.describe Gitlab::UsageDataCounters::IpynbDiffActivityCounter, :clean_gitlab_redis_shared_state, feature_category: :code_review_workflow do
   let(:user) { build(:user, id: 1) }
   let(:for_mr) { false }
   let(:for_commit) { false }

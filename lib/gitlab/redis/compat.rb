@@ -31,6 +31,18 @@ module Gitlab
         return redis.call('ZADD', KEYS[1], ARGV[1], ARGV[2])
       LUA
 
+      SET_GET_SCRIPT = <<~LUA
+        local previous = redis.call('GET', KEYS[1])
+        redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
+        return previous
+      LUA
+
+      GETDEL_SCRIPT = <<~LUA
+        local value = redis.call('GET', KEYS[1])
+        redis.call('DEL', KEYS[1])
+        return value
+      LUA
+
       # A missing member gives false, which Redis returns as nil.
       ZMSCORE_SCRIPT = <<~LUA
         local scores = {}
@@ -69,6 +81,23 @@ module Gitlab
         # @return [Integer] 1 if the member was added, 0 otherwise (or a future in a pipeline)
         def zadd_gt(redis, key, score, member)
           redis.eval(ZADD_GT_SCRIPT, keys: [key], argv: [score, member])
+        end
+
+        # @note Same as `SET key value EX ttl GET` (Redis 6.2): sets the value and its TTL, and returns the
+        #   previous value.
+        # @param redis [Redis, Redis::PipelinedConnection] a connection, pipeline or transaction
+        # @param key [String]
+        # @param value [String]
+        # @param ttl [Integer] seconds
+        # @return [String, nil] the previous value, nil for a missing key (or a future in a pipeline)
+        def set_get(redis, key, value, ttl)
+          redis.eval(SET_GET_SCRIPT, keys: [key], argv: [value, ttl.to_i])
+        end
+
+        # @note Same as `GETDEL key` (Redis 6.2): deletes the key and returns its value. Works on a connection,
+        #   pipeline or transaction.
+        def getdel(redis, key)
+          redis.eval(GETDEL_SCRIPT, keys: [key], argv: [])
         end
 
         # @note Same as `ZMSCORE key member...` (Redis 6.2). Takes a connection only, as the scores

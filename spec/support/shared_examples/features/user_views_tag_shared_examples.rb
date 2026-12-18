@@ -22,10 +22,10 @@ RSpec.shared_examples 'user views tag' do
       end
 
       shared_examples 'shows tag' do
-        it do
+        it 'shows the tag and the release link' do
           visit tag_page
 
-          expect(page).to have_content tag_name
+          expect(page).to have_text tag_name
           expect(page).to have_link(release_name, href: project_release_path(project, release))
         end
       end
@@ -47,8 +47,8 @@ RSpec.shared_examples 'user views tag' do
       it 'hides release link and notes', :aggregate_failures do
         visit tag_page
 
-        expect(page).not_to have_link(release_name, href: project_release_path(project, release))
-        expect(page).not_to have_text(release_notes)
+        expect(page).to have_no_link(release_name, href: project_release_path(project, release))
+        expect(page).to have_no_text(release_notes)
       end
     end
   end

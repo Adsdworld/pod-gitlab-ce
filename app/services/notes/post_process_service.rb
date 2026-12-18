@@ -4,25 +4,28 @@ module Notes
   class PostProcessService
     attr_accessor :note
 
-    def initialize(note)
+    def initialize(note, client_ip: nil)
       @note = note
+      @client_ip = client_ip
     end
 
     def execute
       # Skip system notes, like status changes and cross-references and awards
-      unless note.system?
-        EventCreateService.new.leave_note(note, note.author)
+      return if note.system?
 
-        return if note.for_personal_snippet?
+      EventCreateService.new.leave_note(note, note.author)
 
-        note.create_cross_references!
-        ::SystemNoteService.design_discussion_added(note) if create_design_discussion_system_note?
+      return if note.for_personal_snippet?
 
-        execute_note_hooks
-      end
+      note.create_cross_references!
+      ::SystemNoteService.design_discussion_added(note) if create_design_discussion_system_note?
+
+      execute_note_hooks
     end
 
     private
+
+    attr_reader :client_ip
 
     def create_design_discussion_system_note?
       note && note.for_design? && note.start_of_discussion?

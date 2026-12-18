@@ -42,7 +42,7 @@ RSpec.describe 'package details', feature_category: :package_registry do
     FIELDS
   end
 
-  subject { post_graphql(query, current_user: user) }
+  subject(:post_query) { post_graphql(query, current_user: user) }
 
   context 'when allow_guest_plus_roles_to_pull_packages is disabled' do
     before do
@@ -56,7 +56,7 @@ RSpec.describe 'package details', feature_category: :package_registry do
       end
 
       it 'returns no packages' do
-        subject
+        post_query
 
         expect(graphql_data_at(:package)).to be_nil
       end
@@ -64,7 +64,7 @@ RSpec.describe 'package details', feature_category: :package_registry do
       context 'with access to package registry for everyone' do
         before do
           project.project_feature.update!(package_registry_access_level: ProjectFeature::PUBLIC)
-          subject
+          post_query
         end
 
         it_behaves_like 'a working graphql query' do
@@ -86,12 +86,12 @@ RSpec.describe 'package details', feature_category: :package_registry do
     let(:package_global_id) { global_id_of(composer_package) }
 
     before do
-      subject
+      post_query
     end
 
     it_behaves_like 'a working graphql query' do
       before do
-        subject
+        post_query
       end
 
       it 'matches the JSON schema' do
@@ -111,7 +111,7 @@ RSpec.describe 'package details', feature_category: :package_registry do
 
     it_behaves_like 'a working graphql query' do
       before do
-        subject
+        post_query
       end
 
       it 'matches the JSON schema' do
@@ -119,10 +119,24 @@ RSpec.describe 'package details', feature_category: :package_registry do
       end
     end
 
+    it 'returns Composer dependency links without querying NuGet metadata' do
+      link = create(:packages_dependency_link, package: composer_package)
+      fields = 'dependencyLinks { nodes { id metadata { __typename } } }'
+      query = graphql_query_for(:package, { id: package_global_id }, fields)
+
+      expect do
+        post_graphql(query, current_user: user)
+      end.not_to exceed_all_query_limit(0).for_query(/packages_nuget_dependency_link_metadata/)
+
+      expect(graphql_data_at(:package, :dependency_links, :nodes)).to contain_exactly(
+        { 'id' => global_id_of(link).to_s, 'metadata' => nil }
+      )
+    end
+
     context 'with package without last_downloaded_at' do
       before do
         composer_package.update!(last_downloaded_at: nil)
-        subject
+        post_query
       end
 
       it 'matches the JSON schema' do
@@ -132,12 +146,14 @@ RSpec.describe 'package details', feature_category: :package_registry do
 
     context 'with package files pending destruction' do
       let_it_be(:package_file) { create(:package_file, package: composer_package) }
-      let_it_be(:package_file_pending_destruction) { create(:package_file, :pending_destruction, package: composer_package) }
+      let_it_be(:package_file_pending_destruction) do
+        create(:package_file, :pending_destruction, package: composer_package)
+      end
 
-      let(:package_file_ids) { graphql_data_at(:package, :package_files, :nodes).map { |node| node["id"] } }
+      let(:package_file_ids) { graphql_data_at(:package, :package_files, :nodes).pluck("id") }
 
       it 'does not return them' do
-        subject
+        post_query
 
         expect(package_file_ids).to contain_exactly(package_file.to_global_id.to_s)
       end
@@ -167,17 +183,24 @@ RSpec.describe 'package details', feature_category: :package_registry do
       end
     end
 
-    context 'versions field', :aggregate_failures do
+    context 'with versions field', :aggregate_failures do
       let_it_be(:composer_package2) { create(:composer_package_sti, project: project, name: composer_package.name) }
-      let_it_be(:composer_package3) { create(:composer_package_sti, :error, project: project, name: composer_package.name) }
-      let_it_be(:pending_destruction) { create(:composer_package_sti, :pending_destruction, project: project, name: composer_package.name) }
+      let_it_be(:composer_package3) do
+        create(:composer_package_sti, :error, project: project, name: composer_package.name)
+      end
+
+      let_it_be(:pending_destruction) do
+        create(:composer_package_sti, :pending_destruction, project: project, name: composer_package.name)
+      end
 
       def run_query
         versions_nodes = <<~QUERY
         nodes { id }
         QUERY
 
-        query = graphql_query_for(:package, { id: package_global_id }, query_graphql_field("versions", {}, versions_nodes))
+        query = graphql_query_for(
+          :package, { id: package_global_id }, query_graphql_field("versions", {}, versions_nodes)
+        )
         post_graphql(query, current_user: user)
       end
 
@@ -190,7 +213,7 @@ RSpec.describe 'package details', feature_category: :package_registry do
       end
     end
 
-    context 'pipelines field', :aggregate_failures do
+    context 'with pipelines field', :aggregate_failures do
       let(:pipelines) { create_list(:ci_pipeline, 6, project: project) }
       let(:pipeline_gids) { pipelines.sort_by(&:id).map(&:to_gid).map(&:to_s).reverse }
 
@@ -211,7 +234,9 @@ RSpec.describe 'package details', feature_category: :package_registry do
         }
         QUERY
 
-        query = graphql_query_for(:package, { id: package_global_id }, query_graphql_field("pipelines", args, pipelines_nodes))
+        query = graphql_query_for(
+          :package, { id: package_global_id }, query_graphql_field("pipelines", args, pipelines_nodes)
+        )
         post_graphql(query, current_user: user)
       end
 
@@ -246,9 +271,9 @@ RSpec.describe 'package details', feature_category: :package_registry do
       end
     end
 
-    context 'package managers paths' do
+    context 'with package managers paths' do
       before do
-        subject
+        post_query
       end
 
       it 'returns npm_url correctly' do
@@ -286,7 +311,7 @@ RSpec.describe 'package details', feature_category: :package_registry do
       context 'with access to package registry for everyone' do
         before do
           project.project_feature.update!(package_registry_access_level: ProjectFeature::PUBLIC)
-          subject
+          post_query
         end
 
         it 'returns pypi_url correctly' do
@@ -300,7 +325,7 @@ RSpec.describe 'package details', feature_category: :package_registry do
         let(:package_global_id) { global_id_of(composer_package) }
 
         before do
-          subject
+          post_query
         end
 
         it 'returns pypi_url correctly' do
@@ -309,16 +334,17 @@ RSpec.describe 'package details', feature_category: :package_registry do
       end
     end
 
-    context 'web_path' do
+    context 'with web_path' do
       shared_examples 'return web_path correctly' do
         it 'returns web_path correctly' do
-          expect(graphql_data_at(:package, :_links, :web_path)).to eq("/#{project.full_path}/-/packages/#{composer_package.id}")
+          expect(graphql_data_at(:package, :_links, :web_path))
+            .to eq("/#{project.full_path}/-/packages/#{composer_package.id}")
         end
       end
 
       context 'with status default' do
         before do
-          subject
+          post_query
         end
 
         it_behaves_like 'return web_path correctly'
@@ -329,7 +355,8 @@ RSpec.describe 'package details', feature_category: :package_registry do
           let(:package_global_id) { global_id_of(terraform_package) }
 
           it 'returns web_path correctly' do
-            expect(graphql_data_at(:package, :_links, :web_path)).to eq("/#{project.full_path}/-/terraform_module_registry/#{terraform_package.id}")
+            expect(graphql_data_at(:package, :_links, :web_path))
+              .to eq("/#{project.full_path}/-/terraform_module_registry/#{terraform_package.id}")
           end
         end
       end
@@ -338,14 +365,14 @@ RSpec.describe 'package details', feature_category: :package_registry do
         before do
           composer_package.deprecated!
 
-          subject
+          post_query
         end
 
         it_behaves_like 'return web_path correctly'
       end
     end
 
-    context 'public_package' do
+    context 'with public_package' do
       context 'when project is private' do
         let_it_be_with_reload(:private_project) { create(:project, :private, group: group) }
         let_it_be(:composer_package) { create(:composer_package_sti, project: private_project) }
@@ -356,7 +383,7 @@ RSpec.describe 'package details', feature_category: :package_registry do
         end
 
         it 'returns false' do
-          subject
+          post_query
 
           expect(graphql_data_at(:package, :public_package)).to be(false)
         end
@@ -364,7 +391,7 @@ RSpec.describe 'package details', feature_category: :package_registry do
         context 'with access to package registry for everyone' do
           before do
             private_project.project_feature.update!(package_registry_access_level: ProjectFeature::PUBLIC)
-            subject
+            post_query
           end
 
           it 'returns true' do
@@ -379,7 +406,7 @@ RSpec.describe 'package details', feature_category: :package_registry do
         let(:package_global_id) { global_id_of(composer_package) }
 
         before do
-          subject
+          post_query
         end
 
         it 'returns true' do
@@ -391,7 +418,7 @@ RSpec.describe 'package details', feature_category: :package_registry do
     context 'with package that has no default status' do
       before do
         composer_package.update!(status: :error)
-        subject
+        post_query
       end
 
       it "does not return package's details" do

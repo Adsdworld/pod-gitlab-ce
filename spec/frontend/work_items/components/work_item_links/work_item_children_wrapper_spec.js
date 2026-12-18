@@ -34,13 +34,12 @@ describe('WorkItemChildrenWrapper', () => {
   let wrapper;
 
   // The reorder optimistic response writes these children back through the `features`
-  // fragment, so they need `features` alongside the fixtures' `widgets`.
+  // fragment, so they need its full shape.
   const withFeatures = (children) =>
     children.map((child) => ({ ...child, features: mockWorkItemFeaturesData() }));
   const childrenWithFeatures = withFeatures(childrenWorkItems);
 
-  const { widgets, ...changedWorkItem } =
-    changeWorkItemParentMutationResponse.data.workItemUpdate.workItem;
+  const changedWorkItem = changeWorkItemParentMutationResponse.data.workItemUpdate.workItem;
   const changeWorkItemParentFeaturesResponse = {
     data: {
       workItemUpdate: {
@@ -494,7 +493,6 @@ describe('WorkItemChildrenWrapper', () => {
               parentId: null,
             },
           },
-          useWorkItemFeatures: true,
         });
       });
 

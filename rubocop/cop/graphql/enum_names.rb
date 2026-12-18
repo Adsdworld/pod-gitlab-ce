@@ -3,7 +3,7 @@
 module RuboCop
   module Cop
     module Graphql
-      # This cop enforces the enum naming conventions from the enum style guide:
+      # Enforces the enum naming conventions from the enum style guide:
       # https://docs.gitlab.com/development/api_graphql_styleguide/#enums
       #
       # @example

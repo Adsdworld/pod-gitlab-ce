@@ -3,7 +3,10 @@
 module MergeRequests
   class AddContextService < MergeRequests::BaseService
     def execute
-      return error("You are not allowed to access the requested resource", 403) unless Ability.allowed?(current_user, :update_merge_request, merge_request)
+      unless Ability.allowed?(current_user, :update_merge_request, merge_request)
+        return error("You are not allowed to access the requested resource", 403)
+      end
+
       return error("Context commits: #{duplicates} are already created", 400) unless duplicates.empty?
       return error("One or more context commits' sha is not valid.", 400) if commits.size != commit_ids.size
 

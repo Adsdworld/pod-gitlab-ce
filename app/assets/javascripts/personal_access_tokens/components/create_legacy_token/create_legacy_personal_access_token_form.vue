@@ -1,6 +1,5 @@
 <script>
 import { mapActions, mapState } from 'pinia';
-import { s__ } from '~/locale';
 import PageHeading from '~/vue_shared/components/page_heading.vue';
 import AccessTokenForm from '~/vue_shared/access_tokens/components/access_token_form.vue';
 import { useAccessTokens } from '~/vue_shared/access_tokens/stores/access_tokens';
@@ -32,12 +31,6 @@ export default {
   methods: {
     ...mapActions(useAccessTokens, ['setup']),
   },
-  i18n: {
-    heading: s__('AccessTokens|Generate legacy token'),
-    description: s__(
-      'AccessTokens|Legacy personal access tokens are scoped to all groups and projects with broad permissions to resources.',
-    ),
-  },
 };
 </script>
 
@@ -45,9 +38,13 @@ export default {
   <created-personal-access-token v-if="token" :token="token" :href="accessTokenTableUrl" />
 
   <div v-else>
-    <page-heading :heading="$options.i18n.heading">
+    <page-heading :heading="s__('AccessTokens|Generate legacy token')">
       <template #description>
-        {{ $options.i18n.description }}
+        {{
+          s__(
+            'AccessTokens|Legacy personal access tokens are scoped to all groups and projects with broad permissions to resources.',
+          )
+        }}
       </template>
     </page-heading>
 

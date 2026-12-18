@@ -8,20 +8,16 @@ RSpec.shared_examples 'rejects helm packages access' do |user_type, status, body
 
     it_behaves_like 'returning response status', status
 
-    if status == :unauthorized
-      it 'has the correct response header' do
-        subject
+    it 'has the correct response header', if: status == :unauthorized do
+      subject
 
-        expect(response.headers['WWW-Authenticate']).to eq 'Basic realm="GitLab Packages Registry"'
-      end
+      expect(response.headers['WWW-Authenticate']).to eq 'Basic realm="GitLab Packages Registry"'
     end
 
-    if body
-      it 'has the correct body' do
-        subject
+    it 'has the correct body', if: body do
+      subject
 
-        expect(response.body).to eq(body)
-      end
+      expect(response.body).to eq(body)
     end
   end
 end

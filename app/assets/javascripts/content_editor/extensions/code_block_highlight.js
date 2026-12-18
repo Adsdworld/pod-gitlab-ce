@@ -5,11 +5,14 @@ import { mergeAttributes, textblockTypeInputRule } from '@tiptap/core';
 import { VueNodeViewRenderer } from '@tiptap/vue-2';
 import { __ } from '~/locale';
 import languageLoader from '../services/code_block_language_loader';
+import {
+  createRougeHighlightPlugin,
+  extractLanguage,
+  isRougeHighlightEnabled,
+} from '../services/rouge_highlight_plugin';
 import CodeBlockWrapper from '../components/wrappers/code_block.vue';
 
 export const DEFAULT_GLQL_VIEW_CONTENT = `query: assignee = currentUser()\nfields: title, createdAt, milestone, assignee\ntitle: ${__('Issues assigned to current user')}`;
-
-const extractLanguage = (element) => element.dataset.canonicalLang ?? element.getAttribute('lang');
 
 export const backtickInputRegex = /^```([a-z]+)?[\s\n]$/;
 export const tildeInputRegex = /^~~~([a-z]+)?[\s\n]$/;
@@ -24,6 +27,7 @@ export default CodeBlockLowlight.extend({
       HTMLAttributes: {
         dir: 'auto',
       },
+      highlightWithRouge: true,
     };
   },
 
@@ -156,6 +160,13 @@ export default CodeBlockLowlight.extend({
     // it conflicts with our CopyPaste plugin.
     const i = parentPlugins.findIndex((plugin) => plugin.key.includes('VSCode'));
     if (i >= 0) parentPlugins.splice(i, 1);
-    return parentPlugins;
+
+    const { renderMarkdown, highlightWithRouge, rougeHighlightCache } = this.options;
+    if (!renderMarkdown || !highlightWithRouge || !isRougeHighlightEnabled()) return parentPlugins;
+
+    return [
+      ...parentPlugins.filter((plugin) => !plugin.key.startsWith('lowlight')),
+      createRougeHighlightPlugin({ name: this.name, renderMarkdown, cache: rougeHighlightCache }),
+    ];
   },
 }).configure({ lowlight });

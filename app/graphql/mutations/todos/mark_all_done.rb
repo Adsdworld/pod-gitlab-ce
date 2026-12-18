@@ -82,7 +82,8 @@ module Mutations
           group_id: args[:group_id],
           author_id: args[:author_id],
           action_id: args[:action],
-          project_id: args[:project_id]
+          project_id: args[:project_id],
+          organization_id: context[:current_organization]&.id
         }
       end
     end

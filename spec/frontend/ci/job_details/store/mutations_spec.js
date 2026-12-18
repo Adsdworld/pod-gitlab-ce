@@ -214,6 +214,14 @@ describe('Jobs Store Mutations', () => {
     });
   });
 
+  describe('RECEIVE_ARCHIVED_JOB_LOG', () => {
+    it('sets isJobLogArchived to true', () => {
+      mutations[types.RECEIVE_ARCHIVED_JOB_LOG](stateCopy);
+
+      expect(stateCopy.isJobLogArchived).toBe(true);
+    });
+  });
+
   describe('TOGGLE_COLLAPSIBLE_LINE', () => {
     it('toggles the `isClosed` property of the provided object', () => {
       stateCopy.jobLogSections = {
@@ -257,14 +265,14 @@ describe('Jobs Store Mutations', () => {
       expect(stateCopy.job).toEqual({ id: 1312321 });
     });
 
-    it('sets selectedStage when the selectedStage is empty', () => {
+    it('sets selectedStage from the job stage if it is empty', () => {
       expect(stateCopy.selectedStage).toEqual('');
       mutations[types.RECEIVE_JOB_SUCCESS](stateCopy, { id: 1312321, stage: 'deploy' });
 
       expect(stateCopy.selectedStage).toEqual('deploy');
     });
 
-    it('does not set selectedStage when the selectedStage is not More', () => {
+    it('does not set selectedStage from the job stage if it is already set', () => {
       stateCopy.selectedStage = 'notify';
 
       expect(stateCopy.selectedStage).toEqual('notify');
@@ -275,37 +283,50 @@ describe('Jobs Store Mutations', () => {
   });
 
   describe('RECEIVE_JOB_ERROR', () => {
-    it("resets job data when the job doesn't have a log", () => {
-      stateCopy = {
-        isLoading: true,
-        hasError: false,
-        job: {},
-      };
+    describe("when the job doesn't have a log", () => {
+      beforeEach(() => {
+        stateCopy = {
+          isLoading: true,
+          hasError: false,
+          job: {},
+        };
 
-      mutations[types.RECEIVE_JOB_ERROR](stateCopy);
+        mutations[types.RECEIVE_JOB_ERROR](stateCopy);
+      });
 
-      expect(stateCopy.hasError).toEqual(true);
-      expect(stateCopy.isLoading).toEqual(false);
-      expect(stateCopy.job).toEqual({});
+      it('resets job data', () => {
+        expect(stateCopy.hasError).toEqual(true);
+        expect(stateCopy.isLoading).toEqual(false);
+        expect(stateCopy.job).toEqual({});
+      });
     });
 
-    it("doesn't reset job data when the job has a log", () => {
-      stateCopy = {
-        isLoading: true,
-        hasError: false,
-        job: {
+    describe('when the job has a log', () => {
+      beforeEach(() => {
+        stateCopy = {
+          isLoading: true,
+          hasError: false,
+          job: {
+            has_trace: true,
+            status: {
+              group: 'running',
+            },
+          },
+        };
+
+        mutations[types.RECEIVE_JOB_ERROR](stateCopy);
+      });
+
+      it("doesn't reset job data", () => {
+        expect(stateCopy.hasError).toEqual(true);
+        expect(stateCopy.isLoading).toEqual(false);
+        expect(stateCopy.job).toEqual({
           has_trace: true,
           status: {
             group: 'running',
           },
-        },
-      };
-
-      mutations[types.RECEIVE_JOB_ERROR](stateCopy);
-
-      expect(stateCopy.hasError).toEqual(true);
-      expect(stateCopy.isLoading).toEqual(false);
-      expect(stateCopy.job).toMatchObject(stateCopy.job);
+        });
+      });
     });
   });
 

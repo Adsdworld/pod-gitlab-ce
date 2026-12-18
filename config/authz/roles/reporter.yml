@@ -17,9 +17,7 @@ project:
   - admin_issue
   - admin_issue_board
   - admin_issue_board_list
-  - admin_iteration
   - admin_label
-  - admin_milestone
   - admin_requirement
   - admin_work_item
   - build_download_code
@@ -36,20 +34,24 @@ project:
   - create_requirement
   - create_requirement_test_report
   - create_saved_view
+  - create_secret
   - create_secrets_manager_api_jwt
   - create_snippet
   - create_test_case
   - create_ticket
   - create_timelog
   - create_value_stream
+  - create_work_item_decision
   - create_work_item_saved_view
   - daily_statistics
+  - delete_design
   - delete_issuable_metric_image
+  - delete_iteration
   - delete_label
   - delete_milestone
   - delete_project_secrets
   - delete_value_stream
-  - destroy_design
+  - delete_work_item_decision
   - download_code
   - download_wiki_code
   - export_requirements
@@ -105,15 +107,19 @@ project:
   - read_software_license_policy
   - read_statistics
   - read_timelog_category
+  - read_work_item_agent_plan
+  - read_work_item_decision
   - reopen_issue
   - update_design
   - update_issuable_metric_image
   - update_issue
+  - update_iteration
   - update_label
   - update_milestone
   - update_project_secrets
   - update_requirement
   - update_value_stream
+  - update_work_item_decision
   - upload_issuable_metric_image
 group:
   permissions: []
@@ -129,27 +135,31 @@ group:
   - admin_issue
   - admin_issue_board
   - admin_issue_board_list
-  - admin_iteration
   - admin_iteration_cadence
   - admin_label
-  - admin_milestone
   - admin_work_item
   - bulk_admin_epic
+  - create_devops_adoption_namespace
   - create_epic
   - create_iteration
   - create_iteration_cadence
   - create_label
+  - create_milestone
   - create_saved_view
   - create_secret
   - create_secrets_manager_api_jwt
   - create_timelog
   - create_value_stream
+  - create_work_item_decision
   - create_work_item_saved_view
+  - delete_devops_adoption
+  - delete_iteration
   - delete_label
+  - delete_milestone
   - delete_secret
   - delete_value_stream
+  - delete_work_item_decision
   - download_wiki_code
-  - manage_devops_adoption_namespaces
   - mark_note_as_internal
   - promote_label
   - promote_milestone
@@ -162,6 +172,7 @@ group:
   - read_custom_dashboard
   - read_customizable_dashboards
   - read_cycle_analytics
+  - read_devops_adoption
   - read_dora4_analytics
   - read_enterprise_ai_analytics
   - read_group_analytics_dashboards
@@ -173,17 +184,20 @@ group:
   - read_internal_note
   - read_package
   - read_pro_ai_analytics
+  - read_productivity_analytics
   - read_prometheus
   - read_secret
   - read_timelog_category
+  - read_work_item_agent_plan
+  - read_work_item_decision
   - reopen_issue
   - rollover_issues
   - update_epic
   - update_issue
+  - update_iteration
   - update_label
+  - update_milestone
   - update_secret
   - update_value_stream
+  - update_work_item_decision
   - view_group_ci_cd_analytics
-  - view_group_devops_adoption
-  - view_productivity_analytics
-  - view_type_of_work_charts

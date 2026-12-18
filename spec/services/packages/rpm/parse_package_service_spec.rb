@@ -14,7 +14,7 @@ RSpec.describe Packages::Rpm::ParsePackageService, feature_category: :package_re
   end
 
   describe '#execute' do
-    subject { described_class.new(package_file).execute }
+    subject(:parse_package) { described_class.new(package_file).execute }
 
     shared_examples 'valid package parsing' do
       it 'return hash' do
@@ -42,7 +42,7 @@ RSpec.describe Packages::Rpm::ParsePackageService, feature_category: :package_re
       let(:package_file) { File.open('spec/fixtures/rails_sample.jpg') }
 
       it 'raise error' do
-        expect { subject }.to raise_error(ArgumentError)
+        expect { parse_package }.to raise_error(ArgumentError)
       end
     end
 

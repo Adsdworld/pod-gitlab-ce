@@ -119,6 +119,8 @@ describe('WorkItemAddRelationshipForm', () => {
 
       expect(findWorkItemTokenInput().props('areWorkItemsToAddValid')).toBe(false);
       expect(findLinkWorkItemButton().attributes().disabled).toBe('true');
+      expect(findMaxWorkItemNote().exists()).toBe(false);
+      expect(wrapper.text()).toContain('Only 10 items can be added at a time.');
     });
 
     it.each`
@@ -150,16 +152,63 @@ describe('WorkItemAddRelationshipForm', () => {
           linkType: linkTypeInput,
           workItemsIds: ['gid://gitlab/WorkItem/641', 'gid://gitlab/WorkItem/642'],
         },
-        useWorkItemFeatures: true,
       });
     });
 
-    it.each`
-      errorType                              | mutationMock                                                                   | errorMessage
-      ${'an error in the mutation response'} | ${jest.fn().mockResolvedValue(linkedWorkItemResponse(['Linked Item failed']))} | ${'Linked Item failed'}
-      ${'a network error'}                   | ${jest.fn().mockRejectedValue(new Error('Network Error'))}                     | ${'Something went wrong when trying to link a item. Please try again.'}
-    `('shows an error message when there is $errorType', async ({ mutationMock, errorMessage }) => {
-      createComponent({ linkedWorkItemsMutationHandler: mutationMock });
+    it('shows a mutation error on the token input until the selected items change', async () => {
+      const errorMessage = '#642 cannot be added: is a parent or child of this work item';
+      const workItems = [{ id: 'gid://gitlab/WorkItem/641' }, { id: 'gid://gitlab/WorkItem/642' }];
+      await createComponent({
+        linkedWorkItemsMutationHandler: jest
+          .fn()
+          .mockResolvedValue(linkedWorkItemResponse([errorMessage])),
+      });
+      await selectWorkItemTokens(workItems);
+
+      findLinkWorkItemForm().vm.$emit('submit', {
+        preventDefault: jest.fn(),
+        stopPropagation: jest.fn(),
+      });
+      await waitForPromises();
+
+      expect(findGlAlert().exists()).toBe(false);
+      expect(findWorkItemTokenInput().props('selectionError')).toBe(errorMessage);
+      expect(findWorkItemTokenInput().props('value')).toEqual(workItems);
+      expect(findMaxWorkItemNote().exists()).toBe(true);
+
+      await selectWorkItemTokens(workItems.slice(0, 1));
+
+      expect(findWorkItemTokenInput().props('selectionError')).toBeNull();
+    });
+
+    it('clears a mutation error when the relationship type changes', async () => {
+      const errorMessage = '#642 cannot be added: is a parent or child of this work item';
+      const workItems = [{ id: 'gid://gitlab/WorkItem/641' }, { id: 'gid://gitlab/WorkItem/642' }];
+      await createComponent({
+        linkedWorkItemsMutationHandler: jest
+          .fn()
+          .mockResolvedValue(linkedWorkItemResponse([errorMessage])),
+      });
+      await selectWorkItemTokens(workItems);
+
+      findLinkWorkItemForm().vm.$emit('submit', {
+        preventDefault: jest.fn(),
+        stopPropagation: jest.fn(),
+      });
+      await waitForPromises();
+
+      expect(findWorkItemTokenInput().props('selectionError')).toBe(errorMessage);
+
+      findRadioGroup().vm.$emit('input', LINKED_ITEM_TYPE_VALUE.BLOCKS);
+      await waitForPromises();
+
+      expect(findWorkItemTokenInput().props('selectionError')).toBeNull();
+    });
+
+    it('shows a network error in the form alert', async () => {
+      await createComponent({
+        linkedWorkItemsMutationHandler: jest.fn().mockRejectedValue(new Error('Network Error')),
+      });
       await selectWorkItemTokens([
         {
           id: 'gid://gitlab/WorkItem/641',
@@ -172,8 +221,28 @@ describe('WorkItemAddRelationshipForm', () => {
       });
       await waitForPromises();
 
-      expect(findGlAlert().exists()).toBe(true);
-      expect(findGlAlert().text()).toBe(errorMessage);
+      expect(findGlAlert().text()).toBe(
+        'Something went wrong when trying to link a item. Please try again.',
+      );
+      expect(findWorkItemTokenInput().props('selectionError')).toBeNull();
+    });
+
+    it('ignores a mutation error for a previous relationship type', async () => {
+      const { promise, resolve } = Promise.withResolvers();
+      await createComponent({
+        linkedWorkItemsMutationHandler: jest.fn().mockReturnValue(promise),
+      });
+      await selectWorkItemTokens([{ id: 'gid://gitlab/WorkItem/641' }]);
+
+      findLinkWorkItemForm().vm.$emit('submit', {
+        preventDefault: jest.fn(),
+        stopPropagation: jest.fn(),
+      });
+      findRadioGroup().vm.$emit('input', LINKED_ITEM_TYPE_VALUE.BLOCKS);
+      resolve(linkedWorkItemResponse(['Linked item failed']));
+      await waitForPromises();
+
+      expect(findWorkItemTokenInput().props('selectionError')).toBeNull();
     });
   });
 });

@@ -44,6 +44,7 @@ To configure the bot in Telegram:
 {{< history >}}
 
 - **Hostname** [introduced](https://gitlab.com/gitlab-org/gitlab/-/issues/461313) in GitLab 17.1.
+- {{< ui text="TelegramIntegration|Hide link previews" >}} [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/638505) in GitLab 19.7.
 
 {{< /history >}}
 
@@ -73,10 +74,12 @@ After you invite the bot to a Telegram channel, you can configure GitLab to send
    - Optional. In **Message thread ID**, paste the unique identifier for the target message thread (topic in a forum supergroup).
    - Optional. Select the **Notify only broken pipelines** checkbox
      to receive notifications for failed pipelines only.
-   - Optional. Select the **Notify only when status changes** checkbox
+   - Optional. Select the **Notify only when pipeline status changes** checkbox
      to receive notifications only when the pipeline status for the ref changes.
    - Optional. From the **Branches for which notifications are to be sent** dropdown list,
      select the branches you want to receive notifications for.
+   - Optional. Select the {{< ui text="TelegramIntegration|Hide link previews" >}} checkbox
+     to send notifications without a preview of their links.
 1. Optional. Select **Test settings**.
 1. Select **Save changes**.
 

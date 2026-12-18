@@ -11,7 +11,7 @@ module Gitlab
       # The character range \p{Alnum} overlaps with \u{00A9}-\u{1f9ff}
       # hence the Ruby warning.
       # https://gitlab.com/gitlab-org/gitlab/merge_requests/23165#not-easy-fixable
-      @project_name_regex ||= /\A[\p{Alnum}\u{00A9}-\u{1f9ff}_][\p{Alnum}\p{Pd}\u{002B}\u{00A9}-\u{1f9ff}_\. ]*\z/
+      @project_name_regex ||= /\A[\p{Alnum}\u{00A9}-\u{1f9ff}_][\p{Alnum}\p{Pd}\u{002B}\u{00A9}-\u{1f9ff}_. ]*\z/
     end
 
     def project_name_regex_message
@@ -33,7 +33,7 @@ module Gitlab
     end
 
     def group_name_regex_chars
-      @group_name_regex_chars ||= /[\p{Alnum}\u{00A9}-\u{1f9ff}_][\p{Alnum}\p{Pd}\u{00A9}-\u{1f9ff}_()\. ]*/
+      @group_name_regex_chars ||= /[\p{Alnum}\u{00A9}-\u{1f9ff}_][\p{Alnum}\p{Pd}\u{00A9}-\u{1f9ff}_(). ]*/
     end
 
     def group_name_regex_message
@@ -109,7 +109,7 @@ module Gitlab
     # Pod name adheres to DNS Subdomain Names(RFC 1123) naming convention
     # https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#dns-subdomain-names
     def kubernetes_dns_subdomain_regex
-      /\A[a-z0-9]([a-z0-9\-\.]*[a-z0-9])?\z/
+      /\A[a-z0-9]([a-z0-9\-.]*[a-z0-9])?\z/
     end
 
     def environment_slug_regex
@@ -207,6 +207,12 @@ module Gitlab
         "#{MARKDOWN_HTML_COMMENT_BLOCK_REGEX_UNTRUSTED}"
     end
 
+    JIRA_ISSUE_KEY_REGEXES = {
+      default: /(?<![A-Za-z0-9_])([A-Z][A-Z_0-9]+-\d+)/,
+      postgresql_word_start: /\m([A-Z][A-Z_0-9]+-\d+)/,
+      no_boundary: /([A-Z][A-Z_0-9]+-\d+)/
+    }.freeze
+
     # Based on Jira's project key format
     # https://confluence.atlassian.com/adminjiraserver073/changing-the-project-key-format-861253229.html
     #
@@ -216,10 +222,10 @@ module Gitlab
     # word-boundary semantics for ASCII input (the class mirrors Onigmo's
     # ASCII word-char set) while letting non-ASCII input fall through.
     #
-    # Callers that interpolate the source into RE2 (which does not support
-    # lookbehind) must pass `expression_escape: '\b'` explicitly.
-    def jira_issue_key_regex(expression_escape: '(?<![A-Za-z0-9_])')
-      /#{expression_escape}([A-Z][A-Z_0-9]+-\d+)/
+    # Callers that interpolate the source elsewhere pass `:no_boundary` (RE2,
+    # which has no lookbehind) or `:postgresql_word_start` (`\m`).
+    def jira_issue_key_regex(boundary: :default)
+      JIRA_ISSUE_KEY_REGEXES.fetch(boundary)
     end
 
     def jira_issue_key_project_key_extraction_regex
@@ -294,7 +300,7 @@ module Gitlab
     end
 
     def ml_model_file_name_regex
-      @ml_model_file_name_regex ||= %r{\A[A-Za-z0-9\.\_\-\+ ]+\z}
+      @ml_model_file_name_regex ||= %r{\A[A-Za-z0-9._\-+ ]+\z}
     end
   end
 end

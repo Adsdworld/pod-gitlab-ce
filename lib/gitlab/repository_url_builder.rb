@@ -21,7 +21,10 @@ module Gitlab
       end
 
       def http_url(path)
-        root = Gitlab::CurrentSettings.custom_http_clone_url_root.presence || Gitlab::Routing.url_helpers.root_url
+        # Must not depend on the organization of the request: the unscoped URL is
+        # always served, and the repository path carries any organization prefix.
+        root = Gitlab::CurrentSettings.custom_http_clone_url_root.presence ||
+          Gitlab::Routing.url_helpers.unscoped_root_url
 
         Gitlab::Utils.append_path(root, "#{path}.git")
       end

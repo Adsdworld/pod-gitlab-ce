@@ -15,6 +15,7 @@ module Database # rubocop:disable Gitlab/BoundedContexts -- This is the best pla
 
     def perform
       result = Gitlab::Database::SchemaChecker.new(database_name: 'main').execute
+        .deep_merge(metadata: { job_id: jid })
 
       Rails.cache.write(SCHEMA_CHECK_CACHE_KEY, result.to_json, expires_in: SCHEMA_CHECK_CACHE_TTL)
     rescue StandardError => e
@@ -24,7 +25,8 @@ module Database # rubocop:disable Gitlab/BoundedContexts -- This is the best pla
         error: true,
         message: e.message,
         metadata: {
-          last_run_at: Time.current.iso8601
+          last_run_at: Time.current.iso8601,
+          job_id: jid
         }
       }
       Rails.cache.write(SCHEMA_CHECK_CACHE_KEY, error_result.to_json, expires_in: 1.hour)

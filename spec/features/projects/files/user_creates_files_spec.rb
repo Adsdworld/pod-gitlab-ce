@@ -3,61 +3,15 @@
 require 'spec_helper'
 
 RSpec.describe 'Projects > Files > User creates files', :js,
-  feature_category: :source_code_management,
-  quarantine: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/work_items/44401' do
+  feature_category: :source_code_management do
   include Features::SourceEditorSpecHelpers
   include Features::BlobSpecHelpers
-
-  let(:fork_message) do
-    "You're not allowed to make changes to this project directly. " \
-    "A fork of this project has been created that you can make changes in, so you can submit a merge request."
-  end
 
   let_it_be(:user) { create(:user) }
   let_it_be(:project) { create(:project, :repository, name: 'Shop', maintainers: user) }
 
-  # Examples fork this project, so reload it between examples.
-  let_it_be_with_reload(:project2) do
-    create(:project, :repository, name: 'Another Project', path: 'another-project', reporters: user)
-  end
-
-  let(:project_tree_path_root_ref) { project_tree_path(project, project.repository.root_ref) }
-  let(:project2_tree_path_root_ref) { project_tree_path(project2, project2.repository.root_ref) }
-
   before do
     sign_in(user)
-  end
-
-  context 'without committing a new file' do
-    context 'when an user has write access' do
-      before do
-        visit(project_tree_path_root_ref)
-      end
-
-      it 'opens new file page' do
-        find('.add-to-tree').click
-        click_button('New file')
-
-        expect(page).to have_content('New file')
-        expect(page).to have_button('Commit changes')
-      end
-    end
-
-    context 'when an user does not have write access' do
-      before do
-        visit(project2_tree_path_root_ref)
-      end
-
-      it 'opens new file page on a forked project', :sidekiq_might_not_need_inline do
-        find('.add-to-tree').click
-        click_link('New file')
-
-        expect(page).to have_selector('.file-editor', wait: 10)
-        expect(page).to have_content(fork_message)
-        expect(page).to have_content('New file')
-        expect(page).to have_button('Commit changes')
-      end
-    end
   end
 
   context 'when previewing a new file' do
@@ -132,10 +86,7 @@ RSpec.describe 'Projects > Files > User creates files', :js,
       let(:branch_name) { 'new_branch_name' }
 
       before do
-        visit(project_tree_path_root_ref)
-
-        find('.add-to-tree').click
-        click_button('New file')
+        visit(project_new_blob_path(project, 'master'))
         expect(page).to have_selector('.file-editor')
       end
 
@@ -284,37 +235,6 @@ RSpec.describe 'Projects > Files > User creates files', :js,
 
           expect(page).to have_content(can_submit_mr_content)
         end
-      end
-    end
-
-    context 'when an user does not have write access', :sidekiq_might_not_need_inline do
-      before do
-        visit(project2_tree_path_root_ref)
-
-        find('.add-to-tree').click
-        click_link('New file')
-      end
-
-      it 'creates and commits a new file in forked project' do
-        message = "GitLab will create a branch in your fork and start a merge request."
-
-        expect(page).to have_selector('.file-editor', wait: 10)
-
-        editor_set_value(file_content)
-        fill_in(:file_name, with: file_name)
-
-        click_button('Commit changes')
-        expect(page).to have_content(message)
-
-        fill_in(:commit_message, with: 'New commit message', visible: true)
-        within_testid('commit-change-modal') do
-          click_button 'Commit changes'
-        end
-
-        fork = user.fork_of(project2.reload)
-
-        expect(page).to have_current_path(project_new_merge_request_path(fork), ignore_query: true)
-        expect(page).to have_content('New commit message')
       end
     end
   end

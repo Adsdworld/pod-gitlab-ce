@@ -17,10 +17,6 @@ html {
   @media (forced-colors: active) {
     scrollbar-color: var(--gl-color-neutral-950) transparent;
   }
-
-  &.touch .tooltip {
-    display: none !important;
-  }
 }
 
 .page-with-panels {

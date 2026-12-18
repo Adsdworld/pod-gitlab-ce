@@ -120,7 +120,7 @@ export default {
       observeElementsByIds(this.$el, this.itemObserver, this.syncAppearedItems()),
     );
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.itemObserver?.disconnect();
   },
   methods: {

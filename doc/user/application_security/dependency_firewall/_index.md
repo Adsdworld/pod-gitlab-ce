@@ -31,7 +31,7 @@ description: Block packages with disallowed licenses, high vulnerability risk, o
 > are charged, and GitLab gives notice first.
 
 Use the dependency firewall to control which packages your developers and CI/CD jobs install.
-Run your package manager through the [GitLab CLI](../../../editor_extensions/gitlab_cli/_index.md)
+Run your package manager through the [GitLab CLI](https://docs.gitlab.com/cli/)
 with `glab dependency-firewall`, or its shorter alias `glab df`. GitLab checks each package
 against your dependency firewall policies before the package reaches your machine. Policies
 match packages by license, vulnerability risk, and malicious code.
@@ -45,8 +45,7 @@ For each package, the firewall returns one of these outcomes:
 
 - Allowed: The package manager fetches the package as usual.
 - Warned: The package manager fetches the package, and the CLI reports it.
-- Blocked: The firewall refuses the package, and the package manager receives a
-  `403 Forbidden` response.
+- Blocked: The firewall refuses the package, and the package manager receives a `403` response.
 
 GitLab records each decision as an [audit event](#view-audit-events).
 
@@ -65,10 +64,6 @@ Packages in other ecosystems are fetched without evaluation.
 
 For the command to use with each package manager, see
 [`glab dependency-firewall`](https://docs.gitlab.com/cli/dependency-firewall/).
-
-The CLI connects to registries directly, over HTTPS only, and refuses plain `http://` requests.
-It does not use an outbound corporate proxy, so `glab df` cannot reach registries in a network
-that requires one.
 
 ## Turn on the dependency firewall
 
@@ -118,10 +113,105 @@ To turn on the dependency firewall:
 To turn off the firewall, repeat the steps for your offering and turn the setting off. Existing
 policies are preserved, but the firewall stops evaluating packages.
 
+## Upgrade from GitLab 19.5
+
+{{< details >}}
+
+- Offering: GitLab Self-Managed
+
+{{< /details >}}
+
+<!-- Temporary guidance for beta customers. Remove this topic when the dependency firewall
+becomes generally available: https://gitlab.com/groups/gitlab-org/-/epics/22126 -->
+
+GitLab 19.6 removed the `vulnerability` rule type and changed the dependency firewall feature
+flags. After an upgrade from GitLab 19.5, a `policy.yml` file that contains a `vulnerability`
+rule fails validation. GitLab then stops applying the other policies in that file, such as
+scan execution policies. The dependency firewall policies saved on GitLab 19.5 keep their other
+rules until the next policy sync, and the firewall skips their `vulnerability` rules. A policy
+sync while `policy.yml` on the default branch contains a `vulnerability` rule deletes the saved
+policies of the file. The firewall then stops applying those policies and allows the packages
+that they blocked or warned about. A sync starts within a minute when you merge to the
+security policy project or resynchronize the policies. A push to any branch, including a branch
+that converts the rules, can start one in the next 10 minutes.
+
+Before you create policies on GitLab 19.5,
+[enable the feature flags](../../../administration/feature_flags/_index.md) named
+`dependency_firewall_phase2` and `dependency_firewall_risk_severity_rule`. With both flags,
+the {{< ui text="SecurityOrchestration|Known vulnerabilities" >}} card in rule mode creates
+`risk_severity` rules instead of `vulnerability` rules. Without `dependency_firewall_phase2`, the
+editor has only YAML mode, and its default policy contains a `vulnerability` rule. In either
+mode, check `policy.yml` for `type: vulnerability` before you upgrade.
+
+Prerequisites:
+
+- Administrator access.
+- Permission to merge changes to each security policy project.
+
+To upgrade from GitLab 19.5:
+
+1. Before you upgrade, in the `.gitlab/security-policies/policy.yml` file of each
+   security policy project, replace each `vulnerability` rule with a
+   [`risk_severity` rule](#risk-severity-rules). GitLab 19.5 enforces `risk_severity` rules even
+   when `dependency_firewall_risk_severity_rule` is turned off, so the converted rules keep
+   blocking or warning until you upgrade.
+
+   - For a `denied` rule with the `low` severity or higher, add a `denied` entry with
+     `threshold: 0` for its severity and for each higher severity.
+   - For an `allowed` rule with the `low` severity or higher, add a `denied` entry with
+     `threshold: 0` for each severity higher than its severity. If its severity is `critical`,
+     delete the rule, because it never blocks a package. If it is the only rule in the policy,
+     delete the policy instead, because a policy must have at least one rule.
+   - If the rule uses the `info` or `unknown` severity, add `denied` entries for `critical`,
+     `high`, `medium`, and `low`. `risk_severity` rules do not count `info` or `unknown`
+     vulnerabilities.
+   - Keep the `exceptions` of the rule.
+   - A policy can have only one `risk_severity` rule. If the policy already has one, add the
+     entries to that rule instead. List each severity once, with the lower of the two thresholds.
+     The `exceptions` of a `risk_severity` rule apply to all of its entries.
+
+   For example, replace this rule, which denies packages with a high or critical vulnerability:
+
+   ```yaml
+   rules:
+     - type: vulnerability
+       denied:
+         - severity: high
+   ```
+
+   With this rule:
+
+   ```yaml
+   rules:
+     - type: risk_severity
+       denied:
+         - severity: critical
+           threshold: 0
+         - severity: high
+           threshold: 0
+   ```
+
+1. Upgrade GitLab.
+1. Enable the feature flag named `dependency_firewall_access`, for the instance or for each
+   top-level group, the same way you enabled `dependency_firewall_phase1`. This flag replaces
+   `dependency_firewall_phase1`. Until you enable it, the dependency firewall is turned off.
+1. On GitLab 19.6 only, to show the new dashboard for groups, also enable the feature flag named
+   `dependency_firewall_group_prevented_stats`. GitLab 19.7 and later do not use this flag.
+
+If you already upgraded, enable the feature flags first, then complete the first step on your
+current version. On GitLab 19.6 and later, GitLab saves dependency firewall policy changes only
+while `dependency_firewall_access` is enabled. If you converted the rules on GitLab 19.6 or later
+while the flag was turned off, enabling the flag does not save them. The firewall allows the
+packages that the old `vulnerability` rules matched. If a policy sync deleted the saved
+policies, the firewall also allows the packages that their other rules matched. To save the
+converted rules,
+[resynchronize the policies](../policies/_index.md#resynchronize-policies-with-the-graphql-api)
+of each group or project that the security policy project is linked to.
+
 ## Use the dependency firewall
 
 Run your package manager through the GitLab CLI to check each package against your policies. You
-can run it on your machine or in a CI/CD job. Authentication is required. 
+can run it on your machine or in a CI/CD job. Authentication is required.
 
 Prerequisites:
 
@@ -243,8 +333,8 @@ A dependency firewall policy has the following top-level fields.
 
 The `enforcement_type` field controls what happens when a rule matches:
 
-- `enforced`: The firewall refuses the package. The package manager receives a `403 Forbidden`
-  response and the package is not installed.
+- `enforced`: The firewall refuses the package. The package manager receives a `403` response
+  and the package is not installed.
 - `warn`: The firewall fetches the package and reports it in the run summary. Use this mode to
   test a policy before you enforce it.
 
@@ -505,6 +595,9 @@ Use the dependency firewall dashboard to see how your policies affect the packag
 install. The dashboard counts the packages the firewall blocked or warned on over a time period.
 It also lists each active policy rule with its mode and how often it was triggered.
 
+GitLab deletes the record of a package 90 days after the firewall last blocked or warned on it.
+Dashboard counts are not affected, because they cover at most the last 30 days.
+
 Prerequisites:
 
 - The dependency firewall turned on for your group or instance.
@@ -552,29 +645,5 @@ like bypass events for other security policy types:
 
 ## Troubleshooting
 
-When you use the dependency firewall, you might encounter the following issues.
-
-If GitLab can't evaluate a package, the CLI blocks it. If the firewall isn't evaluating the
-project, the CLI allows every package.
-
-### Error: `policy check failed`
-
-A package is blocked, and its reason in the summary starts with `policy check failed`.
-
-This issue occurs when the evaluation request fails because of a network error, a timeout
-after 60 seconds, a server error (`503`), rate limiting (`429`), or a permission error (`403`),
-for example when you do not have the Reporter role.
-
-The CLI retries a failed check the next time the package is requested in the same run.
-`glab df package` does not block the package. It exits with `1` instead.
-
-### Warning: `dependency firewall not evaluating`
-
-The CLI prints a line to standard error that starts with `dependency firewall not evaluating`,
-and allows every package for the rest of the run.
-
-The line is expected when the firewall is not turned on for the project. You can use the same
-commands in every project, whether or not a policy applies.
-
-This issue also occurs when GitLab cannot find the project or your token cannot access it.
-To resolve this issue, check your Git remote and your token's access to the project.
+When you use the dependency firewall, you might encounter blocked packages, policy changes that do not apply, or TLS errors.
+For more information, see [troubleshooting the dependency firewall](troubleshooting.md).

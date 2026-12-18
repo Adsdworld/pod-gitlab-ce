@@ -29,7 +29,7 @@ describe('ExpirationToggle', () => {
     it('has a toggle component', () => {
       createComponent();
 
-      expect(findToggle().props('label')).toBe(ExpirationToggle.i18n.toggleLabel);
+      expect(findToggle().props('label')).toBe('Enable cleanup policy');
     });
 
     it('has a description', () => {

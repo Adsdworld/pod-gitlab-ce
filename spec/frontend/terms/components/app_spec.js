@@ -78,7 +78,7 @@ describe('TermsApp', () => {
       it('renders form and button to accept terms', () => {
         createComponent();
 
-        expectFormWithSubmitButton(TermsApp.i18n.accept, defaultProvide.paths.accept);
+        expectFormWithSubmitButton('Accept terms', defaultProvide.paths.accept);
       });
     });
 
@@ -86,7 +86,7 @@ describe('TermsApp', () => {
       it('renders continue button', () => {
         createComponent({ permissions: { canAccept: false } });
 
-        expect(wrapper.findByText(TermsApp.i18n.continue).exists()).toBe(true);
+        expect(wrapper.findByText('Continue').exists()).toBe(true);
       });
     });
   });
@@ -96,7 +96,7 @@ describe('TermsApp', () => {
       it('renders form and button to decline terms', () => {
         createComponent();
 
-        expectFormWithSubmitButton(TermsApp.i18n.decline, defaultProvide.paths.decline);
+        expectFormWithSubmitButton('Decline and sign out', defaultProvide.paths.decline);
       });
     });
 
@@ -104,7 +104,7 @@ describe('TermsApp', () => {
       it('does not render decline button', () => {
         createComponent({ permissions: { canDecline: false } });
 
-        expect(wrapper.findByText(TermsApp.i18n.decline).exists()).toBe(false);
+        expect(wrapper.findByText('Decline and sign out').exists()).toBe(false);
       });
     });
   });
@@ -156,9 +156,9 @@ describe('TermsApp', () => {
     it('does not show any buttons', () => {
       createComponent();
 
-      expect(wrapper.findByText(TermsApp.i18n.accept).exists()).toBe(false);
-      expect(wrapper.findByText(TermsApp.i18n.decline).exists()).toBe(false);
-      expect(wrapper.findByText(TermsApp.i18n.continue).exists()).toBe(false);
+      expect(wrapper.findByText('Accept terms').exists()).toBe(false);
+      expect(wrapper.findByText('Decline and sign out').exists()).toBe(false);
+      expect(wrapper.findByText('Continue').exists()).toBe(false);
     });
   });
 });

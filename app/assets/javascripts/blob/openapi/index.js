@@ -43,8 +43,6 @@ export default async (el = document.getElementById('js-openapi-viewer')) => {
     const message = {
       type: 'swagger-init',
       spec,
-      // eslint-disable-next-line @gitlab/no-hardcoded-urls -- Needed to render swagger UI in app/assets/javascripts/lib/swagger.js
-      relativeRootPath: window.gon?.relative_url_root || null,
     };
 
     if (spec) sandboxEl.contentWindow.postMessage(JSON.stringify(message), '*');

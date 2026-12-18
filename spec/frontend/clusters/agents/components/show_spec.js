@@ -13,6 +13,7 @@ import ConnectToAgentModal from '~/clusters_list/components/connect_to_agent_mod
 import { useFakeDate } from 'helpers/fake_date';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
+import { stubComponent } from 'helpers/stub_component';
 import TimeAgoTooltip from '~/vue_shared/components/time_ago_tooltip.vue';
 import { MAX_LIST_COUNT } from '~/clusters/agents/constants';
 import { CONNECT_MODAL_ID } from '~/clusters_list/constants';
@@ -59,7 +60,11 @@ describe('ClusterAgentShow', () => {
       shallowMount(ClusterAgentShow, {
         apolloProvider,
         provide,
-        stubs: { GlSprintf, TimeAgoTooltip, GlTab },
+        stubs: {
+          GlSprintf,
+          TimeAgoTooltip,
+          GlTab: stubComponent(GlTab, { template: '<div><slot name="title" /><slot /></div>' }),
+        },
         directives: {
           GlModalDirective: createMockDirective('gl-modal-directive'),
         },
@@ -84,7 +89,9 @@ describe('ClusterAgentShow', () => {
         apolloProvider,
         provide,
         slots,
-        stubs: { GlTab },
+        stubs: {
+          GlTab: stubComponent(GlTab, { template: '<div><slot name="title" /><slot /></div>' }),
+        },
       }),
     );
   };
@@ -139,7 +146,7 @@ describe('ClusterAgentShow', () => {
       expect(wrapper.findComponent(TokenTable).exists()).toBe(true);
     });
 
-    it('should not render pagination buttons when there are no additional pages', () => {
+    it('does not render pagination buttons for a single page of tokens', () => {
       expect(findPaginationButtons().exists()).toBe(false);
     });
 
@@ -275,40 +282,60 @@ describe('ClusterAgentShow', () => {
   });
 
   describe('ee-security-tab slot', () => {
-    it('does not display when a slot is not passed in', async () => {
-      createWrapperForLoading({ clusterAgent: defaultClusterAgent });
-      await waitForPromises();
-      expect(findEESecurityTabSlot().exists()).toBe(false);
+    describe('when a slot is not passed in', () => {
+      beforeEach(async () => {
+        createWrapperForLoading({ clusterAgent: defaultClusterAgent });
+        await waitForPromises();
+      });
+
+      it('does not display the security tab slot', () => {
+        expect(findEESecurityTabSlot().exists()).toBe(false);
+      });
     });
 
-    it('does display when a slot is passed in', async () => {
-      createWrapperForLoading({
-        clusterAgent: defaultClusterAgent,
-        slots: {
-          'ee-security-tab': `<gl-tab data-testid="ee-security-tab">Security Tab!</gl-tab>`,
-        },
+    describe('when a slot is passed in', () => {
+      beforeEach(async () => {
+        createWrapperForLoading({
+          clusterAgent: defaultClusterAgent,
+          slots: {
+            'ee-security-tab': `<gl-tab data-testid="ee-security-tab">Security Tab!</gl-tab>`,
+          },
+        });
+        await waitForPromises();
       });
-      await waitForPromises();
-      expect(findEESecurityTabSlot().exists()).toBe(true);
+
+      it('displays the security tab slot', () => {
+        expect(findEESecurityTabSlot().exists()).toBe(true);
+      });
     });
   });
 
   describe('ee-workspaces-tab slot', () => {
-    it('does not display when a slot is not passed in', async () => {
-      createWrapperForLoading({ clusterAgent: defaultClusterAgent });
-      await waitForPromises();
-      expect(findEEWorkspacesTabSlot().exists()).toBe(false);
+    describe('when a slot is not passed in', () => {
+      beforeEach(async () => {
+        createWrapperForLoading({ clusterAgent: defaultClusterAgent });
+        await waitForPromises();
+      });
+
+      it('does not display the workspaces tab slot', () => {
+        expect(findEEWorkspacesTabSlot().exists()).toBe(false);
+      });
     });
 
-    it('does display when a slot is passed in', async () => {
-      createWrapperForLoading({
-        clusterAgent: defaultClusterAgent,
-        slots: {
-          'ee-workspaces-tab': `<gl-tab data-testid="ee-workspaces-tab">Workspaces Tab!</gl-tab>`,
-        },
+    describe('when a slot is passed in', () => {
+      beforeEach(async () => {
+        createWrapperForLoading({
+          clusterAgent: defaultClusterAgent,
+          slots: {
+            'ee-workspaces-tab': `<gl-tab data-testid="ee-workspaces-tab">Workspaces Tab!</gl-tab>`,
+          },
+        });
+        await waitForPromises();
       });
-      await waitForPromises();
-      expect(findEEWorkspacesTabSlot().exists()).toBe(true);
+
+      it('displays the workspaces tab slot', () => {
+        expect(findEEWorkspacesTabSlot().exists()).toBe(true);
+      });
     });
   });
 });

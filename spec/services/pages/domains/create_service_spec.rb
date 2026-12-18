@@ -12,12 +12,10 @@ RSpec.describe ::Pages::Domains::CreateService, feature_category: :pages do
   subject(:service) { described_class.new(project, user, attributes) }
 
   context 'when the user does not have the required permissions' do
-    it 'does not create a pages domain and does not publish a PagesDomainCreatedEvent' do
+    it 'does not create a pages domain' do
       expect(service.execute).to be_nil
 
-      expect { service.execute }
-        .to not_publish_event(::Pages::Domains::PagesDomainCreatedEvent)
-        .and not_change(project.pages_domains, :count)
+      expect { service.execute }.not_to change { project.pages_domains.count }
     end
   end
 
@@ -27,19 +25,10 @@ RSpec.describe ::Pages::Domains::CreateService, feature_category: :pages do
     end
 
     context 'when it saves the domain successfully' do
-      it 'creates the domain and publishes a PagesDomainCreatedEvent' do
+      it 'creates the domain' do
         pages_domain = nil
 
-        expect { pages_domain = service.execute }
-          .to change { project.pages_domains.count }
-          .and publish_event(::Pages::Domains::PagesDomainCreatedEvent)
-          .with(
-            project_id: project.id,
-            namespace_id: project.namespace.id,
-            root_namespace_id: project.root_namespace.id,
-            domain_id: kind_of(Numeric),
-            domain: domain
-          )
+        expect { pages_domain = service.execute }.to change { project.pages_domains.count }
 
         expect(pages_domain).to be_persisted
       end
@@ -48,12 +37,10 @@ RSpec.describe ::Pages::Domains::CreateService, feature_category: :pages do
     context 'when it fails to save the domain' do
       let(:domain) { nil }
 
-      it 'does not create a pages domain and does not publish a PagesDomainCreatedEvent' do
+      it 'does not create a pages domain' do
         pages_domain = nil
 
-        expect { pages_domain = service.execute }
-          .to not_publish_event(::Pages::Domains::PagesDomainCreatedEvent)
-          .and not_change(project.pages_domains, :count)
+        expect { pages_domain = service.execute }.not_to change { project.pages_domains.count }
 
         expect(pages_domain).not_to be_persisted
       end
@@ -70,10 +57,10 @@ RSpec.describe ::Pages::Domains::CreateService, feature_category: :pages do
 
       context 'when the user has one create left' do
         before do
-          count_creates(19)
+          count_creates(49)
         end
 
-        it 'allows the 20th create and blocks the 21st' do
+        it 'allows the 50th create and blocks the 51st' do
           expect(create_domain('first.domain.com')).to be_persisted
           expect(create_domain('second.domain.com').errors.of_kind?(:base, :rate_limited)).to be(true)
         end
@@ -98,15 +85,13 @@ RSpec.describe ::Pages::Domains::CreateService, feature_category: :pages do
 
       context 'when the user is at the limit' do
         before do
-          count_creates(20)
+          count_creates(50)
         end
 
         it 'returns a rate limited error and does not save the domain' do
           pages_domain = nil
 
-          expect { pages_domain = service.execute }
-            .to not_publish_event(::Pages::Domains::PagesDomainCreatedEvent)
-            .and not_change(project.pages_domains, :count)
+          expect { pages_domain = service.execute }.not_to change { project.pages_domains.count }
 
           expect(pages_domain).not_to be_persisted
           expect(pages_domain.errors.of_kind?(:base, :rate_limited)).to be(true)
@@ -116,7 +101,7 @@ RSpec.describe ::Pages::Domains::CreateService, feature_category: :pages do
       context 'when pages_domain_rate_limits is disabled', :request_store do
         before do
           stub_feature_flags(pages_domain_rate_limits: false)
-          count_creates(20)
+          count_creates(50)
         end
 
         it 'creates the domain and logs it as over the limit' do
@@ -137,7 +122,7 @@ RSpec.describe ::Pages::Domains::CreateService, feature_category: :pages do
         end
 
         it 'does not limit creates when the setting is 0' do
-          count_creates(20)
+          count_creates(50)
           stub_application_setting(pages_domain_create_limit: 0)
 
           expect(create_domain('first.domain.com')).to be_persisted

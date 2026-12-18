@@ -10,6 +10,7 @@ RSpec.shared_context 'with work item state count shared context' do
   let_it_be(:group, freeze: false) { create(:group, :private) }
 
   let(:params) { {} }
+
   subject(:query_counts) { post_graphql(query, current_user: current_user) }
 end
 

@@ -289,31 +289,109 @@ RSpec.describe CI::ChangedFiles, feature_category: :tooling do
     end
   end
 
+  describe '#run_prettier_for_changed_files' do
+    let(:console_message) { /Running Prettier for changed files.../i }
+
+    context 'when there are changed files to check' do
+      let(:prettier_command) do
+        ['yarn', 'run', 'prettier', '--check', '--no-error-on-unmatched-pattern', 'file1.js', 'file2.vue']
+      end
+
+      before do
+        allow(instance).to receive(:filter_and_get_changed_files_in_mr).and_return(['file1.js', 'file2.vue'])
+        allow(instance).to receive(:puts)
+      end
+
+      it 'runs prettier on the changed files and returns exit 0 on success' do
+        expect(instance).to receive(:system).with(*prettier_command).and_return(true)
+        allow(instance).to receive(:last_command_status).and_return(instance_double(Process::Status, exitstatus: 0))
+
+        expect(instance.run_prettier_for_changed_files).to eq(0)
+        expect(instance).to have_received(:puts).with(console_message)
+      end
+
+      it 'returns the prettier exit code on failure' do
+        expect(instance).to receive(:system).with(*prettier_command).and_return(false)
+        allow(instance).to receive(:last_command_status).and_return(instance_double(Process::Status, exitstatus: 1))
+
+        expect(instance.run_prettier_for_changed_files).to eq(1)
+      end
+    end
+
+    context 'when files that the full Prettier run does not check have changed' do
+      before do
+        allow(instance).to receive(:get_changed_files_in_merged_results_pipeline)
+          .and_return(['a.js', 'b.mjs', 'c.cjs', 'd.vue', 'e.graphql', 'f.rb'])
+        allow(instance).to receive(:puts)
+      end
+
+      it 'checks only the files that `lint:prettier` checks' do
+        expect(instance).to receive(:system)
+          .with('yarn', 'run', 'prettier', '--check', '--no-error-on-unmatched-pattern', 'a.js', 'd.vue', 'e.graphql')
+        allow(instance).to receive(:last_command_status).and_return(instance_double(Process::Status, exitstatus: 0))
+
+        instance.run_prettier_for_changed_files
+      end
+    end
+
+    context 'when there are no changed files to check' do
+      before do
+        allow(instance).to receive(:filter_and_get_changed_files_in_mr).and_return([])
+      end
+
+      it 'does not run prettier and returns exit code 0' do
+        expect(instance).to receive(:puts).with(console_message).ordered
+        expect(instance).to receive(:puts).with(/No files were changed. Skipping/i).ordered
+        expect(instance).not_to receive(:system)
+
+        expect(instance.run_prettier_for_changed_files).to eq(0)
+      end
+    end
+  end
+
   describe 'Run CLI commands' do
-    it 'returns 0 for empty args' do
-      allow(ARGV).to receive(:empty?).and_return(true)
+    let(:instance) { described_class.new(args: args) }
 
-      expect(instance.process_command_and_determine_exit_status).to eq(0)
+    context 'with empty args' do
+      let(:args) { [] }
+
+      it 'returns 0' do
+        expect(instance.process_command_and_determine_exit_status).to eq(0)
+      end
     end
 
-    it 'returns 0 when eslint succeeds' do
-      allow(ARGV).to receive(:first).and_return('eslint')
-      allow(instance).to receive(:run_eslint_for_changed_files).and_return(0)
+    context 'with the eslint command' do
+      let(:args) { ['eslint'] }
 
-      expect(instance.process_command_and_determine_exit_status).to eq(0)
+      it 'returns 0 when eslint succeeds' do
+        allow(instance).to receive(:run_eslint_for_changed_files).and_return(0)
+
+        expect(instance.process_command_and_determine_exit_status).to eq(0)
+      end
+
+      it 'returns exit code when eslint fails' do
+        allow(instance).to receive(:run_eslint_for_changed_files).and_return(11)
+
+        expect(instance.process_command_and_determine_exit_status).to eq(11)
+      end
     end
 
-    it 'returns exit code when eslint fails' do
-      allow(ARGV).to receive(:first).and_return('eslint')
-      allow(instance).to receive(:run_eslint_for_changed_files).and_return(11)
+    context 'with the prettier command' do
+      let(:args) { ['prettier'] }
 
-      expect(instance.process_command_and_determine_exit_status).to eq(11)
+      it 'returns exit code of prettier' do
+        allow(instance).to receive(:run_prettier_for_changed_files).and_return(2)
+
+        expect(instance.process_command_and_determine_exit_status).to eq(2)
+      end
     end
 
-    it 'returns 1 for unknown commands' do
-      allow(ARGV).to receive(:first).and_return('unknown')
+    context 'with an unknown command' do
+      let(:args) { ['unknown'] }
 
-      expect(instance.process_command_and_determine_exit_status).to eq(1)
+      it 'returns 1' do
+        expect(instance.process_command_and_determine_exit_status).to eq(1)
+      end
     end
   end
 end

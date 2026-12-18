@@ -3,6 +3,7 @@
 module API
   class Subscriptions < ::API::Base
     helpers ::API::Helpers::LabelHelpers
+    helpers ::API::Helpers::ParticipantWalkBudgetHelpers
 
     before { authenticate! }
 
@@ -15,6 +16,7 @@ module API
         human_type: 'merge request',
         article: 'a',
         entity: Entities::MergeRequest,
+        entity_options: { include_merged_at_fallback: true },
         source: Project,
         finder: ->(id) { find_merge_request_with_access(id, :update_merge_request) },
         feature_category: :code_review_workflow,
@@ -30,7 +32,8 @@ module API
         finder: ->(id) { find_project_issue(id) },
         feature_category: :team_planning,
         permission: :subscribe_issue,
-        boundary_type: :project
+        boundary_type: :project,
+        participant_walk_budget: true
       },
       {
         type: 'labels',
@@ -69,8 +72,15 @@ module API
       resource source_type.pluralize, requirements: SUBSCRIBE_ENDPOINT_REQUIREMENTS do
         desc "Subscribe to #{subscribable_article} #{subscribable_type}" do
           detail "Subscribes the currently authenticated user to a specified #{subscribable_type}. They will " \
-            "receive notifications on changes to this item."
+            "receive notifications on changes to this item. If the user is already subscribed, returns " \
+            "`304 Not Modified`."
           success subscribable[:entity]
+          failure [
+            { code: 304, message: 'Not modified' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags ['resource_subscriptions']
         end
         route_setting :authorization, permissions: subscribable[:permission],
@@ -78,19 +88,32 @@ module API
         post ":id/#{subscribable[:type]}/:subscribable_id/subscribe", **subscribable.slice(:feature_category) do
           parent = parent_resource(source_type)
           resource = instance_exec(params[:subscribable_id], &subscribable[:finder])
+          check_participant_walk_budget! if subscribable[:participant_walk_budget]
 
           if resource.subscribed?(current_user, parent)
             not_modified!
           else
             resource.subscribe(current_user, parent)
-            present resource, with: subscribable[:entity], current_user: current_user, project: parent, parent: parent
+            present resource,
+              with: subscribable[:entity],
+              current_user: current_user,
+              project: parent,
+              parent: parent,
+              **subscribable.fetch(:entity_options, {})
           end
         end
 
         desc "Unsubscribe to #{subscribable_article} #{subscribable_type}" do
           detail "Unsubscribes the currently authenticated user from a specified #{subscribable_type}. They will no " \
-            "longer receive notifications on changes to this item."
+            "longer receive notifications on changes to this item. If the user is not subscribed, returns " \
+            "`304 Not Modified`."
           success subscribable[:entity]
+          failure [
+            { code: 304, message: 'Not modified' },
+            { code: 401, message: 'Unauthorized' },
+            { code: 403, message: 'Forbidden' },
+            { code: 404, message: 'Not found' }
+          ]
           tags ['resource_subscriptions']
         end
         route_setting :authorization, permissions: subscribable[:permission],
@@ -98,12 +121,18 @@ module API
         post ":id/#{subscribable[:type]}/:subscribable_id/unsubscribe", **subscribable.slice(:feature_category) do
           parent = parent_resource(source_type)
           resource = instance_exec(params[:subscribable_id], &subscribable[:finder])
+          check_participant_walk_budget! if subscribable[:participant_walk_budget]
 
           if !resource.subscribed?(current_user, parent)
             not_modified!
           else
             resource.unsubscribe(current_user, parent)
-            present resource, with: subscribable[:entity], current_user: current_user, project: parent, parent: parent
+            present resource,
+              with: subscribable[:entity],
+              current_user: current_user,
+              project: parent,
+              parent: parent,
+              **subscribable.fetch(:entity_options, {})
           end
         end
       end

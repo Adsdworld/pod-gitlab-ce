@@ -13,7 +13,7 @@ module RepositoryCheck
     include ::EachShardWorker
     include ExclusiveLeaseGuard
 
-    feature_category :source_code_management
+    feature_category :repository_services
 
     LEASE_TIMEOUT = 1.hour
 

@@ -1,4 +1,5 @@
 graphql-verify:
+  description: "Catches GraphQL docs, introspection and possibleTypes drift, and frontend queries the schema rejects"
   variables:
     SETUP_DB: "false"
   extends:
@@ -31,6 +32,7 @@ graphql-verify:
     when: always
 
 graphql-eager-load-verify:
+  description: "Catches circular autoload errors that only show when the app eager-loads in a fresh process"
   variables:
     SETUP_DB: "true"
   extends:

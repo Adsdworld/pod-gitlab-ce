@@ -15,6 +15,7 @@ module Tasks
               boundary_mismatch: [],
               missing_authorization: [],
               invalid_skip_reason: [],
+              invalid_todo: [],
               invalid_condition: []
             }
             @source_locations = {}.compare_by_identity
@@ -70,6 +71,7 @@ module Tasks
             end
 
             validate_skip_reason(route, authorization)
+            validate_todo(route, authorization)
           end
 
           def has_authorization?(authorization)
@@ -77,7 +79,7 @@ module Tasks
 
             Array(authorization[:permissions]).any? ||
               authorization[:skip_granular_token_authorization] ||
-              authorization[:todo].present?
+              authorization.key?(:todo)
           end
 
           def route_id(route)
@@ -126,6 +128,14 @@ module Tasks
             violations[:invalid_skip_reason] << base_error(route).merge(reason: reason)
           end
 
+          # @note The reason for deferring goes in the RuboCop disable comment, so the marker itself is only `true`.
+          def validate_todo(route, authorization)
+            return unless authorization.key?(:todo)
+            return if authorization[:todo] == true
+
+            violations[:invalid_todo] << base_error(route).merge(value: authorization[:todo])
+          end
+
           def validate_conditions(route, conditions)
             unknown = conditions - known_conditions
             return if unknown.empty?
@@ -164,6 +174,7 @@ module Tasks
             out += format_boundary_mismatch_errors
             out += format_route_errors(:missing_authorization)
             out += format_invalid_skip_reason_errors
+            out += format_invalid_todo_errors
             out + format_invalid_condition_errors
           end
 
@@ -188,6 +199,19 @@ module Tasks
 
             violations[:invalid_skip_reason].each do |violation|
               out += "  - #{violation[:method]} #{violation[:path]}: #{violation[:reason]} (#{violation[:source]})\n"
+            end
+
+            "#{out}\n"
+          end
+
+          def format_invalid_todo_errors
+            return '' if violations[:invalid_todo].empty?
+
+            out = "#{error_messages[:invalid_todo]}\n\n"
+
+            violations[:invalid_todo].each do |violation|
+              out += "  - #{violation[:method]} #{violation[:path]}: " \
+                "#{violation[:value].inspect} (#{violation[:source]})\n"
             end
 
             "#{out}\n"
@@ -250,6 +274,11 @@ module Tasks
               invalid_skip_reason: <<~MSG.chomp,
                 The following API routes use a missing or invalid skip_granular_token_authorization reason.
                 Use one of: #{VALID_SKIP_REASONS.map { |r| ":#{r}" }.join(', ')}
+              MSG
+              invalid_todo: <<~MSG.chomp,
+                The following API routes set todo to a value other than true.
+                Use todo: true, and give the reason when you disable Gitlab/Authz/AvoidGranularTokenTodo on that line.
+                #{implementation_guide_link(anchor: 'deferring-granular-token-authorization')}
               MSG
               invalid_condition: <<~MSG.chomp
                 The following API routes use an unknown assignable_when condition.

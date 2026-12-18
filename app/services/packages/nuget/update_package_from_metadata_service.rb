@@ -56,14 +56,14 @@ module Packages
         end
 
         if existing_package
-          raise DuplicatePackageError, "A package '#{package_name}' with version '#{package_version}' already exists" unless symbol_package? || duplicates_allowed?
+          unless symbol_package? || duplicates_allowed?
+            raise DuplicatePackageError, "A package '#{package_name}' with version '#{package_version}' already exists"
+          end
 
           package_to_destroy = @package_file.package
           target_package = existing_package
         else
-          if symbol_package?
-            raise InvalidMetadataError, MISSING_MATCHING_PACKAGE_ERROR_MESSAGE
-          end
+          raise InvalidMetadataError, MISSING_MATCHING_PACKAGE_ERROR_MESSAGE if symbol_package?
 
           update_linked_package
         end

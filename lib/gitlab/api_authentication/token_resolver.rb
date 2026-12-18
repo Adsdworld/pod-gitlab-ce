@@ -156,17 +156,13 @@ module Gitlab
         end
       end
 
+      # @note The endpoints that use authenticate_with keep answering a token GitLab can't find
+      #   with unauthorized!, whatever the state of the api_invalid_token_for_unknown_token
+      #   feature flag.
       def resolve_oauth_token(raw)
-        oauth_token = OauthAccessToken.by_token(raw.password)
-        raise ::Gitlab::Auth::UnauthorizedError unless oauth_token
-
-        oauth_token.revoke_previous_refresh_token!
-
-        ::Gitlab::Auth::Identity.link_from_oauth_token(oauth_token).tap do |identity|
-          raise ::Gitlab::Auth::UnauthorizedError if identity && !identity.valid?
-        end
-
-        oauth_token
+        ::Gitlab::Auth::OauthAccessTokenFinder.find!(raw.password)
+      rescue ::Gitlab::Auth::TokenNotFoundError
+        raise ::Gitlab::Auth::UnauthorizedError
       end
 
       def with_personal_access_token(raw, &block)

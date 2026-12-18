@@ -39,6 +39,16 @@ RSpec.describe 'help/instance_configuration', feature_category: :configuration d
       expect(rendered).to have_content('Maximum size of a CI/CD variable value in bytes')
       expect(rendered).to have_content('Maximum size of a file type CI/CD variable value in bytes')
       expect(rendered).to have_content('Maximum number of job variables in a single job')
+      expect(rendered).to have_content('Maximum number of variables in a single pipeline schedule')
+    end
+
+    it 'shows zero as the CI/CD inputs limit' do
+      create(:plan_limits, :default_plan, ci_pipeline_inputs_count: 0)
+
+      render
+
+      row = Capybara.string(rendered).find('tr', text: 'Maximum number of CI/CD inputs in a single pipeline')
+      expect(row).to have_css('td', exact_text: '0')
     end
 
     it 'has several sections' do

@@ -21,7 +21,7 @@ module Tasks
         end
 
         def self.rerun
-          abort "#{RERUN_FLAG} is set but the OpenAPI environment is still not pinned" if ENV[RERUN_FLAG]
+          abort "#{RERUN_FLAG} is set but the OpenAPI environment is still not pinned" if ENV[RERUN_FLAG] # rubocop:disable Rails/Exit -- used only in rake tasks
 
           program = File.expand_path($PROGRAM_NAME, Rake.application.original_dir)
 

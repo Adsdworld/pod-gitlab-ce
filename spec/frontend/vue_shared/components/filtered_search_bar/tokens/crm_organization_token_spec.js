@@ -83,32 +83,40 @@ describe('CrmOrganizationToken', () => {
           mountComponent();
         });
 
-        it('calls the apollo query providing the searchString when search term is a string', async () => {
-          getBaseToken().vm.$emit('fetch-suggestions', 'foo');
-          await waitForPromises();
-
-          expect(createAlert).not.toHaveBeenCalled();
-          expect(searchGroupCrmOrganizationsQueryHandler).toHaveBeenCalledWith({
-            fullPath: 'group',
-            isProject: false,
-            searchString: 'foo',
-            searchIds: null,
+        describe('when search term is a string', () => {
+          beforeEach(async () => {
+            getBaseToken().vm.$emit('fetch-suggestions', 'foo');
+            await waitForPromises();
           });
-          expect(getBaseToken().props('suggestions')).toEqual(mockCrmOrganizations);
+
+          it('calls the apollo query providing the searchString', () => {
+            expect(createAlert).not.toHaveBeenCalled();
+            expect(searchGroupCrmOrganizationsQueryHandler).toHaveBeenCalledWith({
+              fullPath: 'group',
+              isProject: false,
+              searchString: 'foo',
+              searchIds: null,
+            });
+            expect(getBaseToken().props('suggestions')).toEqual(mockCrmOrganizations);
+          });
         });
 
-        it('calls the apollo query providing the searchId when search term is a number', async () => {
-          getBaseToken().vm.$emit('fetch-suggestions', '5');
-          await waitForPromises();
-
-          expect(createAlert).not.toHaveBeenCalled();
-          expect(searchGroupCrmOrganizationsQueryHandler).toHaveBeenCalledWith({
-            fullPath: 'group',
-            isProject: false,
-            searchString: null,
-            searchIds: ['gid://gitlab/CustomerRelations::Organization/5'],
+        describe('when search term is a number', () => {
+          beforeEach(async () => {
+            getBaseToken().vm.$emit('fetch-suggestions', '5');
+            await waitForPromises();
           });
-          expect(getBaseToken().props('suggestions')).toEqual(mockCrmOrganizations);
+
+          it('calls the apollo query providing the searchId', () => {
+            expect(createAlert).not.toHaveBeenCalled();
+            expect(searchGroupCrmOrganizationsQueryHandler).toHaveBeenCalledWith({
+              fullPath: 'group',
+              isProject: false,
+              searchString: null,
+              searchIds: ['gid://gitlab/CustomerRelations::Organization/5'],
+            });
+            expect(getBaseToken().props('suggestions')).toEqual(mockCrmOrganizations);
+          });
         });
       });
 
@@ -123,54 +131,60 @@ describe('CrmOrganizationToken', () => {
           });
         });
 
-        it('calls the apollo query providing the searchString when search term is a string', async () => {
-          getBaseToken().vm.$emit('fetch-suggestions', 'foo');
-          await waitForPromises();
-
-          expect(createAlert).not.toHaveBeenCalled();
-          expect(searchProjectCrmOrganizationsQueryHandler).toHaveBeenCalledWith({
-            fullPath: 'project',
-            isProject: true,
-            searchString: 'foo',
-            searchIds: null,
+        describe('when search term is a string', () => {
+          beforeEach(async () => {
+            getBaseToken().vm.$emit('fetch-suggestions', 'foo');
+            await waitForPromises();
           });
-          expect(getBaseToken().props('suggestions')).toEqual(mockCrmOrganizations);
+
+          it('calls the apollo query providing the searchString', () => {
+            expect(createAlert).not.toHaveBeenCalled();
+            expect(searchProjectCrmOrganizationsQueryHandler).toHaveBeenCalledWith({
+              fullPath: 'project',
+              isProject: true,
+              searchString: 'foo',
+              searchIds: null,
+            });
+            expect(getBaseToken().props('suggestions')).toEqual(mockCrmOrganizations);
+          });
         });
 
-        it('calls the apollo query providing the searchId when search term is a number', async () => {
-          getBaseToken().vm.$emit('fetch-suggestions', '5');
-          await waitForPromises();
-
-          expect(createAlert).not.toHaveBeenCalled();
-          expect(searchProjectCrmOrganizationsQueryHandler).toHaveBeenCalledWith({
-            fullPath: 'project',
-            isProject: true,
-            searchString: null,
-            searchIds: ['gid://gitlab/CustomerRelations::Organization/5'],
+        describe('when search term is a number', () => {
+          beforeEach(async () => {
+            getBaseToken().vm.$emit('fetch-suggestions', '5');
+            await waitForPromises();
           });
-          expect(getBaseToken().props('suggestions')).toEqual(mockCrmOrganizations);
+
+          it('calls the apollo query providing the searchId', () => {
+            expect(createAlert).not.toHaveBeenCalled();
+            expect(searchProjectCrmOrganizationsQueryHandler).toHaveBeenCalledWith({
+              fullPath: 'project',
+              isProject: true,
+              searchString: null,
+              searchIds: ['gid://gitlab/CustomerRelations::Organization/5'],
+            });
+            expect(getBaseToken().props('suggestions')).toEqual(mockCrmOrganizations);
+          });
         });
       });
 
-      it('calls `createAlert` when request fails', async () => {
-        mountComponent({ queryHandler: jest.fn().mockRejectedValue({}) });
+      describe('when request fails', () => {
+        beforeEach(async () => {
+          mountComponent({ queryHandler: jest.fn().mockRejectedValue({}) });
 
-        getBaseToken().vm.$emit('fetch-suggestions');
-        await waitForPromises();
-
-        expect(createAlert).toHaveBeenCalledWith({
-          message: 'There was a problem fetching CRM organizations.',
+          getBaseToken().vm.$emit('fetch-suggestions');
+          await waitForPromises();
         });
-      });
 
-      it('sets `loading` to false when request completes', async () => {
-        mountComponent({ queryHandler: jest.fn().mockRejectedValue({}) });
+        it('calls `createAlert`', () => {
+          expect(createAlert).toHaveBeenCalledWith({
+            message: 'There was a problem fetching CRM organizations.',
+          });
+        });
 
-        getBaseToken().vm.$emit('fetch-suggestions');
-
-        await waitForPromises();
-
-        expect(getBaseToken().props('suggestionsLoading')).toBe(false);
+        it('sets `loading` to false', () => {
+          expect(getBaseToken().props('suggestionsLoading')).toBe(false);
+        });
       });
     });
   });
@@ -187,17 +201,24 @@ describe('CrmOrganizationToken', () => {
       expect(getBaseToken().props('suggestions')).toEqual(mockCrmOrganizations);
     });
 
-    it.each(mockCrmOrganizations)('renders token item when value is selected', (organization) => {
-      mountComponent({
-        config: { ...mockCrmOrganizationToken, initialOrganizations: mockCrmOrganizations },
-        value: { data: `${getIdFromGraphQLId(organization.id)}` },
-      });
+    describe.each(mockCrmOrganizations)(
+      'when the selected value is organization $name',
+      (organization) => {
+        beforeEach(() => {
+          mountComponent({
+            config: { ...mockCrmOrganizationToken, initialOrganizations: mockCrmOrganizations },
+            value: { data: `${getIdFromGraphQLId(organization.id)}` },
+          });
+        });
 
-      const tokenSegments = wrapper.findAllComponents(GlFilteredSearchTokenSegment);
+        it('renders token item', () => {
+          const tokenSegments = wrapper.findAllComponents(GlFilteredSearchTokenSegment);
 
-      expect(tokenSegments).toHaveLength(3); // Organization, =, Organization name
-      expect(tokenSegments.at(2).text()).toBe(organization.name); // Organization name
-    });
+          expect(tokenSegments).toHaveLength(3); // Organization, =, Organization name
+          expect(tokenSegments.at(2).text()).toBe(organization.name);
+        });
+      },
+    );
 
     it('renders provided defaultOrganizations as suggestions', async () => {
       mountComponent({
@@ -218,19 +239,23 @@ describe('CrmOrganizationToken', () => {
       });
     });
 
-    it('does not render divider when no defaultOrganizations', async () => {
-      mountComponent({
-        active: true,
-        config: { ...mockCrmOrganizationToken, defaultOrganizations: [] },
-        stubs: { Portal: true },
+    describe('when no defaultOrganizations', () => {
+      beforeEach(async () => {
+        mountComponent({
+          active: true,
+          config: { ...mockCrmOrganizationToken, defaultOrganizations: [] },
+          stubs: { Portal: true },
+        });
+        const tokenSegments = wrapper.findAllComponents(GlFilteredSearchTokenSegment);
+        const suggestionsSegment = tokenSegments.at(2);
+        suggestionsSegment.vm.$emit('activate');
+        await nextTick();
       });
-      const tokenSegments = wrapper.findAllComponents(GlFilteredSearchTokenSegment);
-      const suggestionsSegment = tokenSegments.at(2);
-      suggestionsSegment.vm.$emit('activate');
-      await nextTick();
 
-      expect(wrapper.findComponent(GlFilteredSearchSuggestion).exists()).toBe(false);
-      expect(wrapper.findComponent(GlDropdownDivider).exists()).toBe(false);
+      it('does not render divider', () => {
+        expect(wrapper.findComponent(GlFilteredSearchSuggestion).exists()).toBe(false);
+        expect(wrapper.findComponent(GlDropdownDivider).exists()).toBe(false);
+      });
     });
 
     it('emits listeners in the base-token', () => {

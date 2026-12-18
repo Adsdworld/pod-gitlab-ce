@@ -164,7 +164,7 @@ module UsersHelper
 
   def organization_user_badges(user, organization)
     return [] unless can?(current_user, :read_user_access_level, organization)
-    return [] unless organization.owner_user_ids.include?(user.id)
+    return [] unless ::Organizations::OrganizationUser.owner_user_ids(organization).include?(user.id)
 
     [{ text: s_('AdminUsers|Organization admin'), variant: 'success' }]
   end

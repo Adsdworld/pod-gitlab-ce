@@ -8,6 +8,8 @@ require 'fileutils'
 require 'benchmark'
 require 'logger'
 
+require_relative '../domains'
+
 module Tooling
   module PredictiveTests
     # rubocop:disable Gitlab/Json -- not rails
@@ -15,8 +17,8 @@ module Tooling
       CONFIDENCE_THRESHOLD = 0.7
       PROMPT_FILE = 'tooling/lib/tooling/predictive_tests/duo_test_selection_prompt.txt'
       DUO_OUTPUT_FILE = 'duo_feature_specs.json'
-      FEATURE_SPEC_PATH = %r{\A(?:domains/[^/]+/)?(?:ee/)?spec/features/}
-      EE_FEATURE_SPEC_PATH = %r{\A(?:domains/[^/]+/)?ee/spec/features/}
+      FEATURE_SPEC_PATH = %r{\A#{Tooling::Domains::PATH_PREFIX}(?:ee/)?spec/features/}
+      EE_FEATURE_SPEC_PATH = %r{\A#{Tooling::Domains::PATH_PREFIX}ee/spec/features/}
 
       # Safety limits
       MAX_DIFF_LINES = 5000

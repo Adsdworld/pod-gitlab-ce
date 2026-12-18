@@ -105,7 +105,23 @@ RSpec.describe 'gitlab:db:diagnostics', :silence_stdout, feature_category: :data
 
     expect { run_rake_task('gitlab:db:diagnostics', 'main') }.not_to raise_error
 
-    expect($stdout.string).to include('Database diagnostics', '== Search path ==', '== Summary ==')
+    expect($stdout.string)
+      .to include('Database diagnostics', '== Search path ==', '== Unvalidated constraints ==', '== Summary ==')
     expect($stdout.string).to match(/^   Current user: +\S/)
+  end
+end
+
+RSpec.describe Gitlab::Database::Diagnostics::RakeTask, feature_category: :database do
+  it 'runs diagnostics for the requested database' do
+    args = double(extras: [])
+    allow(args).to receive(:[]).with(:database_names).and_return('main')
+    allow(Gitlab::Database).to receive(:database_base_models).and_return({ 'main' => double })
+    allow(Gitlab::InternalEvents).to receive(:track_event)
+    allow(Gitlab::Database::Diagnostics::Console).to receive(:run)
+
+    described_class.run(args)
+
+    expect(Gitlab::Database::Diagnostics::Console)
+      .to have_received(:run).with(database_names: ['main'], check_names: nil)
   end
 end

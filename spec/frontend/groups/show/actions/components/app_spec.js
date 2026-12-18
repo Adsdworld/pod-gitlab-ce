@@ -1,7 +1,7 @@
+import { visitUrlWithAlerts } from '@gitlab/frontend-utils';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import GroupActionsApp from '~/groups/show/actions/components/app.vue';
 import GroupListItemActions from '~/vue_shared/components/groups_list/group_list_item_actions.vue';
-import { visitUrlWithAlerts } from '~/lib/utils/url_utility';
 import {
   ACTION_DELETE,
   ACTION_DELETE_IMMEDIATELY,
@@ -9,10 +9,13 @@ import {
 } from '~/vue_shared/components/list_actions/constants';
 import setWindowLocation from 'helpers/set_window_location_helper';
 
+jest.mock('@gitlab/frontend-utils', () => ({
+  ...jest.requireActual('@gitlab/frontend-utils'),
+  visitUrlWithAlerts: jest.fn(),
+}));
 jest.mock('~/lib/utils/url_utility', () => ({
   ...jest.requireActual('~/lib/utils/url_utility'),
   visitUrl: jest.fn(),
-  visitUrlWithAlerts: jest.fn(),
 }));
 
 describe('GroupActionsApp', () => {

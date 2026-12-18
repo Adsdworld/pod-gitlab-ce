@@ -13,7 +13,7 @@ module Gitlab
         (?<namespace>#{Gitlab::PathRegex::FULL_NAMESPACE_FORMAT_REGEX})/
         (?<project>#{Gitlab::PathRegex::PROJECT_PATH_FORMAT_REGEX})
         /-/blob/
-        (?<commit>\h{40})
+        (?<commit>#{Gitlab::Git::Commit::RAW_FULL_SHA_PATTERN})
         /(?<blob_path>[^\#?\s]+)
         (?:\?[^\#\s]*)?
         (?<anchor>\#\S*)?

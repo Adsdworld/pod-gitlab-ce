@@ -12,7 +12,7 @@ module Packages
 
         def execute
           return error('Blank package name') unless package_name
-          return error('Not allowed') unless Ability.allowed?(current_user, :destroy_package, project)
+          return error('Not allowed') unless Ability.allowed?(current_user, :delete_package, project)
 
           result = success('Non existing versionless package(s). Nothing to do.')
 
@@ -63,8 +63,10 @@ module Packages
               package_file.package.destroy!
               success("Versionless package for #{kind} destroyed")
             else
-              AppendPackageFileService.new(metadata_content: result.payload[:metadata_content], package: package_file.package)
-                                      .execute
+              AppendPackageFileService.new(
+                metadata_content: result.payload[:metadata_content],
+                package: package_file.package
+              ).execute
             end
           end
         end

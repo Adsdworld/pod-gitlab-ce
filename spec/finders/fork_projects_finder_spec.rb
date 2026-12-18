@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe ForkProjectsFinder do
+RSpec.describe ForkProjectsFinder, feature_category: :source_code_management do
   include ProjectForksHelper
 
   let(:source_project) { create(:project, :public, :empty_repo) }

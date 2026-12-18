@@ -87,6 +87,39 @@ RSpec.describe Gitlab::OtherMarkup, :aggregate_failures, feature_category: :wiki
       end
     end
 
+    context 'with embedded content' do
+      before do
+        stub_application_setting(iframe_rendering_enabled: true, iframe_rendering_allowlist: %w[youtube])
+      end
+
+      let(:embed) { doc.at_css('.js-render-iframe') }
+
+      context 'with an iframe' do
+        let(:input) do
+          '#+html: <iframe src="https://www.youtube.com/embed/abc123" width="560" height="315"></iframe>'
+        end
+
+        it 'renders the iframe as an embed' do
+          expect(embed).to be_present
+          expect(embed['data-iframe-src']).to eq('https://www.youtube.com/embed/abc123')
+          expect(embed['data-width']).to eq('560')
+          expect(embed['data-height']).to eq('315')
+          expect(doc.at_css('iframe')).to be_nil
+        end
+      end
+
+      context 'with an iframe from a provider that is not allowed' do
+        let(:input) { '#+html: <iframe src="https://example.com/embed/abc123"></iframe>' }
+
+        it 'renders the iframe as an image' do
+          expect(embed).to be_nil
+          expect(doc.at_css('iframe')).to be_nil
+          expect(doc.at_css('img')).to be_present
+          expect(doc.at_css('img')['src']).to eq('https://example.com/embed/abc123')
+        end
+      end
+    end
+
     context 'with a source code block' do
       let(:input) do
         <<~ORG
@@ -608,6 +641,25 @@ RSpec.describe Gitlab::OtherMarkup, :aggregate_failures, feature_category: :wiki
       rendered = render(file_name, input, context)
 
       expect(rendered).to eq_html("<p>See [[foo ~bar~ baz]] for &lt;b&gt;details&lt;/b&gt;\n</p>")
+    end
+  end
+
+  context 'when the markup renderer raises a RegexpError' do
+    let(:file_name) { 'README.org' }
+    let(:context) { {} }
+    # org-ruby builds a Regexp from the unescaped `#+TODO:` keyword
+    let(:input) { "#+TODO: TODO[ DONE\n* TODO[ <b>task</b>\n" }
+
+    it 'tracks the error and renders the input as escaped plain text' do
+      expect(Gitlab::ErrorTracking).to receive(:track_exception).with(
+        instance_of(RegexpError),
+        project_id: nil, file_name: file_name,
+        class_name: described_class.name.demodulize
+      )
+
+      rendered = render(file_name, input, context)
+
+      expect(rendered).to eq_html("<p>#+TODO: TODO[ DONE\n<br />* TODO[ &lt;b&gt;task&lt;/b&gt;\n</p>")
     end
   end
 

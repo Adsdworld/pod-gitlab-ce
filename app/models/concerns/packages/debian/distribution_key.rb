@@ -8,7 +8,8 @@ module Packages
       included do
         include Gitlab::EncryptedAttribute
 
-        belongs_to :distribution, class_name: "Packages::Debian::#{container_type.capitalize}Distribution", inverse_of: :key
+        belongs_to :distribution, class_name: "Packages::Debian::#{container_type.capitalize}Distribution",
+          inverse_of: :key
         validates :distribution,
           presence: true
 

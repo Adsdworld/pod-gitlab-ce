@@ -4,7 +4,9 @@ module Tasks
   module Gitlab
     module Openapi
       class ValidateTagDocsTask
-        def self.run = new.run
+        def self.run
+          new.run
+        end
 
         def run
           result = validator.validate(code_tag_slugs)
@@ -12,7 +14,7 @@ module Tasks
           unless result.valid?
             print_errors(format_all_errors(result))
 
-            abort
+            abort # rubocop:disable Rails/Exit -- used only in rake tasks
           end
 
           puts "API tag content is valid (#{result.checked} #{'file'.pluralize(result.checked)})"

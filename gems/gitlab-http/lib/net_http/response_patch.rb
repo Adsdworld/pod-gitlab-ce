@@ -2,9 +2,7 @@
 
 module Net
   class HTTPResponse
-    # rubocop: disable Cop/LineBreakAfterGuardClauses
     # rubocop: disable Cop/LineBreakAroundConditionalBlock
-    # rubocop: disable Layout/EmptyLineAfterGuardClause
     # rubocop: disable Style/AndOr
     # rubocop: disable Style/CharacterLiteral
     # rubocop: disable Style/InfiniteLoop
@@ -46,9 +44,7 @@ module Net
       end
       yield key, value if key
     end
-    # rubocop: enable Cop/LineBreakAfterGuardClauses
     # rubocop: enable Cop/LineBreakAroundConditionalBlock
-    # rubocop: enable Layout/EmptyLineAfterGuardClause
     # rubocop: enable Style/AndOr
     # rubocop: enable Style/CharacterLiteral
     # rubocop: enable Style/InfiniteLoop

@@ -42,7 +42,7 @@ module PgFullTextSearchable
     Gitlab::AppJsonLogger.error(
       message: 'Error updating search data: string is too long for tsvector',
       class: self.class.name,
-      model_id: self.id
+      model_id: id
     )
   end
 

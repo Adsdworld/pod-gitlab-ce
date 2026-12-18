@@ -6,17 +6,17 @@ module Ci
 
     PARAM_TYPES = %w[coverage].freeze
 
-    belongs_to :last_pipeline, class_name: 'Ci::Pipeline', foreign_key: :last_pipeline_id,
+    belongs_to :last_pipeline, class_name: 'Ci::Pipeline',
+      foreign_key: [:last_pipeline_id, :partition_id], primary_key: [:id, :partition_id],
       inverse_of: :daily_build_group_report_results
     belongs_to :project
     belongs_to :group, class_name: '::Group'
 
     validates :data, json_schema: { filename: "daily_build_group_report_result_data" }
 
-    partitionable scope: :last_pipeline
-
     scope :by_ref_path, ->(ref_path) { where(ref_path: ref_path) }
     scope :by_projects, ->(ids) { where(project_id: ids) }
+    scope :excluding_projects, ->(ids) { where.not(project_id: ids) }
     scope :by_group, ->(group_id) { where(group_id: group_id) }
     scope :with_coverage, -> { where("(data->'coverage') IS NOT NULL") }
     scope :with_default_branch, -> { where(default_branch: true) }

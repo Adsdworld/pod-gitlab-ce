@@ -3,7 +3,9 @@
 module Backup
   module Tasks
     class CiSecureFiles < Task
-      def self.id = 'ci_secure_files'
+      def self.id
+        'ci_secure_files'
+      end
 
       def human_name
         _('ci secure files')

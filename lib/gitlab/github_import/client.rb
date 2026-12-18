@@ -16,6 +16,7 @@ module Gitlab
     class Client
       include ::Gitlab::Utils::StrongMemoize
       include ::Gitlab::GithubImport::Clients::SearchRepos
+      include ::Gitlab::GithubImport::Clients::PullRequestReviews
 
       attr_reader :octokit
 
@@ -109,6 +110,10 @@ module Gitlab
         with_rate_limit { octokit.release("#{::Octokit::Repository.path(repo_name)}/releases/#{release_id}").to_h }
       end
 
+      def milestone(repo_name, milestone_number)
+        with_rate_limit { octokit.milestone(repo_name, milestone_number).to_h }
+      end
+
       def create_hook(repo, config, options = {})
         with_rate_limit { octokit.create_hook(repo, 'web', config, options).to_h }
       end
@@ -185,6 +190,7 @@ module Gitlab
           yield Page.new(collection, page_url, exposed_next_url(next_page))
         end
       end
+      # rubocop: enable GitlabSecurity/PublicSend
 
       # Iterates over all of the objects for the given method (e.g. `:labels`).
       #

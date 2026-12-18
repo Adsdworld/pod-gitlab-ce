@@ -26,4 +26,13 @@ RSpec.describe Ml::ModelVersionMetadata, feature_category: :mlops do
       end.to raise_error.with_message(/Model version must exist/)
     end
   end
+
+  describe '.for_model_version_ids' do
+    let_it_be(:metadata) { create(:ml_model_version_metadata) }
+    let_it_be(:other_metadata) { create(:ml_model_version_metadata) }
+
+    subject { described_class.for_model_version_ids([metadata.model_version_id]) }
+
+    it { is_expected.to contain_exactly(metadata) }
+  end
 end

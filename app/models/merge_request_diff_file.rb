@@ -3,6 +3,7 @@
 class MergeRequestDiffFile < ApplicationRecord
   include BulkInsertSafe
   include Gitlab::EncodingHelper
+  include Gitlab::Loggable
   include DiffFile
   include PartitionedTable
 
@@ -46,10 +47,7 @@ class MergeRequestDiffFile < ApplicationRecord
       if merge_request_diff&.stored_externally?
         return '' if too_large
 
-        merge_request_diff.opening_external_diff do |file|
-          file.seek(external_diff_offset)
-          force_encode_utf8(file.read(external_diff_size))
-        end
+        merge_request_diff.opening_external_diff { |file| read_external_diff(file) }
       else
         super
       end
@@ -69,6 +67,13 @@ class MergeRequestDiffFile < ApplicationRecord
 
   def new_path
     super.presence || old_path
+  end
+
+  def to_hash
+    hash = super
+    # `super` reads the columns before `diff`, so a truncation found while reading the diff is only known here.
+    hash[:external_diff_missing] = true if @external_diff_truncated
+    hash
   end
 
   private
@@ -112,6 +117,30 @@ class MergeRequestDiffFile < ApplicationRecord
     log_exception('Cached external diff export failed', e)
 
     diff
+  end
+
+  def read_external_diff(file)
+    file.seek(external_diff_offset)
+    raw = file.read(external_diff_size)
+    return force_encode_utf8(raw) if raw && raw.bytesize >= external_diff_size.to_i
+
+    # `read` returns nil past the end of the file, or fewer bytes when the file ends inside this range.
+    @external_diff_truncated = true
+    Gitlab::AppLogger.warn(
+      build_structured_payload_labkit(
+        Labkit::Fields::LOG_MESSAGE => 'External merge request diff is shorter than its stored range',
+        Labkit::Fields::GL_PROJECT_ID => project_id,
+        extra: {
+          merge_request_diff_id: merge_request_diff_id,
+          relative_order: relative_order,
+          external_diff_offset: external_diff_offset,
+          external_diff_size: external_diff_size,
+          bytes_read: raw&.bytesize.to_i
+        }
+      )
+    )
+
+    ''
   end
 
   def log_exception(message, exception)

@@ -11,7 +11,26 @@ RSpec.describe PagesDomain, feature_category: :pages do
     subject_type: Cells::Claimable::CLAIMS_SUBJECT_TYPE::PROJECT,
     subject_key: :project_id,
     source_type: Cells::Claimable::CLAIMS_SOURCE_TYPE::RAILS_TABLE_PAGES_DOMAINS,
-    claiming_attributes: [:domain]
+    claiming_attributes: [:domain],
+    organization_key: Proc
+
+  describe '#cells_claims_organization_id' do
+    it "returns the project's organization_id" do
+      persisted_domain = create(:pages_domain)
+
+      expect(persisted_domain.send(:cells_claims_organization_id)).to eq(persisted_domain.project.organization_id)
+    end
+
+    it 'reports an error and returns nil when the project is missing' do
+      expect(Gitlab::ErrorTracking).to receive(:track_and_raise_for_dev_exception)
+        .with(
+          an_instance_of(Cells::Claimable::MissingOrganizationError),
+          model: described_class.name, record_id: nil, feature_category: :cell
+        )
+
+      expect(described_class.new.send(:cells_claims_organization_id)).to be_nil
+    end
+  end
 
   describe 'associations' do
     it { is_expected.to belong_to(:project) }

@@ -5,7 +5,7 @@ module Environments
     BATCH_SIZE = 500
 
     def execute(environment)
-      unless can?(current_user, :destroy_environment, environment)
+      unless Ability.allowed?(current_user, :delete_environment, environment)
         return ServiceResponse.error(
           message: 'Unauthorized to delete the environment'
         )

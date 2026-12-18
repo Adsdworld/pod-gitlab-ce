@@ -4,6 +4,8 @@ require 'rubocop_spec_helper'
 require_relative '../../../../rubocop/cop/gitlab/namespaced_class'
 
 RSpec.describe RuboCop::Cop::Gitlab::NamespacedClass, feature_category: :shared do
+  let(:msg) { 'Classes must be declared inside a module indicating a product domain namespace. For more info: https://docs.gitlab.com/development/software_design/#bounded-contexts' }
+
   shared_examples 'enforces namespaced classes' do
     def namespaced(code)
       return code unless namespace
@@ -18,7 +20,7 @@ RSpec.describe RuboCop::Cop::Gitlab::NamespacedClass, feature_category: :shared 
     it 'flags a class definition without additional namespace' do
       expect_offense(namespaced(<<~SOURCE))
         class MyClass
-              ^^^^^^^ #{described_class::MSG}
+              ^^^^^^^ #{msg}
         end
       SOURCE
     end
@@ -26,7 +28,7 @@ RSpec.describe RuboCop::Cop::Gitlab::NamespacedClass, feature_category: :shared 
     it 'flags a compact class definition without additional namespace' do
       expect_offense(<<~RUBY, namespace: namespace)
         class %{namespace}::MyClass
-              ^{namespace}^^^^^^^^^ #{described_class::MSG}
+              ^{namespace}^^^^^^^^^ #{msg}
         end
       RUBY
     end
@@ -34,7 +36,7 @@ RSpec.describe RuboCop::Cop::Gitlab::NamespacedClass, feature_category: :shared 
     it 'flags a class definition with inheritance without additional namespace' do
       expect_offense(namespaced(<<~SOURCE))
         class MyClass < ApplicationRecord
-              ^^^^^^^ #{described_class::MSG}
+              ^^^^^^^ #{msg}
           def some_method
             true
           end

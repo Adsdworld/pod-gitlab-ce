@@ -13,7 +13,6 @@
 
 - if pipeline_has_errors
   - has_composite_identity_forbidden = @pipeline.composite_identity_forbidden?
-  - has_identity_verification_error = @pipeline.user_not_verified?
   - if has_composite_identity_forbidden
     = render Pajamas::AlertComponent.new(title: s_('Pipelines|Unable to run pipeline'),
       variant: :warning,
@@ -27,7 +26,7 @@
         - path = @pipeline.merge_request.present? ? diffs_project_merge_request_path(@project, @pipeline.merge_request, commit_id: @pipeline.commit.id) : project_commit_path(@project, @pipeline.commit)
         = render Pajamas::ButtonComponent.new(size: :small, href: path, variant: :confirm) do
           = s_("Pipelines|Verify changes")
-  - elsif !has_identity_verification_error
+  - elsif !identity_verification_required?(@pipeline)
     - schedule = @pipeline.pipeline_schedule
     - schedule_path = edit_project_pipeline_schedule_path(@project, schedule) if schedule && can?(current_user, :update_pipeline_schedule, schedule)
     = render Pajamas::AlertComponent.new(title: s_('Pipelines|Unable to run pipeline'),

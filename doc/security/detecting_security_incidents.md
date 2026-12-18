@@ -47,7 +47,7 @@ To detect suspicious authentication, such as sign-ins from unexpected locations 
 To detect incidents in near real time and retain events for investigation, centralize your data in a security information and event management (SIEM) system or another log analysis platform:
 
 - Stream audit events to an external destination.
-  - GitLab Self-Managed and GitLab Dedicated: [Audit event streaming for instances](../administration/compliance/audit_event_streaming.md) 
+  - GitLab Self-Managed and GitLab Dedicated: [Audit event streaming for instances](../administration/compliance/audit_event_streaming.md)
   - GitLab.com: [Audit event streaming for top-level groups](../user/compliance/audit_event_streaming.md)
 - If you don't stream events, you can collect them on a schedule with the [Audit events API](../api/audit_events.md).
 - Route logs and events to an independent, write-once (immutable) datastore so an attacker cannot alter or delete them.

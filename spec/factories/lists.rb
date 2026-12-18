@@ -3,7 +3,7 @@
 FactoryBot.define do
   factory :list do
     board
-    label
+    label { association(:label, **{ project: board.project }.compact) }
     list_type { :label }
     max_issue_count { 0 }
     max_issue_weight { 0 }

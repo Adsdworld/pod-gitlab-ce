@@ -97,6 +97,7 @@ module ApplicationSettingImplementation
         ecdsa_sk_key_restriction: default_min_key_size(:ecdsa_sk),
         ed25519_key_restriction: default_min_key_size(:ed25519),
         ed25519_sk_key_restriction: default_min_key_size(:ed25519_sk),
+        mldsa44_ed25519_key_restriction: nil,
         require_admin_two_factor_authentication: false,
         require_email_verification_on_account_locked: false,
         eks_access_key_id: nil,
@@ -168,6 +169,7 @@ module ApplicationSettingImplementation
         max_yaml_depth: 100,
         minimum_password_length: DEFAULT_MINIMUM_PASSWORD_LENGTH,
         mirror_available: true,
+        ml_experiment_tracking_run_retention_days: 0,
         notes_create_limit: 300,
         notes_create_limit_allowlist: [],
         members_delete_limit: 60,
@@ -330,6 +332,7 @@ module ApplicationSettingImplementation
         gitlab_environment_toolkit_instance: false,
         ci_max_includes: 150,
         ci_max_caches_per_job: 4,
+        ci_max_job_candidates_per_pipeline: 0,
         ci_max_runner_managers_per_runner: 100_000,
         ci_runner_manager_cap_deletions_per_run: 1_000,
         ci_runner_manager_cap_cleanup_backlog_limit: 10_000,
@@ -378,15 +381,19 @@ module ApplicationSettingImplementation
         group_hooks_create_limit: 10,
         discussions_resolve_limit: 0,
         merge_requests_create_limit: 0,
+        merge_requests_merge_ref_limit: 0,
         merge_requests_rebase_limit: 30,
         draft_notes_create_limit: 0,
-        pages_domain_create_limit: 20,
+        notes_update_limit: 300,
+        pages_domain_create_limit: 50,
         pages_domain_verify_limit: 5,
         project_hooks_create_limit: 5,
         system_hooks_create_limit: 5,
         web_hook_event_resend_limit: 5,
         web_hook_test_limit: 5,
         github_gists_import_limit: 6,
+        bitbucket_server_import_limit: 6,
+        gitea_import_limit: 6,
         ipv6_rate_limit_prefix_length: Gitlab::RateLimit::IpBucket::DEFAULT_IPV6_PREFIX_LENGTH,
         nuget_skip_metadata_url_validation: false,
         helm_max_packages_count: 1000,
@@ -406,6 +413,7 @@ module ApplicationSettingImplementation
         reindexing_minimum_index_size: 1.gigabyte,
         reindexing_minimum_relative_bloat_size: 0.2,
         git_push_pipeline_limit: 4,
+        max_refs_per_push: 0,
         disable_invite_members: false,
         group_deletion_jobs_concurrency_limit: 0,
         project_deletion_jobs_concurrency_limit: 0,
@@ -484,7 +492,7 @@ module ApplicationSettingImplementation
 
   def disabled_oauth_sign_in_sources=(sources)
     sources = (sources || []).map(&:to_s) & Devise.omniauth_providers.map(&:to_s)
-    super(sources)
+    super
   end
 
   def domain_allowlist_raw
@@ -523,7 +531,7 @@ module ApplicationSettingImplementation
     self.outbound_local_requests_whitelist ||= []
     self.outbound_local_requests_whitelist += values_array
 
-    self.outbound_local_requests_whitelist.uniq!
+    outbound_local_requests_whitelist.uniq!
   end
 
   # This method separates out the strings stored in the
@@ -531,14 +539,13 @@ module ApplicationSettingImplementation
   # an array of IPAddr objects (`[IPAddr.new('127.0.0.1')]`), and an array of
   # domain strings (`['www.example.com']`).
   def outbound_local_requests_allowlist_arrays
-    strong_memoize(:outbound_local_requests_allowlist_arrays) do
-      next [[], []] unless self.outbound_local_requests_whitelist
+    return [[], []] unless outbound_local_requests_whitelist
 
-      ip_allowlist, domain_allowlist = separate_allowlists(self.outbound_local_requests_whitelist)
+    ip_allowlist, domain_allowlist = separate_allowlists(outbound_local_requests_whitelist)
 
-      [ip_allowlist, domain_allowlist]
-    end
+    [ip_allowlist, domain_allowlist]
   end
+  strong_memoize_attr :outbound_local_requests_allowlist_arrays
 
   def protected_paths_raw
     array_to_string(protected_paths)
@@ -658,17 +665,16 @@ module ApplicationSettingImplementation
   end
 
   def normalized_repository_storage_weights
-    strong_memoize(:normalized_repository_storage_weights) do
-      repository_storages_weights = repository_storages_weighted.slice(*Gitlab.config.repositories.storages.keys)
-      weights_total = repository_storages_weights.values.sum
+    repository_storages_weights = repository_storages_weighted.slice(*Gitlab.config.repositories.storages.keys)
+    weights_total = repository_storages_weights.values.sum
 
-      repository_storages_weights.transform_values do |w|
-        next w if weights_total == 0
+    repository_storages_weights.transform_values do |w|
+      next w if weights_total == 0
 
-        w.to_f / weights_total
-      end
+      w.to_f / weights_total
     end
   end
+  strong_memoize_attr :normalized_repository_storage_weights
 
   # Choose one of the available repository storage options based on a normalized weighted probability.
   def pick_repository_storage
@@ -723,6 +729,20 @@ module ApplicationSettingImplementation
     end
   end
 
+  # @note NULL means the admin never chose, so the default can follow FIPS support for this key type.
+  def mldsa44_ed25519_key_restriction
+    value = super
+    value.nil? ? self.class.default_min_key_size(:mldsa44_ed25519) : value
+  end
+
+  # @note The admin form submits the computed default on every save. Keep an unset value NULL so it follows FIPS support.
+  def mldsa44_ed25519_key_restriction=(value)
+    unset = read_attribute(:mldsa44_ed25519_key_restriction).nil?
+    return if unset && value.to_s == self.class.default_min_key_size(:mldsa44_ed25519).to_s
+
+    super
+  end
+
   def key_restriction_for(type)
     attr_name = "#{type}_key_restriction"
 
@@ -747,10 +767,9 @@ module ApplicationSettingImplementation
 
   delegate :terms, to: :latest_terms, allow_nil: true
   def latest_terms
-    strong_memoize(:latest_terms) do
-      ApplicationSetting::Term.latest
-    end
+    ApplicationSetting::Term.latest
   end
+  strong_memoize_attr :latest_terms
 
   def reset_memoized_terms
     clear_memoization(:latest_terms)

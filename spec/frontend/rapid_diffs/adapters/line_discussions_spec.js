@@ -68,7 +68,7 @@ jest.mock('~/rapid_diffs/app/discussions/diff_line_discussions.vue', () => {
     mounted() {
       this.$el.instance = () => this;
     },
-    beforeDestroy() {
+    beforeUnmount() {
       this.$el.onDestroy?.();
     },
     render(h) {
@@ -110,7 +110,7 @@ describe('discussions adapters', () => {
   const userPermissions = { can_create_note: true };
   const endpoints = {
     previewMarkdown: 'previewMarkdownEndpoint',
-    markdownDocs: 'markdownDocsEndpoint',
+    markdownDocs: 'markdownDocsPath',
     register: 'registerPath',
     signIn: 'signInPath',
     reportAbuse: 'reportAbusePath',
@@ -122,7 +122,7 @@ describe('discussions adapters', () => {
   const appData = {
     userPermissions,
     previewMarkdownEndpoint: 'previewMarkdownEndpoint',
-    markdownDocsEndpoint: 'markdownDocsEndpoint',
+    markdownDocsPath: 'markdownDocsPath',
     registerPath: 'registerPath',
     signInPath: 'signInPath',
     noteableType: 'Commit',

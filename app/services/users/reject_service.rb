@@ -26,7 +26,7 @@ module Users
     attr_reader :current_user
 
     def allowed?
-      can?(current_user, :reject_user)
+      Ability.allowed?(current_user, :reject_user)
     end
 
     def after_reject_hook(user)

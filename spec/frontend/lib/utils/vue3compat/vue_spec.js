@@ -3,9 +3,6 @@ import Vue, { nextTick } from 'vue';
 import { ignoreConsoleMessages } from 'helpers/console_watcher';
 import { setHTMLFixture, resetHTMLFixture } from 'helpers/fixtures';
 
-// Detect Vue 3 mode by checking for Vue 3-specific property
-const isVue3 = Boolean(Vue.createApp);
-
 describe('Vue.js compat behavior', () => {
   /*
   Unfortunately, jest uses CommonJS version of Vue.js
@@ -63,11 +60,7 @@ describe('Vue.js compat behavior', () => {
         },
       });
 
-      expect(document.body.innerHTML).toBe(
-        isVue3
-          ? '<div id="component" data-gitlab-vue3-app="MyApp">My App</div>'
-          : '<div id="component">My App</div>',
-      );
+      expect(document.body.innerHTML).toBe('<div id="component">My App</div>');
     });
 
     it('can find elements in document while mounting', () => {
@@ -148,47 +141,48 @@ describe('Vue.js compat behavior', () => {
       container.remove();
     });
 
-    it('allows prop mutation when magic property is set', async () => {
+    describe('when magic property is set', () => {
       let capturedInstance;
 
-      const Child = Vue.extend({
-        props: { value: { type: String, required: true } },
-        mounted() {
-          capturedInstance = this;
-        },
-        render(h) {
-          return h('div', this.value);
-        },
+      beforeEach(async () => {
+        const Child = Vue.extend({
+          props: { value: { type: String, required: true } },
+          mounted() {
+            capturedInstance = this;
+          },
+          render(h) {
+            return h('div', this.value);
+          },
+        });
+
+        const propsData = { value: 'initial' };
+        Object.defineProperty(propsData, '__GITLAB_VUE3_MIGRATION_MUTABLE_PROPS__', {
+          value: true,
+          enumerable: true,
+        });
+
+        // eslint-disable-next-line no-new
+        new Vue({
+          el: container,
+          name: 'MutablePropsRoot',
+          render(h) {
+            return h(Child, { props: propsData });
+          },
+        });
+
+        await nextTick();
       });
 
-      const propsData = { value: 'initial' };
-      Object.defineProperty(propsData, '__GITLAB_VUE3_MIGRATION_MUTABLE_PROPS__', {
-        value: true,
-        enumerable: true,
+      it('allows prop mutation without throwing', () => {
+        expect(() => {
+          capturedInstance.$props.value = 'mutated';
+        }).not.toThrow();
+
+        expect(capturedInstance.$props.value).toBe('mutated');
       });
-
-      // eslint-disable-next-line no-new
-      new Vue({
-        el: container,
-        name: 'MutablePropsRoot',
-        render(h) {
-          return h(Child, { props: propsData });
-        },
-      });
-
-      await nextTick();
-
-      // This should NOT throw in dev mode when magic prop is set
-      expect(() => {
-        capturedInstance.$props.value = 'mutated';
-      }).not.toThrow();
-
-      expect(capturedInstance.$props.value).toBe('mutated');
     });
 
-    // This test only applies to Vue 3 where props are readonly by default
-    // In Vue 2, props are always mutable (though not recommended)
-    (isVue3 ? describe : describe.skip)('Vue 3 specific', () => {
+    describe('readonly props', () => {
       it('props remain readonly without magic property', async () => {
         let capturedInstance;
 
@@ -247,6 +241,8 @@ describe('Vue.js compat behavior', () => {
           },
         },
         render(h) {
+          // The shadowing bug needs `select` to stay an undeclared event.
+          // eslint-disable-next-line vue/require-explicit-emits
           return h('button', { on: { click: () => this.$emit('select', true) } }, 'Select');
         },
       });
@@ -265,6 +261,7 @@ describe('Vue.js compat behavior', () => {
         },
         methods: {
           onSelect(item) {
+            // eslint-disable-next-line vue/require-explicit-emits
             this.$emit('select', item.value);
           },
         },

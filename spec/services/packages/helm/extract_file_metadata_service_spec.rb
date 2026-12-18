@@ -18,7 +18,7 @@ RSpec.describe Packages::Helm::ExtractFileMetadataService, feature_category: :pa
     }
   end
 
-  subject { service.execute }
+  subject(:result) { service.execute }
 
   context 'with a valid file' do
     it { is_expected.to eq(expected) }
@@ -28,12 +28,12 @@ RSpec.describe Packages::Helm::ExtractFileMetadataService, feature_category: :pa
     before do
       expect_next_instances_of(Gem::Package::TarReader::Entry, 14) do |entry|
         expect(entry).to receive(:full_name).exactly(:once).and_wrap_original do |m, *args|
-          m.call(*args) + '_suffix'
+          "#{m.call(*args)}_suffix"
         end
       end
     end
 
-    it { expect { subject }.to raise_error(described_class::ExtractionError, 'Chart.yaml not found within a directory') }
+    it { expect { result }.to raise_error(described_class::ExtractionError, 'Chart.yaml not found within a directory') }
   end
 
   context 'with Chart.yaml at root' do
@@ -43,7 +43,7 @@ RSpec.describe Packages::Helm::ExtractFileMetadataService, feature_category: :pa
       end
     end
 
-    it { expect { subject }.to raise_error(described_class::ExtractionError, 'Chart.yaml not found within a directory') }
+    it { expect { result }.to raise_error(described_class::ExtractionError, 'Chart.yaml not found within a directory') }
   end
 
   context 'with an invalid YAML' do
@@ -53,7 +53,12 @@ RSpec.describe Packages::Helm::ExtractFileMetadataService, feature_category: :pa
       end
     end
 
-    it { expect { subject }.to raise_error(described_class::ExtractionError, 'Error while parsing Chart.yaml: (<unknown>): did not find expected node content while parsing a flow node at line 2 column 1') }
+    let(:expected_error_message) do
+      'Error while parsing Chart.yaml: (<unknown>): ' \
+        'did not find expected node content while parsing a flow node at line 2 column 1'
+    end
+
+    it { expect { result }.to raise_error(described_class::ExtractionError, expected_error_message) }
   end
 
   context 'with a corrupted Chart.yaml of incorrect size' do
@@ -65,7 +70,9 @@ RSpec.describe Packages::Helm::ExtractFileMetadataService, feature_category: :pa
     end
 
     it 'raises an error with the expected message' do
-      expect { subject }.to raise_error(::Packages::Helm::ExtractFileMetadataService::ExtractionError, expected_error_message)
+      expect { result }.to raise_error(
+        ::Packages::Helm::ExtractFileMetadataService::ExtractionError, expected_error_message
+      )
     end
   end
 end

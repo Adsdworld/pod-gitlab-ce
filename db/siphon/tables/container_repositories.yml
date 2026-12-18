@@ -4,6 +4,14 @@ database: main
 replication_targets:
 - name: clickhouse_main
   target: siphon_container_repositories
+  consistency_checks:
+    - identifier: container_repositories
+      columns:
+        - id
+        - name
+        - project_id
+        - status
+        - updated_at
   dedup_by:
   - id
   dedup_by_columns_lookup_table: siphon_container_repositories_pg_pkey_ordered

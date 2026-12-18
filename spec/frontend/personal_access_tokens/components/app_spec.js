@@ -132,144 +132,158 @@ describe('PersonalAccessTokensApp', () => {
   });
 
   describe('filtering', () => {
-    it('refetches tokens when filter is cleared', async () => {
-      findFilteredSearch().vm.$emit('clear');
-      await nextTick();
-
-      expect(mockQueryHandler).toHaveBeenCalledWith({
-        id: 'gid://gitlab/User/123',
-        sort: 'EXPIRES_ASC',
-        first: PAGE_SIZE,
-        after: null,
-        last: null,
-        before: null,
+    describe('when filter is cleared', () => {
+      beforeEach(async () => {
+        findFilteredSearch().vm.$emit('clear');
+        await nextTick();
       });
 
-      expect(setUrlParams).toHaveBeenNthCalledWith(2, { sort: 'expires_asc' }, expect.anything());
+      it('refetches tokens', () => {
+        expect(mockQueryHandler).toHaveBeenCalledWith({
+          id: 'gid://gitlab/User/123',
+          sort: 'EXPIRES_ASC',
+          first: PAGE_SIZE,
+          after: null,
+          last: null,
+          before: null,
+        });
+
+        expect(setUrlParams).toHaveBeenNthCalledWith(2, { sort: 'expires_asc' }, expect.anything());
+      });
     });
 
-    it('refetches when date field with less than operator is set', async () => {
-      findFilteredSearch().vm.$emit('input', [
-        { type: 'expires', value: { data: '2026-01-20', operator: '<' } },
-        { type: 'created', value: { data: '2026-01-20', operator: '<' } },
-        { type: 'lastUsed', value: { data: '2026-01-20', operator: '<' } },
-      ]);
-
-      findFilteredSearch().vm.$emit('submit');
-
-      await nextTick();
-
-      expect(mockQueryHandler).toHaveBeenCalledWith({
-        id: 'gid://gitlab/User/123',
-        sort: 'EXPIRES_ASC',
-        first: PAGE_SIZE,
-        after: null,
-        last: null,
-        before: null,
-        expiresBefore: '2026-01-20',
-        createdBefore: '2026-01-20',
-        lastUsedBefore: '2026-01-20',
+    describe('when date field with less than operator is set', () => {
+      beforeEach(async () => {
+        findFilteredSearch().vm.$emit('input', [
+          { type: 'expires', value: { data: '2026-01-20', operator: '<' } },
+          { type: 'created', value: { data: '2026-01-20', operator: '<' } },
+          { type: 'lastUsed', value: { data: '2026-01-20', operator: '<' } },
+        ]);
+        findFilteredSearch().vm.$emit('submit');
+        await nextTick();
       });
 
-      expect(setUrlParams).toHaveBeenNthCalledWith(
-        2,
-        {
-          sort: 'expires_asc',
-          expires_before: '2026-01-20',
-          created_before: '2026-01-20',
-          last_used_before: '2026-01-20',
-        },
-        expect.anything(),
-      );
+      it('refetches', () => {
+        expect(mockQueryHandler).toHaveBeenCalledWith({
+          id: 'gid://gitlab/User/123',
+          sort: 'EXPIRES_ASC',
+          first: PAGE_SIZE,
+          after: null,
+          last: null,
+          before: null,
+          expiresBefore: '2026-01-20',
+          createdBefore: '2026-01-20',
+          lastUsedBefore: '2026-01-20',
+        });
+
+        expect(setUrlParams).toHaveBeenNthCalledWith(
+          2,
+          {
+            sort: 'expires_asc',
+            expires_before: '2026-01-20',
+            created_before: '2026-01-20',
+            last_used_before: '2026-01-20',
+          },
+          expect.anything(),
+        );
+      });
     });
 
-    it('refetches when date field with greater than or equal to operator is set', async () => {
-      findFilteredSearch().vm.$emit('input', [
-        { type: 'expires', value: { data: '2026-01-20', operator: '≥' } },
-        { type: 'created', value: { data: '2026-01-20', operator: '≥' } },
-        { type: 'lastUsed', value: { data: '2026-01-20', operator: '≥' } },
-      ]);
-
-      findFilteredSearch().vm.$emit('submit');
-
-      await nextTick();
-
-      expect(mockQueryHandler).toHaveBeenCalledWith({
-        id: 'gid://gitlab/User/123',
-        sort: 'EXPIRES_ASC',
-        first: PAGE_SIZE,
-        after: null,
-        last: null,
-        before: null,
-        expiresAfter: '2026-01-20',
-        createdAfter: '2026-01-20',
-        lastUsedAfter: '2026-01-20',
+    describe('when date field with greater than or equal to operator is set', () => {
+      beforeEach(async () => {
+        findFilteredSearch().vm.$emit('input', [
+          { type: 'expires', value: { data: '2026-01-20', operator: '≥' } },
+          { type: 'created', value: { data: '2026-01-20', operator: '≥' } },
+          { type: 'lastUsed', value: { data: '2026-01-20', operator: '≥' } },
+        ]);
+        findFilteredSearch().vm.$emit('submit');
+        await nextTick();
       });
 
-      expect(setUrlParams).toHaveBeenNthCalledWith(
-        2,
-        {
-          sort: 'expires_asc',
-          expires_after: '2026-01-20',
-          created_after: '2026-01-20',
-          last_used_after: '2026-01-20',
-        },
-        expect.anything(),
-      );
+      it('refetches', () => {
+        expect(mockQueryHandler).toHaveBeenCalledWith({
+          id: 'gid://gitlab/User/123',
+          sort: 'EXPIRES_ASC',
+          first: PAGE_SIZE,
+          after: null,
+          last: null,
+          before: null,
+          expiresAfter: '2026-01-20',
+          createdAfter: '2026-01-20',
+          lastUsedAfter: '2026-01-20',
+        });
+
+        expect(setUrlParams).toHaveBeenNthCalledWith(
+          2,
+          {
+            sort: 'expires_asc',
+            expires_after: '2026-01-20',
+            created_after: '2026-01-20',
+            last_used_after: '2026-01-20',
+          },
+          expect.anything(),
+        );
+      });
     });
 
-    it('refetches when when search term is set', async () => {
-      findFilteredSearch().vm.$emit('input', [
-        { type: 'filtered-search-term', value: { data: 'token name' } },
-      ]);
+    describe('when search term is set', () => {
+      beforeEach(async () => {
+        findFilteredSearch().vm.$emit('input', [
+          { type: 'filtered-search-term', value: { data: 'token name' } },
+        ]);
 
-      findFilteredSearch().vm.$emit('submit');
+        findFilteredSearch().vm.$emit('submit');
 
-      await nextTick();
-
-      expect(mockQueryHandler).toHaveBeenCalledWith({
-        id: 'gid://gitlab/User/123',
-        sort: 'EXPIRES_ASC',
-        first: PAGE_SIZE,
-        after: null,
-        last: null,
-        before: null,
-        search: 'token name',
+        await nextTick();
       });
 
-      expect(setUrlParams).toHaveBeenNthCalledWith(
-        2,
-        { sort: 'expires_asc', search: 'token name' },
-        expect.anything(),
-      );
+      it('refetches', () => {
+        expect(mockQueryHandler).toHaveBeenCalledWith({
+          id: 'gid://gitlab/User/123',
+          sort: 'EXPIRES_ASC',
+          first: PAGE_SIZE,
+          after: null,
+          last: null,
+          before: null,
+          search: 'token name',
+        });
+
+        expect(setUrlParams).toHaveBeenNthCalledWith(
+          2,
+          { sort: 'expires_asc', search: 'token name' },
+          expect.anything(),
+        );
+      });
     });
 
-    it('refetches when filter is submitted', async () => {
-      findFilteredSearch().vm.$emit('input', [
-        { type: 'state', value: { data: 'INACTIVE' } },
-        { type: 'revoked', value: { data: true } },
-      ]);
-
-      findFilteredSearch().vm.$emit('submit');
-
-      await nextTick();
-
-      expect(mockQueryHandler).toHaveBeenCalledWith({
-        id: 'gid://gitlab/User/123',
-        sort: 'EXPIRES_ASC',
-        state: 'INACTIVE',
-        revoked: true,
-        first: PAGE_SIZE,
-        after: null,
-        last: null,
-        before: null,
+    describe('when filter is submitted', () => {
+      beforeEach(async () => {
+        findFilteredSearch().vm.$emit('input', [
+          { type: 'state', value: { data: 'INACTIVE' } },
+          { type: 'revoked', value: { data: true } },
+        ]);
+        findFilteredSearch().vm.$emit('submit');
+        await nextTick();
       });
 
-      expect(setUrlParams).toHaveBeenNthCalledWith(
-        2,
-        { sort: 'expires_asc', state: 'inactive', revoked: 'true' },
-        expect.anything(),
-      );
+      it('refetches', () => {
+        expect(mockQueryHandler).toHaveBeenCalledWith({
+          id: 'gid://gitlab/User/123',
+          sort: 'EXPIRES_ASC',
+          state: 'INACTIVE',
+          revoked: true,
+          first: PAGE_SIZE,
+          after: null,
+          last: null,
+          before: null,
+        });
+
+        expect(setUrlParams).toHaveBeenNthCalledWith(
+          2,
+          { sort: 'expires_asc', state: 'inactive', revoked: 'true' },
+          expect.anything(),
+        );
+      });
     });
 
     it('does not refetch if submit button is not clicked', async () => {
@@ -288,80 +302,95 @@ describe('PersonalAccessTokensApp', () => {
   });
 
   describe('sorting', () => {
-    it('updates sort value when changed', async () => {
-      await waitForPromises();
-      await findSorting().vm.$emit('sort-by-change', 'name');
-
-      expect(mockQueryHandler).toHaveBeenCalledWith({
-        id: 'gid://gitlab/User/123',
-        sort: 'NAME_ASC',
-        state: 'ACTIVE',
-        first: PAGE_SIZE,
-        after: null,
-        last: null,
-        before: null,
+    describe('when sort value changes', () => {
+      beforeEach(async () => {
+        await waitForPromises();
+        await findSorting().vm.$emit('sort-by-change', 'name');
       });
 
-      expect(setUrlParams).toHaveBeenNthCalledWith(
-        2,
-        { sort: 'name_asc', state: 'active' },
-        expect.anything(),
-      );
+      it('updates sort value', () => {
+        expect(mockQueryHandler).toHaveBeenCalledWith({
+          id: 'gid://gitlab/User/123',
+          sort: 'NAME_ASC',
+          state: 'ACTIVE',
+          first: PAGE_SIZE,
+          after: null,
+          last: null,
+          before: null,
+        });
+
+        expect(setUrlParams).toHaveBeenNthCalledWith(
+          2,
+          { sort: 'name_asc', state: 'active' },
+          expect.anything(),
+        );
+      });
     });
 
-    it('updates sort direction when changed', async () => {
-      await waitForPromises();
-      await findSorting().vm.$emit('sort-direction-change', false);
-
-      expect(mockQueryHandler).toHaveBeenCalledWith({
-        id: 'gid://gitlab/User/123',
-        sort: 'EXPIRES_DESC',
-        state: 'ACTIVE',
-        first: PAGE_SIZE,
-        after: null,
-        last: null,
-        before: null,
+    describe('when sort direction changes', () => {
+      beforeEach(async () => {
+        await waitForPromises();
+        await findSorting().vm.$emit('sort-direction-change', false);
       });
 
-      expect(setUrlParams).toHaveBeenNthCalledWith(
-        2,
-        { sort: 'expires_desc', state: 'active' },
-        expect.anything(),
-      );
+      it('updates sort direction', () => {
+        expect(mockQueryHandler).toHaveBeenCalledWith({
+          id: 'gid://gitlab/User/123',
+          sort: 'EXPIRES_DESC',
+          state: 'ACTIVE',
+          first: PAGE_SIZE,
+          after: null,
+          last: null,
+          before: null,
+        });
+
+        expect(setUrlParams).toHaveBeenNthCalledWith(
+          2,
+          { sort: 'expires_desc', state: 'active' },
+          expect.anything(),
+        );
+      });
     });
   });
 
   describe('pagination', () => {
-    it('shows pagination when there are more pages', async () => {
-      await waitForPromises();
+    describe('when there are more pages', () => {
+      beforeEach(async () => {
+        await waitForPromises();
+      });
 
-      expect(findPagination().exists()).toBe(true);
+      it('shows pagination', () => {
+        expect(findPagination().exists()).toBe(true);
 
-      expect(findPagination().props()).toMatchObject({
-        startCursor: mockPageInfo.startCursor,
-        endCursor: mockPageInfo.endCursor,
-        hasNextPage: mockPageInfo.hasNextPage,
-        hasPreviousPage: mockPageInfo.hasPreviousPage,
+        expect(findPagination().props()).toMatchObject({
+          startCursor: mockPageInfo.startCursor,
+          endCursor: mockPageInfo.endCursor,
+          hasNextPage: mockPageInfo.hasNextPage,
+          hasPreviousPage: mockPageInfo.hasPreviousPage,
+        });
       });
     });
 
-    it('hides pagination when there are no more pages', async () => {
-      const noPageInfoHandler = jest.fn().mockResolvedValue({
-        data: {
-          user: {
-            id: 'gid://gitlab/User/123',
-            personalAccessTokens: {
-              nodes: mockTokens,
-              pageInfo: { ...mockPageInfo, hasNextPage: false },
+    describe('when there are no more pages', () => {
+      beforeEach(async () => {
+        const noPageInfoHandler = jest.fn().mockResolvedValue({
+          data: {
+            user: {
+              id: 'gid://gitlab/User/123',
+              personalAccessTokens: {
+                nodes: mockTokens,
+                pageInfo: { ...mockPageInfo, hasNextPage: false },
+              },
             },
           },
-        },
+        });
+        createComponent({ queryHandler: noPageInfoHandler });
+        await waitForPromises();
       });
 
-      createComponent({ queryHandler: noPageInfoHandler });
-      await waitForPromises();
-
-      expect(findPagination().exists()).toBe(false);
+      it('hides pagination', () => {
+        expect(findPagination().exists()).toBe(false);
+      });
     });
 
     it('handles next page navigation', async () => {
@@ -411,63 +440,88 @@ describe('PersonalAccessTokensApp', () => {
         mockQueryHandler.mockClear();
       });
 
-      it('resets pagination when filter is submitted', async () => {
-        findFilteredSearch().vm.$emit('input', [{ type: 'state', value: { data: 'INACTIVE' } }]);
-        findFilteredSearch().vm.$emit('submit');
-        await nextTick();
+      describe('when filter is submitted', () => {
+        beforeEach(async () => {
+          findFilteredSearch().vm.$emit('input', [{ type: 'state', value: { data: 'INACTIVE' } }]);
+          findFilteredSearch().vm.$emit('submit');
+          await nextTick();
+        });
 
-        expectResetPagination();
+        it('resets pagination', () => {
+          expectResetPagination();
+        });
       });
 
-      it('resets pagination when filter is cleared', async () => {
-        findFilteredSearch().vm.$emit('clear');
-        await nextTick();
+      describe('when filter is cleared', () => {
+        beforeEach(async () => {
+          findFilteredSearch().vm.$emit('clear');
+          await nextTick();
+        });
 
-        expectResetPagination();
+        it('resets pagination', () => {
+          expectResetPagination();
+        });
       });
 
-      it('resets pagination when sort column changes', async () => {
-        await findSorting().vm.$emit('sort-by-change', 'name');
+      describe('when sort column changes', () => {
+        beforeEach(async () => {
+          await findSorting().vm.$emit('sort-by-change', 'name');
+        });
 
-        expectResetPagination();
+        it('resets pagination', () => {
+          expectResetPagination();
+        });
       });
 
-      it('resets pagination when sort direction changes', async () => {
-        await findSorting().vm.$emit('sort-direction-change', false);
+      describe('when sort direction changes', () => {
+        beforeEach(async () => {
+          await findSorting().vm.$emit('sort-direction-change', false);
+        });
 
-        expectResetPagination();
+        it('resets pagination', () => {
+          expectResetPagination();
+        });
       });
 
-      it('resets pagination when statistics emits filter', async () => {
-        await findStatistics().vm.$emit('filter', [
-          { type: 'state', value: { data: 'ACTIVE', operator: '=' } },
-        ]);
+      describe('when statistics emits filter', () => {
+        beforeEach(async () => {
+          await findStatistics().vm.$emit('filter', [
+            { type: 'state', value: { data: 'ACTIVE', operator: '=' } },
+          ]);
+        });
 
-        expectResetPagination();
+        it('resets pagination', () => {
+          expectResetPagination();
+        });
       });
     });
   });
 
   describe('drawer integration', () => {
-    it('opens drawer when table emits select event', async () => {
-      await waitForPromises();
+    describe('when table emits select event', () => {
+      beforeEach(async () => {
+        await waitForPromises();
+        findTable().vm.$emit('select', mockTokens[0]);
+        await nextTick();
+      });
 
-      findTable().vm.$emit('select', mockTokens[0]);
-      await nextTick();
-
-      expect(findDrawer().props('token')).toBe(mockTokens[0]);
+      it('opens drawer', () => {
+        expect(findDrawer().props('token')).toBe(mockTokens[0]);
+      });
     });
 
-    it('closes drawer when drawer emits close event', async () => {
-      await waitForPromises();
+    describe('when drawer emits close event', () => {
+      beforeEach(async () => {
+        await waitForPromises();
+        findTable().vm.$emit('select', mockTokens[0]);
+        await nextTick();
+        findDrawer().vm.$emit('close');
+        await nextTick();
+      });
 
-      findTable().vm.$emit('select', mockTokens[0]);
-      await nextTick();
-
-      findDrawer().vm.$emit('close');
-      await nextTick();
-
-      expect(findDrawer().props('token')).toBe(null);
+      it('closes drawer', () => {
+        expect(findDrawer().props('token')).toBe(null);
+      });
     });
   });
 
@@ -570,25 +624,37 @@ describe('PersonalAccessTokensApp', () => {
       expect(findDuplicateModal().props('token')).toBeNull();
     });
 
-    it('sets the duplicate token when table emits duplicate', async () => {
-      await findTable().vm.$emit('duplicate', mockTokens[0]);
+    describe('when table emits duplicate', () => {
+      beforeEach(async () => {
+        await findTable().vm.$emit('duplicate', mockTokens[0]);
+      });
 
-      expect(findDuplicateModal().props('token')).toEqual(mockTokens[0]);
+      it('sets the duplicate token', () => {
+        expect(findDuplicateModal().props('token')).toEqual(mockTokens[0]);
+      });
     });
 
-    it('sets the duplicate token and keeps the drawer open when drawer emits duplicate', async () => {
-      await findTable().vm.$emit('select', mockTokens[0]);
-      await findDrawer().vm.$emit('duplicate', mockTokens[0]);
+    describe('when drawer emits duplicate', () => {
+      beforeEach(async () => {
+        await findTable().vm.$emit('select', mockTokens[0]);
+        await findDrawer().vm.$emit('duplicate', mockTokens[0]);
+      });
 
-      expect(findDuplicateModal().props('token')).toEqual(mockTokens[0]);
-      expect(findDrawer().props('token')).toEqual(mockTokens[0]);
+      it('sets the duplicate token and keeps the drawer open', () => {
+        expect(findDuplicateModal().props('token')).toEqual(mockTokens[0]);
+        expect(findDrawer().props('token')).toEqual(mockTokens[0]);
+      });
     });
 
-    it('clears the duplicate token when modal emits cancel', async () => {
-      await findTable().vm.$emit('duplicate', mockTokens[0]);
-      await findDuplicateModal().vm.$emit('cancel');
+    describe('when modal emits cancel', () => {
+      beforeEach(async () => {
+        await findTable().vm.$emit('duplicate', mockTokens[0]);
+        await findDuplicateModal().vm.$emit('cancel');
+      });
 
-      expect(findDuplicateModal().props('token')).toBeNull();
+      it('clears the duplicate token', () => {
+        expect(findDuplicateModal().props('token')).toBeNull();
+      });
     });
   });
 });

@@ -102,7 +102,7 @@ RSpec.shared_examples 'diff file entity' do
       end
     end
 
-    context 'when diff_view is parallel' do
+    context 'when diff_view is inline' do
       let(:options) { { diff_view: :inline } }
 
       it 'contains only the inline diff lines', :aggregate_failures do

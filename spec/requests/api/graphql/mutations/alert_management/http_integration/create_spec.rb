@@ -36,10 +36,43 @@ RSpec.describe 'Creating a new HTTP Integration', feature_category: :incident_ma
 
   let(:mutation_response) { graphql_mutation_response(:http_integration_create) }
 
-  it_behaves_like 'authorizing granular token permissions for GraphQL', :create_http_integration do
+  it_behaves_like 'authorizing granular token permissions for GraphQL',
+    [:create_http_integration, :read_http_integration] do
     let(:user) { current_user }
     let(:boundary_object) { project }
     let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+  end
+
+  context 'when authenticated with a granular personal access token' do
+    let(:request) { post_graphql_mutation(mutation, token: { personal_access_token: pat }) }
+    let(:pat) do
+      create(:granular_pat, user: current_user, boundary: ::Authz::Boundary.for(project),
+        permissions: permissions.map do |permission|
+          ::Authz::PermissionGroups::Assignable.preferred_for_permission(permission).name
+        end)
+    end
+
+    context 'with create_http_integration and read_http_integration' do
+      let(:permissions) { [:create_http_integration, :read_http_integration] }
+
+      it 'returns the created integration', :aggregate_failures do
+        request
+
+        expect_graphql_errors_to_be_empty
+        expect(mutation_response.dig('integration', 'name')).to eq('New HTTP Integration')
+      end
+    end
+
+    context 'with only create_http_integration' do
+      let(:permissions) { [:create_http_integration] }
+
+      it 'creates the integration without returning it', :aggregate_failures do
+        expect { request }.to change { project.alert_management_http_integrations.count }.by(1)
+
+        expect_graphql_errors_to_be_empty
+        expect(mutation_response['integration']).to be_nil
+      end
+    end
   end
 
   it_behaves_like 'creating a new HTTP integration'

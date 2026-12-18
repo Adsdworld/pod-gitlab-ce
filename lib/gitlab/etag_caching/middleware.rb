@@ -42,9 +42,7 @@ module Gitlab
         current_value = store.get(cache_key)
         cached_value_present = current_value.present?
 
-        unless cached_value_present
-          current_value = store.touch(cache_key, only_if_missing: true)
-        end
+        current_value = store.touch(cache_key, only_if_missing: true) unless cached_value_present
 
         [weak_etag_format(current_value), cached_value_present]
       end

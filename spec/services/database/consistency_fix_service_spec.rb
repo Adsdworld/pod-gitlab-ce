@@ -44,6 +44,20 @@ RSpec.describe Database::ConsistencyFixService, feature_category: :cell, factory
           end.to change { Ci::NamespaceMirror.where(namespace_id: namespace.id).count }.by(-1)
         end
       end
+
+      context 'when the target object is missing, but not the source' do
+        before do
+          Ci::NamespaceMirror.where(namespace_id: namespace.id).delete_all
+        end
+
+        it 'creates a Namespaces::SyncEvent to recreate the target object' do
+          expect do
+            consistency_fix_service.execute(ids: [namespace.id])
+          end.to change {
+            Namespaces::SyncEvent.where(namespace_id: namespace.id).count
+          }.by(1)
+        end
+      end
     end
 
     context 'fixing projects inconsistencies' do
@@ -81,6 +95,20 @@ RSpec.describe Database::ConsistencyFixService, feature_category: :cell, factory
           expect do
             consistency_fix_service.execute(ids: [project.id])
           end.to change { Ci::ProjectMirror.where(project_id: project.id).count }.by(-1)
+        end
+      end
+
+      context 'when the target object is missing, but not the source' do
+        before do
+          Ci::ProjectMirror.where(project_id: project.id).delete_all
+        end
+
+        it 'creates a Projects::SyncEvent to recreate the target object' do
+          expect do
+            consistency_fix_service.execute(ids: [project.id])
+          end.to change {
+            Projects::SyncEvent.where(project_id: project.id).count
+          }.by(1)
         end
       end
     end

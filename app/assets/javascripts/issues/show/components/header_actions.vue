@@ -2,7 +2,7 @@
 import {
   GlButton,
   GlDisclosureDropdown,
-  GlDropdownDivider,
+  GlDisclosureDropdownGroup,
   GlDisclosureDropdownItem,
   GlLink,
   GlModal,
@@ -24,6 +24,8 @@ import {
   issuableTypeText,
 } from '~/issues/constants';
 import { ISSUE_STATE_EVENT_CLOSE, ISSUE_STATE_EVENT_REOPEN } from '~/issues/show/constants';
+import { TYPENAME_PROJECT, TYPENAME_WORK_ITEM } from '~/graphql_shared/constants';
+import { convertToGraphQLId } from '~/graphql_shared/utils';
 import { capitalizeFirstCharacter } from '~/lib/utils/text_utility';
 import { isLoggedIn } from '~/lib/utils/common_utils';
 import { visitUrl } from '~/lib/utils/url_utility';
@@ -34,6 +36,7 @@ import Tracking from '~/tracking';
 import toast from '~/vue_shared/plugins/global_toast';
 import AbuseCategorySelector from '~/abuse_reports/components/abuse_category_selector.vue';
 import IssuableLockForm from '~/sidebar/components/lock/issuable_lock_form.vue';
+import MoveWorkItemModal from '~/work_items/components/move_work_item_modal.vue';
 import issueReferenceQuery from '~/sidebar/queries/issue_reference.query.graphql';
 import issuesEventHub from '../event_hub';
 import promoteToEpicMutation from '../queries/promote_to_epic.mutation.graphql';
@@ -52,29 +55,22 @@ export default {
     text: __('Yes, close issue'),
   },
   deleteModalId: 'delete-modal-id',
+  moveItem: { text: __('Move') },
   i18n: {
     edit: __('Edit'),
     editTitleAndDescription: __('Edit title and description'),
-    promoteErrorMessage: __(
-      'Something went wrong while promoting the issue to an epic. Please try again.',
-    ),
-    promoteSuccessMessage: __(
-      'The issue was successfully promoted to an epic. Redirecting to epic…',
-    ),
-    reportAbuse: __('Report abuse'),
-    referenceFetchError: __('An error occurred while fetching reference'),
-    copyReferenceText: __('Copy reference'),
   },
   components: {
     DeleteIssueModal,
     GlButton,
     GlDisclosureDropdown,
-    GlDropdownDivider,
+    GlDisclosureDropdownGroup,
     GlDisclosureDropdownItem,
     GlLink,
     GlModal,
     AbuseCategorySelector,
     IssuableLockForm,
+    MoveWorkItemModal,
     HeaderActionsConfidentialityToggle,
   },
   directives: {
@@ -100,13 +96,29 @@ export default {
     'reportedFromUrl',
     'issuableEmailAddress',
     'fullPath',
+    'canMoveIssue',
+    'issuableId',
+    'projectId',
   ],
+  props: {
+    inPanelHeader: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+    hideEditButton: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+  },
   data() {
     return {
       issuableReference: undefined,
       isReportAbuseDrawerOpen: false,
       isUserSignedIn: isLoggedIn(),
       isDesktopDropdownVisible: false,
+      isMoveModalVisible: false,
     };
   },
   apollo: {
@@ -122,7 +134,7 @@ export default {
         return data.namespace?.issuable?.reference || '';
       },
       error(error) {
-        createAlert({ message: this.$options.i18n.referenceFetchError });
+        createAlert({ message: __('An error occurred while fetching reference') });
         Sentry.captureException(error);
       },
     },
@@ -145,13 +157,16 @@ export default {
     deleteButtonText() {
       return sprintf(__('Delete %{issuableType}'), { issuableType: this.issueTypeText });
     },
-    testId() {
-      return this.isClosed ? 'reopen-issue-button' : 'close-issue-button';
+    mobileToggleStateTestId() {
+      return this.isClosed ? 'mobile-reopen-issue-button' : 'mobile-close-issue-button';
     },
     dropdownText() {
       return sprintf(__('%{issueType} actions'), {
         issueType: capitalizeFirstCharacter(this.issueTypeText),
       });
+    },
+    desktopDropdownText() {
+      return this.inPanelHeader ? __('More actions') : this.dropdownText;
     },
     showToggleIssueStateButton() {
       const canClose = !this.isClosed && this.canUpdateIssue;
@@ -208,7 +223,37 @@ export default {
         : sanitize(`${description} <kbd class="flat gl-ml-1" aria-hidden=true>${key}</kbd>`);
     },
     showDropdownTooltip() {
-      return !this.isDesktopDropdownVisible ? this.dropdownText : '';
+      return !this.isDesktopDropdownVisible ? this.desktopDropdownText : '';
+    },
+    editItem() {
+      return { text: this.$options.i18n.edit, icon: 'pencil' };
+    },
+    toggleIssueStateItem() {
+      return { text: this.buttonText, icon: this.isClosed ? 'issue-open-m' : 'issue-close' };
+    },
+    copyReferenceItem() {
+      return { text: __('Copy reference'), icon: 'copy-to-clipboard' };
+    },
+    copyEmailItem() {
+      return { text: this.copyMailAddressText, icon: 'copy-to-clipboard' };
+    },
+    reportAbuseItem() {
+      return { text: __('Report abuse'), icon: 'abuse' };
+    },
+    deleteItem() {
+      return { text: this.deleteButtonText, icon: 'remove' };
+    },
+    showMoveItem() {
+      return this.inPanelHeader && this.canMoveIssue;
+    },
+    workItemId() {
+      return convertToGraphQLId(TYPENAME_WORK_ITEM, this.issuableId);
+    },
+    projectGraphQLId() {
+      return convertToGraphQLId(TYPENAME_PROJECT, this.projectId);
+    },
+    tooltipPlacement() {
+      return this.inPanelHeader ? 'bottom' : 'top';
     },
     promoteToEpicItem() {
       return {
@@ -227,7 +272,7 @@ export default {
   created() {
     eventHub.$on('toggle-issuable-state', this.toggleIssueState);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     eventHub.$off('toggle-issuable-state', this.toggleIssueState);
   },
   methods: {
@@ -240,6 +285,10 @@ export default {
       }
 
       this.invokeUpdateIssueMutation();
+    },
+    openMoveModal() {
+      this.isMoveModalVisible = true;
+      this.closeActionsDropdown();
     },
     toggleReportAbuseDrawer(isOpen) {
       this.isReportAbuseDrawerOpen = isOpen;
@@ -299,13 +348,19 @@ export default {
           }
 
           createAlert({
-            message: this.$options.i18n.promoteSuccessMessage,
+            message: __('The issue was successfully promoted to an epic. Redirecting to epic…'),
             variant: VARIANT_SUCCESS,
           });
 
           visitUrl(data.promoteToEpic.epic.webPath);
         })
-        .catch(() => createAlert({ message: this.$options.i18n.promoteErrorMessage }))
+        .catch(() =>
+          createAlert({
+            message: __(
+              'Something went wrong while promoting the issue to an epic. Please try again.',
+            ),
+          }),
+        )
         .finally(() => {
           this.toggleStateButtonLoading(false);
           this.closeActionsDropdown();
@@ -340,10 +395,15 @@ export default {
 
 <template>
   <div
-    class="detail-page-header-actions gl-mt-1 gl-flex gl-w-full gl-self-start @sm/panel:gl-gap-3 @md/panel:gl-w-auto"
+    class="gl-flex"
+    :class="
+      inPanelHeader
+        ? 'gl-items-center gl-gap-3'
+        : 'detail-page-header-actions gl-mt-1 gl-w-full gl-self-start @sm/panel:gl-gap-3 @md/panel:gl-w-auto'
+    "
     data-testid="issue-header"
   >
-    <div class="gl-w-full @md/panel:!gl-hidden">
+    <div v-if="!inPanelHeader" class="gl-w-full @md/panel:!gl-hidden">
       <gl-disclosure-dropdown
         v-if="hasMobileDropdown"
         ref="issuableActionsDropdownMobile"
@@ -355,20 +415,18 @@ export default {
         :loading="isToggleStateButtonLoading"
         placement="bottom-end"
       >
-        <gl-disclosure-dropdown-item v-if="canUpdateIssue" @action="edit">
-          <template #list-item>{{ $options.i18n.edit }}</template>
-        </gl-disclosure-dropdown-item>
+        <gl-disclosure-dropdown-item v-if="canUpdateIssue" :item="editItem" @action="edit" />
         <gl-disclosure-dropdown-item
           v-if="showToggleIssueStateButton"
-          :data-testid="`mobile-${testId}`"
+          :item="toggleIssueStateItem"
+          :data-testid="mobileToggleStateTestId"
           @action="toggleIssueState"
-        >
-          <template #list-item>{{ buttonText }}</template>
-        </gl-disclosure-dropdown-item>
-        <gl-disclosure-dropdown-item v-if="canCreateIssue" :item="newIssueItem" />
+        />
+        <gl-disclosure-dropdown-item v-if="canCreateIssue" :item="newIssueItem" icon="plus" />
         <gl-disclosure-dropdown-item
           v-if="canPromoteToEpic"
           :item="promoteToEpicItem"
+          icon="level-up"
           @action="promoteToEpic"
         />
         <template v-if="showLockIssueOption">
@@ -379,72 +437,78 @@ export default {
           @close-actions-dropdown="closeActionsDropdown"
         />
         <gl-disclosure-dropdown-item
+          :item="copyReferenceItem"
           :data-clipboard-text="issuableReference"
           class="js-copy-reference"
           data-testid="copy-reference"
           @action="copyReference"
-          ><template #list-item>{{
-            $options.i18n.copyReferenceText
-          }}</template></gl-disclosure-dropdown-item
-        >
+        />
         <gl-disclosure-dropdown-item
           v-if="issuableEmailAddress && showMovedSidebarOptions"
+          :item="copyEmailItem"
           :data-clipboard-text="issuableEmailAddress"
           data-testid="copy-email"
           @action="copyEmailAddress"
-          ><template #list-item>{{ copyMailAddressText }}</template></gl-disclosure-dropdown-item
-        >
+        />
         <gl-disclosure-dropdown-item
           v-if="canReportSpam"
           :item="submitSpamItem"
+          icon="spam"
           data-method="post"
           rel="nofollow"
         />
-        <template v-if="canDestroyIssue">
-          <gl-dropdown-divider />
+        <gl-disclosure-dropdown-group
+          v-if="canDestroyIssue || (!isIssueAuthor && isUserSignedIn)"
+          :bordered="canDestroyIssue"
+        >
           <gl-disclosure-dropdown-item
+            v-if="canDestroyIssue"
             v-gl-modal="$options.deleteModalId"
+            :item="deleteItem"
             variant="danger"
             @action="track('click_dropdown')"
-          >
-            <template #list-item>{{ deleteButtonText }}</template>
-          </gl-disclosure-dropdown-item>
-        </template>
-        <gl-disclosure-dropdown-item
-          v-if="!isIssueAuthor && isUserSignedIn"
-          data-testid="report-abuse-item"
-          @action="toggleReportAbuseDrawer(true)"
-        >
-          <template #list-item>{{ $options.i18n.reportAbuse }}</template>
-        </gl-disclosure-dropdown-item>
+          />
+          <gl-disclosure-dropdown-item
+            v-if="!isIssueAuthor && isUserSignedIn"
+            :item="reportAbuseItem"
+            data-testid="report-abuse-item"
+            @action="toggleReportAbuseDrawer(true)"
+          />
+        </gl-disclosure-dropdown-group>
       </gl-disclosure-dropdown>
     </div>
 
     <gl-button
-      v-if="canUpdateIssue"
-      v-gl-tooltip.viewport.html
+      v-if="canUpdateIssue && !hideEditButton"
+      v-gl-tooltip.html="{ placement: tooltipPlacement }"
       :title="editTooltip"
       :aria-label="$options.i18n.editTitleAndDescription"
       :aria-keyshortcuts="editShortcutKey"
-      class="js-issuable-edit !gl-hidden @md/panel:!gl-block"
+      :category="inPanelHeader ? 'tertiary' : 'primary'"
+      :size="inPanelHeader ? 'small' : 'medium'"
+      class="js-issuable-edit"
+      :class="{ '!gl-hidden @md/panel:!gl-block': !inPanelHeader }"
       data-testid="edit-button"
       @click="edit"
     >
       {{ $options.i18n.edit }}
     </gl-button>
 
+    <slot name="extra-actions" />
+
     <gl-disclosure-dropdown
       v-if="hasDesktopDropdown"
       id="new-actions-header-dropdown"
       ref="issuableActionsDropdownDesktop"
-      v-gl-tooltip="showDropdownTooltip"
-      class="gl-hidden @md/panel:!gl-inline-flex"
-      icon="ellipsis_v"
+      v-gl-tooltip="{ title: showDropdownTooltip, placement: tooltipPlacement }"
+      :class="{ 'gl-hidden @md/panel:!gl-inline-flex': !inPanelHeader }"
+      :size="inPanelHeader ? 'small' : 'medium'"
+      :icon="inPanelHeader ? 'ellipsis_h' : 'ellipsis_v'"
       category="tertiary"
-      :toggle-text="dropdownText"
+      :toggle-text="desktopDropdownText"
       text-sr-only
-      :title="dropdownText"
-      :aria-label="dropdownText"
+      :title="desktopDropdownText"
+      :aria-label="desktopDropdownText"
       :auto-close="false"
       data-testid="desktop-dropdown"
       no-caret
@@ -453,17 +517,28 @@ export default {
     >
       <gl-disclosure-dropdown-item
         v-if="showToggleIssueStateButton"
+        :item="toggleIssueStateItem"
         data-testid="toggle-issue-state-button"
         @action="toggleIssueState"
-      >
-        <template #list-item>{{ buttonText }}</template>
-      </gl-disclosure-dropdown-item>
-      <gl-disclosure-dropdown-item v-if="canCreateIssue && isUserSignedIn" :item="newIssueItem" />
+      />
+      <gl-disclosure-dropdown-item
+        v-if="canCreateIssue && isUserSignedIn"
+        :item="newIssueItem"
+        icon="plus"
+      />
       <gl-disclosure-dropdown-item
         v-if="canPromoteToEpic"
         :item="promoteToEpicItem"
+        icon="level-up"
         data-testid="promote-button"
         @action="promoteToEpic"
+      />
+      <gl-disclosure-dropdown-item
+        v-if="showMoveItem"
+        :item="$options.moveItem"
+        icon="long-arrow"
+        data-testid="move-action"
+        @action="openMoveModal"
       />
       <template v-if="showLockIssueOption">
         <issuable-lock-form :is-editable="false" data-testid="lock-issue-toggle" />
@@ -473,49 +548,56 @@ export default {
         @close-actions-dropdown="closeActionsDropdown"
       />
       <gl-disclosure-dropdown-item
+        :item="copyReferenceItem"
         :data-clipboard-text="issuableReference"
         class="js-copy-reference"
         data-testid="copy-reference"
         @action="copyReference"
-        ><template #list-item>{{
-          $options.i18n.copyReferenceText
-        }}</template></gl-disclosure-dropdown-item
-      >
+      />
       <gl-disclosure-dropdown-item
         v-if="issuableEmailAddress && showMovedSidebarOptions"
+        :item="copyEmailItem"
         :data-clipboard-text="issuableEmailAddress"
         data-testid="copy-email"
         @action="copyEmailAddress"
-        ><template #list-item>{{ copyMailAddressText }}</template></gl-disclosure-dropdown-item
-      >
-      <gl-dropdown-divider v-if="canDestroyIssue || canReportSpam || !isIssueAuthor" />
-      <gl-disclosure-dropdown-item
-        v-if="canReportSpam"
-        :item="submitSpamItem"
-        data-method="post"
-        rel="nofollow"
       />
-      <gl-disclosure-dropdown-item
-        v-if="!isIssueAuthor && isUserSignedIn"
-        data-testid="report-abuse-item"
-        @action="toggleReportAbuseDrawer(true)"
+      <gl-disclosure-dropdown-group
+        v-if="canDestroyIssue || canReportSpam || (!isIssueAuthor && isUserSignedIn)"
+        bordered
       >
-        <template #list-item>{{ $options.i18n.reportAbuse }}</template>
-      </gl-disclosure-dropdown-item>
-      <template v-if="canDestroyIssue">
         <gl-disclosure-dropdown-item
+          v-if="canReportSpam"
+          :item="submitSpamItem"
+          icon="spam"
+          data-method="post"
+          rel="nofollow"
+        />
+        <gl-disclosure-dropdown-item
+          v-if="!isIssueAuthor && isUserSignedIn"
+          :item="reportAbuseItem"
+          data-testid="report-abuse-item"
+          @action="toggleReportAbuseDrawer(true)"
+        />
+        <gl-disclosure-dropdown-item
+          v-if="canDestroyIssue"
           v-gl-modal="$options.deleteModalId"
+          :item="deleteItem"
+          variant="danger"
           data-testid="delete-issue-button"
           @action="track('click_dropdown')"
-        >
-          <template #list-item>
-            <span class="gl-text-danger">
-              {{ deleteButtonText }}
-            </span>
-          </template>
-        </gl-disclosure-dropdown-item>
-      </template>
+        />
+      </gl-disclosure-dropdown-group>
     </gl-disclosure-dropdown>
+
+    <move-work-item-modal
+      v-if="showMoveItem"
+      :visible="isMoveModalVisible"
+      :work-item-id="workItemId"
+      :work-item-iid="String(iid)"
+      :full-path="fullPath"
+      :project-id="projectGraphQLId"
+      @hide-modal="isMoveModalVisible = false"
+    />
 
     <gl-modal
       ref="blockedByIssuesModal"

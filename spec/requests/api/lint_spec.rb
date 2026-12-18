@@ -832,6 +832,7 @@ RSpec.describe API::Lint, feature_category: :pipeline_composition do
       let(:user) { create(:user) }
       let(:boundary_object) { project }
       let(:request) { get api("/projects/#{project.id}/ci/lint", personal_access_token: pat) }
+
       before do
         project.add_developer(user)
       end
@@ -1222,6 +1223,7 @@ RSpec.describe API::Lint, feature_category: :pipeline_composition do
 
       let(:boundary_object) { project }
       let(:request) { post api("/projects/#{project.id}/ci/lint", personal_access_token: pat), params: { content: yaml_content } }
+
       before do
         project.add_developer(user)
       end

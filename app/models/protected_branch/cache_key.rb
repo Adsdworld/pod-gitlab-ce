@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 class ProtectedBranch::CacheKey # rubocop:disable Style/ClassAndModuleChildren -- Same problem as in push_access_level.rb
-  include Gitlab::Utils::StrongMemoize
-
   CACHE_ROOT_KEY = 'cache:gitlab:protected_branch'
 
   def initialize(entity)

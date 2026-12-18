@@ -82,9 +82,9 @@ RSpec.describe SupplyChain::ArtifactProvenancePublisher, feature_category: :arti
 
     it 'calls cosign with the appropriate parameters' do
       expected_hashes.each do |path, hash|
-        expected_parameters = ["cosign", "attest-blob", "--new-bundle-format", "--predicate", "-", "--type",
+        expected_parameters = ["cosign", "attest-blob", "--predicate", "-", "--type",
           "slsaprovenance1", "--hash", hash, "--yes", "--bundle", anything, "--identity-token", id_token,
-          "--oidc-issuer", "http://localhost", "--use-signing-config=false", "--",
+          "--use-signing-config=false", "--",
           "./#{File.basename(path)}"]
 
         expect(Gitlab::Popen).to receive(:popen_with_detail).with(expected_parameters, nil, {})
@@ -106,9 +106,9 @@ RSpec.describe SupplyChain::ArtifactProvenancePublisher, feature_category: :arti
       context 'when non-production' do
         it 'calls cosign with --fulcio-url and --rekor-url' do
           expected_hashes.each do |path, hash|
-            expected_parameters = ["cosign", "attest-blob", "--new-bundle-format", "--predicate", "-", "--type",
+            expected_parameters = ["cosign", "attest-blob", "--predicate", "-", "--type",
               "slsaprovenance1", "--hash", hash, "--yes", "--bundle", anything, "--identity-token", id_token,
-              "--oidc-issuer", "http://localhost", "--use-signing-config=false", '--fulcio-url',
+              "--use-signing-config=false", '--fulcio-url',
               fulcio_url, '--rekor-url', rekor_url, "--", "./#{File.basename(path)}"]
 
             expect(Gitlab::Popen).to receive(:popen_with_detail).with(expected_parameters, nil, {})
@@ -124,9 +124,9 @@ RSpec.describe SupplyChain::ArtifactProvenancePublisher, feature_category: :arti
           stub_rails_env('production')
 
           expected_hashes.each do |path, hash|
-            expected_parameters = ["cosign", "attest-blob", "--new-bundle-format", "--predicate", "-", "--type",
+            expected_parameters = ["cosign", "attest-blob", "--predicate", "-", "--type",
               "slsaprovenance1", "--hash", hash, "--yes", "--bundle", anything, "--identity-token", id_token,
-              "--oidc-issuer", "http://localhost", "--use-signing-config=false", "--",
+              "--use-signing-config=false", "--",
               "./#{File.basename(path)}"]
 
             expect(Gitlab::Popen).to receive(:popen_with_detail).with(expected_parameters, nil, {})

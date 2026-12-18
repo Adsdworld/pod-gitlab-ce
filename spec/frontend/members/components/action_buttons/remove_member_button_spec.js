@@ -70,12 +70,16 @@ describe('RemoveMemberButton', () => {
     expect(getBinding(wrapper.element, 'gl-tooltip')).not.toBeUndefined();
   });
 
-  it('calls Vuex action to show `remove member` modal when clicked', () => {
-    findButton().vm.$emit('click');
+  describe('when clicked', () => {
+    beforeEach(() => {
+      findButton().vm.$emit('click');
+    });
 
-    expect(actions.showRemoveMemberModal).toHaveBeenCalledWith(expect.any(Object), {
-      ...modalData,
-      memberModelType: undefined,
+    it('calls Vuex action to show `remove member` modal', () => {
+      expect(actions.showRemoveMemberModal).toHaveBeenCalledWith(expect.any(Object), {
+        ...modalData,
+        memberModelType: undefined,
+      });
     });
   });
 });

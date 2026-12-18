@@ -6,16 +6,8 @@
         "domain": "app",
         "lang": "de"
       },
-      " %{start} to %{end}": [
-        " %{start} bis %{end}"
-      ],
-      "%d Alert:": [
-        "%d Warnung:",
-        "%d Warnungen:"
-      ],
-      "Example": [
-        ""
-      ]
+      " %{start} to %{end}": [" %{start} bis %{end}"],
+      "%d Alert:": ["%d Warnung:", "%d Warnungen:"]
     }
   }
 }

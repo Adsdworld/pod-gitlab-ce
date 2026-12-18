@@ -189,7 +189,7 @@ export default {
     }
   },
 
-  beforeDestroy() {
+  beforeUnmount() {
     this.pollingCancelled = true;
     clearTimeout(this.iframeReadyTimeout);
     clearTimeout(this.authTimeout);

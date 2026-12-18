@@ -9,3 +9,5 @@
   - else
     - commit_text = _('%{commit_author_link} authored %{commit_authored_timeago}') % { commit_author_link: commit_author_link, commit_authored_timeago: commit_authored_timeago }
   #{ commit_text.html_safe }
+  - if Feature.enabled?(:commit_agent_sessions, current_user)
+    %span.js-commit-session-row{ data: { sha: commit.id } }

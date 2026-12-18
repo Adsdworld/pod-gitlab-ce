@@ -7,6 +7,7 @@ module Types
       description 'A collection of designs'
 
       authorize :read_design
+      authorize_granular_token permissions: :read_design, boundary: :project, boundary_type: :project
 
       field :issue, Types::IssueType, null: false,
         description: 'Issue associated with the design collection.'

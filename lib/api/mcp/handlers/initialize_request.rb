@@ -26,7 +26,35 @@ module API
 
         SUPPORTED_PROTOCOL_VERSIONS = (STATELESS_PROTOCOL_VERSIONS + HANDSHAKE_PROTOCOL_VERSIONS).freeze
 
+        SERVER_NAME = 'Official GitLab MCP Server'
+
+        def self.server_info
+          { name: SERVER_NAME, version: Gitlab::VERSION }
+        end
+
+        # `server/discover` sends the same instructions, so both read them from here.
+        def self.server_instructions(_current_user); end
+
         def invoke
+          negotiated_version = negotiate_and_track
+
+          {
+            protocolVersion: negotiated_version,
+            capabilities: {
+              tools: { listChanged: false }
+            },
+            serverInfo: self.class.server_info,
+            instructions: server_instructions
+          }.compact
+        end
+
+        def track_deferred
+          negotiate_and_track(deferred: true)
+        end
+
+        private
+
+        def negotiate_and_track(deferred: false)
           client_version = params[:protocolVersion]
 
           if client_version.nil?
@@ -45,26 +73,16 @@ module API
             user: current_user,
             additional_properties: { protocol_version: negotiated_version, **client_fields, **declared_client_fields }
           )
-          log_initialize(client_version, negotiated_version)
+          log_initialize(client_version, negotiated_version, deferred)
 
-          {
-            protocolVersion: negotiated_version,
-            capabilities: {
-              tools: { listChanged: false }
-            },
-            serverInfo: {
-              name: 'Official GitLab MCP Server',
-              version: Gitlab::VERSION
-            },
-            instructions: server_instructions
-          }.compact
+          negotiated_version
         end
 
-        private
+        def server_instructions
+          self.class.server_instructions(current_user)
+        end
 
-        def server_instructions; end
-
-        def log_initialize(client_version, negotiated_version)
+        def log_initialize(client_version, negotiated_version, deferred)
           ::Gitlab::Mcp::Logger.build.conditional_info(
             current_user,
             message: 'MCP initialize',
@@ -72,7 +90,8 @@ module API
             ai_component: 'mcp_server',
             requested_protocol_version: client_version,
             protocol_version: negotiated_version,
-            server_instructions_sent: server_instructions.present?,
+            server_instructions_sent: !deferred && server_instructions.present?,
+            initialize_deferred: deferred,
             **client_fields,
             **declared_client_fields
           )

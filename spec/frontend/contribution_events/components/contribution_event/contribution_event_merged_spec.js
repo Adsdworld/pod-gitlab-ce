@@ -26,7 +26,7 @@ describe('ContributionEventMerged', () => {
       event: defaultPropsData.event,
       iconName: 'merge-request',
       variant: VARIANT_DEFAULT,
-      message: ContributionEventMerged.i18n.message,
+      message: 'Accepted merge request %{targetLink} in %{resourceParentLink}.',
     });
   });
 });

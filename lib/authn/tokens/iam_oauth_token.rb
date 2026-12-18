@@ -16,6 +16,9 @@ module Authn
       # Tighter than the client default: a timeout fails closed, and revoked?
       # sits on the request path.
       REVOCATION_CHECK_TIMEOUT_SECONDS = 2
+      # Sent with the 503 for a failed check: the token may still be valid, so
+      # clients retry it rather than discard it.
+      REVOCATION_CHECK_RETRY_AFTER_SECONDS = 30
 
       class << self
         # Primary public interface for creating validated tokens.
@@ -141,6 +144,17 @@ module Authn
 
       def to_s
         "Authn::Tokens::IamOauthToken(id: #{id}, user_id: #{user_id})"
+      end
+
+      # @note Mirrors Doorkeeper::AccessTokenMixin#as_json for /oauth/token/info.
+      def as_json(_options = {})
+        {
+          resource_owner_id: resource_owner_id,
+          scope: scopes,
+          expires_in: [(expires_at - Time.current).round, 0].max,
+          application: { uid: nil },
+          created_at: issued_at.to_i
+        }
       end
 
       # Lazy load user (follows OAuth token association pattern)

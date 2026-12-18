@@ -10,9 +10,14 @@ module Projects
       return false unless ProjectPathValidator.valid_path?(full_path)
       return true unless existence_check
 
-      # We intentionally allow SELECT(*) here so result of this query can be used
-      # as cache for further Project.find_by_full_path calls within request
-      Project.find_by_full_path(full_path, follow_redirects: request.get?).present?
+      follow_redirects = request.get?
+      project = Project.find_by_full_path(full_path, follow_redirects: follow_redirects)
+      return false unless project
+
+      # The controller needs the same record; hand it over so it does not look it up again.
+      Gitlab::Routing::ConstraintLookup.store(request, Project, full_path, follow_redirects, project)
+
+      true
     end
   end
 end

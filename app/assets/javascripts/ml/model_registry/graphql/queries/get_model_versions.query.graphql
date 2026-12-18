@@ -27,7 +27,7 @@ query getModelVersions(
         author {
           id
           name
-          webUrl
+          webPath
           avatarUrl
         }
         _links {

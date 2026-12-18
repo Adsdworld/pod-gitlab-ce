@@ -16,7 +16,7 @@ describe('ClickhouseHelpPopover', () => {
 
   const findHelpPopover = () => wrapper.findComponent(HelpPopover);
 
-  it('when ci_improved_project_pipeline_analytics is enabled, it is rendered', () => {
+  it('renders the help popover with the ClickHouse text and link', () => {
     createComponent();
 
     expect(findHelpPopover().text()).toContain('Try ClickHouse for advanced analytics');

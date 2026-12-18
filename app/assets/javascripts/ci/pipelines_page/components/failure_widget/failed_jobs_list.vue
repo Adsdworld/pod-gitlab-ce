@@ -99,7 +99,7 @@ export default {
       POLL_INTERVAL,
     );
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.pollingVisibilityCleanup?.();
   },
   methods: {
@@ -108,7 +108,7 @@ export default {
 
       this.$emit('job-retried');
 
-      this.$toast.show(sprintf(this.$options.i18n.retriedJobsSuccess, { jobName }));
+      this.$toast.show(sprintf(__('%{jobName} job is being retried'), { jobName }));
     },
     async refetchJobs() {
       this.isLoadingMore = true;
@@ -136,7 +136,6 @@ export default {
       ),
     },
     fetchError: __('There was a problem fetching failed jobs'),
-    retriedJobsSuccess: __('%{jobName} job is being retried'),
   },
 };
 </script>

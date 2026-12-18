@@ -260,7 +260,7 @@ export default {
               <span>
                 <gl-link class="gl-text-default" :href="item.url">{{ item.date }}</gl-link>
                 {{ s__('ByAuthor|by') }}
-                <gl-link class="issue-author-link gl-text-default" :href="item.author.webUrl">{{
+                <gl-link class="issue-author-link gl-text-default" :href="item.author.path">{{
                   item.author.name
                 }}</gl-link>
               </span>
@@ -284,7 +284,7 @@ export default {
               </span>
               <span data-testid="vsa-stage-event-author">
                 {{ s__('ByAuthor|by') }}
-                <gl-link class="gl-text-default" :href="item.author.webUrl">{{
+                <gl-link class="gl-text-default" :href="item.author.path">{{
                   item.author.name
                 }}</gl-link>
               </span>

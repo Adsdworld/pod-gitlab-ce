@@ -3,13 +3,13 @@
 /**
  * @file This file generates a
  * [jsconfig.json](https://code.visualstudio.com/docs/languages/jsconfig) file
- * using aliases from the webpack config. To use it run from project root:
+ * using aliases from the rspack config. To use it run from project root:
  *
  * ```sh
  * node ./scripts/frontend/create_jsconfig.js
  * ```
  *
- * NOTE: since aliases are currently generated based on solely Webpack config,
+ * NOTE: since aliases are currently generated based on solely rspack config,
  * aliases defined in Jest config might be missing.
  */
 
@@ -17,23 +17,23 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const readline = require('node:readline/promises');
 const { stdin, stdout } = require('node:process');
-const chalk = require('chalk').default;
+const { styleText } = require('node:util');
 const prettier = require('prettier');
 
 const PATH_PROJECT_ROOT = path.resolve(__dirname, '..', '..');
 const PATH_JS_CONFIG = path.join(PATH_PROJECT_ROOT, 'jsconfig.json');
 
 /**
- * Creates and writes a jsconfig.json file, based on Webpack aliases.
+ * Creates and writes a jsconfig.json file, based on rspack aliases.
  */
 async function createJsConfig() {
   // eslint-disable-next-line global-require
-  const webpackConfig = require('../../config/webpack.config');
+  const { resolve } = require('../../config/rspack/resolve');
 
   // Aliases
   const paths = {};
   const WEBPACK_ALIAS_EXCEPTIONS = ['jquery$', '@gitlab/svgs/dist/icons.svg', '@apollo/client$'];
-  Object.entries(webpackConfig.resolve.alias)
+  Object.entries(resolve.alias)
     .filter(([key]) => !WEBPACK_ALIAS_EXCEPTIONS.includes(key))
     .forEach(([key, value]) => {
       const alias = `${key}/*`;
@@ -92,7 +92,7 @@ async function main() {
   const jsconfigExists = await fileExists(PATH_JS_CONFIG);
 
   if (jsconfigExists) {
-    console.log(`${chalk.yellow('WARNING:')} jsconfig.json file already exists.`);
+    console.log(`${styleText('yellow', 'WARNING:')} jsconfig.json file already exists.`);
     console.log('');
     const rl = readline.createInterface({ input: stdin, output: stdout });
     const response = await rl.question('Would you like to overwrite it? (y/n) ');
@@ -109,9 +109,11 @@ async function main() {
 
   try {
     await createJsConfig();
-    console.log(chalk.green('jsconfig.json file created.'));
+    console.log(styleText('green', 'jsconfig.json file created.'));
   } catch (error) {
-    console.log(`${chalk.red('ERROR:')} failed to create jsconfig.json. See the error below:`);
+    console.log(
+      `${styleText('red', 'ERROR:')} failed to create jsconfig.json. See the error below:`,
+    );
     console.error(error);
   }
 }

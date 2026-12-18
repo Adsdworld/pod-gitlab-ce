@@ -171,6 +171,57 @@ RSpec.describe Banzai::ReferenceParser::UserParser, feature_category: :markdown 
         end
       end
     end
+
+    context 'when the link has a data-user attribute' do
+      let_it_be_with_reload(:current_organization) { create(:organization) }
+      let_it_be(:organization_project) do
+        create(:project, :public, group: create(:group, organization: current_organization),
+          organization: current_organization)
+      end
+
+      let_it_be(:organization_user) { create(:user, organization: current_organization) }
+      let_it_be(:other_user) { create(:user) }
+
+      let(:context) { Banzai::RenderContext.new(organization_project, user) }
+
+      subject(:parser) { described_class.new(context) }
+
+      def visible_nodes
+        context.reference_resolver.resolving { parser.nodes_visible_to_user(user, [link]) }
+      end
+
+      before do
+        link['data-project'] = organization_project.id.to_s
+      end
+
+      it 'returns the nodes for a user from another organization' do
+        link['data-user'] = other_user.id.to_s
+
+        expect(visible_nodes).to eq([link])
+      end
+
+      it 'returns an empty Array for a user that does not exist' do
+        link['data-user'] = non_existing_record_id.to_s
+
+        expect(visible_nodes).to eq([])
+      end
+
+      context 'when the current organization is isolated' do
+        include_context 'with an isolated current organization'
+
+        it 'returns the nodes for a user from the organization' do
+          link['data-user'] = organization_user.id.to_s
+
+          expect(visible_nodes).to eq([link])
+        end
+
+        it 'returns an empty Array for a user from another organization' do
+          link['data-user'] = other_user.id.to_s
+
+          expect(visible_nodes).to eq([])
+        end
+      end
+    end
   end
 
   describe '#nodes_user_can_reference' do

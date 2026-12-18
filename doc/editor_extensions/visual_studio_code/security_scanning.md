@@ -27,9 +27,9 @@ Prerequisites:
 
 To view security findings:
 
-1. In VS Code, in the left sidebar, select **GitLab** ({{< icon name="tanuki" >}}).
-1. In the current branch section, expand **Security scanning**.
-1. Select either **New findings** or **Fixed findings**.
+1. In VS Code, in the left sidebar, select {{< external-ui text="GitLab" >}} ({{< icon name="tanuki" >}}).
+1. In the current branch section, expand {{< external-ui text="Security scanning" >}}.
+1. Select either {{< external-ui text="New findings" >}} or {{< external-ui text="Fixed findings" >}}.
 1. Select a severity level.
 1. Select a finding to open it in a VS Code tab.
 
@@ -54,7 +54,7 @@ With early detection, you can remediate vulnerabilities before you merge your ch
 default branch.
 
 When you trigger a SAST scan, the content of the active file is passed to GitLab and checked against
-SAST vulnerability rules. GitLab shows scan results in the **GitLab** ({{< icon name="tanuki" >}})
+SAST vulnerability rules. GitLab shows scan results in the {{< external-ui text="GitLab" >}} ({{< icon name="tanuki" >}})
 extension panel.
 
 <i class="fa-youtube-play" aria-hidden="true"></i>
@@ -66,11 +66,11 @@ To learn about setting up SAST scanning, see
 
 To enable real-time SAST scanning:
 
-1. Select **Extensions** > **GitLab**.
-1. Select **Manage** ({{< icon name="settings" >}}), and then select **Settings** > **Code Security**.
-1. Select the **Enable Real-time SAST scan** checkbox.
+1. Select {{< external-ui text="Extensions" >}} > {{< external-ui text="GitLab" >}}.
+1. Select {{< external-ui text="Manage" >}} ({{< icon name="settings" >}}), and then select {{< external-ui text="Settings" >}} > {{< external-ui text="Code Security" >}}.
+1. Select the {{< external-ui text="Enable Real-time SAST scan" >}} checkbox.
 1. Optional. To enable SAST scanning of the active file when you save it, select the
-   **Enable scanning on file save** checkbox.
+   {{< external-ui text="Enable scanning on file save" >}} checkbox.
 
 ### Perform SAST scanning
 
@@ -85,15 +85,15 @@ To perform SAST scanning of a file in VS Code:
 1. Open the file.
 1. Trigger the SAST scan by either:
    - Saving the file (if you have enabled scanning on file save).
-   - In the left sidebar, select **GitLab** ({{< icon name="tanuki" >}}) > **GitLab remote scan (SAST)**.
-     Then, select the **Scan current file** button at the top of the section.
+   - In the left sidebar, select {{< external-ui text="GitLab" >}} ({{< icon name="tanuki" >}}) > {{< external-ui text="GitLab Remote Scan (SAST)" >}}.
+     Then, at the top of the section, select {{< external-ui text="Scan current file" >}}.
    - Using the Command Palette:
      1. Open the Command Palette:
         - For macOS, press <kbd>Command</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>.
         - For Windows or Linux, press <kbd>Control</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>.
-     1. Search for **GitLab: Run Remote Scan (SAST)** and press <kbd>Enter</kbd>.
+     1. Search for {{< external-ui text="GitLab: Run Remote Scan (SAST)" >}} and press <kbd>Enter</kbd>.
 1. View the results of the SAST scan.
-   1. In VS Code, in the left sidebar, select **GitLab** ({{< icon name="tanuki" >}}).
+   1. In VS Code, in the left sidebar, select {{< external-ui text="GitLab" >}} ({{< icon name="tanuki" >}}).
    1. Expand the GitLab remote scan (SAST) section. The results of the SAST scan are listed in
       descending order by severity.
    1. Select a finding to review the details.

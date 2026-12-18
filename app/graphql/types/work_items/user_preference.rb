@@ -6,6 +6,7 @@ module Types
       graphql_name 'WorkItemTypesUserPreference'
 
       authorize :read_namespace
+      authorize_granular_token parent_authorizes: :read_user_preference
 
       field :namespace,
         type: ::Types::NamespaceType,

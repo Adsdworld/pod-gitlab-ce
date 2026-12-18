@@ -1,5 +1,5 @@
 <script>
-import { GlLoadingIcon, GlKeysetPagination, GlSprintf, GlAlert } from '@gitlab/ui';
+import { GlLoadingIcon, GlKeysetPagination, GlSprintf, GlAlert, hideGlTooltip } from '@gitlab/ui';
 import { debounce, throttle } from 'lodash-es';
 import { mapState, mapActions } from 'pinia';
 import { parseBoolean } from '@gitlab/frontend-utils';
@@ -20,7 +20,6 @@ import { InternalEvents } from '~/tracking';
 import { getScrollingElement } from '~/lib/utils/panels';
 import { handleLocationHash, getCookie } from '~/lib/utils/common_utils';
 import { DEFAULT_DEBOUNCE_AND_THROTTLE_MS } from '~/lib/utils/constants';
-import { hideGlTooltip } from '~/vue_shared/utils/tooltips';
 import { Mousetrap } from '~/lib/mousetrap';
 import { updateHistory, getLocationHash } from '~/lib/utils/url_utility';
 import { __ } from '~/locale';
@@ -163,6 +162,7 @@ export default {
       linkedFileStatus: '',
       codequalityData: {},
       sastData: {},
+      diffHeadSha: '',
       keydownTime: undefined,
       listenersAttached: false,
       toggledFile: false,
@@ -194,6 +194,7 @@ export default {
 
         const { codequalityReportsComparer, sastReport } = data.project.mergeRequest;
         this.activeProject = data.project.mergeRequest.project;
+        this.diffHeadSha = data.project.mergeRequest.diffHeadSha ?? '';
 
         if (
           (sastReport?.status === FINDINGS_STATUS_PARSED || !this.sastReportAvailable) &&
@@ -313,7 +314,7 @@ export default {
     hideTooltips() {
       const hide = () => {
         if (!this.shouldShow) return;
-        hideGlTooltip(this);
+        hideGlTooltip();
       };
       return throttle(hide, 100);
     },
@@ -431,7 +432,7 @@ export default {
       },
     );
   },
-  beforeDestroy() {
+  beforeUnmount() {
     diffsApp.deinstrument();
     this.unsubscribeFromEvents();
     this.removeEventListeners();
@@ -817,7 +818,12 @@ export default {
 
 <template>
   <div v-show="shouldShow">
-    <findings-drawer :project="activeProject" :drawer="activeDrawer" @close="closeDrawer" />
+    <findings-drawer
+      :project="activeProject"
+      :drawer="activeDrawer"
+      :branch-ref="diffHeadSha"
+      @close="closeDrawer"
+    />
     <div v-if="isLoading || isLoadingFileBrowser" class="loading">
       <gl-loading-icon size="lg" />
     </div>

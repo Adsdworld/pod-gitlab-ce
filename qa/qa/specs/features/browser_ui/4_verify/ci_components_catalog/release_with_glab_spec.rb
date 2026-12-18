@@ -4,7 +4,10 @@ module QA
   RSpec.describe 'Verify', feature_category: :pipeline_composition, feature_flag: {
     name: :ci_release_cli_catalog_publish_option
   } do
-    describe 'CI catalog release with glab', :skip_live_env do
+    describe 'CI catalog release with glab', :skip_live_env, quarantine: {
+      issue: 'https://gitlab.com/gitlab-org/quality/test-failure-issues/-/work_items/46083',
+      type: :flaky
+    } do
       let(:glab_version) { 'v1.59.2' }
 
       let(:executor) { "qa-runner-#{Faker::Alphanumeric.alphanumeric(number: 8)}" }

@@ -60,7 +60,7 @@ RSpec.describe Gitlab::Git::Push, feature_category: :source_code_management do
       it { is_expected.not_to be_branch_updated }
     end
 
-    context 'when it is not a branch push' do
+    context 'when new revision is blank' do
       let(:newrev) { Gitlab::Git::SHA1_BLANK_SHA }
 
       it { is_expected.not_to be_branch_updated }

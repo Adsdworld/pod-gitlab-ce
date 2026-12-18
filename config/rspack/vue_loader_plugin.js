@@ -1,32 +1,13 @@
-const { USE_VUE3_COMPILER, VUE_LOADER_MODULE } = require('../vue3migration/version');
+const VUE_LOADER_MODULE = 'vue-loader-vue3';
 
 const NS = 'vue-loader';
 const ID = 'vue-loader-plugin';
 
-// What differs between vue-loader 15 (Vue 2 compiler) and 17 (Vue 3 compiler).
-const VUE_LOADER = USE_VUE3_COMPILER
-  ? {
-      paths: { pitcher: 'dist/pitcher', template: 'dist/templateLoader', index: 'dist/index' },
-      needsTemplateRule: () => true,
-    }
-  : {
-      paths: {
-        pitcher: 'lib/loaders/pitcher',
-        template: 'lib/loaders/templateLoader',
-        index: 'lib/index',
-      },
-      // Its pitcher inlines the template loader, except with the Vue 2.7 compiler.
-      needsTemplateRule: (context) => {
-        // eslint-disable-next-line global-require -- vue-loader 15 only
-        const { resolveCompiler } = require('vue-loader/lib/compiler');
-        return resolveCompiler(context).is27;
-      },
-    };
 const resolveLoader = (file) => require.resolve(`${VUE_LOADER_MODULE}/${file}`);
 
-const PITCHER_PATH = resolveLoader(VUE_LOADER.paths.pitcher);
-const TEMPLATE_LOADER_PATH = resolveLoader(VUE_LOADER.paths.template);
-const VUE_LOADER_INDEX = resolveLoader(VUE_LOADER.paths.index);
+const PITCHER_PATH = resolveLoader('dist/pitcher');
+const TEMPLATE_LOADER_PATH = resolveLoader('dist/templateLoader');
+const VUE_LOADER_INDEX = resolveLoader('dist/index');
 
 // config/rspack/vue.js names the loader bare, and `vue-loader-vue3` has no prefix for the regex.
 const useEntryIsVueLoader = (loader) =>
@@ -137,7 +118,7 @@ class VueLoaderPlugin {
     compiler.options.module.rules = [
       pitcher,
       ...rules.filter((rule) => !vueLoaderRules.includes(rule)),
-      ...(VUE_LOADER.needsTemplateRule(compiler.options.context) ? [templateCompilerRule] : []),
+      templateCompilerRule,
       ...vueLoaderRules,
     ];
   }

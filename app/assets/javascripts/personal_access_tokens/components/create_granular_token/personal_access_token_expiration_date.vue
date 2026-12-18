@@ -2,7 +2,6 @@
 import { GlFormGroup, GlSprintf, GlDatepicker, GlLink } from '@gitlab/ui';
 import { helpPagePath } from '~/helpers/help_page_helper';
 import { localeDateFormat, setUTCTime } from '~/lib/utils/datetime_utility';
-import { s__, __ } from '~/locale';
 
 export default {
   name: 'PersonalAccessTokenExpirationDate',
@@ -54,13 +53,6 @@ export default {
     },
   },
   methods: {},
-  i18n: {
-    expirationDateLabel: s__('AccessTokens|Expiration date'),
-    maxTokenLifetime: s__(
-      'AccessTokens|An administrator has set the %{linkStart}maximum expiration date%{linkEnd} to %{days} days (%{maxDate}).',
-    ),
-    clearDate: __('Clear the date to create access tokens without expiration.'),
-  },
   tokenLifetimeHelpPage: helpPagePath('administration/settings/account_and_limit_settings', {
     anchor: 'limit-the-lifetime-of-access-tokens',
   }),
@@ -69,7 +61,7 @@ export default {
 
 <template>
   <gl-form-group
-    :label="$options.i18n.expirationDateLabel"
+    :label="s__('AccessTokens|Expiration date')"
     label-for="token-expiration"
     :invalid-feedback="error"
     :state="!error"
@@ -77,7 +69,13 @@ export default {
   >
     <template #description>
       <span v-if="maxExpirationDate">
-        <gl-sprintf :message="$options.i18n.maxTokenLifetime">
+        <gl-sprintf
+          :message="
+            s__(
+              'AccessTokens|An administrator has set the %{linkStart}maximum expiration date%{linkEnd} to %{days} days (%{maxDate}).',
+            )
+          "
+        >
           <template #days>{{ daysBetween }}</template>
           <template #maxDate>{{ formattedMaxDate }}</template>
           <template #link="{ content }">
@@ -86,7 +84,7 @@ export default {
         </gl-sprintf>
       </span>
       <span v-else>
-        {{ $options.i18n.clearDate }}
+        {{ __('Clear the date to create access tokens without expiration.') }}
       </span>
     </template>
 

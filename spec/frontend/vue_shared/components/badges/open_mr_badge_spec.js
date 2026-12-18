@@ -66,23 +66,31 @@ describe('OpenMrBadge', () => {
   const findLoader = () => wrapper.findComponent(GlSkeletonLoader);
 
   describe('rendering', () => {
-    it('does not render badge when query is loading', () => {
+    it('does not render the badge while the query is loading', () => {
       createComponent();
       expect(findOpenMrBadge().exists()).toBe(false);
     });
 
-    it('does not render badge when there are no open MRs', async () => {
-      createComponent({}, zeroOpenMRQueryResult);
-      await waitForPromises();
+    describe('when there are no open MRs', () => {
+      beforeEach(async () => {
+        createComponent({}, zeroOpenMRQueryResult);
+        await waitForPromises();
+      });
 
-      expect(findOpenMrBadge().exists()).toBe(false);
+      it('does not render badge', () => {
+        expect(findOpenMrBadge().exists()).toBe(false);
+      });
     });
 
-    it('does not render badge when the response has no project', async () => {
-      createComponent({}, jest.fn().mockResolvedValue({ data: { project: null } }));
-      await waitForPromises();
+    describe('when the response has no project', () => {
+      beforeEach(async () => {
+        createComponent({}, jest.fn().mockResolvedValue({ data: { project: null } }));
+        await waitForPromises();
+      });
 
-      expect(findOpenMrBadge().exists()).toBe(false);
+      it('does not render badge', () => {
+        expect(findOpenMrBadge().exists()).toBe(false);
+      });
     });
   });
 
@@ -103,33 +111,43 @@ describe('OpenMrBadge', () => {
 
   describe('apollo query', () => {
     describe('fetchOpenMrCount', () => {
-      it('fetch mr count ands renders the dropdown + badge when data is available', async () => {
-        createComponent();
-        await waitForPromises();
+      describe('when data is available', () => {
+        beforeEach(async () => {
+          createComponent();
+          await waitForPromises();
+        });
 
-        const badge = findOpenMrBadge();
-        expect(badge.exists()).toBe(true);
-        expect(badge.props('variant')).toBe('success');
-        expect(badge.props('icon')).toBe('merge-request');
-        expect(badge.props('tag')).toBe('a');
-        expect(badge.attributes('title')).toBe(
-          'Open merge requests created in the past 30 days that target this branch and modify this file.',
-        );
-        expect(badge.text()).toBe('3 Open');
+        it('renders the badge with the open MR count', () => {
+          const badge = findOpenMrBadge();
+          expect(badge.exists()).toBe(true);
+          expect(badge.props('variant')).toBe('success');
+          expect(badge.props('icon')).toBe('merge-request');
+          expect(badge.props('tag')).toBe('a');
+          expect(badge.attributes('title')).toBe(
+            'Open merge requests created in the past 30 days that target this branch and modify this file.',
+          );
+          expect(badge.text()).toBe('3 Open');
+        });
       });
 
-      it('handles errors when fetching MR count', async () => {
-        const mockError = new Error();
-        createComponent({}, jest.fn().mockRejectedValueOnce(mockError));
-        await waitForPromises();
+      describe('when fetching the MR count fails', () => {
+        let mockError;
 
-        expect(findDropdown().exists()).toBe(false);
-        expect(logError).toHaveBeenCalledWith(
-          'Failed to fetch merge request count. See exception details for more information.',
-          mockError,
-        );
-        expect(Sentry.captureException).toHaveBeenCalledWith(mockError, {
-          tags: { feature_category: 'source_code_management' },
+        beforeEach(async () => {
+          mockError = new Error();
+          createComponent({}, jest.fn().mockRejectedValueOnce(mockError));
+          await waitForPromises();
+        });
+
+        it('does not render the dropdown and reports the error', () => {
+          expect(findDropdown().exists()).toBe(false);
+          expect(logError).toHaveBeenCalledWith(
+            'Failed to fetch merge request count. See exception details for more information.',
+            mockError,
+          );
+          expect(Sentry.captureException).toHaveBeenCalledWith(mockError, {
+            tags: { feature_category: 'source_code_management' },
+          });
         });
       });
 
@@ -146,39 +164,49 @@ describe('OpenMrBadge', () => {
     });
 
     describe('fetchOpenMrs', () => {
-      it('shows loader when loading MRs', async () => {
-        createComponent();
-        await waitForPromises();
-        findDropdown().vm.$emit('shown');
-        await waitForPromises();
-
-        expect(openMrsQueryHandler).toHaveBeenCalledWith({
-          blobPath: 'path/to/file.js',
-          createdAfter: '2020-03-17 07:00:00 UTC',
-          projectPath: 'group/project',
-          targetBranch: ['main'],
+      describe('when the dropdown is shown', () => {
+        beforeEach(async () => {
+          createComponent();
+          await waitForPromises();
+          findDropdown().vm.$emit('shown');
+          await waitForPromises();
         });
 
-        expect(findAllMergeRequestItems()).toHaveLength(2);
-        expect(findLoader().exists()).toBe(false);
+        it('fetches the open MRs, renders them and does not render the loader', () => {
+          expect(openMrsQueryHandler).toHaveBeenCalledWith({
+            blobPath: 'path/to/file.js',
+            createdAfter: '2020-03-17 07:00:00 UTC',
+            projectPath: 'group/project',
+            targetBranch: ['main'],
+          });
+
+          expect(findAllMergeRequestItems()).toHaveLength(2);
+          expect(findLoader().exists()).toBe(false);
+        });
       });
 
-      it('handles errors when fetching MRs', async () => {
-        const mockError = new Error('Failed to fetch MRs');
-        const errorResolver = jest.fn().mockRejectedValue(mockError);
+      describe('when fetching the open MRs fails', () => {
+        let mockError;
 
-        createComponent({}, openMRQueryResult, errorResolver);
-        await waitForPromises();
+        beforeEach(async () => {
+          mockError = new Error('Failed to fetch MRs');
+          const errorResolver = jest.fn().mockRejectedValue(mockError);
 
-        findDropdown().vm.$emit('shown');
-        await waitForPromises();
+          createComponent({}, openMRQueryResult, errorResolver);
+          await waitForPromises();
 
-        expect(logError).toHaveBeenCalledWith(
-          'Failed to fetch merge requests. See exception details for more information.',
-          mockError,
-        );
-        expect(Sentry.captureException).toHaveBeenCalledWith(mockError, {
-          tags: { feature_category: 'source_code_management' },
+          findDropdown().vm.$emit('shown');
+          await waitForPromises();
+        });
+
+        it('logs and reports the error', () => {
+          expect(logError).toHaveBeenCalledWith(
+            'Failed to fetch merge requests. See exception details for more information.',
+            mockError,
+          );
+          expect(Sentry.captureException).toHaveBeenCalledWith(mockError, {
+            tags: { feature_category: 'source_code_management' },
+          });
         });
       });
 
@@ -203,28 +231,40 @@ describe('OpenMrBadge', () => {
   describe('tracking', () => {
     const { bindInternalEventDocument } = useMockInternalEventsTracking();
 
-    it('tracks an event when open MRs are found', async () => {
-      const { trackEventSpy } = bindInternalEventDocument(wrapper.element);
+    describe('when open MRs are found', () => {
+      let trackEventSpy;
 
-      createComponent();
-      await waitForPromises();
+      beforeEach(async () => {
+        ({ trackEventSpy } = bindInternalEventDocument(wrapper.element));
 
-      expect(trackEventSpy).toHaveBeenCalledWith(
-        'render_recent_mrs_for_file_on_branch_badge',
-        {
-          value: 3,
-        },
-        undefined,
-      );
+        createComponent();
+        await waitForPromises();
+      });
+
+      it('tracks an event', () => {
+        expect(trackEventSpy).toHaveBeenCalledWith(
+          'render_recent_mrs_for_file_on_branch_badge',
+          {
+            value: 3,
+          },
+          undefined,
+        );
+      });
     });
 
-    it('does not track an event when no open MRs are found', async () => {
-      const { trackEventSpy } = bindInternalEventDocument(wrapper.element);
+    describe('when no open MRs are found', () => {
+      let trackEventSpy;
 
-      createComponent({}, zeroOpenMRQueryResult);
-      await waitForPromises();
+      beforeEach(async () => {
+        ({ trackEventSpy } = bindInternalEventDocument(wrapper.element));
 
-      expect(trackEventSpy).not.toHaveBeenCalled();
+        createComponent({}, zeroOpenMRQueryResult);
+        await waitForPromises();
+      });
+
+      it('does not track an event', () => {
+        expect(trackEventSpy).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -242,16 +282,20 @@ describe('OpenMrBadge', () => {
       });
     });
 
-    it('shows skeleton loader when loading MRs', () => {
+    it('shows the skeleton loader before the open MRs are fetched', () => {
       expect(findLoader().exists()).toBe(true);
     });
 
-    it('calls fetchOpenMrs when dropdown is shown', async () => {
-      await waitForPromises();
-      findDropdown().vm.$emit('shown');
-      await nextTick();
+    describe('when dropdown is shown', () => {
+      beforeEach(async () => {
+        await waitForPromises();
+        findDropdown().vm.$emit('shown');
+        await nextTick();
+      });
 
-      expect(openMrsQueryHandler).toHaveBeenCalled();
+      it('queries the open MRs', () => {
+        expect(openMrsQueryHandler).toHaveBeenCalled();
+      });
     });
   });
 });

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe GitlabSchema.types['PackageHelmDependencyType'] do
+RSpec.describe GitlabSchema.types['PackageHelmDependencyType'], feature_category: :package_registry do
   it { expect(described_class.graphql_name).to eq('PackageHelmDependencyType') }
 
   it 'includes helm dependency fields' do

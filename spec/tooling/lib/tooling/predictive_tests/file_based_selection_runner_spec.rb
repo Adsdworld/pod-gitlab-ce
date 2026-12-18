@@ -16,7 +16,10 @@ RSpec.describe Tooling::PredictiveTests::FileBasedSelectionRunner, feature_categ
   let(:changed_files) { ['app/models/user.rb'] }
   let(:find_changes_double) { instance_double(Tooling::FindChanges, execute: changed_files) }
   let(:git_changes_double) do
-    instance_double(Tooling::PredictiveTests::GitChanges, since_last_capture: [], added_files: [], files_naming: [])
+    instance_double(
+      Tooling::PredictiveTests::GitChanges,
+      since_last_capture: [], changed_lines: {}, added_files: [], files_naming: [], definition_specs: []
+    )
   end
 
   let(:selected_specs) { ['spec/models/user_spec.rb'] }
@@ -98,6 +101,22 @@ RSpec.describe Tooling::PredictiveTests::FileBasedSelectionRunner, feature_categ
         )
       end
 
+      it 'writes the selected specs to the filter file' do
+        runner.execute
+
+        expect(File.read('rspec/file_based_selection_tests.txt')).to eq('spec/models/user_spec.rb')
+      end
+
+      context 'when GLCI_FILE_BASED_RSPEC_TESTS_PATH is set' do
+        let(:ci_env) { super().merge('GLCI_FILE_BASED_RSPEC_TESTS_PATH' => 'custom/tests.txt') }
+
+        it 'writes the filter file to that path' do
+          runner.execute
+
+          expect(File.read('custom/tests.txt')).to eq('spec/models/user_spec.rb')
+        end
+      end
+
       it 'prints the selected specs' do
         expect { runner.execute }.to output(
           include('Changed files: 1', 'Selected 1 rspec files:', 'spec/models/user_spec.rb', 'By test level: unit 1')
@@ -122,8 +141,24 @@ RSpec.describe Tooling::PredictiveTests::FileBasedSelectionRunner, feature_categ
         )
       end
 
+      it 'does not write the filter file' do
+        runner.execute
+
+        expect(File).not_to exist('rspec/file_based_selection_tests.txt')
+      end
+
       it 'prints the full-suite reason' do
         expect { runner.execute }.to output(include('Would run the full suite: map is stale: 8 hours')).to_stdout
+      end
+    end
+
+    context 'when no specs are selected' do
+      let(:selected_specs) { [] }
+
+      it 'does not write the filter file' do
+        runner.execute
+
+        expect(File).not_to exist('rspec/file_based_selection_tests.txt')
       end
     end
 
@@ -145,6 +180,16 @@ RSpec.describe Tooling::PredictiveTests::FileBasedSelectionRunner, feature_categ
     it 'passes CI_PROJECT_PATH and CI_MERGE_REQUEST_DIFF_BASE_SHA to GitChanges' do
       expect(Tooling::PredictiveTests::GitChanges).to receive(:new).with(
         hash_including(project_path: 'gitlab-org/gitlab', base_sha: 'base456')
+      ).and_return(git_changes_double)
+
+      runner.execute
+    end
+
+    it 'passes CI_MERGE_REQUEST_TARGET_BRANCH_SHA to GitChanges' do
+      stub_env('CI_MERGE_REQUEST_TARGET_BRANCH_SHA', 'target789')
+
+      expect(Tooling::PredictiveTests::GitChanges).to receive(:new).with(
+        hash_including(target_sha: 'target789')
       ).and_return(git_changes_double)
 
       runner.execute

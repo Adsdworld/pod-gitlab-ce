@@ -2,7 +2,7 @@
 
 require "spec_helper"
 
-RSpec.describe Gitlab::HotlinkingDetector do
+RSpec.describe Gitlab::HotlinkingDetector, feature_category: :source_code_management do
   describe ".intercept_hotlinking?" do
     using RSpec::Parameterized::TableSyntax
 

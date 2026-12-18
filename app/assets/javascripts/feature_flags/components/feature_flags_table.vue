@@ -64,6 +64,7 @@ export default {
         {
           key: 'name',
           label: s__('FeatureFlags|Feature flag'),
+          isRowHeader: true,
         },
         {
           key: 'env_specs',

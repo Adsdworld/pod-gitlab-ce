@@ -37,6 +37,7 @@ RSpec.describe API::Admin::Token, :aggregate_failures, feature_category: :system
       let(:user) { api_user }
       let(:namespace) { api_user.namespace }
       let(:project) { nil }
+
       subject(:track_event) { post_token }
     end
   end
@@ -47,6 +48,7 @@ RSpec.describe API::Admin::Token, :aggregate_failures, feature_category: :system
       let(:user) { api_user }
       let(:namespace) { api_user.namespace }
       let(:project) { nil }
+
       subject(:track_event) { delete_token }
     end
   end

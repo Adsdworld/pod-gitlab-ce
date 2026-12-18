@@ -249,9 +249,7 @@ module LoginHelpers
 
     # Ensure the controller has an action for this provider (it may not if the
     # provider was not configured at class-load time, e.g. iam_* providers).
-    unless OmniauthCallbacksController.method_defined?(provider_name.to_sym)
-      OmniauthCallbacksController.alias_method provider_name.to_sym, :handle_omniauth
-    end
+    OmniauthCallbacksController.alias_provider_action(provider_name.to_sym)
 
     # Tag the example so the after hook in spec/support/omniauth.rb
     # calls cleanup_provider_routes after the test.
@@ -283,11 +281,7 @@ module LoginHelpers
     # exclude LDAP providers (handled by Ldap::OmniauthCallbacksController)
     # and :group_saml (EE group-level provider, handled by Groups::OmniauthCallbacksController).
     providers = Devise.omniauth_providers.reject { |p| p.to_s.start_with?('ldap') || p == :group_saml }
-    providers.each do |provider|
-      next if OmniauthCallbacksController.method_defined?(provider)
-
-      OmniauthCallbacksController.alias_method provider, :handle_omniauth
-    end
+    providers.each { |provider| OmniauthCallbacksController.alias_provider_action(provider) }
   end
 
   def stub_omniauth_provider(provider, context: Rails.application)

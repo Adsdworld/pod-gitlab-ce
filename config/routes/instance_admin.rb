@@ -215,7 +215,7 @@ namespace :admin do
     match :search, via: [:get, :patch]
     match :usage_quotas, via: [:get, :patch]
     get :lets_encrypt_terms_of_service
-    get :slack_app_manifest_download, format: :json
+    get :slack_app_manifest_download
     get :slack_app_manifest_share
 
     resources :service_accounts, path: 'service_accounts(/*vueroute)', only: [:index], module: 'application_settings'
@@ -244,8 +244,8 @@ namespace :admin do
     end
 
     collection do
-      get :tag_list, format: :json
-      get :runner_setup_scripts, format: :json
+      get :tag_list
+      get :runner_setup_scripts
     end
   end
 

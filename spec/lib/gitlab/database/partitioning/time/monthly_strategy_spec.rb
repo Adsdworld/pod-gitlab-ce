@@ -87,6 +87,16 @@ RSpec.describe Gitlab::Database::Partitioning::Time::MonthlyStrategy, feature_ca
   describe '#missing_partitions', time_travel_to: '2020-08-22' do
     subject(:missing_partitions) { monthly_strategy.missing_partitions }
 
+    shared_examples 'a single catalog read per missing partition check' do
+      it 'reads the partition catalog once per missing partition check' do
+        2.times do
+          queries = ActiveRecord::QueryRecorder.new(skip_cached: false) { monthly_strategy.missing_partitions }
+
+          expect(queries.log.grep(/FROM "postgres_partitions"/).size).to eq(1)
+        end
+      end
+    end
+
     context 'with existing partitions' do
       before do
         connection.execute(<<~SQL)
@@ -107,6 +117,8 @@ RSpec.describe Gitlab::Database::Partitioning::Time::MonthlyStrategy, feature_ca
         model.create!(created_at: Date.parse('2020-04-20'))
         model.create!(created_at: Date.parse('2020-06-15'))
       end
+
+      it_behaves_like 'a single catalog read per missing partition check'
 
       context 'when pruning partitions before June 2020' do
         let(:retention_period) { 1.month }
@@ -166,6 +178,8 @@ RSpec.describe Gitlab::Database::Partitioning::Time::MonthlyStrategy, feature_ca
             PARTITION BY RANGE (created_at);
         SQL
       end
+
+      it_behaves_like 'a single catalog read per missing partition check'
 
       context 'when pruning partitions before June 2020' do
         let(:retention_period) { 1.month }
@@ -261,6 +275,14 @@ RSpec.describe Gitlab::Database::Partitioning::Time::MonthlyStrategy, feature_ca
           PARTITION OF #{table_name}
           FOR VALUES FROM ('2020-06-01') TO ('2020-07-01')
         SQL
+      end
+
+      it 'reads the partition catalog once per extra partition check' do
+        2.times do
+          queries = ActiveRecord::QueryRecorder.new(skip_cached: false) { monthly_strategy.extra_partitions }
+
+          expect(queries.log.grep(/FROM "postgres_partitions"/).size).to eq(1)
+        end
       end
 
       context 'with :ever retention' do

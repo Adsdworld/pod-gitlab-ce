@@ -21,7 +21,7 @@ describe('Pipeline Wizard - Step Page', () => {
 
   const getInputWrappers = () => wrapper.findAllComponents(InputWrapper);
   const forEachInputWrapper = (cb) => {
-    getInputWrappers().wrappers.forEach(cb);
+    getInputWrappers().wrappers.forEach((inputWrapper, index) => cb(inputWrapper, index));
   };
   const getStepNav = () => {
     return wrapper.findComponent(StepNav);

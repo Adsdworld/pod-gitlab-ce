@@ -5,6 +5,7 @@ import TimelineEntryItem from '~/vue_shared/components/notes/timeline_entry_item
 import gfmEventHub from '~/vue_shared/components/markdown/eventhub';
 import toggleWorkItemNoteResolveDiscussion from '~/work_items/graphql/notes/toggle_work_item_note_resolve_discussion.mutation.graphql';
 import {
+  isDuoQuestionNote,
   resolveDuoQuestionDecision,
   syncDuoQuestionDecision,
 } from 'ee_else_ce/work_items/utils/duo_question_decision';
@@ -134,6 +135,9 @@ export default {
     firstNote() {
       return this.notes[0];
     },
+    isDuoQuestionThread() {
+      return isDuoQuestionNote(this.firstNote);
+    },
     firstNoteId() {
       return getIdFromGraphQLId(this.firstNote.id);
     },
@@ -187,7 +191,7 @@ export default {
   mounted() {
     gfmEventHub.$on('quote-reply', this.handleQuoteReply);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     gfmEventHub.$off('quote-reply', this.handleQuoteReply);
   },
   methods: {
@@ -233,11 +237,19 @@ export default {
 
       const resolving = this.pendingResolve;
       this.pendingResolve = null;
-      if (!resolving || !(await resolving)) return;
+      if (!resolving) return;
+
+      const { succeeded, resolved } = await resolving;
+      if (!succeeded) return;
+
+      const answerNote = note?.discussion?.notes?.nodes?.find(({ id }) => id === note.id);
 
       // The thread is resolved even when the reply failed, so the decision still resolves from
       // the answers already in the thread, as it would from the Resolve button.
-      this.resolveDuoDecision(note?.discussion?.notes?.nodes?.find(({ id }) => id === note.id));
+      if (resolved) this.resolveDuoDecision(answerNote);
+
+      // Resolving with a reply goes through `createNote`, which never emits the Workplan refresh.
+      this.refreshWorkplan();
     },
     onReplying(commentText) {
       this.isReplying = true;
@@ -269,7 +281,14 @@ export default {
         return;
       }
 
-      if (await resolving) this.resolveDuoDecision();
+      const { succeeded, resolved } = await resolving;
+      if (!succeeded) return;
+
+      if (resolved) this.resolveDuoDecision();
+      this.refreshWorkplan();
+    },
+    refreshWorkplan() {
+      this.$emit('duo-question-answered');
     },
     async toggleResolveDiscussion() {
       this.isResolving = true;
@@ -286,10 +305,15 @@ export default {
           },
         });
 
-        return Boolean(data?.discussionToggleResolve?.discussion?.resolved);
+        const payload = data?.discussionToggleResolve;
+
+        return {
+          succeeded: Boolean(payload?.discussion) && !payload.errors?.length,
+          resolved: Boolean(payload?.discussion?.resolved),
+        };
       } catch (error) {
         this.$emit('error', error.message);
-        return false;
+        return { succeeded: false, resolved: false };
       } finally {
         this.isResolving = false;
       }
@@ -424,9 +448,11 @@ export default {
                       :new-comment-template-paths="newCommentTemplatePaths"
                       :is-discussion-locked="isDiscussionLocked"
                       :is-internal-thread="firstNote.internal"
+                      :thread-url="firstNote.url"
                       :is-work-item-confidential="isWorkItemConfidential"
                       :is-discussion-resolved="isDiscussionResolved"
                       :is-discussion-resolvable="isDiscussionResolvable"
+                      :is-duo-question-thread="isDuoQuestionThread"
                       :is-resolving="isResolving"
                       :hide-fullscreen-markdown-button="hideFullscreenMarkdownButton"
                       :uploads-path="uploadsPath"

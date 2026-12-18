@@ -15,7 +15,7 @@ RSpec.describe Gitlab, feature_category: :settings do
     it "delegates #{method_name} to GitlabEdition" do
       expect(GitlabEdition).to receive(method_name)
 
-      described_class.public_send(method_name) {}
+      described_class.public_send(method_name) { nil }
     end
   end
 
@@ -341,6 +341,10 @@ RSpec.describe Gitlab, feature_category: :settings do
   end
 
   describe '.http_proxy_env?' do
+    before do
+      stub_env(Gitlab::HTTP_PROXY_ENV_VARS.index_with(nil))
+    end
+
     it 'returns true when lower case https' do
       stub_env('https_proxy', 'https://my.proxy')
 

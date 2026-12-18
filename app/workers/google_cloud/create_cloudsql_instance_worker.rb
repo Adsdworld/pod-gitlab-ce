@@ -15,9 +15,7 @@ module GoogleCloud
 
       response = ::CloudSeed::GoogleCloud::SetupCloudsqlInstanceService.new(project, user, params).execute
 
-      if response[:status] == :error
-        raise "Error SetupCloudsqlInstanceService: #{response.to_json}"
-      end
+      raise "Error SetupCloudsqlInstanceService: #{response.to_json}" if response[:status] == :error
     end
   end
 end

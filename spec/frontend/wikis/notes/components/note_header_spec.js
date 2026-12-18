@@ -1,17 +1,19 @@
 import { GlLoadingIcon, GlBadge } from '@gitlab/ui';
 import TimeAgoTooltip from '~/vue_shared/components/time_ago_tooltip.vue';
 import NoteHeader from '~/wikis/wiki_notes/components/note_header.vue';
+import wikiPageQuery from '~/wikis/graphql/wiki_page.query.graphql';
 import { extendedWrapper, shallowMountExtended } from 'helpers/vue_test_utils_helper';
+import { createMockClient } from 'helpers/mock_apollo_helper';
+import { discussion, note, queryVariables, wikiPageQueryMockData } from '../mock_data';
 
 describe('NoteHeader', () => {
   let wrapper;
 
   const author = {
-    id: 1,
+    id: 'gid://gitlab/User/1',
     name: 'John Doe',
     username: 'johndoe',
-    path: '/johndoe',
-    webUrl: 'https://example.com/johndoe',
+    webPath: '/johndoe',
   };
 
   const createWrapper = (propsData = {}) =>
@@ -50,7 +52,7 @@ describe('NoteHeader', () => {
       });
     });
 
-    describe('when author is author prop is passed', () => {
+    describe('when author prop is passed', () => {
       beforeEach(() => {
         wrapper = createWrapper({ author });
       });
@@ -68,7 +70,7 @@ describe('NoteHeader', () => {
           expect(findAuthorNameLink().exists()).toBe(false);
         });
 
-        it('should render author name correclty', () => {
+        it('should render author name correctly', () => {
           const authorName = wrapper.findByTestId('wiki-note-author-name').text();
           expect(authorName).toBe('John Doe');
         });
@@ -90,13 +92,8 @@ describe('NoteHeader', () => {
           expect(authorName.text()).toBe('John Doe');
         });
 
-        it('should render author name link with href to author path when author path is set', () => {
+        it('links the author name to the author `webPath`', () => {
           expect(findAuthorNameLink().attributes('href')).toBe('/johndoe');
-        });
-
-        it('should default to author webUrl for author name link author path is not set', () => {
-          wrapper = createWrapper({ author: { ...author, path: null } });
-          expect(findAuthorNameLink().attributes('href')).toBe('https://example.com/johndoe');
         });
 
         it('should render author username correctly', () => {
@@ -107,16 +104,52 @@ describe('NoteHeader', () => {
           expect(authorUsername).toBe('@johndoe');
         });
 
-        it('should render author username link with href to author path when it is set', () => {
+        it('links the author username to the author `webPath`', () => {
           expect(findAuthorUsernameLink().attributes('href')).toBe('/johndoe');
         });
 
-        it('should default to author webUrl for author username link author path is not set', () => {
-          wrapper = createWrapper({ author: { ...author, path: null } });
-          expect(findAuthorUsernameLink().attributes('href')).toBe('https://example.com/johndoe');
+        it('links the author with the `webPath` that `wikiPageQuery` returns', async () => {
+          const client = createMockClient([
+            [
+              wikiPageQuery,
+              jest.fn().mockResolvedValue({
+                data: {
+                  wikiPage: {
+                    __typename: 'WikiPage',
+                    ...wikiPageQueryMockData,
+                    discussions: {
+                      __typename: 'DiscussionConnection',
+                      nodes: [
+                        {
+                          ...discussion,
+                          replyId: discussion.id,
+                          notes: {
+                            nodes: [
+                              {
+                                ...note,
+                                lastEditedBy: null,
+                                author: { ...note.author, emails: { nodes: [] } },
+                              },
+                            ],
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
+              }),
+            ],
+          ]);
+          const { data } = await client.query({ query: wikiPageQuery, variables: queryVariables });
+          const [{ author: queryAuthor }] = data.wikiPage.discussions.nodes[0].notes.nodes;
+
+          wrapper = createWrapper({ author: queryAuthor });
+
+          expect(findAuthorNameLink().attributes('href')).toBe('/root');
+          expect(findAuthorUsernameLink().attributes('href')).toBe('/root');
         });
 
-        it('should note display external participant text', () => {
+        it('should not display external participant text', () => {
           shouldNotDisplayExternalParticipantText();
         });
       });

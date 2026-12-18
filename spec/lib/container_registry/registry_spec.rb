@@ -10,23 +10,25 @@ RSpec.describe ContainerRegistry::Registry, feature_category: :container_registr
   subject { registry }
 
   before do
-    stub_container_registry_config(enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key')
+    stub_container_registry_config(
+      enabled: true, api_url: registry_api_url, key: 'spec/fixtures/x509_certificate_pk.key'
+    )
   end
 
   it { is_expected.to respond_to(:client) }
   it { is_expected.to respond_to(:uri) }
   it { is_expected.to respond_to(:path) }
 
-  it { expect(subject).not_to be_nil }
+  it { expect(registry).not_to be_nil }
 
   describe '#path' do
     subject { registry.path }
 
-    context 'path from URL' do
+    context 'with path from URL' do
       it { is_expected.to eq('example.com') }
     end
 
-    context 'custom path' do
+    context 'with custom path' do
       let(:path) { 'registry.example.com' }
 
       it { is_expected.to eq(path) }
@@ -34,10 +36,10 @@ RSpec.describe ContainerRegistry::Registry, feature_category: :container_registr
   end
 
   describe '#gitlab_api_client' do
-    subject { registry.gitlab_api_client }
+    subject(:api_client) { registry.gitlab_api_client }
 
     it 'returns a GitLabApiClient' do
-      expect(subject).to be_instance_of(ContainerRegistry::GitlabApiClient)
+      expect(api_client).to be_instance_of(ContainerRegistry::GitlabApiClient)
     end
   end
 end

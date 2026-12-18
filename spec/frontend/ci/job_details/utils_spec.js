@@ -302,7 +302,7 @@ describe('Job utils', () => {
       ${'success'} | ${undefined} | ${'confirm'}
       ${null}      | ${undefined} | ${'confirm'}
     `(
-      'returns $variant when status is $status and recoverable is $recoverable',
+      'returns $variant for status $status and recoverable $recoverable',
       ({ status, recoverable, variant }) => {
         expect(getRetryButtonVariant({ status, recoverable })).toBe(variant);
       },

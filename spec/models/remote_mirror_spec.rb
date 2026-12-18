@@ -77,8 +77,8 @@ RSpec.describe RemoteMirror, :mailer, feature_category: :source_code_management 
       let_it_be_with_reload(:project) { create(:project, :repository) }
 
       where(:base_url, :new_url, :valid) do
-        'https://example.com/foo.git'  | 'https://example.com/foo.git'  | false
-        'https://example.com/foo.git'  | 'https://example.com/bar.git'  | true
+        'https://example.com/foo.git'    | 'https://example.com/foo.git'    | false
+        'https://example.com/foo.git'    | 'https://example.com/bar.git'    | true
         'http://a:b@example.com/foo.git' | 'http://c:d@example.com/foo.git' | false
       end
 
@@ -581,7 +581,9 @@ RSpec.describe RemoteMirror, :mailer, feature_category: :source_code_management 
   end
 
   describe '#sync' do
-    let(:remote_mirror) { create(:project, :small_repo, :remote_mirror).remote_mirrors.first }
+    let_it_be(:project) { create(:project, :small_repo) }
+
+    let(:remote_mirror) { build_stubbed(:remote_mirror, project: project, enabled: true) }
 
     around do |example|
       freeze_time { example.run }
@@ -589,7 +591,7 @@ RSpec.describe RemoteMirror, :mailer, feature_category: :source_code_management 
 
     context 'with remote mirroring disabled' do
       it 'returns nil' do
-        remote_mirror.update!(enabled: false)
+        remote_mirror.enabled = false
 
         expect(remote_mirror.sync).to be_nil
       end

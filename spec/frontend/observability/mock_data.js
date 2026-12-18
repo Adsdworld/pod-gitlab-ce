@@ -1,6 +1,7 @@
 export const mockGraphQlIssueLinks = [
   {
     issue: {
+      __typename: 'Issue',
       id: 'gid://gitlab/Issue/647',
       title: 'Minus corrupti provident autem nisi veritatis dicta.',
       state: 'opened',
@@ -8,7 +9,7 @@ export const mockGraphQlIssueLinks = [
       confidential: false,
       createdAt: '2024-05-25T22:49:16Z',
       closedAt: null,
-      webUrl: 'http://127.0.0.1:3000/gitlab-org/gitlab-shell/-/issues/45',
+      webPath: '/gitlab-org/gitlab-shell/-/issues/45',
       dueDate: '2024-08-30',
       reference: '#45',
       weight: 2,
@@ -50,6 +51,7 @@ export const createRelatedIssuesQueryMockResult = (linksName) => ({
 
 export const mockRelatedIssues = [
   {
+    __typename: 'Issue',
     id: 647,
     title: 'Minus corrupti provident autem nisi veritatis dicta.',
     state: 'opened',
@@ -57,7 +59,7 @@ export const mockRelatedIssues = [
     confidential: false,
     createdAt: '2024-05-25T22:49:16Z',
     closedAt: null,
-    webUrl: 'http://127.0.0.1:3000/gitlab-org/gitlab-shell/-/issues/45',
+    webPath: '/gitlab-org/gitlab-shell/-/issues/45',
     dueDate: '2024-08-30',
     reference: '#45',
     weight: 2,
@@ -80,7 +82,7 @@ export const mockRelatedIssues = [
       startDate: '2024-08-31',
       dueDate: '2024-09-30',
     },
-    path: 'http://127.0.0.1:3000/gitlab-org/gitlab-shell/-/issues/45',
+    path: '/gitlab-org/gitlab-shell/-/issues/45',
     type: 'issue',
   },
 ];

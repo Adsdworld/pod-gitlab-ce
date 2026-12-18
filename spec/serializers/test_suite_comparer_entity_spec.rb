@@ -105,6 +105,53 @@ RSpec.describe TestSuiteComparerEntity do
       end
     end
 
+    context 'when head suite still has an error test case which errored in base' do
+      before do
+        base_suite.add_test_case(test_case_error)
+        head_suite.add_test_case(test_case_error)
+      end
+
+      it 'contains correct compared test suite details' do
+        expect(subject[:name]).to eq(name)
+        expect(subject[:status]).to eq('failed')
+        expect(subject[:summary]).to include(total: 1, resolved: 0, failed: 0, errored: 1)
+        expect(subject[:new_errors]).to be_empty
+        expect(subject[:resolved_errors]).to be_empty
+        subject[:existing_errors].first.tap do |existing_error|
+          expect(existing_error[:status]).to eq(test_case_error.status)
+          expect(existing_error[:name]).to eq(test_case_error.name)
+          expect(existing_error[:execution_time]).to eq(test_case_error.execution_time)
+          expect(existing_error[:system_output]).to eq(test_case_error.system_output)
+        end
+        expect(subject[:suite_errors]).to be_nil
+      end
+    end
+
+    context 'when head suite has a success test case which errored in base' do
+      let(:test_case_success) { create_test_case_java_success }
+      let(:test_case_error) { create_test_case_java_error }
+
+      before do
+        base_suite.add_test_case(test_case_error)
+        head_suite.add_test_case(test_case_success)
+      end
+
+      it 'contains correct compared test suite details' do
+        expect(subject[:name]).to eq(name)
+        expect(subject[:status]).to eq('success')
+        expect(subject[:summary]).to include(total: 1, resolved: 1, failed: 0, errored: 0)
+        expect(subject[:new_errors]).to be_empty
+        expect(subject[:existing_errors]).to be_empty
+        subject[:resolved_errors].first.tap do |resolved_error|
+          expect(resolved_error[:status]).to eq(test_case_success.status)
+          expect(resolved_error[:name]).to eq(test_case_success.name)
+          expect(resolved_error[:execution_time]).to eq(test_case_success.execution_time)
+          expect(resolved_error[:system_output]).to eq(test_case_success.system_output)
+        end
+        expect(subject[:suite_errors]).to be_nil
+      end
+    end
+
     context 'when head suite has suite error' do
       before do
         allow(head_suite).to receive(:suite_error).and_return('some error')

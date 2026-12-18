@@ -2,9 +2,9 @@
 data_category: optional
 key_path: redis_hll_counters.source_code.design_action_weekly
 description: Count of total design actions (upload, delete, comment, reply)
-product_group: source_code
+product_group: portfolio_planning
 product_categories:
-- source_code_management
+- design_management
 value_type: number
 status: active
 time_frame: 7d

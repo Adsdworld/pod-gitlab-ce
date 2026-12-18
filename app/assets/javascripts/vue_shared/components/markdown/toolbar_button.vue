@@ -114,7 +114,6 @@ export default {
     category="tertiary"
     size="small"
     class="js-md gl-mr-2"
-    data-container="body"
     @click="$emit('click', $event)"
   />
 </template>

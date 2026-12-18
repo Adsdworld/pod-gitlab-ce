@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Gitlab::SlashCommands::Presenters::IssueNew do
+RSpec.describe Gitlab::SlashCommands::Presenters::IssueNew, feature_category: :team_planning do
   include Gitlab::Routing
   let(:project) { create(:project) }
   let(:issue) { create(:issue, project: project) }

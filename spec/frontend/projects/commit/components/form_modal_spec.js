@@ -42,7 +42,7 @@ describe('CommitFormModal', () => {
         ...provide,
       },
       propsData: { ...mockData.modalPropsData, ...propsData },
-      pinia,
+      global: { plugins: [pinia] },
       attrs: {
         static: true,
         visible: true,

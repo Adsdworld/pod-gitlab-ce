@@ -53,7 +53,7 @@ module LooseForeignKeys
     end
 
     def turbo_mode?(connection_name)
-      %w[main ci sec].include?(connection_name) &&
+      %w[main ci sec pm].include?(connection_name) &&
         Feature.enabled?(:"loose_foreign_keys_turbo_mode_#{connection_name}", :instance, type: :ops)
     end
   end

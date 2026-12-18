@@ -96,6 +96,7 @@ Also review the [GitLab 18.9 release notes](../../releases/18/gitlab-18-9-releas
 Before upgrading to GitLab 18.8, review the following:
 
 - [18.8.2] - [Deploy keys and personal access tokens for blocked users invalidated](#deploy-keys-and-personal-access-tokens-for-blocked-users-invalidated)
+- [18.8.0 - 18.8.3] - [Git LFS requests counted against the authenticated Git HTTP rate limit](#git-lfs-requests-counted-against-the-authenticated-git-http-rate-limit)
 - [18.8.0] - [Batched background migration for merge request merge data](#batched-background-migration-for-merge-request-merge-data)
 - [18.8.0] - [ClickHouse dictionary creation error](#clickhouse-dictionary-creation-error)
 - [18.8.0] - [Batched background migration for CI data reintroduced](#batched-background-migration-for-ci-data-reintroduced)
@@ -108,6 +109,7 @@ Also review the [GitLab 18.8 release notes](../../releases/18/gitlab-18-8-releas
 Before upgrading to GitLab 18.7, review the following:
 
 - [18.7.2] - [Deploy keys and personal access tokens for blocked users invalidated](#deploy-keys-and-personal-access-tokens-for-blocked-users-invalidated)
+- [18.7.0 - 18.7.1] - [Git LFS requests counted against the authenticated Git HTTP rate limit](#git-lfs-requests-counted-against-the-authenticated-git-http-rate-limit)
 - [18.7.0] - [CI builds metadata migration](#ci-builds-metadata-migration)
 - [18.7.0] - [Geo ActionCable allowed origins setting](#geo-actioncable-allowed-origins-setting) (Geo)
 
@@ -370,8 +372,10 @@ in the Linux package
 However, subsequent patch releases may regress if the file count grows again.
 To install GitLab on SLES 12.5, use only the installable patch levels listed above.
 
-SUSE distributions are
-[deprecated in GitLab 18.9 and scheduled for removal in GitLab 19.0](../deprecations.md#linux-package-support-for-suse-distributions).
+Linux package support for SLES 12.5 ended earlier; the last version with
+Linux packages for SLES 12.5 remains GitLab EE 18.11.
+Linux package support for openSUSE Leap 15.6 and SUSE Linux Enterprise Server 15.6 is
+[scheduled for removal in GitLab 19.7](../deprecations.md#linux-package-support-for-suse-distributions).
 Consider migrating to a supported operating system.
 
 For more information, see [issue 9647](https://gitlab.com/gitlab-org/omnibus-gitlab/-/issues/9647).
@@ -384,9 +388,11 @@ For more information, see [issue 9647](https://gitlab.com/gitlab-org/omnibus-git
 Due to [RPM package size constraints](https://gitlab.com/gitlab-org/omnibus-gitlab/-/work_items/9716),
 Mattermost and Spamcheck have been removed from SLES 12.5 Linux packages.
 
-SUSE distributions are
-[deprecated in GitLab 18.9 and scheduled for removal in GitLab 19.0](../deprecations.md#linux-package-support-for-suse-distributions),
-and both [Mattermost](../deprecations.md#mattermost-bundled-with-linux-package) and
+Linux package support for SLES 12.5 ended earlier; the last version with
+Linux packages for SLES 12.5 remains GitLab EE 18.11.
+Linux package support for openSUSE Leap 15.6 and SUSE Linux Enterprise Server 15.6 is
+[scheduled for removal in GitLab 19.7](../deprecations.md#linux-package-support-for-suse-distributions).
+Both [Mattermost](../deprecations.md#mattermost-bundled-with-linux-package) and
 [Spamcheck](../deprecations.md#spamcheck-support-in-the-linux-package-and-gitlab-helm-chart)
 are scheduled for removal from all distributions in GitLab 19.0.
 
@@ -580,6 +586,30 @@ The following Knowledge Base articles describe workarounds for five known sympto
 - [`PG::CheckViolation: ERROR: check constraint "check_17a3a18e31" of relation "user_agent_details" is violated by some row`](https://support.gitlab.com/hc/en-us/articles/25994671144348-Upgrade-to-18-9-0-fails-with-PG-CheckViolation-on-user-agent-details)
 - [`PG::CheckViolation: ERROR: check constraint "check_ddd6f289f4" of relation "commit_user_mentions" is violated by some row`](https://support.gitlab.com/hc/en-us/articles/25992549646364-Upgrade-to-18-9-0-fails-with-PG-CheckViolation-on-commit-user-mentions)
 - [`PG::CheckViolation: ERROR: check constraint "check_e69372e45f" of relation "suggestions" is violated by some row`](https://support.gitlab.com/hc/en-us/articles/25771198648732-Upgrade-to-18-9-0-fails-with-PG-CheckViolation-on-suggestions)
+
+### Git LFS requests counted against the authenticated Git HTTP rate limit
+
+- Affects: All installation methods
+- Affected versions:
+
+  | Release | Affected patch releases | Fixed patch level |
+  | ------- | ----------------------- | ----------------- |
+  | 18.8    | 18.8.0 - 18.8.3         | 18.8.4            |
+  | 18.7    | 18.7.0 - 18.7.1         | 18.7.2            |
+
+An upgrade from GitLab 18.6 or earlier to 18.7 or later enables the authenticated Git HTTP rate limit if:
+
+- The authenticated web rate limit is enabled.
+- The authenticated Git HTTP rate limit is disabled.
+
+The Git HTTP limit then uses the web limit settings.
+In the affected versions, the authenticated Git HTTP rate limit also counts Git LFS requests.
+Repositories with many LFS objects can reach the limit, and LFS requests then receive `429` responses
+with `RateLimit-Name: throttle_authenticated_git_http`.
+
+To avoid this problem, upgrade to GitLab 18.7.2, 18.8.4, or later instead of an affected version.
+If you already upgraded to an affected version, see
+[Git LFS requests blocked by an unexpected rate limit](../../rate_limits/precedence.md#git-lfs-requests-blocked-by-an-unexpected-rate-limit).
 
 ### Deploy keys and personal access tokens for blocked users invalidated
 
@@ -1235,14 +1265,17 @@ The migration copies the following columns from `merge_requests` to `merge_reque
 The migration processes the `merge_requests` table, copying data only for merge requests that don't
 already have corresponding entries in `merge_requests_merge_data`.
 
-Since GitLab 18.7, new merge requests write data to both tables through dual-write
+In GitLab 18.8, new merge requests wrote data to both tables through dual-write
 mechanisms at the application level (see [issue](https://gitlab.com/gitlab-org/gitlab/-/issues/560933)).
+GitLab 18.9 turned off the dual-write by default.
 This migration only copies existing data that has not been created or touched after the dual-write was implemented.
 
 No data is deleted from the `merge_requests` table during this migration.
 
-The migration is planned to be finalized in GitLab 18.9. For more information, see
-[issue](https://gitlab.com/gitlab-org/gitlab/-/issues/584459).
+The migration is not finalized and is no longer needed.
+GitLab plans to remove the migration and the `merge_requests_merge_data` table in a later version.
+The `merge_requests` table remains the source of truth, so no data is lost.
+For more information, see [issue 639524](https://gitlab.com/gitlab-org/gitlab/-/work_items/639524).
 
 #### Estimating migration duration
 

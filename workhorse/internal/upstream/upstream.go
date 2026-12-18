@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +23,7 @@ import (
 	apipkg "gitlab.com/gitlab-org/gitlab/workhorse/internal/api"
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/builds"
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/config"
+	"gitlab.com/gitlab-org/gitlab/workhorse/internal/gitway"
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/healthcheck"
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/helper"
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/helper/nginx"
@@ -32,6 +34,10 @@ import (
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/upstream/roundtripper"
 	"gitlab.com/gitlab-org/gitlab/workhorse/internal/urlprefix"
 )
+
+// gitwayRouteRegexp matches the requests a Geo secondary sends to the primary
+// even when a local route matches them.
+var gitwayRouteRegexp = regexp.MustCompile(gitway.RoutePattern)
 
 var (
 	// DefaultBackend is the default URL for the backend.
@@ -180,7 +186,11 @@ func (u *upstream) configureURLPrefix() {
 func (u *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	fixRemoteAddr(r)
 
-	nginx.DisableResponseBuffering(w)
+	if u.NginxResponseBufferingControl {
+		nginx.DisableResponseBuffering(w)
+	} else {
+		w = nginx.StripResponseBufferingHeader(w)
+	}
 
 	// Drop RequestURI == "*" (FIXME: why?)
 	if r.RequestURI == "*" {
@@ -202,7 +212,10 @@ func (u *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cleanedPath := prefix.Strip(URIPath)
+	// URIPath is already clean, so CleanedPath only strips the prefix here.
+	// Routing calls it anyway so routing and handlers that rewrite the path,
+	// such as gitway's, share one definition of the routed path.
+	cleanedPath := prefix.CleanedPath(URIPath)
 
 	route := u.findRoute(cleanedPath, r)
 
@@ -240,6 +253,13 @@ func (u *upstream) findGeoProxyRoute(cleanedPath string, r *http.Request) *route
 
 	if u.geoProxyBackend.String() == "" {
 		return nil
+	}
+
+	// gitway's repository API goes to the primary, where its token was minted.
+	// A clone there looks like a project's to the local git routes, which would
+	// preauth gitway's token against this site's Rails.
+	if gitwayRouteRegexp.MatchString(cleanedPath) {
+		return &u.geoProxyRoute
 	}
 
 	// Some routes are safe to serve from this GitLab instance

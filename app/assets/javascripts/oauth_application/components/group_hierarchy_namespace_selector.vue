@@ -62,7 +62,7 @@ export default {
       },
       error(error) {
         createAlert({
-          message: this.$options.i18n.fetchError,
+          message: s__('OAuthApplication|Error loading groups and projects. Please refresh page.'),
           captureError: true,
           error,
         });
@@ -81,7 +81,9 @@ export default {
       return Boolean(this.$apollo.queries.hierarchy.loading);
     },
     title() {
-      return sprintf(this.$options.i18n.title, { group: this.groupName });
+      return sprintf(s__('OAuthApplication|Groups and projects in %{group}'), {
+        group: this.groupName,
+      });
     },
   },
   methods: {
@@ -90,10 +92,6 @@ export default {
 
       return !term || `${name} ${fullPath}`.toLowerCase().includes(term);
     },
-  },
-  i18n: {
-    title: s__('OAuthApplication|Groups and projects in %{group}'),
-    fetchError: s__('OAuthApplication|Error loading groups and projects. Please refresh page.'),
   },
 };
 </script>

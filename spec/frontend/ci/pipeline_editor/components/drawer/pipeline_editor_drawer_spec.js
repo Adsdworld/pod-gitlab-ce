@@ -12,13 +12,21 @@ describe('Pipeline editor drawer', () => {
     wrapper = shallowMount(PipelineEditorDrawer);
   };
 
-  it('emits close event when closing the drawer', () => {
+  beforeEach(() => {
     createComponent();
+  });
 
+  it('does not emit switch-drawer initially', () => {
     expect(wrapper.emitted('switch-drawer')).toBeUndefined();
+  });
 
-    findDrawer().vm.$emit('close');
+  describe('when closing the drawer', () => {
+    beforeEach(() => {
+      findDrawer().vm.$emit('close');
+    });
 
-    expect(wrapper.emitted('switch-drawer')).toEqual([[EDITOR_APP_DRAWER_NONE]]);
+    it('emits close event', () => {
+      expect(wrapper.emitted('switch-drawer')).toEqual([[EDITOR_APP_DRAWER_NONE]]);
+    });
   });
 });

@@ -46,7 +46,7 @@ export default {
       return pixeliseValue(this.onionDraggerPos);
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     document.body.removeEventListener('mouseup', this.stopDrag);
     document.body.removeEventListener('touchend', this.stopDrag);
     document.body.removeEventListener('mousemove', this.dragMove);

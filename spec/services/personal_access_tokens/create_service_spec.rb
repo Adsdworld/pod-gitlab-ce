@@ -121,6 +121,18 @@ RSpec.describe PersonalAccessTokens::CreateService, feature_category: :system_ac
       end
     end
 
+    context 'when creating an impersonation token', :enable_admin_mode do
+      let(:current_user) { create(:admin) }
+      let(:params) { { name: 'Test token', impersonation: true, scopes: [:api], expires_at: Date.today + 1.month } }
+
+      it 'creates the token and does not notify the user' do
+        expect(NotificationService).not_to receive(:new)
+
+        expect(execute).to be_success
+        expect(token.impersonation).to be(true)
+      end
+    end
+
     context 'with no expires_at set', :freeze_time do
       let(:params) { { name: 'Test token', impersonation: false, scopes: [:no_valid] } }
       let(:service) { described_class.new(current_user: user, organization_id: organization.id, target_user: user, params: params) }

@@ -21,8 +21,9 @@ module Gitlab
         end
 
         # Only the Sidekiq process serving this queue knows its capacity; never publish Puma's zero default.
+        # @param pipeline [Redis::PipelinedConnection] the sampler's pipeline, which reports Redis errors
         # @return [void]
-        def self.publish(worker, limit)
+        def self.publish(worker, limit, pipeline:)
           return unless Gitlab::Runtime.sidekiq? && enabled_for?(worker)
           return unless worker.configured_concurrency_limit.nil?
 
@@ -38,10 +39,8 @@ module Gitlab
           # rubocop:enable Cop/RedisQueueUsage
           return unless destination == current_shard
 
-          Gitlab::Redis::QueuesMetadata.with { |redis| redis.set(key(worker), limit, ex: DEFAULT_TTL.to_i) }
-          nil
-        rescue ::Redis::BaseError => e
-          Gitlab::ErrorTracking.track_exception(e, worker_class: worker.name)
+          pipeline.set(key(worker), limit, ex: DEFAULT_TTL.to_i)
+
           nil
         end
 

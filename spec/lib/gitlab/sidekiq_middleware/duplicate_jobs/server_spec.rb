@@ -46,7 +46,7 @@ RSpec.describe Gitlab::SidekiqMiddleware::DuplicateJobs::Server, :clean_gitlab_r
           .to receive(:new).with(a_hash_including(bare_job), 'default')
                 .and_return(job_definition).twice # once in client middleware
 
-        expect(job_definition).to receive(:delete!).ordered.and_call_original
+        expect(job_definition).to receive(:read_and_delete_latest_wal_locations!).ordered.and_call_original
         expect(TestDeduplicationWorker).to receive(:work).ordered.and_call_original
 
         TestDeduplicationWorker.perform_async('hello')

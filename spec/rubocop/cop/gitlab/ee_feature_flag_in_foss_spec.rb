@@ -96,22 +96,6 @@ RSpec.describe RuboCop::Cop::Gitlab::EeFeatureFlagInFoss, feature_category: :sca
       'ROUTING_FEATURE_FLAG = :foss_flag'
   end
 
-  describe 'limit_feature_flag=' do
-    include_examples 'offense for EE-only flag in FOSS',
-      'self.limit_feature_flag = :ee_only_flag', 'ee_only_flag'
-
-    include_examples 'no offense for FOSS flag',
-      'self.limit_feature_flag = :foss_flag'
-  end
-
-  describe 'limit_feature_flag_for_override=' do
-    include_examples 'offense for EE-only flag in FOSS',
-      'self.limit_feature_flag_for_override = :ee_only_flag', 'ee_only_flag'
-
-    include_examples 'no offense for FOSS flag',
-      'self.limit_feature_flag_for_override = :foss_flag'
-  end
-
   describe 'string feature flags' do
     include_examples 'offense for EE-only flag in FOSS',
       'Feature.enabled?("ee_only_flag")', 'ee_only_flag'
@@ -153,8 +137,25 @@ RSpec.describe RuboCop::Cop::Gitlab::EeFeatureFlagInFoss, feature_category: :sca
   end
 
   describe '#external_dependency_checksum' do
+    before do
+      RuboCop::FeatureFlags.instance_variable_set(:@ee_config_checksum, nil)
+    end
+
+    after do
+      RuboCop::FeatureFlags.instance_variable_set(:@ee_config_checksum, nil)
+    end
+
     it 'returns a SHA256 digest used by RuboCop to invalidate cache' do
       expect(cop.external_dependency_checksum).to match(/^\h{64}$/)
+    end
+
+    it 'changes when EE feature flags change' do
+      before_checksum = cop.external_dependency_checksum
+
+      RuboCop::FeatureFlags.instance_variable_set(:@ee_config_checksum, nil)
+      allow(RuboCop::FeatureFlags).to receive(:ee_feature_flag_names).and_return(%w[ee_only_flag another_ee_flag])
+
+      expect(cop.external_dependency_checksum).not_to eq(before_checksum)
     end
   end
 end

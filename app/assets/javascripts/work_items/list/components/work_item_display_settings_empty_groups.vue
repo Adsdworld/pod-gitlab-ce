@@ -1,6 +1,5 @@
 <script>
 import { GlDisclosureDropdownItem, GlToggle } from '@gitlab/ui';
-import { s__ } from '~/locale';
 import { InternalEvents } from '~/tracking';
 
 export default {
@@ -10,9 +9,6 @@ export default {
     GlToggle,
   },
   mixins: [InternalEvents.mixin()],
-  i18n: {
-    showEmptyGroups: s__('WorkItems|Show empty groups'),
-  },
   props: {
     namespacePreferences: {
       type: Object,
@@ -47,7 +43,7 @@ export default {
       <template #list-item>
         <gl-toggle
           :value="showEmptyGroups"
-          :label="$options.i18n.showEmptyGroups"
+          :label="s__('WorkItems|Show empty groups')"
           class="gl-w-full gl-justify-between"
           label-position="left"
         />

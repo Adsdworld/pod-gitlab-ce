@@ -19,6 +19,8 @@ module ResourceAccessTokens
 
       access_token.revoke!
 
+      block_bot_without_active_tokens
+
       log_event
 
       success("Access token #{access_token.name} has been revoked.")
@@ -32,7 +34,8 @@ module ResourceAccessTokens
     attr_reader :current_user, :access_token, :bot_user, :resource
 
     def can_destroy_token?
-      %w[project group].include?(resource.class.name.downcase) && can?(current_user, :destroy_resource_access_tokens, resource)
+      %w[project group].include?(resource.class.name.downcase) &&
+        Ability.allowed?(current_user, :delete_resource_access_token, resource)
     end
 
     def find_member
@@ -43,8 +46,35 @@ module ResourceAccessTokens
       end
     end
 
+    # @note A bot with no active token can't authenticate but stays a member until it is deleted,
+    #   by default 30 days later. Blocking it lets project_authorizations refreshes skip it until then.
+    # @return [void]
+    def block_bot_without_active_tokens
+      return unless bot_user.project_bot?
+      return if bot_user.personal_access_tokens.active.exists?
+
+      return unless bot_user.block
+
+      Gitlab::AppJsonLogger.info(
+        event: 'project_bot_blocked_on_token_revocation',
+        Labkit::Fields::GL_USER_ID => bot_user.id,
+        token_id: access_token.id,
+        resource_type: resource.class.name.downcase,
+        resource_id: resource.id,
+        revoked_by_user_id: current_user.id,
+        revoked_by_username: current_user.username
+      )
+    end
+
     def log_event
-      ::Gitlab::AppLogger.info "PROJECT ACCESS TOKEN REVOCATION: revoked_by: #{current_user.username}, project_id: #{resource.id}, token_user: #{access_token.user.name}, token_id: #{access_token.id}"
+      ::Gitlab::AppLogger.info(
+        message: "PROJECT ACCESS TOKEN REVOCATION",
+        revoked_by: current_user.username,
+        resource_type: resource.class.name.downcase,
+        resource_id: resource.id,
+        token_user: access_token.user.name,
+        token_id: access_token.id
+      )
     end
 
     def error(message)

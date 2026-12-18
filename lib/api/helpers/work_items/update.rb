@@ -4,10 +4,14 @@ module API
   module Helpers
     module WorkItems
       module Update
+        TYPE_CHANGE_CONFLICTING_PARAMS = %i[title confidential state_event features].freeze
+
         def execute_work_item_update(work_item)
           check_work_item_rest_api_feature_flag!
           authorize! :update_work_item, work_item
           validate_requested_keys!(available_features: declared_features)
+
+          return execute_work_item_type_change(work_item) if work_item_type_change_requested?
 
           validator = ::Gitlab::Auth::ScopeValidator.new(current_user, Gitlab::Auth::RequestAuthenticator.new(request))
           update_params = build_update_work_item_params.merge(scope_validator: validator)
@@ -43,11 +47,44 @@ module API
 
         private
 
+        def work_item_type_change_requested?
+          params.key?(:work_item_type_name) || params.key?(:work_item_type_id)
+        end
+
+        def execute_work_item_type_change(work_item)
+          forbidden!('Changing the work item type requires the api scope') unless api_scope_token?
+
+          conflicting_params = TYPE_CHANGE_CONFLICTING_PARAMS.select { |key| params.key?(key) }
+          if conflicting_params.any?
+            bad_request!(
+              "work_item_type_name and work_item_type_id cannot be used with #{conflicting_params.join(', ')}"
+            )
+          end
+
+          work_item_type = find_work_item_type!(
+            work_item.namespace, name: params[:work_item_type_name], id: params[:work_item_type_id]
+          )
+
+          result = ::WorkItems::ConvertService.new(
+            work_item, current_user: current_user, work_item_type: work_item_type
+          ).execute
+          render_api_error!(result.message, :forbidden) if result.reason == :forbidden
+
+          result
+        end
+
+        # @note Same scope rule as GraphQL workItemConvert, which does not allow ai_workflows tokens.
+        def api_scope_token?
+          ::Gitlab::Auth::ScopeValidator.new(current_user, Gitlab::Auth::RequestAuthenticator.new(request))
+            .valid_for?([:api])
+        end
+
         def build_update_work_item_params
           update_params = {}
           update_params[:title] = params[:title] if params.key?(:title)
           update_params[:confidential] = params[:confidential] if params.key?(:confidential)
           update_params[:state_event] = params[:state_event] if params.key?(:state_event)
+          update_params[:lock_version] = params[:lock_version] if params.key?(:lock_version)
           update_params
         end
 

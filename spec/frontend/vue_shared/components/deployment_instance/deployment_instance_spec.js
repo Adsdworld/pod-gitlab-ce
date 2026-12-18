@@ -39,13 +39,18 @@ describe('Deploy Board Instance', () => {
   });
 
   describe('as a canary deployment', () => {
-    it('should render a div with canary class when stable prop is provided as false', async () => {
-      wrapper = createComponent({
-        stable: false,
+    describe('when stable prop is provided as false', () => {
+      beforeEach(async () => {
+        wrapper = createComponent({
+          stable: false,
+        });
+
+        await nextTick();
       });
 
-      await nextTick();
-      expect(wrapper.classes('deployment-instance-canary')).toBe(true);
+      it('should render a div with canary class', () => {
+        expect(wrapper.classes('deployment-instance-canary')).toBe(true);
+      });
     });
   });
 

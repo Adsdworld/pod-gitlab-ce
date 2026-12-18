@@ -1,3 +1,4 @@
+import { parseBoolean } from '@gitlab/frontend-utils';
 import Vue from 'vue';
 // eslint-disable-next-line no-restricted-imports
 import Vuex from 'vuex';
@@ -18,6 +19,8 @@ export default () => {
     environmentsEndpoint,
     projectId,
     featureFlagIssuesEndpoint,
+    canCreateFeatureFlagIssueLink,
+    canDeleteFeatureFlagIssueLink,
     searchPath,
   } = el.dataset;
 
@@ -31,6 +34,8 @@ export default () => {
       environmentsEndpoint,
       projectId,
       featureFlagIssuesEndpoint,
+      canCreateFeatureFlagIssueLink: parseBoolean(canCreateFeatureFlagIssueLink),
+      canDeleteFeatureFlagIssueLink: parseBoolean(canDeleteFeatureFlagIssueLink),
       searchPath,
     },
     component: EditFeatureFlag,

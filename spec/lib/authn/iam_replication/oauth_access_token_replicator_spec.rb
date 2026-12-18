@@ -149,9 +149,25 @@ RSpec.describe Authn::IamReplication::OauthAccessTokenReplicator, feature_catego
           payload: { 'owning_cell_id' => 1, 'source_id' => 5 })
       end
 
-      it 'returns :skipped without calling IAM', :aggregate_failures do
-        expect(replicator.deliver(row)).to eq(:skipped)
-        expect(client).not_to have_received(:upsert_oauth_refresh_token)
+      before do
+        allow(client).to receive(:bulk_delete_oauth_refresh_tokens)
+      end
+
+      it 'sends the id from the payload to IAM and returns :delivered', :aggregate_failures do
+        expect(replicator.deliver(row)).to eq(:delivered)
+        expect(client).to have_received(:bulk_delete_oauth_refresh_tokens)
+          .with(token_ids: [{ owning_cell_id: 1, source_id: 5 }])
+      end
+
+      context 'when IAM fails' do
+        before do
+          allow(client).to receive(:bulk_delete_oauth_refresh_tokens)
+            .and_raise(Authn::IamService::GrpcClient::RequestError.new('down', reason: :unavailable))
+        end
+
+        it 'raises' do
+          expect { replicator.deliver(row) }.to raise_error(Authn::IamService::GrpcClient::RequestError)
+        end
       end
     end
 
@@ -160,6 +176,54 @@ RSpec.describe Authn::IamReplication::OauthAccessTokenReplicator, feature_catego
 
       it 'raises' do
         expect { replicator.deliver(row) }.to raise_error(ArgumentError, /unhandled event_type/)
+      end
+    end
+  end
+
+  describe '#bulk_deliver' do
+    before do
+      allow(client).to receive(:bulk_delete_oauth_refresh_tokens)
+    end
+
+    def delete_row(source_id)
+      build(:iam_outbox, entity_type: 'oauth_access_token', event_type: :delete,
+        payload: { 'owning_cell_id' => 1, 'source_id' => source_id })
+    end
+
+    it 'sends the ids of all payloads in one call and returns :delivered', :aggregate_failures do
+      expect(replicator.bulk_deliver([delete_row(5), delete_row(6)])).to eq(:delivered)
+      expect(client).to have_received(:bulk_delete_oauth_refresh_tokens).once
+        .with(token_ids: [{ owning_cell_id: 1, source_id: 5 }, { owning_cell_id: 1, source_id: 6 }])
+    end
+
+    it 'sends a repeated token id once' do
+      replicator.bulk_deliver([delete_row(5), delete_row(5)])
+
+      expect(client).to have_received(:bulk_delete_oauth_refresh_tokens)
+        .with(token_ids: [{ owning_cell_id: 1, source_id: 5 }])
+    end
+
+    it 'returns :skipped without calling IAM for an empty list', :aggregate_failures do
+      expect(replicator.bulk_deliver([])).to eq(:skipped)
+      expect(client).not_to have_received(:bulk_delete_oauth_refresh_tokens)
+    end
+
+    it 'raises before it calls IAM when any event is not a delete', :aggregate_failures do
+      rows = %i[delete upsert].map { |type| build(:iam_outbox, entity_type: 'oauth_access_token', event_type: type) }
+
+      expect { replicator.bulk_deliver(rows) }.to raise_error(ArgumentError, /only delete events/)
+      expect(client).not_to have_received(:bulk_delete_oauth_refresh_tokens)
+    end
+
+    context 'when IAM fails' do
+      before do
+        allow(client).to receive(:bulk_delete_oauth_refresh_tokens)
+          .and_raise(Authn::IamService::GrpcClient::RequestError.new('down', reason: :unavailable))
+      end
+
+      it 'raises' do
+        expect { replicator.bulk_deliver([delete_row(5)]) }
+          .to raise_error(Authn::IamService::GrpcClient::RequestError)
       end
     end
   end

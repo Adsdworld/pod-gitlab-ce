@@ -2,7 +2,7 @@
 
 require 'fast_spec_helper'
 
-RSpec.describe Gitlab::ImportFormatter do
+RSpec.describe Gitlab::ImportFormatter, feature_category: :importers do
   let(:formatter) { described_class.new }
 
   describe '#comment' do

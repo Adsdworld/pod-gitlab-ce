@@ -168,6 +168,76 @@ RSpec.describe AccessTokensHelper, feature_category: :system_access do
     end
   end
 
+  describe '#impersonation_access_token_data' do
+    let(:user) { build_stubbed(:user, id: 4) }
+    let(:admin) { build_stubbed(:admin) }
+
+    before do
+      allow(helper).to receive_messages(
+        current_user: admin,
+        expires_at_field_data: { max_date: '2022-03-02', min_date: '2022-03-02' }
+      )
+    end
+
+    it 'returns data for the impersonation token UI in the admin area' do
+      expect(helper.impersonation_access_token_data(user)).to eq({
+        access_token: {
+          max_date: '2022-03-02',
+          min_date: '2022-03-02',
+          available_scopes: helper.filter_sort_scopes(
+            ::Gitlab::Auth.available_scopes_for(admin), [:doorkeeper, :scope_desc]
+          ).to_json,
+          create: '/api/v4/users/4/impersonation_tokens',
+          revoke: '/api/v4/users/4/impersonation_tokens',
+          rotate: '/api/v4/personal_access_tokens',
+          show: '/api/v4/users/4/impersonation_tokens'
+        }
+      })
+    end
+
+    describe 'available scopes' do
+      let(:dependency_proxy_enabled) { true }
+
+      subject(:scopes) do
+        Gitlab::Json::SafeParser.parse(helper.impersonation_access_token_data(user)[:access_token][:available_scopes])
+          .pluck('value')
+      end
+
+      before do
+        stub_config(dependency_proxy: { enabled: dependency_proxy_enabled })
+      end
+
+      it "offers the acting administrator's scopes" do
+        expect(scopes).to include(
+          'api', 'read_api', 'sudo', 'admin_mode', 'read_virtual_registry', 'write_virtual_registry'
+        )
+      end
+
+      context 'with dependency proxy disabled' do
+        let(:dependency_proxy_enabled) { false }
+
+        it 'does not offer the virtual registry scopes' do
+          expect(scopes).not_to include('read_virtual_registry', 'write_virtual_registry')
+        end
+      end
+    end
+
+    context 'when GitLab is served from a relative URL root' do
+      before do
+        stub_config_setting(relative_url_root: '/gitlab')
+      end
+
+      it 'prefixes the API paths with the relative URL root' do
+        expect(helper.impersonation_access_token_data(user)[:access_token]).to include(
+          create: '/gitlab/api/v4/users/4/impersonation_tokens',
+          revoke: '/gitlab/api/v4/users/4/impersonation_tokens',
+          rotate: '/gitlab/api/v4/personal_access_tokens',
+          show: '/gitlab/api/v4/users/4/impersonation_tokens'
+        )
+      end
+    end
+  end
+
   describe '#expires_at_field_data', :freeze_time do
     before do
       # Test the CE version of `expires_at_field_data` by satisfying the condition in the EE

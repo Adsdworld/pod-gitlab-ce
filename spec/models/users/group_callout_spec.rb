@@ -16,6 +16,11 @@ RSpec.describe Users::GroupCallout do
   describe 'validations' do
     it { is_expected.to validate_presence_of(:group) }
     it { is_expected.to validate_presence_of(:feature_name) }
+
+    it 'accepts the BLSA Fable selection spotlight callout' do
+      expect(build(:group_callout, feature_name: :blsa_fable_selection_spotlight)).to be_valid
+    end
+
     it { is_expected.to validate_uniqueness_of(:feature_name).scoped_to(:user_id, :group_id).ignoring_case_sensitivity }
   end
 

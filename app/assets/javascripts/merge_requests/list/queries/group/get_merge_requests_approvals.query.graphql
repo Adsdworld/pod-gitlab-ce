@@ -26,6 +26,10 @@ query getGroupMergeRequestsApprovals(
   $environmentName: String
   $mergedBefore: Time
   $mergedAfter: Time
+  $createdAfter: Time
+  $createdBefore: Time
+  $updatedAfter: Time
+  $updatedBefore: Time
   $not: MergeRequestsResolverNegatedParams
   $or: UnionedMergeRequestFilterInput
   $beforeCursor: String
@@ -59,6 +63,10 @@ query getGroupMergeRequestsApprovals(
       environmentName: $environmentName
       mergedBefore: $mergedBefore
       mergedAfter: $mergedAfter
+      createdAfter: $createdAfter
+      createdBefore: $createdBefore
+      updatedAfter: $updatedAfter
+      updatedBefore: $updatedBefore
       not: $not
       or: $or
       includeSubgroups: true

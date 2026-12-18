@@ -65,8 +65,8 @@ const COFFEE_GROUP = {
     MAKE_ESPRESSO,
     MAKE_LATTE,
     MAKE_COFFEE
-  ];
-}
+  ],
+};
 ```
 
 Finally, in the application code, import the `keysFor` function and the new

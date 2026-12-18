@@ -131,6 +131,15 @@ images. If you installed GitLab:
   sudo yum install perl-Image-ExifTool
   ```
 
+To strip JPEG and TIFF metadata with the `gitlab-exif-strip` binary instead of
+ExifTool, set the `WORKHORSE_GO_EXIF_STRIP` environment variable to `1`.
+
+Rails also strips metadata from images attached to incoming email, and in the
+`gitlab:uploads:sanitize:remove_exif` Rake task. To use `gitlab-exif-strip`
+there, enable the `sanitize_exif_with_gitlab_exif_strip` feature flag. If the
+binary is not in the `PATH` of the Rails process, Rails logs a warning and uses
+ExifTool.
+
 ## Testing your code
 
 Run the tests with:

@@ -147,7 +147,7 @@ end
 
 In the HAML file, we can render the records:
 
-```ruby
+```haml
 - if @projects.any?
   - @projects.each do |project|
     .project-container

@@ -1,6 +1,6 @@
 ---
-source_checksum: 5f71a9683ac184d1
-distilled_at_sha: 0598d6c1b5bb294276c7c644f29291505d54c4c1
+source_checksum: 7692f4ef63d72836
+distilled_at_sha: aaf3967a4fe590e54615cf25852b208757c3a290
 ---
 <!-- Auto-generated from docs.gitlab.com by gitlab-ai-principles-distiller — do not edit manually -->
 
@@ -20,7 +20,9 @@ distilled_at_sha: 0598d6c1b5bb294276c7c644f29291505d54c4c1
 - Use `order_by_` prefix for scopes that apply `order`.
 - Freeze constants (`CONSTANT = 'value'.freeze`).
 - DO NOT call application logic (database queries, service calls, I18n helpers) when defining class-level constants; use a method instead so the logic runs at call time.
+- DO NOT write into another class or module when a class loads (for example, a class-level setter such as `Renderer.format = :json` in a class body); the value is missing until the writing class is autoloaded, which differs between development and production. Pass the value to an instance instead.
 - Prefer `excluding` (alias `without`) over hand-written `where.not(id: record)` when excluding specific records already loaded in memory; DO NOT use `excluding` as a replacement for `where.not(id: relation)` — pass the relation directly to avoid loading IDs into memory.
+- Set instance variables in `initialize` in plain Ruby objects (services, finders, classes under `lib/`); compute expensive or state-dependent values in a reader memoized with `strong_memoize_attr`. DO NOT set an instance variable in one method and read it in another. Exception: controllers and views may set instance variables in a `before_action`.
 
 ### ActiveRecord / Rails
 
@@ -49,8 +51,10 @@ distilled_at_sha: 0598d6c1b5bb294276c7c644f29291505d54c4c1
 - Include a `class` attribute in structured log payloads; use `Gitlab::Loggable` and `build_structured_payload` to add it automatically.
 - Log durations in seconds as a float with microsecond precision; suffix the key with `_s` and include `duration` in the key name (e.g., `view_duration_s`).
 - DO NOT manually log exceptions; use `Gitlab::ErrorTracking.track_exception` or `Gitlab::ErrorTracking.track_and_raise_exception` with additional context parameters.
+- Use the `Labkit::Fields::ERROR_TYPE` and `Labkit::Fields::ERROR_MESSAGE` keys when adding exception details to a log line; DO NOT put a string or an exception object in the `exception` key, because Elasticsearch maps it as an object and drops lines with a string (checked by the `Gitlab/LogExceptionKey` RuboCop cop).
 - DO NOT increase overall log volume by more than 10% when adding new log messages.
 - Log deprecation notices only in the development environment if the expected volume is large.
+- Include `Gitlab::SidekiqLogging::ActiveJobLoggingExtras::Job` in ActiveJob jobs (for example, `ActionMailer::MailDeliveryJob`), which do not include `ApplicationWorker`, to log extra metadata with `log_extra_metadata_on_done` or `log_hash_metadata_on_done` (fields appear under `json.extra.<job_class>.<key>`).
 
 ### Log Field Standards
 
@@ -73,6 +77,7 @@ distilled_at_sha: 0598d6c1b5bb294276c7c644f29291505d54c4c1
 
 - DO NOT add new features that require polling and hit the database; use ETag caching in Redis instead.
 - Register polled endpoints in `Gitlab::EtagCaching::Router`, set the polling interval header via `Gitlab::PollingInterval.set_header`, and invalidate ETags via `Gitlab::EtagCaching::Store` on resource changes.
+- Give each polled endpoint a single URL; DO NOT draw it under both the global and the `/o/:organization_path/` route scopes (for example, `get :realtime_changes unless @organization_scoped_routes`), because the ETag cache key is the request path and only one of the two keys gets invalidated. Exception: group and project paths need no guard.
 - DO NOT use query parameters on endpoints where ETag caching is enabled; include all parameters in the request path.
 
 ### Routing
@@ -99,11 +104,12 @@ distilled_at_sha: 0598d6c1b5bb294276c7c644f29291505d54c4c1
 
 ### Code Comments
 
-- Focus comments on the "why" (rationale, constraints, edge cases), not the "what" or "how".
-- Keep comment prose within three lines and move longer rationale to the MR description or issue. The `Gitlab/CommentLength` cop excludes YARD tag lines and `@example` blocks, blank lines, magic comments, RuboCop directives, and the comment directly above a class or module.
-- Add a link to a tracking issue in any comment describing a follow-up action or technical debt.
-- Document every new or updated method with YARD tags (`@param` for each argument and `@return` for an explicit return value); add a one-line description only when the name and signature do not explain the method, and separate it from the tags with a blank line. Use linkable references (e.g., `{Order#order_ids_by_email}`) when referring to other methods or classes.
-- Annotate methods whose return value should not be used with `@return [void]` and explicitly `return nil` at the end.
+- Focus comments on the "why" (rationale and constraints), not the "what" or "how".
+- Keep comment prose within three lines and move longer rationale to the merge request or issue. `Gitlab/CommentLength` skips YARD tag lines and `@example` blocks, blank lines, magic comments, RuboCop directives, `# noinspection` comments, and the comment immediately above a class or module. It counts indented continuation lines in wrapped tag descriptions as prose.
+- Add a link to a tracking issue in any comment describing a follow-up action or technical debt; for a Ruby method or scope, use a YARD `@todo` tag with the issue URL instead of a `# TODO:` comment.
+- DO NOT document Ruby method parameters and return values with YARD `@param`, `@option`, or `@return` tags, and remove these tags when changing a method that has them; move any explanation the name does not give (such as a library option) to a Markdown page, the comment above the class or module, or a `@note` tag. Exception: keep the tags in Lookbook previews (`spec/components/previews/`), code that uses YARD types for RubyMine type checks (`remote_development`, `lib/gitlab/fp/`, `tooling/ai_harness/`), and vendored gems in `vendor/`.
+- DO NOT add a prose description above a Ruby method (enforced by the `Gitlab/MethodCommentYardOnly` cop); rename the method if its name and signature do not explain it, and write a comment explaining why as YARD tags: `@note` for the why, `@todo` with the issue URL for a follow-up, `@see` for related code or docs. Use linkable references (e.g., `{#find_payment}`) when referring to other methods or classes.
+- DO NOT add comments to tests that describe what the test does or checks; cover edge cases with a descriptively named example instead, and remove comments that describe what a test does when changing the test, and keep magic comments, linter directives, and follow-up comments with an issue URL.
 
 ### Gotchas
 
@@ -120,7 +126,7 @@ distilled_at_sha: 0598d6c1b5bb294276c7c644f29291505d54c4c1
 
 ### RuboCop
 
-- DO NOT disable RuboCop rules inline without providing a reason as a code comment on the same line.
+- DO NOT disable RuboCop rules inline without providing a reason as a code comment on the same line; when the inline disable is directly above a method, put additional context in a `@note` tag.
 - Use `rubocop:todo` (not `rubocop:disable`) for temporary inline disables, and link the follow-up issue or epic.
 - When adding a new cop that could apply to multiple applications, add it to the `gitlab-styles` gem; if it only applies to the main GitLab application, add it to the GitLab repository.
 - Include RDoc-style docs with "good" and "bad" examples when creating new internal RuboCop cops.
@@ -144,3 +150,4 @@ For the full picture, see:
 - doc/development/rails_initializers.md
 - doc/development/code_comments.md
 - doc/development/rubocop_development_guide.md
+

@@ -5,8 +5,9 @@ import {
   GlIcon,
   GlLoadingIcon,
   GlTooltipDirective,
+  hideGlTooltip,
+  showGlTooltip,
 } from '@gitlab/ui';
-import { hideGlTooltip, showGlTooltip } from '~/vue_shared/utils/tooltips';
 
 export default {
   name: 'ActionButtons',
@@ -62,13 +63,13 @@ export default {
 
       if (action.tooltipOnClick) {
         this.updatingTooltip = true;
-        showGlTooltip(this, action.id);
+        showGlTooltip(action.id);
 
         clearTimeout(this.timeout);
 
         this.timeout = setTimeout(() => {
           this.updatingTooltip = false;
-          hideGlTooltip(this, action.id);
+          hideGlTooltip(action.id);
         }, 1000);
       }
     },

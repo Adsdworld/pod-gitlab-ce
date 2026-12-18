@@ -43,7 +43,7 @@ describe('JiraConnectApp', () => {
     jest.spyOn(store, 'fetchSubscriptions').mockImplementation();
 
     wrapper = shallowMountExtended(JiraConnectApp, {
-      pinia,
+      global: { plugins: [pinia] },
       provide,
       stubs: {
         GlSprintf,

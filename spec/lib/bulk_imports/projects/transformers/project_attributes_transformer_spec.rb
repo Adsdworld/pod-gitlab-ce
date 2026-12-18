@@ -37,13 +37,13 @@ RSpec.describe BulkImports::Projects::Transformers::ProjectAttributesTransformer
       expect(transformed_data[:name]).to eq('My Project_1')
     end
 
-    it 'adds path as normalized name' do
-      expect(transformed_data[:path]).to eq(entity.destination_slug.downcase)
+    it 'adds path as destination slug' do
+      expect(transformed_data[:path]).to eq('Destination-Project-Name')
     end
 
     it 'retains . in destination slug if present' do
       entity.update!(destination_slug: 'Destination.Project-Path.with.dots')
-      expect(transformed_data[:path]).to eq('destination.project-path.with.dots')
+      expect(transformed_data[:path]).to eq('Destination.Project-Path.with.dots')
     end
 
     it 'adds import type' do
@@ -86,7 +86,7 @@ RSpec.describe BulkImports::Projects::Transformers::ProjectAttributesTransformer
       end
 
       it 'parameterizes the path' do
-        expect(transformed_data[:path]).to eq('destination-project-name')
+        expect(transformed_data[:path]).to eq('Destination-Project-Name')
       end
     end
 

@@ -17,8 +17,17 @@ module Gitlab
 
             if partition_attached?(pg_partition)
               unmark_partition(detached_partition)
+            elsif pg_partition&.pending_detach
+              # Dropping a partition still linked to its parent locks the parent, so we leave it to the finalizer
+              Gitlab::AppLogger.warn(
+                build_structured_payload_labkit(
+                  message: 'Skipped dropping a pending detach partition: the finalizer has not finalized it',
+                  partition_name: detached_partition.table_name
+                )
+              )
+
+              next
             else
-              finalize_detach(pg_partition) if pg_partition&.pending_detach
               drop_partition(detached_partition)
             end
 
@@ -42,7 +51,6 @@ module Gitlab
             pg_partition = find_pg_partition(detached_partition.fully_qualified_table_name)
             next if partition_attached?(pg_partition)
 
-            finalize_detach(pg_partition) if pg_partition&.pending_detach
             drop_partition(detached_partition)
           end
         end
@@ -107,7 +115,9 @@ module Gitlab
               next unless try_lock_detached_partition(detached_partition.id)
 
               # Another process may have already dropped this foreign key
-              next unless PostgresForeignKey.by_constrained_table_identifier(partition_identifier).where(name: foreign_key.name).exists?
+              unless PostgresForeignKey.by_constrained_table_identifier(partition_identifier).where(name: foreign_key.name).exists?
+                next
+              end
 
               connection.execute("ALTER TABLE #{connection.quote_table_name(partition_identifier)} DROP CONSTRAINT #{connection.quote_table_name(foreign_key.name)}")
 
@@ -132,13 +142,6 @@ module Gitlab
               partition_name: detached_partition.table_name
             )
           )
-        end
-
-        # An interrupted DETACH ... CONCURRENTLY leaves the partition linked to its parent, so
-        # dropping it from here would take ACCESS EXCLUSIVE on the parent. FINALIZE unlinks it
-        # under SHARE UPDATE EXCLUSIVE instead, after which the drop takes no lock on the parent.
-        def finalize_detach(pg_partition)
-          PendingDetachPartitionFinalizer.new.finalize(pg_partition)
         end
 
         def find_pg_partition(partition_identifier)

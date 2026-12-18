@@ -7,7 +7,7 @@ module Resolvers
         class << self
           def build(engine, response_type, **graphql_context)
             klass = Class.new(BaseAggregationFieldResolver)
-            adapter = ::Gitlab::Database::Aggregation::Graphql::Adapter
+            adapter = ::Gitlab::Analytics::Aggregation::Graphql::Adapter
             types_prefix = adapter.types_prefix(graphql_context[:types_prefix])
             klass.class_eval do
               graphql_name "#{types_prefix}AggregationFieldResolver"

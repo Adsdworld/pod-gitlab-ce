@@ -1,6 +1,6 @@
 import Vue, { computed } from 'vue';
 import VueApollo from 'vue-apollo';
-import { GlButton, GlCollapsibleListbox, GlLoadingIcon } from '@gitlab/ui';
+import { GlCollapsibleListbox, GlLoadingIcon } from '@gitlab/ui';
 import createMockApollo from 'helpers/mock_apollo_helper';
 import { shallowMountExtended } from 'helpers/vue_test_utils_helper';
 import { stubComponent } from 'helpers/stub_component';
@@ -21,7 +21,14 @@ import {
   SCOPE_PICKER_ITEM_TYPE_PROJECT,
   SCOPE_PICKER_ITEM_TYPE_LOAD_MORE,
 } from '~/explore/analytics_dashboards/components/constants';
+import DashboardFilterToggle from '~/explore/analytics_dashboards/components/dashboard_filter_toggle.vue';
+import PickerFooter from '~/explore/analytics_dashboards/components/picker_footer.vue';
 import ScopePicker from '~/explore/analytics_dashboards/components/scope_picker.vue';
+import {
+  CHART_STYLER_INJECTION_KEY,
+  CHART_STYLE_MODERN,
+  createStyler,
+} from '~/explore/analytics_dashboards/components/visualizations/chart_styles';
 import ScopePickerItem from '~/explore/analytics_dashboards/components/scope_picker_item.vue';
 import getSubgroupProjectsQuery from '~/explore/analytics_dashboards/graphql/get_subgroup_projects.query.graphql';
 import getTopLevelGroupsQuery from '~/explore/analytics_dashboards/graphql/get_top_level_groups.query.graphql';
@@ -378,6 +385,7 @@ describe('ScopePicker', () => {
   const listboxStub = stubComponent(GlCollapsibleListbox, {
     template: `
       <div>
+        <slot name="toggle" :accessibility-attributes="{ id: 'scope-toggle' }"></slot>
         <div v-for="(item, index) in flatItems" :key="item.value || index">
           <slot name="list-item" :item="item"></slot>
         </div>
@@ -434,7 +442,7 @@ describe('ScopePicker', () => {
   const findListbox = () => wrapper.findComponent(GlCollapsibleListbox);
   const findSections = () => findListbox().props('items');
   const findOptions = () => findSections().flatMap((item) => item.options ?? item);
-  const findDoneButton = () => wrapper.findComponent(GlButton);
+  const findFooter = () => wrapper.findComponent(PickerFooter);
   const findItems = () => wrapper.findAllComponents(ScopePickerItem);
   const findEmptyItem = () => wrapper.findByTestId('scope-picker-empty-item');
   const findSearchSummary = () => wrapper.findByTestId('listbox-search-summary');
@@ -1255,15 +1263,51 @@ describe('ScopePicker', () => {
       expect(findItemFor(mockAcme).props('disabled')).toBe(false);
     });
 
-    it('still clears the selection when the pick is unticked', async () => {
+    it('keeps the pick when it is unticked, it only being replaceable', async () => {
       await toggleSelected(mockCapsuleCorp);
       await toggleSelected(mockCapsuleCorp);
 
-      expectEmptyState();
+      expect(findListbox().props('toggleText')).toBe(mockCapsuleCorp.name);
+      expect(wrapper.emitted('change')).toEqual([[[asNamespace(mockCapsuleCorp)]]]);
     });
 
     it('does not show the slot count', () => {
       expect(findSlotsLeft().exists()).toBe(false);
+    });
+
+    describe('with a group expanded', () => {
+      beforeEach(async () => {
+        await toggleExpanded(mockCapsuleCorp);
+        await waitForPromises();
+      });
+
+      describe('when the group is picked', () => {
+        beforeEach(() => toggleSelected(mockCapsuleCorp));
+
+        it('leaves the projects beneath it open, not covered by it', () => {
+          expect(findItemFor(mockCapsuleProjects[0]).props()).toMatchObject({
+            selected: false,
+            disabled: false,
+          });
+        });
+
+        it('replaces it with a project that is picked', async () => {
+          await toggleSelected(mockCapsuleProjects[0]);
+
+          expect(wrapper.emitted('change').at(-1)).toEqual([[asNamespace(mockCapsuleProjects[0])]]);
+        });
+      });
+
+      describe('when a project beneath it is picked', () => {
+        beforeEach(() => toggleSelected(mockCapsuleProjects[0]));
+
+        it('does not leave the group indeterminate', () => {
+          expect(findItemFor(mockCapsuleCorp).props()).toMatchObject({
+            indeterminate: false,
+            selected: false,
+          });
+        });
+      });
     });
 
     describe('when the URL names several paths', () => {
@@ -1298,7 +1342,7 @@ describe('ScopePicker', () => {
     });
 
     it('closes the listbox', () => {
-      findDoneButton().vm.$emit('click');
+      findFooter().vm.$emit('done');
 
       expect(closeListbox).toHaveBeenCalled();
     });
@@ -3053,17 +3097,37 @@ describe('ScopePicker', () => {
       beforeEach(async () => {
         createWrapper({ props: { showOrganization: true, multiSelect: false } });
         await waitForPromises();
+      });
+
+      it('keeps the organization selected', () => {
+        expect(findOrganizationItem().props('selected')).toBe(true);
+      });
+
+      it('keeps it selected when it is unticked, it only being replaceable', async () => {
         await toggleSelected({ fullPath: organizationPath });
+
+        expect(findOrganizationItem().props('selected')).toBe(true);
+        expect(wrapper.emitted('change')).toEqual([[[mockOrganizationScope]]]);
       });
 
-      it('emits the empty selection as soon as it is unticked', () => {
-        expect(wrapper.emitted('change').at(-1)).toEqual([[]]);
+      it('leaves the groups open to pick, rather than covered by the organization', () => {
+        expect(findItemFor(mockCapsuleCorp).props()).toMatchObject({
+          selected: false,
+          disabled: false,
+        });
       });
 
-      it('selects the organization again when the picker closes', async () => {
-        await hideListbox();
+      it('replaces the organization with the group that is picked', async () => {
+        await toggleSelected(mockCapsuleCorp);
 
-        expect(wrapper.emitted('change').at(-1)).toEqual([[mockOrganizationScope]]);
+        expect(wrapper.emitted('change').at(-1)).toEqual([[asNamespace(mockCapsuleCorp)]]);
+        expect(findOrganizationItem().props('selected')).toBe(false);
+      });
+
+      it('does not leave the organization indeterminate once a group is picked', async () => {
+        await toggleSelected(mockCapsuleCorp);
+
+        expect(findOrganizationItem().props('indeterminate')).toBe(false);
       });
     });
 
@@ -3081,6 +3145,61 @@ describe('ScopePicker', () => {
       it('restores the group rather than defaulting to the organization', () => {
         expect(wrapper.emitted('change')).toEqual([[[asNamespace(mockCapsuleCorp)]]]);
         expect(findOrganizationItem().props('selected')).toBe(false);
+      });
+    });
+  });
+
+  describe('the toggle', () => {
+    const findToggle = () => wrapper.findComponent(DashboardFilterToggle);
+
+    describe('in the classic theme', () => {
+      beforeEach(async () => {
+        createWrapper({ props: { multiSelect: false } });
+        await waitForPromises();
+      });
+
+      it('keeps the listbox toggle and its Scope header', () => {
+        expect(findToggle().exists()).toBe(false);
+        expect(findListbox().props('headerText')).toBe('Scope');
+      });
+    });
+
+    describe('in the modern theme', () => {
+      beforeEach(() => {
+        createWrapper({
+          props: { multiSelect: false },
+          provide: { [CHART_STYLER_INJECTION_KEY]: createStyler(CHART_STYLE_MODERN) },
+        });
+      });
+
+      it('shows the loading state on the toggle until the groups arrive', async () => {
+        expect(findToggle().props('loading')).toBe(true);
+
+        await waitForPromises();
+
+        expect(findToggle().props('loading')).toBe(false);
+      });
+
+      it('labels the toggle Scope and wires it to the listbox', async () => {
+        await waitForPromises();
+
+        expect(findToggle().props()).toMatchObject({
+          label: 'Scope',
+          value: 'Select a group or project',
+          accessibilityAttributes: { id: 'scope-toggle' },
+        });
+      });
+
+      it('shows the pick as the value', async () => {
+        await waitForPromises();
+        await toggleSelected(mockCapsuleCorp);
+
+        expect(findToggle().props('value')).toBe(mockCapsuleCorp.name);
+      });
+
+      // The panel has a search box and a footer, so the header still says what it picks.
+      it('keeps the Scope header in the panel', () => {
+        expect(findListbox().props('headerText')).toBe('Scope');
       });
     });
   });

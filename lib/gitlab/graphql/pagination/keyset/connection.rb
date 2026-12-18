@@ -176,9 +176,7 @@ module Gitlab
 
           def ordered_items
             strong_memoize(:ordered_items) do
-              unless items.primary_key.present?
-                raise ArgumentError, 'Relation must have a primary key'
-              end
+              raise ArgumentError, 'Relation must have a primary key' unless items.primary_key.present?
 
               items
             end

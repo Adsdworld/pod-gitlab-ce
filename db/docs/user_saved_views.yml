@@ -3,7 +3,7 @@ table_name: user_saved_views
 classes:
 - WorkItems::SavedViews::UserSavedView
 feature_categories:
-- team_planning
+- planning_views
 description: Join table linking users to saved views
 introduced_by_url: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/214737
 milestone: '18.7'

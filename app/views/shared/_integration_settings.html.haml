@@ -15,3 +15,6 @@
             - if integration.attribution_notice.present?
               %p
                 %em= integration.attribution_notice
+
+= render_if_exists 'shared/integrations/workforce_sync_status', integration: integration, group: @group
+= render_if_exists 'shared/integrations/workforce_sync_defects', integration: integration, group: @group

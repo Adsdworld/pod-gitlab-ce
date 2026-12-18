@@ -74,4 +74,39 @@ RSpec.describe 'shared/projects/_removed.html.haml', feature_category: :groups_a
       expect(rendered).not_to include('Marked For Deletion At')
     end
   end
+
+  context 'when deletion of a scheduled project is in progress' do
+    let(:deletion_date) { Date.new(2026, 4, 22) }
+
+    before do
+      allow(project).to receive_messages(
+        self_deletion_scheduled?: false,
+        self_deletion_in_progress?: true,
+        self_deletion_scheduled_deletion_created_on: deletion_date
+      )
+    end
+
+    it 'renders the deletion dates' do
+      render 'shared/projects/removed', project: project
+
+      expect(rendered).to include(deletion_date.strftime(Date::DATE_FORMATS[:medium]))
+      expect(rendered).to include('Scheduled Deletion At - 2026-05-22')
+    end
+  end
+
+  context 'when deletion of a project that was never scheduled is in progress' do
+    before do
+      allow(project).to receive_messages(
+        self_deletion_scheduled?: false,
+        self_deletion_in_progress?: true,
+        self_deletion_scheduled_deletion_created_on: nil
+      )
+    end
+
+    it 'renders nothing' do
+      render 'shared/projects/removed', project: project
+
+      expect(rendered).to be_empty
+    end
+  end
 end

@@ -51,6 +51,9 @@ RSpec.describe Gitlab::Ci::Pipeline::Expression::Statement, feature_category: :p
       "$EMPTY_VARIABLE =~ /var.*/"                                  | false
       "$UNDEFINED_VARIABLE =~ /var.*/"                              | false
       "$PRESENT_VARIABLE =~ /VAR.*/i"                               | true
+      "$PRESENT_VARIABLE =~ /m/"                                    | true
+      "$PRESENT_VARIABLE =~ /x/"                                    | false
+      "$PRESENT_VARIABLE =~ /M/i"                                   | true
       '$PATH_VARIABLE =~ /path\/variable/'                          | true
       '$FULL_PATH_VARIABLE =~ /^\/a\/full\/path\/variable\/value$/' | true
       '$FULL_PATH_VARIABLE =~ /\\/path\\/variable\\/value$/'        | true
@@ -260,6 +263,12 @@ RSpec.describe Gitlab::Ci::Pipeline::Expression::Statement, feature_category: :p
       let(:text) { '($[[ inputs.a ]] == "x" && $[[ inputs.b ]] == "y") || $[[ inputs.c ]] == "z"' }
 
       it { is_expected.to contain_exactly('a', 'b', 'c') }
+    end
+
+    context 'with an input inside a negation' do
+      let(:text) { '!($[[ inputs.env ]] == "prod") && $[[ inputs.region ]] == "us"' }
+
+      it { is_expected.to contain_exactly('env', 'region') }
     end
 
     context 'with inputs and variables mixed' do

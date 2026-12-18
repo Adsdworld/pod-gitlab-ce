@@ -29,7 +29,7 @@ export default {
 
 <template>
   <div class="gl-flex">
-    <slot name="before"></slot>
+    <slot name="before" />
     <gl-button
       v-if="showBackButton"
       category="secondary"
@@ -49,7 +49,7 @@ export default {
     >
       {{ __('Next') }}
     </gl-button>
-    <slot name="after"></slot>
+    <slot name="after" />
   </div>
 </template>
 

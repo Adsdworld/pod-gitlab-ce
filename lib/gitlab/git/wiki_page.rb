@@ -3,7 +3,7 @@
 module Gitlab
   module Git
     class WikiPage
-      attr_reader :url_path, :title, :format, :path, :version, :raw_data, :name, :historical, :formatted_data
+      attr_reader :url_path, :title, :format, :path, :version, :raw_data, :name, :historical, :formatted_data, :size
 
       def initialize(hash)
         @url_path = hash[:url_path]
@@ -11,6 +11,7 @@ module Gitlab
         @format = hash[:format]
         @path = hash[:path]
         @raw_data = hash[:raw_data]
+        @size = hash[:size]
         @name = hash[:name]
         @historical = hash[:historical]
         @version = hash[:version]

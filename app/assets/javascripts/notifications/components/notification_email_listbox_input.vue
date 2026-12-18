@@ -27,7 +27,9 @@ export default {
     },
   },
   methods: {
-    async onSelect() {
+    async onSelect(value) {
+      // Vue 3 calls this before the `v-model` update, so set it here to make `$nextTick` wait for the hidden input.
+      this.selected = value;
       await this.$nextTick();
       this.$el.closest('form').submit();
     },

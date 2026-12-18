@@ -37,17 +37,18 @@ describe('RunnerMembershipToggle', () => {
     },
   );
 
-  it.each`
+  describe.each`
     changeEvt | membershipValue
     ${true}   | ${MEMBERSHIP_DESCENDANTS}
     ${false}  | ${MEMBERSHIP_ALL_AVAILABLE}
-  `(
-    'Emits $changeEvt when value is changed to $membershipValue',
-    ({ changeEvt, membershipValue }) => {
+  `('when the toggle is changed to $changeEvt', ({ changeEvt, membershipValue }) => {
+    beforeEach(() => {
       createComponent();
       findToggle().vm.$emit('change', changeEvt);
+    });
 
+    it(`emits input with ${membershipValue}`, () => {
       expect(wrapper.emitted('input')).toStrictEqual([[membershipValue]]);
-    },
-  );
+    });
+  });
 });

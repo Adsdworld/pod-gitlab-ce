@@ -29,24 +29,24 @@ RSpec.describe 'Comments on personal snippets', :js, feature_category: :source_c
 
   context 'when viewing the snippet detail page' do
     it 'contains notes for a snippet with correct action icons' do
-      expect(page).to have_selector('#notes-list li', count: 2)
+      expect(page).to have_css('#notes-list li', count: 2)
 
       open_more_actions_dropdown(snippet_notes[0])
 
       # comment authored by current user
       page.within("#notes-list li#note_#{snippet_notes[0].id}") do
-        expect(page).to have_content(snippet_notes[0].note)
-        expect(page).to have_selector('.js-note-delete')
-        expect(page).to have_selector('.note-emoji-button')
+        expect(page).to have_text(snippet_notes[0].note)
+        expect(page).to have_css('.js-note-delete')
+        expect(page).to have_css('.note-emoji-button')
       end
 
       find('body').click # close dropdown
       open_more_actions_dropdown(snippet_notes[1])
 
       page.within("#notes-list li#note_#{snippet_notes[1].id}") do
-        expect(page).to have_content(snippet_notes[1].note)
-        expect(page).not_to have_selector('.js-note-delete')
-        expect(page).to have_selector('.note-emoji-button')
+        expect(page).to have_text(snippet_notes[1].note)
+        expect(page).to have_no_css('.js-note-delete')
+        expect(page).to have_css('.note-emoji-button')
       end
     end
 
@@ -61,7 +61,7 @@ RSpec.describe 'Comments on personal snippets', :js, feature_category: :source_c
 
     it 'shows the author name' do
       within("#note_#{snippet_notes[0].id}") do
-        expect(page).to have_content(user_name)
+        expect(page).to have_text(user_name)
       end
     end
   end
@@ -70,10 +70,10 @@ RSpec.describe 'Comments on personal snippets', :js, feature_category: :source_c
     it 'shows a valid form' do
       is_expected.to have_css('.js-main-target-form', visible: :visible, count: 1)
       expect(find('.js-main-target-form .js-comment-button button', match: :first))
-        .to have_content('Comment')
+        .to have_text('Comment')
 
       page.within('.js-main-target-form') do
-        expect(page).not_to have_link('Cancel')
+        expect(page).to have_no_link('Cancel')
       end
     end
 
@@ -83,8 +83,8 @@ RSpec.describe 'Comments on personal snippets', :js, feature_category: :source_c
       find('.js-md-preview-button').click
 
       page.within('.new-note .md-preview-holder') do
-        expect(page).to have_content('This is awesome!')
-        expect(page).to have_selector('strong')
+        expect(page).to have_text('This is awesome!')
+        expect(page).to have_css('strong')
       end
     end
 
@@ -92,7 +92,7 @@ RSpec.describe 'Comments on personal snippets', :js, feature_category: :source_c
       fill_in 'note[note]', with: 'This is **awesome**!'
       click_button 'Comment'
 
-      expect(find('div#notes')).to have_content('This is awesome!')
+      expect(find('div#notes')).to have_text('This is awesome!')
     end
 
     it 'does not have autocomplete' do
@@ -102,7 +102,7 @@ RSpec.describe 'Comments on personal snippets', :js, feature_category: :source_c
 
       # This selector probably won't be in place even if autocomplete was enabled
       # but we want to make sure
-      expect(page).not_to have_selector('.atwho-view')
+      expect(page).to have_no_css('.atwho-view')
     end
 
     it_behaves_like 'personal snippet with references' do
@@ -145,8 +145,8 @@ RSpec.describe 'Comments on personal snippets', :js, feature_category: :source_c
           edited_text = find('.edited-text')
 
           expect(page).to have_css('.note_edited_ago')
-          expect(page).to have_content('new content')
-          expect(edited_text).to have_selector('.note_edited_ago')
+          expect(page).to have_text('new content')
+          expect(edited_text).to have_css('.note_edited_ago')
         end
       end
     end
@@ -164,7 +164,7 @@ RSpec.describe 'Comments on personal snippets', :js, feature_category: :source_c
 
       wait_for_requests
 
-      expect(page).not_to have_selector("#notes-list li#note_#{snippet_notes[0].id}")
+      expect(page).to have_no_css("#notes-list li#note_#{snippet_notes[0].id}")
     end
   end
 end

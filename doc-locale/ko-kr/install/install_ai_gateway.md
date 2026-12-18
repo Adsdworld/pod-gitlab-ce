@@ -463,7 +463,9 @@ kubectl wait pod \
   --timeout=300s
 ```
 
+<!-- vale gitlab_docs.Capitalization = NO -->
 Pod가 실행 중이면 IP ingress 및 DNS 레코드를 설정할 수 있습니다.
+<!-- vale gitlab_docs.Capitalization = YES -->
 
 ## 자체 서명 SSL 인증서를 사용하여 GitLab 인스턴스 또는 모델 엔드포인트에 연결 {#connect-to-a-gitlab-instance-or-model-endpoint-with-a-self-signed-ssl-certificate}
 

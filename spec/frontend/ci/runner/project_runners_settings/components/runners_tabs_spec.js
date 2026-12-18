@@ -300,18 +300,22 @@ describe('RunnersTabs', () => {
       ).toBe(false);
     });
 
-    it('updates empty state without refreshing the list when the toggle reports its value', async () => {
-      findRunnerTab('group-runners-tab')
-        .findComponent(GroupRunnersToggle)
-        .vm.$emit('fetched', false);
-      await nextTick();
-
-      expect(mockRefresh).not.toHaveBeenCalled();
-      expect(
+    describe('when the toggle reports its value', () => {
+      beforeEach(async () => {
         findRunnerTab('group-runners-tab')
-          .findComponent(GroupRunnersTabEmptyState)
-          .props('groupRunnersEnabled'),
-      ).toBe(false);
+          .findComponent(GroupRunnersToggle)
+          .vm.$emit('fetched', false);
+        await nextTick();
+      });
+
+      it('updates empty state without refreshing the list', () => {
+        expect(mockRefresh).not.toHaveBeenCalled();
+        expect(
+          findRunnerTab('group-runners-tab')
+            .findComponent(GroupRunnersTabEmptyState)
+            .props('groupRunnersEnabled'),
+        ).toBe(false);
+      });
     });
 
     it('emits an error event from toggle', () => {

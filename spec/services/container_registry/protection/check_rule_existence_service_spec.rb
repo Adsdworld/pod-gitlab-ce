@@ -96,7 +96,7 @@ RSpec.describe ContainerRegistry::Protection::CheckRuleExistenceService, feature
       let(:repository_path_pattern) { "#{project.full_path}/protected" }
 
       before do
-        allow(service).to receive(:can?).and_return(true)
+        stub_ability(current_user, project, create_container_image: true)
       end
 
       it 'raises an error' do

@@ -48,11 +48,12 @@ Gitlab::BillingEvents::Client.track_billing_event(
 | `event_type` | Yes | | Billable event name, for example `secrets_read`. |
 | `category` | Yes | | Originating class or module. Use `self.class.name`. |
 | `unit_of_measure` | Yes | | Billing unit: `request`, `secret`, `tokens`, `bytes`, or similar. |
-| `quantity` | Yes | | Usage amount. Must be a positive number. |
-| `namespace` | Yes | | `Namespace` record. Sets `namespace_id` and `root_namespace_id`. |
+| `quantity` | Yes | | Usage amount. Must be a non-negative number. |
+| `namespace` | Yes | | `Namespace` record, or `nil` for an instance-level event. A record sets `namespace_id` and `root_namespace_id`. With `nil`, the event has neither key. On GitLab.com, `nil` is refused: the client reports the call to error tracking and records neither a billing event nor an internal event. |
 | `project` | No | `nil` | `Project` record. Sets `project_id`. |
 | `user` | No | `nil` | `User` record. Sets `subject`, `subject_type`, and `global_user_id`. |
-| `idempotency_key` | No | `nil` | String used for generating `event_id`. The downstream billing collector deduplicates events based on `event_id`, so the supplied value needs to be unique for each event that should be billed. When absent, a random UUID is generated on every `track_billing_event` call. |
+| `event_id` | No | `nil` | Event ID to send as it is, in place of one generated from `idempotency_key`. Pass a UUID that is unique for each event that should be billed, because the downstream billing collector deduplicates events based on `event_id`. A blank value counts as absent. The client logs an `event_id` that is not a UUID string and skips the event. |
+| `idempotency_key` | No | `nil` | String used for generating `event_id` when no `event_id` is given. The downstream billing collector deduplicates events based on `event_id`, so the supplied value needs to be unique for each event that should be billed. When both are absent, the client logs a warning and skips the event. This applies to `SecretsManagement::BillableEvents::SecretsReadEmitter` when the OpenBao audit log has no `request.id` and to `Ai::BillableUsage::IngestService` when the gateway context has no `event_id`, so those events are not billed. |
 | `timestamp` | No | `Time.current` | Time of the billable activity. Defaults to now. Pass a specific time for an event to represent a different reporting window. |
 | `metadata` | No | `nil` | Hash with product-specific context, stored as a JSON object in the event payload. Set `feature_qualified_name` for any event that should be billed: CustomersDot treats an event without one as unbillable. |
 
@@ -176,6 +177,7 @@ and update the fields for your feature (such as `key_path`,
      unit_of_measure: 'request',
      quantity: 1,
      namespace: ns,
+     idempotency_key: "test-console:#{SecureRandom.uuid}",
      metadata: { test: true }
    )
    ```

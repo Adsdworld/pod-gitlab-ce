@@ -4,6 +4,7 @@ import { TEST_HOST } from 'helpers/test_constants';
 import UsersMockHelper from 'helpers/user_mock_data_helper';
 import AssigneeAvatarLink from '~/sidebar/components/assignees/assignee_avatar_link.vue';
 import UncollapsedAssigneeList from '~/sidebar/components/assignees/uncollapsed_assignee_list.vue';
+import UserNameWithStatus from '~/sidebar/components/assignees/user_name_with_status.vue';
 import userDataMock from '../../user_data_mock';
 
 const DEFAULT_RENDER_COUNT = 5;
@@ -11,7 +12,7 @@ const DEFAULT_RENDER_COUNT = 5;
 describe('UncollapsedAssigneeList component', () => {
   let wrapper;
 
-  function createComponent(props = {}) {
+  function createComponent(props = {}, provide = {}) {
     const propsData = {
       users: [],
       rootPath: TEST_HOST,
@@ -20,6 +21,7 @@ describe('UncollapsedAssigneeList component', () => {
 
     wrapper = mount(UncollapsedAssigneeList, {
       propsData,
+      provide,
     });
   }
 
@@ -46,6 +48,22 @@ describe('UncollapsedAssigneeList component', () => {
 
     it('Shows one user with avatar, username and author name', () => {
       expect(wrapper.text()).toContain(user.name);
+    });
+  });
+
+  describe('user availability', () => {
+    const busyUser = { ...userDataMock(), status: { availability: 'BUSY' } };
+
+    it('passes the availability to show the busy badge', () => {
+      createComponent({ users: [busyUser] });
+
+      expect(wrapper.findComponent(UserNameWithStatus).props('availability')).toBe('BUSY');
+    });
+
+    it('does not pass the availability when showUserAvailability is false', () => {
+      createComponent({ users: [busyUser] }, { showUserAvailability: false });
+
+      expect(wrapper.findComponent(UserNameWithStatus).props('availability')).toBe('');
     });
   });
 

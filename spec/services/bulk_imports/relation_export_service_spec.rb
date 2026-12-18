@@ -40,6 +40,12 @@ RSpec.describe BulkImports::RelationExportService, feature_category: :importers 
       expect(export.total_objects_count).to eq(1)
     end
 
+    it 'does not write offline relation metadata' do
+      expect(Import::Clients::ObjectStorage).not_to receive(:new)
+
+      subject.execute
+    end
+
     it 'removes temp export files' do
       subject.execute
 
@@ -92,14 +98,18 @@ RSpec.describe BulkImports::RelationExportService, feature_category: :importers 
     context 'when there is existing export present' do
       let(:upload) { create(:bulk_import_export_upload, export: export) }
 
-      it 'removes existing export before exporting' do
+      it 'replaces the existing upload and stores the new file under a new path', :aggregate_failures do
         upload.update!(export_file: fixture_file_upload('spec/fixtures/bulk_imports/gz/labels.ndjson.gz'))
-
-        expect_any_instance_of(BulkImports::ExportUpload) do |upload|
-          expect(upload).to receive(:remove_export_file!)
-        end
+        old_path = upload.export_file.path
 
         subject.execute
+
+        new_upload = export.reload.upload
+
+        expect(BulkImports::ExportUpload.exists?(upload.id)).to be(false)
+        expect(File.exist?(old_path)).to be(false)
+        expect(new_upload.export_file.path).not_to eq(old_path)
+        expect(File.exist?(new_upload.export_file.path)).to be(true)
       end
 
       context 'when export is recently finished' do
@@ -110,7 +120,7 @@ RSpec.describe BulkImports::RelationExportService, feature_category: :importers 
           expect { subject.execute }.not_to change { export.updated_at }
 
           expect(export.status).to eq(1)
-          expect(export.updated_at).to eq(updated_at)
+          expect(export.updated_at).to be_like_time(updated_at)
         end
       end
     end
@@ -150,17 +160,25 @@ RSpec.describe BulkImports::RelationExportService, feature_category: :importers 
     end
 
     context 'with offline_export_id' do
+      let_it_be(:offline_export) { create(:offline_export, :with_configuration, user: user) }
+
+      let(:configuration) { offline_export.configuration }
+      let(:entity_prefix) { "#{configuration.export_prefix}/group_#{group.id}" }
+      let(:directory) do
+        Fog::Storage.new(provider: 'AWS', **configuration.object_storage_credentials)
+          .directories.new(key: configuration.bucket)
+      end
+
+      subject(:service) { described_class.new(user, group, relation, jid, offline_export_id: offline_export.id) }
+
       before do
         stub_application_setting(allow_s3_compatible_storage_for_offline_transfer: true)
 
-        allow_next_instance_of(Import::Clients::ObjectStorage) do |object_storage_client|
-          allow(object_storage_client).to receive(:store_file)
-        end
+        stub_object_storage(
+          connection_params: { provider: configuration.provider }.merge(configuration.object_storage_credentials),
+          remote_directory: configuration.bucket
+        )
       end
-
-      let_it_be(:offline_export) { create(:offline_export, :with_configuration, user: user) }
-
-      subject(:service) { described_class.new(user, group, relation, jid, offline_export_id: offline_export.id) }
 
       it 'creates export with offline_export_id and without user_id' do
         service.execute
@@ -184,11 +202,31 @@ RSpec.describe BulkImports::RelationExportService, feature_category: :importers 
       end
 
       it 'uploads file directly to object storage' do
-        expect_next_instance_of(Import::Clients::ObjectStorage) do |object_storage_client|
-          expect(object_storage_client).to receive(:store_file)
+        expect { service.execute }.not_to change { ::Upload.count }
+
+        expect(directory.files.get("#{entity_prefix}/#{relation}.ndjson.gz")).to be_present
+      end
+
+      it 'writes the relation metadata to object storage' do
+        service.execute
+
+        file = directory.files.get("#{entity_prefix}/metadata/#{relation}.json")
+
+        expect(Gitlab::Json.safe_parse(file.body)).to eq('status' => 'finished', 'total_objects_count' => 1)
+      end
+
+      context 'when writing the relation metadata fails' do
+        before do
+          allow_next_instance_of(Import::Offline::Exports::WriteRelationMetadataService) do |service|
+            allow(service).to receive(:execute).and_raise(Import::Clients::ObjectStorage::UploadError)
+          end
         end
 
-        expect { service.execute }.not_to change { ::Upload.count }
+        it 'raises the error and leaves the export started', :aggregate_failures do
+          expect { service.execute }.to raise_error(Import::Clients::ObjectStorage::UploadError)
+
+          expect(group.bulk_import_exports.last.started?).to be(true)
+        end
       end
     end
   end

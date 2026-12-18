@@ -40,11 +40,16 @@ module Tooling
     end
 
     def parse(_paths)
+      frontend_thread = Thread.new do
+        Thread.current.report_on_exception = false
+        parse_frontend_files
+      end
+
       po = GetText::PO.new
       parse_backend_files.each do |po_entry|
         merge_po_entries(po, po_entry)
       end
-      parse_frontend_files.each do |po_entry|
+      frontend_thread.value.each do |po_entry|
         merge_po_entries(po, po_entry)
       end
       po
@@ -67,9 +72,20 @@ module Tooling
 
     def merge_po_entries(po, po_entry)
       existing_entry = po[po_entry.msgctxt, po_entry.msgid]
-      po_entry = existing_entry.merge(po_entry) if existing_entry
+      if existing_entry
+        ensure_compatible_plurals!(existing_entry, po_entry)
+        po_entry = existing_entry.merge(po_entry)
+      end
 
       po[po_entry.msgctxt, po_entry.msgid] = po_entry
+    end
+
+    # Check for plural conflicts across frontend workers, which use separate extractors.
+    def ensure_compatible_plurals!(entry, other)
+      return unless entry.msgid_plural && other.msgid_plural && entry.msgid_plural != other.msgid_plural
+
+      raise StandardError, "Incompatible plurals found for '#{entry.msgid}' " \
+        "('#{entry.msgid_plural}' and '#{other.msgid_plural}')"
     end
 
     def parse_backend_file(path)

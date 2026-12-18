@@ -121,6 +121,17 @@ describe('Board List Header Component', () => {
   const findMilestoneTrigger = () => wrapper.findByTestId('milestone-trigger');
   const findMilestonePopover = () => wrapper.findComponent(MilestonePopover);
 
+  it('only shows the grab cursor on a movable list when list dragging is enabled', async () => {
+    createComponent({ listType: ListType.label });
+    expect(findTitle().classes()).toContain('gl-cursor-grab');
+
+    await wrapper.setProps({ listDragDisabled: true });
+    expect(findTitle().classes()).not.toContain('gl-cursor-grab');
+
+    await wrapper.setProps({ listDragDisabled: false });
+    expect(findTitle().classes()).toContain('gl-cursor-grab');
+  });
+
   describe('item count', () => {
     beforeEach(() => {
       createComponent();
@@ -256,6 +267,21 @@ describe('Board List Header Component', () => {
     it('does not render for non-milestone lists', async () => {
       await createComponent({ listType: ListType.label });
       expect(findMilestonePopover().exists()).toBe(false);
+    });
+  });
+
+  describe('assignee list', () => {
+    it('links the assignee avatar to the assignee webPath', () => {
+      createComponent({
+        list: {
+          ...mockLabelList,
+          label: null,
+          listType: ListType.assignee,
+          assignee: { name: 'Administrator', avatarUrl: '/avatar.png', webPath: '/root' },
+        },
+      });
+
+      expect(wrapper.find('.user-avatar-link').attributes('href')).toBe('/root');
     });
   });
 

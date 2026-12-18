@@ -13,7 +13,6 @@ RSpec.describe Gitlab::Metrics::GlobalSearchSlis, feature_category: :global_sear
     let(:web_endpoint_labels) do
       [
         a_hash_including(endpoint_id: "SearchController#show"),
-        a_hash_including(endpoint_id: "SearchController#count"),
         a_hash_including(endpoint_id: "SearchController#autocomplete")
       ]
     end

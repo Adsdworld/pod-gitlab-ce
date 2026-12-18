@@ -173,6 +173,8 @@ class Profiles::TwoFactorAuthsController < Profiles::ApplicationController
   def build_qr_code
     uri = current_user.otp_provisioning_uri(account_string, issuer: issuer_host)
     svg = RQRCode::QRCode.new(uri, level: :m).as_svg(
+      offset: 3,
+      fill: "ffffff",
       shape_rendering: "crispEdges",
       module_size: 3
     )
@@ -282,7 +284,7 @@ class Profiles::TwoFactorAuthsController < Profiles::ApplicationController
           # can actually be left. The list itself still explains where the requirement comes
           # from. It is absent only when the requirement outlives the groups behind it, since
           # the reason is read from a denormalized column and the groups from a live query.
-          leavable = groups.any? { |group| can?(current_user, :destroy_group_member, memberships[group.id]) }
+          leavable = groups.any? { |group| can?(current_user, :delete_group_member, memberships[group.id]) }
           group_list = groups_notification(groups, memberships: memberships, leavable: leavable) if groups.any?
 
           if leavable

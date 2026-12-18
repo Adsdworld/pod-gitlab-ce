@@ -41,6 +41,16 @@ describe('content_editor/components/wrappers/blob_embed', () => {
 
       expect(wrapper.text()).toContain('dir/file.rb');
     });
+
+    it.each([
+      ['40-character', '0'.repeat(40)],
+      ['64-character', '0'.repeat(64)],
+      ['uppercase', 'A'.repeat(64)],
+    ])('strips a full %s SHA from the file path', (_, sha) => {
+      createWrapper({ url: `http://test.host/group/project/-/blob/${sha}/dir/file.rb#L3` });
+
+      expect(wrapper.find('.gl-truncate').text()).toBe('dir/file.rb');
+    });
   });
 
   describe('when the server clamped the range to the length of the file', () => {

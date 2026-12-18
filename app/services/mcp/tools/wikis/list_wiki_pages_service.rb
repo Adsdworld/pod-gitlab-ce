@@ -4,8 +4,9 @@ module Mcp
   module Tools
     module Wikis
       class ListWikiPagesService < Base::GraphqlService
-        register_version '0.1.0', {
+        register_version VERSIONS[:v0_1_0], {
           toolset: :wikis,
+          human_description: 'List wiki pages in a GitLab project or group.',
           description: 'List wiki pages in a GitLab project or group.',
           annotations: {
             title: 'List wiki pages',
@@ -37,11 +38,6 @@ module Mcp
 
         def perform_v0_1_0(arguments)
           execute_graphql_tool(arguments)
-        end
-
-        override :perform_default
-        def perform_default(arguments = {})
-          perform_v0_1_0(arguments)
         end
       end
     end

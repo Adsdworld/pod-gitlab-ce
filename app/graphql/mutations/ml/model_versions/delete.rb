@@ -18,7 +18,7 @@ module Mutations
           description: 'Deleted model version.', null: true
 
         def resolve(**args)
-          model_version = ::Ml::ModelVersion.find_by_id(args[:id].model_id)
+          model_version = ::Ml::ModelVersion.of_not_deleted_model.find_by_id(args[:id].model_id)
 
           return { errors: [_('Model version not found')] } unless model_version
 

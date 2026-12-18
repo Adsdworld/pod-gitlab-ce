@@ -144,9 +144,11 @@ as the `:ws` endpoint. The workflow ID comes from the pre-authorization response
 (`api.DuoWorkflow.WorkflowID`), never from the request body, because Workhorse authorizes nothing
 itself. A body naming a different workflow is rejected with `400`.
 
-The caller's `clientCapabilities`, `mcpTools`, and `preapprovedTools` are dropped from the body.
-Capabilities describe an executor, and Workhorse is not one here. The tools available to the flow
-are the ones Rails configured. The runner still appends the server capabilities Rails reported.
+The caller's `clientCapabilities`, `mcpTools`, `preapprovedTools`, and `agentMode` are dropped
+from the body. Capabilities describe an executor, and Workhorse is not one here. The tools
+available to the flow are the ones Rails configured. No user is present to choose an agent mode,
+so the caller cannot run the flow in auto mode. The runner still appends the server capabilities
+Rails reported.
 
 Only `NewCheckpoint` actions reach the caller, so it can follow the flow's progress.
 `RunHTTPRequest`, `RunMCPTool` for known tools, and `TrackLlmCallForSelfHosted` are executed by
@@ -158,7 +160,7 @@ failure is reported as a real HTTP status code:
 | Status | Trigger                                                                          |
 | ------ | -------------------------------------------------------------------------------- |
 | `400`  | Request body cannot be decoded, or the Duo Workflow Service rejects it as invalid |
-| `403`  | Usage quota is exhausted                                                          |
+| `403`  | Usage quota is exhausted, or the Duo Workflow Service refuses to run the session  |
 | `409`  | Workflow lock is held by another run                                              |
 | `500`  | Pre-authorization response is missing the service config or the workflow ID       |
 | `502`  | gRPC stream to the Duo Workflow Service cannot be opened                          |
@@ -236,10 +238,10 @@ A WebSocket client stops its run by closing the connection. The caller of the se
 execution endpoint sends nothing once the run has started, and a detached run has no caller at
 all, so a stop requested in GitLab has to reach the run another way. When a workflow whose runtime
 is Workhorse is stopped, Rails sets `workhorse:duoworkflow:stop:<workflow_id>` in Redis, and every
-server-side run, streaming or detached, checks for it:
+server-side run, streaming or detached, checks for it. A server-side run checks:
 
 - Every 5 seconds.
-- Before each `RunHTTPRequest` and `RunMCPTool` action Workhorse executes. Once the signal is set,
+- Before each `RunHTTPRequest`, `RunMCPTool` and `PullAiCatalogItems` action Workhorse executes. Once the signal is set,
   the action is answered with an error instead of being executed, so an API call or a tool call
   that could change something is not made after the user asked to stop, and the run stops at once.
 
@@ -250,6 +252,23 @@ workflow for good and ends the stream with `OK`, which Workhorse takes as the ac
 A Redis failure while checking is logged and treated as no signal, so the run carries on as it
 would without one. Without Redis there is nothing to check. Rails clears the signal before it
 dispatches the next server-side turn of the workflow, so an earlier stop does not stop it.
+
+A WebSocket run that Rails stops, such as a Duo code review in a CI job, does not poll for the
+signal. Stopping it cancels the CI job, and the runner kills the client, so the connection closes
+without a close frame (code 1006) or with a code Workhorse does not treat as orderly. Workhorse then
+checks the signal once, with a single Redis `EXISTS`. If it is set, Workhorse sends the same
+`StopWorkflowRequest` with the reason `WORKHORSE_STOP_REQUESTED` and records the teardown reason
+`stop_requested`, so DWS ends the stream with `OK` instead of `CANCELLED`. The check does not run for
+a 1000 or 1001 close or a pong timeout. If the signal is unset, Redis fails or there is no Redis, the
+run is torn down as before, with the teardown reason `client_read_failed`. The log line
+`handleClientEvents: abnormal close with stop signal, stopping the run` counts these sessions.
+Rails clears the signal only before a server-side turn, so a WebSocket run deletes the signal of its
+workflow when it starts. Otherwise a signal left by an earlier stop would stop a continued session
+on its first abnormal close. A stop that lands while the client is reconnecting is cleared by that
+reconnect, so if the client is then killed, the run is torn down as before.
+Until Rails sets the signal for the workflows of CI sessions, the check only finds it for workflows
+whose last runtime is Workhorse, such as chat sessions of agents without a coding environment or MCP
+Workhorse sessions. For other sessions the run is torn down as before.
 
 ### Runner
 
@@ -272,6 +291,9 @@ type runner struct {
 	teardown             teardownTracker
 	onStartSent          func()
 	onFirstAction        func()
+
+	stopSignal              *stopSignal // server-side runs: polled
+	abnormalCloseStopSignal *stopSignal // WebSocket runs: checked once on an abnormal close
 }
 ```
 
@@ -319,7 +341,7 @@ type streamManager struct {
 **Responsibilities:**
 
 - Opens and owns the primary `ExecuteWorkflow` gRPC stream
-- Optionally opens a secondary `TrackSelfHostedExecuteWorkflow` stream for self-hosted deployments. Each send is paired with the receive that follows it, so concurrent tracking calls take turns on it
+- Optionally opens a secondary `TrackSelfHostedExecuteWorkflow` stream for self-hosted deployments. Each send is paired with the receive that follows it, so concurrent tracking calls take turns on it. An exchange that takes longer than 30 seconds fails, and so does every later one on that stream. The run then ends, because Duo Workflow Service tracks each LLM call before making it
 - Provides mutex-protected `Send` to allow concurrent goroutines to write safely
 - Translates `io.EOF` and quota-exceeded gRPC errors into sentinel errors on `Recv`
 
@@ -330,15 +352,18 @@ The `actionDispatcher` classifies each action by who executes it, which is the `
 | Type                   | Actions                                                        | Executed by                     |
 | ---------------------- | -------------------------------------------------------------- | ------------------------------- |
 | `http`                 | `RunHTTPRequest`                                               | Workhorse, through the upstream router |
+| `catalog_items`        | `PullAiCatalogItems`, unless the client answers it             | Workhorse, from Rails' `catalog_items` endpoint |
 | `mcp`                  | `RunMCPTool` for a tool from an MCP server configured in Rails | Workhorse                       |
 | `self_hosted_tracking` | `TrackLlmCallForSelfHosted`                                    | Workhorse, through the cloud tracking stream |
-| `client`               | Everything else, including MCP tools Workhorse doesn't know    | The client                      |
+| `client`               | Everything else, including MCP tools Workhorse doesn't know, and a workspace agents pull that Rails didn't grant | The client |
 
 Client-bound actions are written from the goroutine that receives them, in receive order: clients rely on that order, and a WebSocket allows one writer at a time.
 
-An action the client can't execute, or an MCP call that fails, is answered with an error and the run carries on. Only a failure to send a response, to perform an HTTP action, or to track a self-hosted call ends the run.
+An action the client can't execute, an HTTP action whose request can't be built (for example an invalid method or path), or an MCP call that fails, is answered with an error and the run carries on. Only a failure to send a response or to track a self-hosted call ends the run.
 
 Each action Workhorse executes produces one `Handled action` log line with its `action_type`, `request_id`, `outcome`, `duration_s` and `response_size`, plus `method`, `path` (without the query string) and `status_code` for HTTP actions. Client-bound actions are logged only when they fail.
+
+The `HttpResponse` of an HTTP action is sanitized to valid UTF-8, because its strings are protobuf `string` fields and invalid bytes would fail marshaling and end the run. Each run of invalid bytes in the body, header values and error text becomes one `U+FFFD`. A body cut at `ActionResponseBodyLimit` ends on a character boundary: an incomplete last character is dropped, and a body that grows past the limit after replacement is cut again. Either way the truncation warning is logged. The response carries the `response body exceeded size limit` error when replacement pushed the body past the limit, or when the backend aborted on the short write, as `httputil.ReverseProxy` does.
 
 ### Action handlers
 
@@ -363,7 +388,7 @@ type runHTTPActionHandler struct {
 1. Parse the action's path and method
 2. Construct an HTTP request to the GitLab API
 3. Add authentication headers (OAuth token)
-4. Add client IP information (X-Forwarded-For)
+4. Add client IP information (X-Forwarded-For). For server-side execution, Rails can pass the user's IP as `ClientIP`, which replaces the incoming chain
 5. Execute the request through the backend handler
 6. Capture response body and status code
 7. Enforce maximum response size (4MB)
@@ -394,11 +419,19 @@ type mcpManager interface {
 
 - Initializes connections to configured MCP servers concurrently
 - Shares one transport for external MCP servers, so idle connections can be reused across sessions
-- With `TimeoutMcpSetup` on, stops waiting for servers after 10 seconds of setup. The run goes on without the tools of any server not set up by then
+- Stops waiting for servers after 10 seconds of setup. The run goes on without the tools of any server not set up by then
 - Discovers available tools from each server, ordered by server name
 - Filters tools by name and pre-approved status
-- Executes tool calls and returns results
+- Executes tool calls and returns results. The text of every text content item is joined with newlines; other content types are skipped
+- Fails a tool call that takes longer than 5 minutes, reconnect included
+- With `SkipInternalMcpHandshake` on, answers `initialize` and `notifications/initialized` for the `gitlab` and `orbit` servers without sending them to Rails. The `initialize` parameters go, as base64 JSON, in the `X-Gitlab-Mcp-Deferred-Initialize` header of the next request on that connection. If that request gets no response, a 429, or a 502, the header goes in the first request that starts after the failure. Workhorse repeats this step until a request with the header gets a response other than a 429 or a 502. A 502 or no response can also come after Rails read the header, and Rails then counts the connection twice. Rails records the `gitlab` connection from the header, and the Orbit endpoint ignores it. External servers get the full handshake
+- A call that finds its server's connection already closed reconnects and is sent again. Calls in flight when the connection closes fail and are not sent again, because the server may have run them:
+  - A server error with code -32003 or -32004 also matches `ErrConnectionClosed`, so Workhorse first pings the old connection. It sends the call again only when the ping fails the same way, which a closed connection does without sending the ping. A server that answers the ping with one of those codes too gets the call a second time.
+  - A call whose context is already canceled is not sent again.
+  - A reconnect that takes more than 10 seconds fails the call.
+  - A call that started before a reconnect failed gets that failure's error and does not start another.
 - Handles tool execution errors gracefully
+- Fails a tool call whose response exceeds `ActionResponseBodyLimit`, without closing the session to that server
 
 ### Workflow locking
 
@@ -487,13 +520,14 @@ Incremented for every non-EOF error received on the `ExecuteWorkflow` stream, la
 | `teardown_reason`         | Trigger                                                                                                        |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `unsolicited`             | Nothing on the workhorse side asked for this teardown: DWS closed the stream on its own, or the transport failed |
-| `client_normal_close`     | Client closed the WebSocket with a normal code (1000 or 1001): the user closed the browser tab or IDE panel, or stopped the flow |
-| `client_pong_timeout`     | Client stopped answering pings                                                                                  |
+| `client_normal_close`     | Client closed the WebSocket with a normal code (1000 or 1001): the user closed the browser tab or IDE panel, or stopped the flow. 1005 is reported separately as `client_no_status_close` |
+| `client_no_status_close`  | Client closed the WebSocket with an empty close frame (1005, no status code)                                    |
+| `client_pong_timeout`     | The 30-second WebSocket read deadline expired                                                                     |
 | `client_keepalive_failed` | Writing a keepalive to the client failed, so its connection was already gone                                     |
 | `client_read_failed`      | Reading from the client failed unexpectedly: an abnormal WebSocket closure, a connection reset, or an unparsable message |
 | `workhorse_shutdown`      | This workhorse instance is draining                                                                             |
 | `run_limit`               | A detached run reached its time limit                                                                           |
-| `stop_requested`          | Rails signaled that the workflow of a server-side run was stopped                                               |
+| `stop_requested`          | Rails signaled that the workflow was stopped: the workflow of a server-side run, or one whose WebSocket closed abnormally |
 | `client_invalid_event`    | The client sent an event that is not valid in the current state of the run                                      |
 
 Every reason except `unsolicited` means workhorse initiated the teardown, so the gRPC error is the expected end of the stream rather than a failure. Filter on `teardown_reason="unsolicited"` to alert only on unexpected terminations:
@@ -504,7 +538,7 @@ sum(rate(gitlab_workhorse_duo_workflow_session_errors_total[5m])) by (grpc_code,
 
 ### `gitlab_workhorse_duo_workflow_http_actions_total`
 
-Incremented once for every HTTP action executed on behalf of the Duo Workflow Service (in `runHTTPActionHandler.Execute`), labelled by `method` and `status_code`. `method` is one of the standard HTTP methods, or `other`: the Duo Workflow Service can send any valid method token.
+Incremented once for every HTTP request Workhorse sends on behalf of the Duo Workflow Service (in `runHTTPActionHandler.Do`), labelled by `method` and `status_code`: each `RunHTTPRequest` action, and the `catalog_items` GET behind each `PullAiCatalogItems` action Workhorse answers. `http_action_duration_seconds` and `http_action_errors_total` cover the same requests. `method` is one of the standard HTTP methods, or `other`: the Duo Workflow Service can send any valid method token.
 
 `status_code` is `"0"` when the request could not be completed at all, so no response status exists — for example a timeout, an aborted request, or a response exceeding the body size limit. Those cases are also counted in `http_action_errors_total`.
 
@@ -561,7 +595,7 @@ histogram_quantile(0.95, sum(rate(gitlab_workhorse_duo_workflow_action_duration_
 
 ### `gitlab_workhorse_duo_workflow_action_queue_wait_seconds`
 
-Histogram of how long an action waited for a free worker in the run's action pool, in seconds, labelled by `type` (`http`, `mcp` or `self_hosted_tracking`). Only observed when actions run concurrently.
+Histogram of how long an action waited for a free worker in the run's action pool, in seconds, labelled by `type` (`http`, `catalog_items`, `mcp` or `self_hosted_tracking`). Only observed when actions run concurrently.
 
 ### `gitlab_workhorse_duo_workflow_action_pool_saturated_total`
 
@@ -570,6 +604,10 @@ Incremented when an action finds every worker in the run's action pool busy, so 
 ### `gitlab_workhorse_duo_workflow_mcp_calls_total`, `_mcp_call_duration_seconds` and `_mcp_init_failures_total`
 
 MCP tool calls, labelled by `server`: `gitlab`, `orbit` or `slack` for the servers Rails configures itself, and `catalog` for every server added through the AI Catalog, whose names users choose. The `Failed to initialize MCP server` log line carries the actual name. `outcome` on the counter is `ok`, `tool_error` (the server answered with `isError`) or `error` (the call failed). `mcp_init_failures_total` counts servers whose tools are missing from a run because connecting or listing tools failed or took longer than the setup deadline.
+
+### `gitlab_workhorse_duo_workflow_mcp_reconnects_total`
+
+Attempts to reconnect to an MCP server after its connection closed, labelled by `server` like `mcp_calls_total`, and by `outcome`: `ok` or `error`, which includes a reconnect that took more than 10 seconds. Each attempt logs `Reconnecting to MCP server after the connection closed` with the actual server name, the cause and any reconnect error. A call that is sent again counts once in `mcp_calls_total`, with its final outcome, and its `mcp_call_duration_seconds` includes the reconnect. With `SkipInternalMcpHandshake` on, a reconnect to `gitlab` or `orbit` sends no request to Rails, so it always counts as `ok`. A Rails failure then shows on the retried call, in `mcp_calls_total` with `outcome="error"`.
 
 ### `gitlab_workhorse_duo_workflow_session_duration_seconds`
 
@@ -653,12 +691,25 @@ MCP servers are configured in GitLab Rails and passed to Workhorse:
 - **Network errors**: Implements gRPC retry logic with exponential backoff
 - **Usage quota exceeded**: gRPC `RESOURCE_EXHAUSTED` with `USAGE_QUOTA_EXCEEDED` message is translated to `errUsageQuotaExceededError`; the WebSocket is closed with `ClosePolicyViolation`
 - **Start deadline exceeded**: A WebSocket client that sends no start request within 90 seconds is closed with `CloseGoingAway` (1001), before any stream to Duo Workflow Service is opened. Pongs do not count as a start, and a first event that is not a start request is refused. Clients treat 1001 as retryable and reconnect with a new start request
+- **Client ping timeout**. Workhorse pings the client every 20 seconds and arms a 30-second
+  WebSocket read deadline when the transport starts.
+  The pong handler refreshes the deadline when it processes a pong.
+  The runner refreshes it after it handles a client event, before it reads again.
+  A send to Duo Workflow Service can block the read loop.
+  The fresh deadline gives the next read time to process a pong that arrived during the send.
+
+  If a read times out during a run, Workhorse requests a stop from Duo Workflow Service.
+  After the service acknowledges the stop, Workhorse releases the workflow lock and attempts
+  a close frame with `CloseGoingAway` (1001) and the reason `client ping timeout`. The write has a one-second deadline.
+  If the stop request fails to send or the acknowledgment times out, Workhorse sends no 1001
+  and keeps the lock until `Close` tears down the stream.
+  A disconnected peer can still observe abnormal closure (1006) if the frame does not reach it
 - **Invalid client event**: An event that is not valid in the current state of the run closes the WebSocket with `ClosePolicyViolation` and the teardown reason is `client_invalid_event`. The reason is `before_start` (any event before the start request), `missing_request_id` (an `actionResponse` without a request ID) or `unknown_request_id` (an `actionResponse` for an action not written to this client, or already answered). `newCheckpoint` actions are not tracked because they need no answer. Each reason is logged once per connection, without the payload
 
 ### Message handling errors
 
 - **Invalid messages**: Logs error and closes connection
-- **Oversized responses**: Truncates response bodies to maximum size
+- **Oversized responses**: Truncates HTTP action response bodies to maximum size. An MCP tool call whose response exceeds it fails with a size limit error
 - **Serialization errors**: Returns error response to Duo Workflow Service
 
 ### Graceful shutdown
@@ -707,9 +758,13 @@ go test ./internal/ai_assist/duoworkflow/... -v
 
 - **MaxMessageSize**: 4MB — maximum size of gRPC messages
 - **ActionResponseBodyLimit**: ~4MB — maximum response body size
+- **wsPingInterval**: 20 seconds — how often Workhorse sends a WebSocket ping to the client
+- **wsPongTimeout**: 30 seconds (`wsPingInterval` plus 10 seconds) — WebSocket read deadline window
 - **wsWriteDeadline**: 60 seconds — WebSocket write timeout
 - **wsCloseTimeout**: 5 seconds — WebSocket close timeout
 - **wsStopWorkflowTimeout**: 10 seconds — workflow stop request timeout
+- **cloudServiceTrackingTimeout**: 30 seconds — one self-hosted tracking exchange with the cloud service
+- **mcpCallTimeout**: 5 minutes — one MCP tool call
 - **httpKeepaliveInterval**: 20 seconds — ndjson keepalive interval, matching the WebSocket ping interval
 - **startRequestBodyLimit**: 4MB (`MaxMessageSize`) — maximum server-side execution request body size
 - **defaultStopSignalInterval**: 5 seconds — how often a server-side run checks for a stop signal

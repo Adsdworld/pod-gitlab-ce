@@ -6,7 +6,7 @@ module Gitlab
       module Pipeline
         module Common
           def has_details?
-            can?(user, :read_pipeline, subject)
+            Ability.allowed?(user, :read_pipeline, subject)
           end
 
           def details_path

@@ -19,7 +19,7 @@ describe('SignInPage', () => {
     const pinia = createTestingPinia();
 
     wrapper = shallowMount(SignInPage, {
-      pinia,
+      global: { plugins: [pinia] },
       propsData: {
         hasSubscriptions: false,
         publicKeyStorageEnabled,

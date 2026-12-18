@@ -82,12 +82,17 @@ RSpec.describe Ci::AuthJobFinder, feature_category: :continuous_integration do
       end
     end
 
-    it 'raises error if the job is succeeded' do
-      job.success!
+    context 'when the job is succeeded' do
+      # Read while the job runs: a stopped job no longer exposes its token.
+      let!(:token) { job.token }
 
-      expect { execute }.to raise_error(described_class::NotRunningJobError) do |error|
-        expect(error.message).to eq('Job is not running')
-        expect(error.job).to eq(job)
+      it 'raises error' do
+        job.success!
+
+        expect { execute }.to raise_error(described_class::NotRunningJobError) do |error|
+          expect(error.message).to eq('Job is not running')
+          expect(error.job).to eq(job)
+        end
       end
     end
 
@@ -277,6 +282,8 @@ RSpec.describe Ci::AuthJobFinder, feature_category: :continuous_integration do
     subject(:execute) { finder.execute }
 
     context 'when job is not running' do
+      let!(:token) { job.token }
+
       before do
         job.success!
       end

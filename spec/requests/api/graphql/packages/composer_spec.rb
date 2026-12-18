@@ -17,10 +17,10 @@ RSpec.describe 'package details', feature_category: :package_registry do
   let(:metadata) { query_graphql_fragment('ComposerMetadata') }
   let(:package_files_response) { graphql_data_at(:package, :package_files, :nodes) }
 
-  subject { post_graphql(query, current_user: user) }
+  subject(:post_query) { post_graphql(query, current_user: user) }
 
   before do
-    subject
+    post_query
   end
 
   it_behaves_like 'a package detail'

@@ -18,7 +18,8 @@ RSpec.describe API::Terraform::Modules::V1::ProjectPackages, feature_category: :
     end
   end
 
-  describe 'PUT /api/v4/projects/:project_id/packages/terraform/modules/:module_name/:module_system/:module_version/file/authorize' do
+  describe 'PUT /api/v4/projects/:project_id/packages/terraform/modules/:module_name/:module_system/' \
+    ':module_version/file/authorize' do
     include_context 'workhorse headers'
 
     let(:url) { api("/projects/#{project.id}/packages/terraform/modules/mymodule/mysystem/1.0.0/file/authorize") }
@@ -27,6 +28,7 @@ RSpec.describe API::Terraform::Modules::V1::ProjectPackages, feature_category: :
     subject(:api_request) { put(url, headers: headers) }
 
     context 'with valid project' do
+      # rubocop:disable Layout/LineLength -- where table rows cannot be wrapped
       where(:visibility, :user_role, :member, :token_header, :token_type, :shared_examples_name, :expected_status) do
         :public  | :developer  | true  | 'PRIVATE-TOKEN' | :personal_access_token | 'process terraform module workhorse authorization' | :success
         :public  | :guest      | true  | 'PRIVATE-TOKEN' | :personal_access_token | 'rejects terraform module packages access'         | :forbidden
@@ -67,6 +69,7 @@ RSpec.describe API::Terraform::Modules::V1::ProjectPackages, feature_category: :
         :private | :developer  | true  | 'DEPLOY-TOKEN'  | :deploy_token          | 'process terraform module workhorse authorization' | :success
         :private | :developer  | true  | 'DEPLOY-TOKEN'  | :invalid               | 'rejects terraform module packages access'         | :unauthorized
       end
+      # rubocop:enable Layout/LineLength
 
       with_them do
         let(:headers) { user_headers.merge(workhorse_headers) }
@@ -118,7 +121,8 @@ RSpec.describe API::Terraform::Modules::V1::ProjectPackages, feature_category: :
     end
   end
 
-  describe 'PUT /api/v4/projects/:project_id/packages/terraform/modules/:module_name/:module_system/:module_version/file' do
+  describe 'PUT /api/v4/projects/:project_id/packages/terraform/modules/:module_name/:module_system/' \
+    ':module_version/file' do
     include_context 'workhorse headers'
 
     let_it_be(:file_name) { 'module-system-v1.0.0.tgz' }
@@ -162,6 +166,7 @@ RSpec.describe API::Terraform::Modules::V1::ProjectPackages, feature_category: :
       let(:user_headers) { { 'PRIVATE-TOKEN' => personal_access_token.token } }
       let(:headers) { user_headers.merge(workhorse_headers) }
 
+      # rubocop:disable Layout/LineLength -- where table rows cannot be wrapped
       where(:visibility, :user_role, :member, :token_header, :token_type, :shared_examples_name, :expected_status) do
         :public  | :developer  | true  | 'PRIVATE-TOKEN' | :personal_access_token | 'process terraform module upload'          | :created
         :public  | :guest      | true  | 'PRIVATE-TOKEN' | :personal_access_token | 'rejects terraform module packages access' | :forbidden
@@ -202,6 +207,7 @@ RSpec.describe API::Terraform::Modules::V1::ProjectPackages, feature_category: :
         :private | :developer  | true  | 'DEPLOY-TOKEN'  | :deploy_token          | 'process terraform module upload'          | :created
         :private | :developer  | true  | 'DEPLOY-TOKEN'  | :invalid               | 'rejects terraform module packages access' | :unauthorized
       end
+      # rubocop:enable Layout/LineLength
 
       with_them do
         let(:user_headers) { user_role == :anonymous ? {} : { token_header => token } }

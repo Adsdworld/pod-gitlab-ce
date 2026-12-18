@@ -17,6 +17,7 @@ module Layouts
     end
 
     renders_one :heading
+    renders_one :heading_wrapper
     renders_one :description
     renders_one :actions
     renders_one :alerts
@@ -32,7 +33,7 @@ module Layouts
     end
 
     def show_heading_skeleton?
-      show_skeleton? && !heading? && @heading.blank?
+      show_skeleton? && !heading? && !heading_wrapper? && @heading.blank?
     end
 
     def show_description_skeleton?

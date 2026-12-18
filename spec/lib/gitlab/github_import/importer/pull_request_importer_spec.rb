@@ -44,7 +44,7 @@ RSpec.describe Gitlab::GithubImport::Importer::PullRequestImporter, :clean_gitla
       state: state,
       milestone_number: milestone.iid,
       author: user_representation_1,
-      assignee: user_representation_2,
+      assignees: [user_representation_2],
       created_at: created_at,
       updated_at: updated_at,
       merged_at: state == :closed && merged_at
@@ -120,7 +120,7 @@ RSpec.describe Gitlab::GithubImport::Importer::PullRequestImporter, :clean_gitla
     it 'pushes placeholder references to the store' do
       importer.execute
       created_merge_request = MergeRequest.last
-      created_mr_assignee = created_merge_request.merge_request_assignees.first # we only import one PR assignee
+      created_mr_assignee = created_merge_request.merge_request_assignees.first
 
       expect(user_references).to match_array([
         ['MergeRequest', created_merge_request.id, 'author_id', source_user_1.id],
@@ -182,13 +182,54 @@ RSpec.describe Gitlab::GithubImport::Importer::PullRequestImporter, :clean_gitla
 
     context 'when the pull request does not have assignees' do
       it 'creates a merge request without assignees' do
-        pull_request_attributes[:assignee] = nil
+        pull_request_attributes[:assignees] = []
 
         expect { importer.execute }.to change { MergeRequest.count }.from(0).to(1)
 
         created_merge_request = MergeRequest.last
 
         expect(created_merge_request.assignees).to be_empty
+      end
+    end
+
+    context 'when the pull request has several assignees' do
+      let_it_be(:user_representation_3) { Gitlab::GithubImport::Representation::User.new(id: 6, login: 'carol') }
+      let_it_be(:source_user_3) { generate_source_user(project, user_representation_3.id) }
+
+      let(:pull_request_attributes) do
+        super().merge(assignees: [user_representation_2, user_representation_3])
+      end
+
+      it 'imports only the first assignee when the license allows a single one' do
+        importer.execute
+
+        expect(MergeRequest.last.assignees).to contain_exactly(source_user_2.mapped_user)
+      end
+
+      it 'pushes a placeholder reference for the imported assignee only' do
+        importer.execute
+
+        created_merge_request = MergeRequest.last
+        created_mr_assignee = created_merge_request.merge_request_assignees.first
+
+        expect(user_references).to contain_exactly(
+          ['MergeRequest', created_merge_request.id, 'author_id', source_user_1.id],
+          ['MergeRequestAssignee', created_mr_assignee.id, 'user_id', source_user_2.id]
+        )
+      end
+
+      context 'when the first assignee is the GitHub ghost user' do
+        let(:pull_request_attributes) do
+          super().merge(
+            assignees: [Gitlab::GithubImport::Representation::User.new(id: 7, login: 'ghost'), user_representation_3]
+          )
+        end
+
+        it 'skips the ghost and imports the first mapped assignee' do
+          importer.execute
+
+          expect(MergeRequest.last.assignees).to contain_exactly(source_user_3.mapped_user)
+        end
       end
     end
 
@@ -405,6 +446,48 @@ RSpec.describe Gitlab::GithubImport::Importer::PullRequestImporter, :clean_gitla
 
         expect(merge_request.assignees).to contain_exactly(source_user_2.mapped_user)
       end
+
+      context 'when the merge request already has another assignee' do
+        before do
+          merge_request.update!(assignee_ids: [user.id])
+        end
+
+        it 'replaces it with the mapped assignee' do
+          importer.set_merge_request_assignees(merge_request)
+
+          expect(merge_request.reload.assignees).to contain_exactly(source_user_2.mapped_user)
+        end
+      end
+
+      context 'when every assignee was removed on GitHub' do
+        let(:pull_request_attributes) { super().merge(assignees: []) }
+
+        before do
+          merge_request.update!(assignee_ids: [source_user_2.mapped_user_id])
+        end
+
+        it 'clears the assignees' do
+          importer.set_merge_request_assignees(merge_request)
+
+          expect(merge_request.reload.assignees).to be_empty
+        end
+      end
+
+      context 'when no assignee maps to a GitLab user' do
+        let(:pull_request_attributes) do
+          super().merge(assignees: [Gitlab::GithubImport::Representation::User.new(id: 7, login: 'ghost')])
+        end
+
+        before do
+          merge_request.update!(assignee_ids: [user.id])
+        end
+
+        it 'clears the assignees' do
+          importer.set_merge_request_assignees(merge_request)
+
+          expect(merge_request.reload.assignees).to be_empty
+        end
+      end
     end
 
     describe '#insert_git_data' do
@@ -472,7 +555,7 @@ RSpec.describe Gitlab::GithubImport::Importer::PullRequestImporter, :clean_gitla
       end
 
       context 'when the pull request no longer has an assignee' do
-        let(:pull_request_attributes) { super().merge(assignee: nil) }
+        let(:pull_request_attributes) { super().merge(assignees: []) }
 
         it 'pushes only the author reference' do
           merge_request.update!(author_id: source_user_1.mapped_user_id, assignee_ids: [source_user_2.mapped_user_id])

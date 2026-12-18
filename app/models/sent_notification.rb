@@ -153,18 +153,17 @@ class SentNotification < ApplicationRecord
     partitioned_reply_key
   end
 
-  def create_reply(message, external_author = nil, dryrun: false, skip_quick_actions: false)
+  def create_reply(message, external_author = nil, dryrun: false)
     klass = dryrun ? Notes::BuildService : Notes::CreateService
     params = reply_params.merge(
       note: message
     )
 
     params[:external_author] = external_author if external_author.present?
+    # A full thread must not stop the notification from saving. The real reply still checks the limit.
+    params[:skip_notes_limit] = true if dryrun
 
-    service = klass.new(project, recipient, params)
-    return service.execute if dryrun
-
-    service.execute(skip_quick_actions: skip_quick_actions)
+    klass.new(project, recipient, params).execute
   end
 
   def partitioned_reply_key

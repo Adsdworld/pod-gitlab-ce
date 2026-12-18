@@ -63,7 +63,7 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
 
     before do
       stub_ci_pipeline_yaml_file(config)
-      check_jobs_statuses(
+      expect_jobs_statuses(
         a1: 'pending',
         a2: 'created',
         a3: 'created',
@@ -74,7 +74,7 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
       )
 
       b1.success!
-      check_jobs_statuses(
+      expect_jobs_statuses(
         a1: 'pending',
         a2: 'created',
         a3: 'created',
@@ -85,7 +85,7 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
       )
 
       a1.drop!
-      check_jobs_statuses(
+      expect_jobs_statuses(
         a1: 'failed',
         a2: 'skipped',
         a3: 'skipped',
@@ -97,7 +97,7 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
 
       new_a1 = Ci::RetryJobService.new(project, user).clone!(a1)
       new_a1.enqueue!
-      check_jobs_statuses(
+      expect_jobs_statuses(
         a1: 'pending',
         a2: 'skipped',
         a3: 'skipped',
@@ -111,7 +111,7 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
     it 'marks subsequent skipped jobs as processable' do
       service.execute(input_processables)
 
-      check_jobs_statuses(
+      expect_jobs_statuses(
         a1: 'pending',
         a2: 'created',
         a3: 'created',
@@ -188,7 +188,7 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
 
     before do
       stub_ci_pipeline_yaml_file(config)
-      check_jobs_statuses(
+      expect_jobs_statuses(
         a1: 'pending',
         a2: 'created',
         b1: 'created',
@@ -198,7 +198,7 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
       )
 
       a1.drop!
-      check_jobs_statuses(
+      expect_jobs_statuses(
         a1: 'failed',
         a2: 'skipped',
         b1: 'skipped',
@@ -209,7 +209,7 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
 
       new_a1 = Ci::RetryJobService.new(project, user).clone!(a1)
       new_a1.enqueue!
-      check_jobs_statuses(
+      expect_jobs_statuses(
         a1: 'pending',
         a2: 'skipped',
         b1: 'skipped',
@@ -222,7 +222,7 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
     it 'marks subsequent skipped jobs as processable' do
       service.execute(input_processables)
 
-      check_jobs_statuses(
+      expect_jobs_statuses(
         a1: 'pending',
         a2: 'created',
         b1: 'created',
@@ -251,14 +251,14 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
 
     before do
       stub_ci_pipeline_yaml_file(config)
-      check_jobs_statuses(
+      expect_jobs_statuses(
         a1: 'pending',
         b1: 'created',
         c1: 'created'
       )
 
       a1.drop!
-      check_jobs_statuses(
+      expect_jobs_statuses(
         a1: 'failed',
         b1: 'skipped',
         c1: 'skipped'
@@ -266,7 +266,7 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
 
       new_a1 = Ci::RetryJobService.new(project, user).clone!(a1)
       new_a1.enqueue!
-      check_jobs_statuses(
+      expect_jobs_statuses(
         a1: 'pending',
         b1: 'skipped',
         c1: 'skipped'
@@ -276,7 +276,7 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
     it 'marks subsequent skipped jobs as processable' do
       service.execute(input_processables)
 
-      check_jobs_statuses(
+      expect_jobs_statuses(
         a1: 'pending',
         b1: 'created',
         c1: 'created'
@@ -313,7 +313,7 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
 
     before do
       stub_ci_pipeline_yaml_file(config)
-      check_jobs_statuses(
+      expect_jobs_statuses(
         a1: 'pending',
         a2: 'pending',
         b1: 'created',
@@ -325,7 +325,7 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
       a1.drop!
       a2.drop!
 
-      check_jobs_statuses(
+      expect_jobs_statuses(
         a1: 'failed',
         a2: 'failed',
         b1: 'skipped',
@@ -337,7 +337,7 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
       new_a1 = Ci::RetryJobService.new(project, user).clone!(a1)
       new_a1.enqueue!
 
-      check_jobs_statuses(
+      expect_jobs_statuses(
         a1: 'pending',
         a2: 'failed',
         b1: 'skipped',
@@ -349,7 +349,7 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
       new_a2 = Ci::RetryJobService.new(project, user).clone!(a2)
       new_a2.enqueue!
 
-      check_jobs_statuses(
+      expect_jobs_statuses(
         a1: 'pending',
         a2: 'pending',
         b1: 'skipped',
@@ -364,7 +364,7 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
     it 'marks subsequent skipped jobs as processable' do
       service.execute(input_processables)
 
-      check_jobs_statuses(
+      expect_jobs_statuses(
         a1: 'pending',
         a2: 'pending',
         b1: 'created',
@@ -380,7 +380,7 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
         input_processables = [a1, a2]
         service.execute(input_processables)
 
-        check_jobs_statuses(
+        expect_jobs_statuses(
           a1: 'pending',
           a2: 'pending',
           b1: 'created',
@@ -475,7 +475,7 @@ RSpec.describe Ci::ResetSkippedJobsService, :sidekiq_inline, feature_category: :
     processables.find_by!(name: name)
   end
 
-  def check_jobs_statuses(statuses)
+  def expect_jobs_statuses(statuses)
     expect(processables.order(:name).pluck(:name, :status)).to match_array(statuses.stringify_keys.to_a)
   end
 

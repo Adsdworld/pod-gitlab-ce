@@ -23,6 +23,10 @@
           - ci_cd_limits.each_value do |limits|
             %td= instance_configuration_disabled_cell_html(limits[:ci_pipeline_size])
         %tr
+          %td= plan_limit_setting_description(:ci_pipeline_inputs_count)
+          - ci_cd_limits.each_value do |limits|
+            %td= instance_configuration_cell_html(limits[:ci_pipeline_inputs_count])
+        %tr
           %td= plan_limit_setting_description(:ci_pipeline_variables_count)
           - ci_cd_limits.each_value do |limits|
             %td= instance_configuration_disabled_cell_html(limits[:ci_pipeline_variables_count])
@@ -34,6 +38,10 @@
           %td= plan_limit_setting_description(:ci_variable_file_value_size)
           - ci_cd_limits.each_value do |limits|
             %td= instance_configuration_disabled_cell_html(limits[:ci_variable_file_value_size])
+        %tr
+          %td= plan_limit_setting_description(:ci_pipeline_schedule_variables_count)
+          - ci_cd_limits.each_value do |limits|
+            %td= instance_configuration_disabled_cell_html(limits[:ci_pipeline_schedule_variables_count])
         %tr
           %td= plan_limit_setting_description(:ci_active_jobs)
           - ci_cd_limits.each_value do |limits|
@@ -54,6 +62,14 @@
           %td= plan_limit_setting_description(:ci_job_variables_count)
           - ci_cd_limits.each_value do |limits|
             %td= instance_configuration_disabled_cell_html(limits[:ci_job_variables_count])
+        %tr
+          %td= plan_limit_setting_description(:ci_project_variables_count)
+          - ci_cd_limits.each_value do |limits|
+            %td= instance_configuration_disabled_cell_html(limits[:ci_project_variables_count])
+        %tr
+          %td= plan_limit_setting_description(:ci_group_variables_count)
+          - ci_cd_limits.each_value do |limits|
+            %td= instance_configuration_disabled_cell_html(limits[:ci_group_variables_count])
         %tr
           %td= plan_limit_setting_description(:ci_registered_group_runners)
           - ci_cd_limits.each_value do |limits|

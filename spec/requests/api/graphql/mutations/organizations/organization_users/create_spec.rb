@@ -67,6 +67,25 @@ RSpec.describe Mutations::Organizations::OrganizationUsers::Create, feature_cate
         .to eq('OWNER')
     end
 
+    context 'when an organization owner adds an admin' do
+      let_it_be(:current_user) { create(:organization_owner, organization: organization).user }
+
+      let(:mutation) do
+        graphql_mutation(:organization_user_create, params, <<~FIELDS)
+          errors
+          organizationUser { badges { text } }
+        FIELDS
+      end
+
+      it 'returns the organization admin badge', :aggregate_failures do
+        create_organization_user
+
+        expect(mutation_response['errors']).to be_empty
+        expect(graphql_data_at(:organization_user_create, :organization_user, :badges).pluck('text'))
+          .to include(s_('AdminUsers|Organization admin'))
+      end
+    end
+
     context 'when the identifier does not match a user' do
       let(:params) do
         {

@@ -61,8 +61,8 @@ RSpec.describe Resolvers::UserNotesCountResolver do
     end
 
     context 'when counting notes from a merge request' do
-      let_it_be(:merge_request) { create(:merge_request, source_project: project) }
-      let_it_be(:private_merge_request) { create(:merge_request, source_project: private_project) }
+      let_it_be(:merge_request) { create(:merge_request, :skip_diff_creation, source_project: project) }
+      let_it_be(:private_merge_request) { create(:merge_request, :skip_diff_creation, source_project: private_project) }
       let_it_be(:public_notes) { create_list(:note, 2, noteable: merge_request, project: project) }
       let_it_be(:system_note) { create(:note, system: true, noteable: merge_request, project: project) }
       let_it_be(:private_notes) { create_list(:note, 3, noteable: private_merge_request, project: private_project) }

@@ -14,13 +14,13 @@ module Gitlab
         #   create(:build) # inserts ci_build and project record in one transaction
         # end
         def self.allow_cross_database_modification_within_transaction(url:, &blk)
-          self.with_suppressed(true, &blk)
+          with_suppressed(true, &blk)
         end
 
         # This method will prevent cross database modifications within the block
         # if it was allowed previously
         def self.with_cross_database_modification_prevented(&blk)
-          self.with_suppressed(false, &blk)
+          with_suppressed(false, &blk)
         end
 
         # This method will temporary ignore the given tables in a current transaction
@@ -55,7 +55,7 @@ module Gitlab
 
         def self.requires_tracking?(parsed)
           # The transaction boundaries always needs to be tracked regardless of suppress behavior
-          self.transaction_begin?(parsed) || self.transaction_end?(parsed)
+          transaction_begin?(parsed) || transaction_end?(parsed)
         end
 
         # rubocop:disable Metrics/AbcSize
@@ -68,11 +68,11 @@ module Gitlab
 
           # We ignore BEGIN in tests as this is the outer transaction for
           # DatabaseCleaner
-          if self.transaction_begin?(parsed)
+          if transaction_begin?(parsed)
             context[:transaction_depth_by_db][database] += 1
 
             return
-          elsif self.transaction_end?(parsed)
+          elsif transaction_end?(parsed)
             context[:transaction_depth_by_db][database] -= 1
             if context[:transaction_depth_by_db][database] == 0
               context[:modified_tables_by_db][database].clear
@@ -88,7 +88,7 @@ module Gitlab
             return
           end
 
-          return unless self.in_transaction?
+          return unless in_transaction?
           return if Thread.current[:factory_bot_objects] && Thread.current[:factory_bot_objects] > 0
 
           # PgQuery might fail in some cases due to limited nesting:

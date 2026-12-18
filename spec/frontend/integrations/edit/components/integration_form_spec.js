@@ -60,7 +60,7 @@ describe('IntegrationForm', () => {
 
     wrapper = mountFn(IntegrationForm, {
       provide,
-      pinia,
+      global: { plugins: [pinia] },
       stubs: {
         OverrideDropdown,
         ActiveCheckbox,
@@ -439,6 +439,24 @@ describe('IntegrationForm', () => {
           });
         },
       );
+
+      describe('when the user saves after "test settings" returns an error', () => {
+        beforeEach(async () => {
+          mockAxios.onPut(mockTestPath).replyOnce(HTTP_STATUS_OK, {
+            error: true,
+            message: 'an error',
+          });
+          jest.spyOn(findGlForm().element, 'submit');
+
+          findFormActions().vm.$emit('test');
+          await waitForPromises();
+          await wrapper.findByTestId('save-changes-button').trigger('click');
+        });
+
+        it('submits the form', () => {
+          expect(findGlForm().element.submit).toHaveBeenCalledTimes(1);
+        });
+      });
     });
   });
 

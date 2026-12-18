@@ -474,6 +474,63 @@ RSpec.describe Mcp::Tools::Concerns::GovernanceContainerResolver, feature_catego
     end
   end
 
+  describe '#tool_governed_containers' do
+    let(:resolver) { tool_class.new }
+
+    it 'governs by the containers the tool looked up', :aggregate_failures do
+      resolved = resolver.tool_governed_containers({}.with_indifferent_access) { [project, nil] }
+
+      expect(resolved.containers).to eq([project])
+      expect(resolved.named).to eq(1)
+    end
+
+    [
+      ArgumentError,
+      Mcp::Tools::Concerns::ResourceFinder::ResourceNotFoundError,
+      Mcp::Tools::Concerns::ResourceFinder::ResourceForbiddenError,
+      Gitlab::Access::AccessDeniedError
+    ].each do |error|
+      it "governs by nothing when the tool lookup raises #{error}", :aggregate_failures do
+        resolved = resolver.tool_governed_containers({}.with_indifferent_access) { raise error }
+
+        expect(resolved.containers).to be_empty
+        expect(resolved.named).to eq(0)
+      end
+    end
+
+    context 'when the schema declares a single-value argument' do
+      let(:schema_tool_class) do
+        Class.new(tool_class) do
+          define_method(:input_schema) { { type: 'object', properties: { project_id: { type: 'string' } } } }
+        end
+      end
+
+      it 'refuses a list instead of governing by nothing' do
+        arguments = { project_id: [project.full_path, 'missing/other'] }.with_indifferent_access
+
+        expect { schema_tool_class.new.tool_governed_containers(arguments) { [project] } }
+          .to raise_error(described_class::TooManyContainersError, /project_id can name only one/)
+      end
+    end
+  end
+
+  describe 'recording lookups for the tool' do
+    let(:tool) { tool_class.new }
+
+    it 'records each resolved identifier so the tool can reuse it', :aggregate_failures do
+      tool.governed_containers({ project_id: project.full_path, group_id: group.id.to_s }.with_indifferent_access)
+
+      expect(tool.governed_lookups.fetch(::Project, project.full_path) { raise 'looked up again' }).to eq(project)
+      expect(tool.governed_lookups.fetch(::Group, group.id.to_s) { raise 'looked up again' }).to eq(group)
+    end
+
+    it 'records a URL-encoded path under its decoded form' do
+      tool.governed_containers({ project_id: ERB::Util.url_encode(project.full_path) }.with_indifferent_access)
+
+      expect(tool.governed_lookups.fetch(::Project, project.full_path) { raise 'looked up again' }).to eq(project)
+    end
+  end
+
   describe 'argument guards' do
     context 'when the declared argument has no key' do
       let(:declared) { { project: nil } }

@@ -6,26 +6,29 @@ module Gitlab
     module PgAsh
       SCHEMA_NAME = 'ash'
 
-      # Version stamped into ash.config.version by the vendored script. Keep in
-      # step with db/pg_ash/README.md when refreshing the vendored copy.
-      VENDORED_VERSION = '2.0-beta1'
+      # Version stamped into ash.config.version by the vendored script. scripts/vendor-pg-ash updates it.
+      VENDORED_VERSION = '2.0'
 
       INSTALL_SQL_PATH = 'db/pg_ash/sql/ash-install.sql'
 
-      # The vendored script targets psql; its \set meta-commands are not SQL and
-      # would fail under connection.execute, so drop them.
+      # @return [String] the vendored script as plain SQL
+      # @raise [PsqlScript::UnsupportedCommandError] when the script has a psql command GitLab cannot run
       def self.install_sql
-        File.read(Rails.root.join(INSTALL_SQL_PATH))
-          .gsub(/^\\.*\n/, '')
+        PsqlScript.to_sql(File.read(Rails.root.join(INSTALL_SQL_PATH)))
       end
 
-      # The ash schema is absent from the gitlab_schema dictionary, so the
-      # analyzers reject any statement that touches it.
+      # @note pg_ash's tables are absent from the gitlab_schema dictionary, so these analyzers raise on a
+      #   statement that names one, which production reports as an error.
+      # @param connection [ActiveRecord::ConnectionAdapters::AbstractAdapter]
+      # @param sql [String]
+      # @return [PG::Result]
       def self.execute(connection, sql)
         Gitlab::Database::QueryAnalyzers::RestrictAllowedSchemas.with_suppressed do
           Gitlab::Database::QueryAnalyzers::GitlabSchemasValidateConnection.with_suppressed do
             Gitlab::Database::QueryAnalyzers::PreventCrossDatabaseModification.with_suppressed do
-              connection.execute(sql)
+              Gitlab::Database::QueryAnalyzers::GitlabSchemasMetrics.with_suppressed do
+                connection.execute(sql)
+              end
             end
           end
         end

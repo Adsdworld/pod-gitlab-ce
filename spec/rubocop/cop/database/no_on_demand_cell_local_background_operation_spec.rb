@@ -44,4 +44,12 @@ RSpec.describe RuboCop::Cop::Database::NoOnDemandCellLocalBackgroundOperation, f
       RUBY
     end
   end
+
+  context 'when called from the allowlisted db_key_base re-encryption planner file' do
+    it 'does not register an offense' do
+      expect_no_offenses(<<~RUBY, 'app/workers/database/db_key_base_reencryption_planner_worker.rb')
+        Gitlab::Database::BackgroundOperation::WorkerCellLocal.enqueue('Klass', 'table', 'id')
+      RUBY
+    end
+  end
 end

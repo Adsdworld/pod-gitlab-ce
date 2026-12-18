@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-RSpec.describe Resolvers::ContainerRepositoriesResolver do
+RSpec.describe Resolvers::ContainerRepositoriesResolver, feature_category: :container_registry do
   include GraphqlHelpers
 
   let_it_be(:user) { create(:user) }
@@ -12,10 +12,10 @@ RSpec.describe Resolvers::ContainerRepositoriesResolver do
 
   let(:args) { {} }
 
-  describe '#resolve', feature_category: :container_registry do
+  describe '#resolve' do
     let(:object) { project }
 
-    subject do
+    subject(:resolved_repositories) do
       resolve(
         described_class,
         ctx: { current_user: user },
@@ -83,7 +83,7 @@ RSpec.describe Resolvers::ContainerRepositoriesResolver do
       context 'when the object is an invalid type' do
         let(:object) { Object.new }
 
-        it { expect { subject }.to raise_exception('invalid subject_type') }
+        it { expect { resolved_repositories }.to raise_exception('invalid subject_type') }
       end
     end
 

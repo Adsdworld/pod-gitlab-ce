@@ -19,7 +19,7 @@ RSpec.describe 'GFM autocomplete', :js, feature_category: :markdown do
       wait_for_requests
       expect(find_autocomplete_menu).to be_visible
       expect_autocomplete_entry(user.name)
-      expect_autocomplete_entry(group.name)
+      expect_autocomplete_entry(group.full_path)
 
       fill_in 'Description', with: Label.reference_prefix
       wait_for_requests

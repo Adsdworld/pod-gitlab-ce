@@ -15,7 +15,7 @@ module Gitlab
           pipelines.each(&:commit)
 
           pipelines.each do |pipeline|
-            self.new(pipeline).tap do |preloader|
+            new(pipeline).tap do |preloader|
               preloader.preload_commit_authors
               preloader.preload_ref_commits
               preloader.preload_pipeline_warnings

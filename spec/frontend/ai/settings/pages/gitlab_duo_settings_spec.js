@@ -506,11 +506,8 @@ describe('GitlabDuoSettings', () => {
       });
 
       describe('Duo Secret Detection FP Detection settings', () => {
-        it('shows Secret Detection FP Detection toggle when feature flag is enabled', () => {
-          wrapper = createWrapper(
-            { duoFeaturesEnabled: true, amazonQAvailable: false },
-            { duoSecretDetectionFalsePositive: true },
-          );
+        it('shows the Secret Detection FP Detection toggle', () => {
+          wrapper = createWrapper({ duoFeaturesEnabled: true, amazonQAvailable: false });
 
           expect(findDuoSecretDetectionFpToggle().exists()).toBe(true);
           expect(findDuoSecretDetectionFpToggle().props('disabled')).toBe(false);
@@ -527,39 +524,30 @@ describe('GitlabDuoSettings', () => {
         });
 
         it('does not disable Secret Detection FP Detection toggle when Duo features are locked on', () => {
-          wrapper = createWrapper(
-            {
-              duoFeaturesEnabled: true,
-              duoFeaturesLocked: true,
-              amazonQAvailable: false,
-            },
-            { duoSecretDetectionFalsePositive: true },
-          );
+          wrapper = createWrapper({
+            duoFeaturesEnabled: true,
+            duoFeaturesLocked: true,
+            amazonQAvailable: false,
+          });
 
           expect(findDuoSecretDetectionFpToggle().props('disabled')).toBe(false);
         });
 
         it('does not render Secret Detection FP Detection toggle when Duo features are not enabled', () => {
-          wrapper = createWrapper(
-            {
-              duoFeaturesEnabled: false,
-              amazonQAvailable: false,
-            },
-            { duoSecretDetectionFalsePositive: true },
-          );
+          wrapper = createWrapper({
+            duoFeaturesEnabled: false,
+            amazonQAvailable: false,
+          });
 
           expect(findDuoSecretDetectionFpToggle().exists()).toBe(false);
         });
 
         it('updates the hidden input value when toggled', async () => {
-          wrapper = createWrapper(
-            {
-              duoFeaturesEnabled: true,
-              amazonQAvailable: false,
-              initialDuoSecretDetectionFpEnabled: true,
-            },
-            { duoSecretDetectionFalsePositive: true },
-          );
+          wrapper = createWrapper({
+            duoFeaturesEnabled: true,
+            amazonQAvailable: false,
+            initialDuoSecretDetectionFpEnabled: true,
+          });
 
           const findHiddenInput = () =>
             wrapper.find(
@@ -1195,14 +1183,11 @@ describe('GitlabDuoSettings', () => {
 
     describe('when restricted to the Secret Detection FP setting', () => {
       beforeEach(() => {
-        wrapper = createWrapper(
-          {
-            duoFeaturesEnabled: true,
-            amazonQAvailable: false,
-            visibleSettings: ['duoSecretDetectionFpEnabled'],
-          },
-          { duoSecretDetectionFalsePositive: true },
-        );
+        wrapper = createWrapper({
+          duoFeaturesEnabled: true,
+          amazonQAvailable: false,
+          visibleSettings: ['duoSecretDetectionFpEnabled'],
+        });
       });
 
       it('renders only the Secret Detection FP toggle and the save button', () => {
@@ -1251,17 +1236,11 @@ describe('GitlabDuoSettings', () => {
 
     describe('when restricted to both SAST FP and Secret Detection FP settings', () => {
       beforeEach(() => {
-        wrapper = createWrapper(
-          {
-            duoFeaturesEnabled: true,
-            amazonQAvailable: false,
-            visibleSettings: [
-              'duoSastFalsePositiveDetectionEnabled',
-              'duoSecretDetectionFpEnabled',
-            ],
-          },
-          { duoSecretDetectionFalsePositive: true },
-        );
+        wrapper = createWrapper({
+          duoFeaturesEnabled: true,
+          amazonQAvailable: false,
+          visibleSettings: ['duoSastFalsePositiveDetectionEnabled', 'duoSecretDetectionFpEnabled'],
+        });
       });
 
       it('renders both the SAST FP and Secret Detection FP toggles', () => {

@@ -35,9 +35,17 @@ module AutoMerge
 
     override :abort
     def abort(merge_request, reason)
-      super do
-        SystemNoteService.abort_auto_merge(merge_request, project, current_user, reason)
+      note = nil
+
+      response = super do
+        note = SystemNoteService.abort_auto_merge(
+          merge_request, project, current_user, reason, action: params[:note_action]
+        )
       end
+
+      return response unless response[:status] == :success
+
+      response.merge(payload: { note: note })
     end
 
     # availability_details are responsible for validating whether the service is available_for a merge request and sets

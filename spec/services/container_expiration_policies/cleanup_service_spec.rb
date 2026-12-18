@@ -11,7 +11,7 @@ RSpec.describe ContainerExpirationPolicies::CleanupService, feature_category: :c
   describe '#execute' do
     let(:policy) { repository.project.container_expiration_policy }
 
-    subject { service.execute }
+    subject(:result) { service.execute }
 
     before do
       policy.update!(enabled: true)
@@ -19,15 +19,19 @@ RSpec.describe ContainerExpirationPolicies::CleanupService, feature_category: :c
     end
 
     context 'with a successful cleanup tags service execution' do
-      let(:cleanup_tags_service_params) { project.container_expiration_policy.policy_params.merge('container_expiration_policy' => true) }
+      let(:cleanup_tags_service_params) do
+        project.container_expiration_policy.policy_params.merge('container_expiration_policy' => true)
+      end
+
       let(:cleanup_tags_service) { instance_double(Projects::ContainerRepository::CleanupTagsService) }
 
       it 'completely clean up the repository' do
         expect(Projects::ContainerRepository::CleanupTagsService)
-          .to receive(:new).with(container_repository: repository, params: cleanup_tags_service_params).and_return(cleanup_tags_service)
+          .to receive(:new).with(container_repository: repository, params: cleanup_tags_service_params)
+          .and_return(cleanup_tags_service)
         expect(cleanup_tags_service).to receive(:execute).and_return(status: :success, deleted_size: 1)
 
-        response = subject
+        response = result
 
         aggregate_failures "checking the response and container repositories" do
           expect(response.success?).to be(true)
@@ -45,12 +49,14 @@ RSpec.describe ContainerExpirationPolicies::CleanupService, feature_category: :c
       let(:cleanup_tags_service_response) { { status: :error, message: 'timeout' } }
 
       before do
-        expect(Projects::ContainerRepository::CleanupTagsService)
+        allow(Projects::ContainerRepository::CleanupTagsService)
           .to receive(:new).and_return(double(execute: cleanup_tags_service_response))
       end
 
       it 'partially clean up the repository' do
-        response = subject
+        response = result
+
+        expect(Projects::ContainerRepository::CleanupTagsService).to have_received(:new)
 
         aggregate_failures "checking the response and container repositories" do
           expect(response.success?).to be(true)
@@ -77,7 +83,9 @@ RSpec.describe ContainerExpirationPolicies::CleanupService, feature_category: :c
         end
 
         it 'partially clean up the repository' do
-          response = subject
+          response = result
+
+          expect(Projects::ContainerRepository::CleanupTagsService).to have_received(:new)
 
           aggregate_failures "checking the response and container repositories" do
             expect(response.success?).to be(true)
@@ -106,8 +114,8 @@ RSpec.describe ContainerExpirationPolicies::CleanupService, feature_category: :c
       let(:service) { described_class.new(nil) }
 
       it 'returns an error response' do
-        expect(subject.success?).to be(false)
-        expect(subject.message).to eq('no repository')
+        expect(result.success?).to be(false)
+        expect(result.message).to eq('no repository')
       end
     end
 
@@ -121,21 +129,20 @@ RSpec.describe ContainerExpirationPolicies::CleanupService, feature_category: :c
       end
 
       it 'returns an error response' do
-        expect { subject }.to change { repository.expiration_policy_cleanup_status }.from('cleanup_ongoing').to('cleanup_unscheduled')
-        expect(subject.success?).to be(false)
-        expect(subject.message).to eq('invalid policy')
+        expect { result }
+          .to change { repository.expiration_policy_cleanup_status }.from('cleanup_ongoing').to('cleanup_unscheduled')
+        expect(result.success?).to be(false)
+        expect(result.message).to eq('invalid policy')
         expect(policy).not_to be_enabled
       end
     end
 
     context 'with a network error' do
-      before do
+      it 'raises an error' do
         expect(Projects::ContainerRepository::CleanupTagsService)
           .to receive(:new).and_raise(Faraday::TimeoutError)
-      end
 
-      it 'raises an error' do
-        expect { subject }.to raise_error(Faraday::TimeoutError)
+        expect { result }.to raise_error(Faraday::TimeoutError)
 
         expect(ContainerRepository.waiting_for_cleanup.count).to eq(1)
         expect(repository.reload.cleanup_unfinished?).to be_truthy
@@ -145,7 +152,7 @@ RSpec.describe ContainerExpirationPolicies::CleanupService, feature_category: :c
       end
     end
 
-    context 'next run scheduling' do
+    context 'with next run scheduling' do
       let_it_be_with_reload(:repository2) { create(:container_repository, project: project) }
       let_it_be_with_reload(:repository3) { create(:container_repository, project: project) }
 

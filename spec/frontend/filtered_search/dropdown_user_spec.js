@@ -54,16 +54,20 @@ describe('Dropdown User', () => {
       expect(dropdown.config.AjaxFilter.endpoint).toBe('/-/autocomplete/users.json');
     });
 
-    it('should return endpoint when relative_url_root is undefined', () => {
-      const dropdown = new DropdownUser();
+    describe('when the relative URL root is undefined', () => {
+      useConfigurePathHelpers(undefined);
 
-      expect(dropdown.config.AjaxFilter.endpoint).toBe('/-/autocomplete/users.json');
+      it('should return endpoint', () => {
+        const dropdown = new DropdownUser();
+
+        expect(dropdown.config.AjaxFilter.endpoint).toBe('/-/autocomplete/users.json');
+      });
     });
 
-    describe('when relative URL root is configured', () => {
+    describe('with a relative URL root configured', () => {
       useConfigurePathHelpers('/gitlab_directory');
 
-      it('should return endpoint with relative url when available', () => {
+      it('should return endpoint with relative url', () => {
         const dropdown = new DropdownUser();
 
         expect(dropdown.config.AjaxFilter.endpoint).toBe(
@@ -104,7 +108,7 @@ describe('Dropdown User', () => {
       expect(currentUserElement.classList).toContain('hidden');
     });
 
-    it('does nothing if no user is logged in', () => {
+    it('does not throw if no user is logged in', () => {
       const currentUserElement = findCurrentUserElement();
       currentUserElement.parentNode.removeChild(currentUserElement);
 

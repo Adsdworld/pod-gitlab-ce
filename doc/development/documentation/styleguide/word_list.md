@@ -19,7 +19,7 @@ recommends these word choices.
 
 Use backticks and lowercase for **the `.gitlab-ci.yml` file**.
 
-When possible, use the full phrase: **the `.gitlab-ci.yml` file**
+When possible, use the full phrase: **the `.gitlab-ci.yml` file**.
 
 Although users can specify another name for their CI/CD configuration file,
 in most cases, use **the `.gitlab-ci.yml` file** instead.
@@ -520,8 +520,8 @@ GitLab Duo Non-Agentic Chat is the older version of GitLab Duo Chat.
 
 Options for use:
 
-- **GitLab Duo Non-Agentic Chat**.
-- **Non-Agentic Chat**.
+- **GitLab Duo Non-Agentic Chat**
+- **Non-Agentic Chat**
 - **GitLab Duo Chat** - Use when the difference between agentic and non-agentic isn't needed.
 - **Chat** - Use when the difference between agentic and non-agentic isn't needed.
 
@@ -570,7 +570,7 @@ Examples:
 - child key result
 - child pipeline
 
-See also: [descendant](#descendant), [parent](#parent) and [subgroup](#subgroup).
+See also: [descendant](#descendant), [parent](#parent), and [subgroup](#subgroup).
 
 ## CI, CD
 
@@ -1314,7 +1314,7 @@ Do not use **Dedicated for Government** by itself. Always use **GitLab Dedicated
 
 Do not use **Duo** by itself. Always use **GitLab Duo**.
 
-On first use on a page, use **GitLab Duo `<featurename>`**. As of Jan, 2026,
+On first use on a page, use **GitLab Duo `<featurename>`**. As of January 2026,
 the following are the names of GitLab Duo features:
 
 - GitLab Duo Chat
@@ -1435,9 +1435,9 @@ Do not use **the `gitlab` chart**, **the GitLab Chart**, or **the cloud-native c
 
 You use the **GitLab Helm chart** to deploy **cloud-native GitLab** in a Kubernetes cluster.
 
-If you use it in a context of describing the
-[different installation methods](products_and_sections.md#how-to-document-different-installation-methods)
-use `Helm chart (Kubernetes)`.
+To describe the
+[different installation methods](products_and_sections.md#how-to-document-different-installation-methods),
+use **Helm chart (Kubernetes)**.
 
 ## GitLab-managed model
 
@@ -1454,9 +1454,18 @@ You use **GitLab Operator** to install GitLab.
 
 Do not use **the Operator** or **Operator**.
 
-If you use it in a context of describing the
-[different installation methods](products_and_sections.md#how-to-document-different-installation-methods)
+To describe the
+[different installation methods](products_and_sections.md#how-to-document-different-installation-methods),
 use **GitLab Operator (Kubernetes)**.
+
+## GitLab Operator UI
+
+Use **GitLab Operator UI** when writing about the web UI for GitLab Operator.
+
+GitLab Operator UI is part of GitLab Operator, not a separate product.
+Do not use **GitLab Operator** to refer to the UI.
+
+Do not use **Operator UI** or **Bridge**.
 
 ## GitLab Orbit
 
@@ -1500,7 +1509,7 @@ See also:
 
 **GitLab SaaS** refers to both [GitLab.com](#gitlabcom) (multi-tenant SaaS) and [GitLab Dedicated](#gitlab-dedicated) (single-tenant SaaS).
 
-Try to avoid **GitLab SaaS** and instead, refer to the [specific offering](#offerings) instead.
+Try to avoid **GitLab SaaS** and instead refer to the [specific offering](#offerings).
 
 ## GitLab Self-Managed
 
@@ -1849,8 +1858,8 @@ builds locally for the user.
 
 Do not use:
 
-- **log in**.
-- **log on**.
+- **log in**
+- **log on**
 - **login**
 
 Use [sign in](#sign-in-sign-in) instead.
@@ -2143,6 +2152,28 @@ Instead of:
 For more information, see the
 [different installation methods](products_and_sections.md#how-to-document-different-installation-methods).
 
+## on-premises, off-premises
+
+Use **on-premises** for infrastructure, models, or software that run at an organization's own location.
+Use **off-premises** for infrastructure, models, or software that run somewhere else.
+
+Do not use **on-premise** or **off-premise**.
+**Premises** is always plural and refers to a location,
+and **premise** means an idea.
+
+Always hyphenate.
+Do not abbreviate to **on-prem** or **off-prem**.
+
+Use:
+
+- On-premises models
+- On-premises infrastructure
+
+Instead of:
+
+- On-premise models or on-prem models
+- On-premise infrastructure or on-prem infrastructure
+
 ## once
 
 The word **once** means **one time**. Don't use it to mean "after" or "when".
@@ -2159,7 +2190,7 @@ Instead of:
 Put the word "only" next to the word it modifies.
 
 In the following example, "only" modifies the noun **projects**.
-The meaning is that you can create one type of project--a private project.
+The meaning is that you can create one type of project: a private project.
 
 - You can create only private projects.
 
@@ -2237,7 +2268,7 @@ Use:
 
 ## page
 
-If you write a phrase like, "On the **Issues** page," ensure steps for how to get to the page are nearby. Otherwise, people might not know what the **Issues** page is.
+If you write a phrase like "On the **Issues** page," ensure steps for how to get to the page are nearby. Otherwise, people might not know what the **Issues** page is.
 
 The page name should be visible in the UI at the top of the page,
 or included in the breadcrumb.
@@ -2271,7 +2302,7 @@ Examples:
 - parent objective
 - parent pipeline
 
-See also: [child](#child), and [subgroup](#subgroup).
+See also: [child](#child) and [subgroup](#subgroup).
 
 ## per
 
@@ -2395,7 +2426,7 @@ Do not use **quite** because it's wordy.
 
 Use backticks and lowercase for **the `README` file**, or **the `README.md` file**.
 
-When possible, use the full phrase: **the `README` file**
+When possible, use the full phrase: **the `README` file**.
 
 For plural, use **`README` files**.
 
@@ -3222,7 +3253,7 @@ in present tense, active voice.
 
 ## you, your, yours
 
-Use **you** instead of **the user**, **the administrator** or **the customer**.
+Use **you** instead of **the user**, **the administrator**, or **the customer**.
 Documentation should speak directly to the user, whether that user is someone installing the product,
 configuring it, administering it, or using it.
 

@@ -197,6 +197,37 @@ RSpec.describe Banzai::Filter::ExternalLinkFilter, feature_category: :markdown d
         expect(doc.to_html).to include('title="http://example.com/evil%E2%80%AE3pm.exe"')
       end
     end
+
+    # An encoded colon in the host parses, but normalizing decodes it into a port separator and raises
+    context 'with a host that cannot be normalized' do
+      using RSpec::Parameterized::TableSyntax
+
+      where(:href) do
+        [
+          'http://a%3Ab.com/%E2%80%AE',
+          'http://a%E2%80%AE%EF%BC%9Ab.com/'
+        ]
+      end
+
+      with_them do
+        let(:doc) { filter %(<a href="#{href}">Evil Test</a>) }
+
+        it 'adds a tooltip with the original url', :aggregate_failures do
+          expect(doc.to_html).to include('class="has-tooltip"')
+          expect(doc.to_html).to include(%(title="#{href}"))
+        end
+
+        it_behaves_like 'an external link with rel attribute'
+      end
+
+      it 'leaves the text of an emailable autolink unchanged' do
+        href = 'http://a%E2%80%AE%EF%BC%9Ab.com/'
+        text = Addressable::URI.unencode(href)
+        doc = filter(%(<a href="#{href}">#{text}</a>), emailable_links: true)
+
+        expect(doc.at_css('a').content).to eq(text.gsub("\u202E", '%E2%80%AE'))
+      end
+    end
   end
 
   context 'for links that have `rel=license`' do

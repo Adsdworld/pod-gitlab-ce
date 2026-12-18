@@ -5,9 +5,9 @@ module Types
     class ContainerRepository < BasePermissionType
       graphql_name 'ContainerRepositoryPermissions'
 
-      ability_field :destroy_container_image,
+      ability_field :delete_container_image,
         name: 'destroy_container_repository',
-        resolver_method: :destroy_container_image
+        resolver_method: :delete_container_image
     end
   end
 end

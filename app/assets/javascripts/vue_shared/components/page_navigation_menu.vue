@@ -46,7 +46,7 @@ export default {
     this.setInitialActiveSection();
     this.initScrollTracking();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.scrollingElement) {
       this.scrollingElement.removeEventListener('scroll', this.onScroll);
     }

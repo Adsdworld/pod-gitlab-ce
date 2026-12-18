@@ -159,7 +159,7 @@ RSpec.describe RuboCop::Cop::Migration::CreateTableWithForeignKeys, feature_cate
 
           include_context 'when there is a target to a high traffic table', :foreign_key do
             let(:explicit_target_opts) { ", to_table: :#{table_name}" }
-            let(:implicit_target_opts) {}
+            let(:implicit_target_opts) { nil }
           end
         end
       end

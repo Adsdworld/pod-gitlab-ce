@@ -33,7 +33,7 @@ describe('BadgeSettings component', () => {
     store.deleteBadge.mockResolvedValue();
 
     wrapper = shallowMountExtended(BadgeSettings, {
-      pinia,
+      global: { plugins: [pinia] },
       stubs: {
         CrudComponent,
         GlTable,

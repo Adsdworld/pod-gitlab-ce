@@ -53,6 +53,17 @@ describe('Package Files', () => {
     });
   });
 
+  describe('row header', () => {
+    it('renders the file name cell as a row header', () => {
+      createComponent();
+
+      const rowHeader = findFirstRow().find('th[scope="row"]');
+
+      expect(rowHeader.exists()).toBe(true);
+      expect(rowHeader.text()).toContain(npmFiles[0].file_name);
+    });
+  });
+
   describe('link', () => {
     it('exists', () => {
       createComponent();

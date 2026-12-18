@@ -46,14 +46,14 @@ module PersonalAccessTokens
 
     private
 
+    attr_reader :current_user, :token, :resource, :params, :target_user
+
     # The rotation is committed, so a failed email must not hide the new token from the caller.
     def notify_rotated
       NotificationService.new.access_token_rotated(token.user, token.name)
     rescue StandardError => error
       Gitlab::ErrorTracking.track_exception(error, personal_access_token_id: token.id)
     end
-
-    attr_reader :current_user, :token, :resource, :params, :target_user
 
     def granular_tokens_enforced?
       return false unless target_user.human?
@@ -76,7 +76,7 @@ module PersonalAccessTokens
         return response if response&.error?
 
         update_project_bot_membership(target_user, new_token.expires_at)
-        update_project_bot_to_inherit_current_user_external_status
+        mark_project_bot_external_if_rotated_by_external_user
 
         return success_response(new_token)
       end
@@ -113,11 +113,12 @@ module PersonalAccessTokens
       target_user.members.update(expires_at: expires_at)
     end
 
-    # See https://gitlab.com/gitlab-org/gitlab/-/issues/509324
-    def update_project_bot_to_inherit_current_user_external_status
+    # An external user must not get a token with internal access (https://gitlab.com/gitlab-org/gitlab/-/issues/509324).
+    # An internal user must not turn an external bot internal (https://gitlab.com/gitlab-org/gitlab/-/issues/643831).
+    def mark_project_bot_external_if_rotated_by_external_user
       return unless target_user.project_bot?
 
-      target_user.update(external: current_user.external?)
+      target_user.update(external: true) if current_user.external?
     end
 
     def expires_at

@@ -3,9 +3,10 @@
 module API
   module WorkItems
     class Discussions < ::API::Base
+      include ::API::Concerns::AiWorkflowsAccess
       include APIGuard
 
-      allow_access_with_scope :ai_workflows, if: ->(request) { request.get? || request.head? }
+      allow_ai_workflows_access
 
       before { authenticate! }
       before { check_work_item_rest_api_feature_flag! }
@@ -122,7 +123,7 @@ module API
 
       resource :namespaces do
         params do
-          requires :id, types: [String, Integer], desc: 'The ID or URL-encoded full path of the namespace'
+          requires :id, types: [String, Integer], desc: 'ID or URL-encoded path of the namespace.'
         end
 
         namespace ':id/-/work_items', requirements: { id: FULL_PATH_ID_REQUIREMENT } do
@@ -130,7 +131,6 @@ module API
             detail 'This feature was introduced in GitLab 19.2. ' \
               'Get a paginated list of discussions for a work item in a namespace. ' \
               'Project and group namespaces are supported.'
-            hidden true
             success ::API::Entities::Discussion
             failure FAILURE_RESPONSES
             is_array true
@@ -141,7 +141,7 @@ module API
             use :work_item_discussions_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary: -> { namespace_path_boundary },
@@ -155,7 +155,6 @@ module API
             detail 'This feature was introduced in GitLab 19.4. ' \
               'Get a single discussion (thread of notes) for a work item in a namespace. ' \
               'Project and group namespaces are supported.'
-            hidden true
             success ::API::Entities::Discussion
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -165,7 +164,7 @@ module API
             use :work_item_single_discussion_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary: -> { namespace_path_boundary },
@@ -175,11 +174,10 @@ module API
             render_discussion_for(work_item_for_namespace!(params[:id], params[:work_item_iid]))
           end
 
-          desc 'Create a discussion on a work item in a namespace.' do
+          desc 'Create a discussion on a work item.' do
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Create a new discussion thread on a work item in a namespace. ' \
               'Project and group namespaces are supported.'
-            hidden true
             success ::API::Entities::Discussion
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -189,7 +187,7 @@ module API
             use :note_create_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :create_note,
             boundary: -> { namespace_path_boundary },
@@ -199,11 +197,10 @@ module API
             create_discussion_for(work_item_for_namespace!(params[:id], params[:work_item_iid]))
           end
 
-          desc 'Resolve or unresolve a discussion on a work item in a namespace.' do
+          desc 'Resolve or unresolve a discussion on a work item.' do
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Resolves or unresolves all resolvable notes in a discussion on a work item in a namespace. ' \
               'Project and group namespaces are supported.'
-            hidden true
             success ::API::Entities::Discussion
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -213,7 +210,7 @@ module API
             use :work_item_resolve_discussion_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :update_issue_discussion,
             boundary: -> { namespace_path_boundary },
@@ -234,7 +231,6 @@ module API
           desc 'List discussions on a work item in a project.' do
             detail 'This feature was introduced in GitLab 19.2. ' \
               'Get a paginated list of discussions for a work item in a project.'
-            hidden true
             success ::API::Entities::Discussion
             failure FAILURE_RESPONSES
             is_array true
@@ -245,7 +241,7 @@ module API
             use :work_item_discussions_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :project,
@@ -258,7 +254,6 @@ module API
           desc 'Get a discussion on a work item in a project.' do
             detail 'This feature was introduced in GitLab 19.4. ' \
               'Get a single discussion (thread of notes) for a work item in a project.'
-            hidden true
             success ::API::Entities::Discussion
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -268,7 +263,7 @@ module API
             use :work_item_single_discussion_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :project,
@@ -281,7 +276,6 @@ module API
           desc 'Create a discussion on a work item in a project.' do
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Create a new discussion thread on a work item in a project.'
-            hidden true
             success ::API::Entities::Discussion
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -291,7 +285,7 @@ module API
             use :note_create_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :create_note,
             boundary_type: :project,
@@ -304,7 +298,6 @@ module API
           desc 'Resolve or unresolve a discussion on a work item in a project.' do
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Resolves or unresolves all resolvable notes in a discussion on a work item in a project.'
-            hidden true
             success ::API::Entities::Discussion
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -314,7 +307,7 @@ module API
             use :work_item_resolve_discussion_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :update_issue_discussion,
             boundary_type: :project,
@@ -335,7 +328,6 @@ module API
           desc 'List discussions on a work item in a group.' do
             detail 'This feature was introduced in GitLab 19.2. ' \
               'Get a paginated list of discussions for a work item in a group.'
-            hidden true
             success ::API::Entities::Discussion
             failure FAILURE_RESPONSES
             is_array true
@@ -346,7 +338,7 @@ module API
             use :work_item_discussions_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :group,
@@ -359,7 +351,6 @@ module API
           desc 'Get a discussion on a work item in a group.' do
             detail 'This feature was introduced in GitLab 19.4. ' \
               'Get a single discussion (thread of notes) for a work item in a group.'
-            hidden true
             success ::API::Entities::Discussion
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -369,7 +360,7 @@ module API
             use :work_item_single_discussion_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :group,
@@ -382,7 +373,6 @@ module API
           desc 'Create a discussion on a work item in a group.' do
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Create a new discussion thread on a work item in a group.'
-            hidden true
             success ::API::Entities::Discussion
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -392,7 +382,7 @@ module API
             use :note_create_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :create_note,
             boundary_type: :group,
@@ -405,7 +395,6 @@ module API
           desc 'Resolve or unresolve a discussion on a work item in a group.' do
             detail 'This feature was introduced in GitLab 19.5. ' \
               'Resolves or unresolves all resolvable notes in a discussion on a work item in a group.'
-            hidden true
             success ::API::Entities::Discussion
             failure FAILURE_RESPONSES
             tags WORK_ITEMS_TAGS
@@ -415,7 +404,7 @@ module API
             use :work_item_resolve_discussion_params
           end
 
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :update_issue_discussion,
             boundary_type: :group,

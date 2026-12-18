@@ -165,7 +165,12 @@ Examples:
 
 Additional details:
 
+- This quick action is available only when [Service Desk is set up](service_desk/configure.md)
+  for the project.
+  On GitLab Self-Managed, the instance must also have
+  [incoming email](../../administration/incoming_email.md) configured with email sub-addressing or a catch-all mailbox.
 - Not supported in [issue templates](description_templates.md).
+- On GitLab.com, you might have to [verify your identity](../../security/identity_verification.md).
 - For more information, see [email participants](service_desk/external_participants.md).
 
 ### `approve`
@@ -629,6 +634,7 @@ Availability:
 - Incident
 - Issue
 - Task
+- Ticket
 - Objective
 - Key Result
 
@@ -674,6 +680,7 @@ Additional details:
   for the project.
   On GitLab Self-Managed, the instance must also have
   [incoming email](../../administration/incoming_email.md) configured with email sub-addressing or a catch-all mailbox.
+- On GitLab.com, you might have to [verify your identity](../../security/identity_verification.md).
 - For more information, see [convert a regular issue to a Service Desk ticket](service_desk/using_service_desk.md#convert-a-regular-issue-to-a-service-desk-ticket).
 
 ### `copy_metadata`
@@ -745,6 +752,40 @@ Examples:
   ```plaintext
   /create_merge_request fix-bug-123
   ```
+
+### `decision`
+
+{{< history >}}
+
+- [Introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/634656) in GitLab 19.7 [with a feature flag](../../administration/feature_flags/_index.md) named `decision_log`. Disabled by default.
+
+{{< /history >}}
+
+> [!flag]
+> The availability of this feature is controlled by a feature flag. For more information, see the history.
+
+Record a decision in the decision log of the work item.
+
+Availability:
+
+- Issue
+- Task
+
+Parameters:
+
+- `<decision>`: The decision text. Required. 500 characters or fewer.
+
+Examples:
+
+- Record a decision:
+
+  ```plaintext
+  /decision We will use the REST API
+  ```
+
+Additional details:
+
+- For more information, see [record a decision with a quick action](../work_items/workplan.md#record-a-decision-with-a-quick-action).
 
 ### `done`
 
@@ -1860,7 +1901,17 @@ Additional details:
 
 ### `request_review`
 
+{{< history >}}
+
+- `-lite` and `-standard` options for Code Review Flow [introduced](https://gitlab.com/groups/gitlab-org/-/work_items/23598) as a [beta](../../policy/development_stages_support.md#beta) in GitLab 19.7 [with a feature flag](../../administration/feature_flags/_index.md) named `duo_code_review_standard_flow`. Enabled by default.
+
+{{< /history >}}
+
 Assign a reviewer or request a new review from one or more users.
+
+> [!flag]
+> The availability of the `-lite` and `-standard` options is controlled by a feature flag.
+> For more information, see the history.
 
 Availability:
 
@@ -1870,6 +1921,7 @@ Parameters:
 
 - `@user1 @user2`: One or more usernames to request a review from. Usernames must be prefixed with `@`.
 - `me`: Request a review from yourself.
+- `-lite` or `-standard`: For `@GitLabDuo` only, the [review level](../duo_agent_platform/flows/foundational_flows/code_review/_index.md#review-level) to use. Beta.
 
 Examples:
 
@@ -1877,6 +1929,12 @@ Examples:
 
   ```plaintext
   /request_review @alex
+  ```
+
+- Request a Standard review from GitLab Duo:
+
+  ```plaintext
+  /request_review @GitLabDuo -standard
   ```
 
 - Request review from multiple users:
@@ -1896,6 +1954,12 @@ Additional details:
 - Can also be invoked using [`/assign_reviewer`](#assign_reviewer) or `/reviewer`.
 - If the user is not already a reviewer, assigns them as a reviewer.
 - If the user is already a reviewer, requests a new review from them (resets their review state and sends notifications).
+- The `-lite` and `-standard` options apply only when you request a review from `@GitLabDuo`.
+  Without an option, GitLab Duo uses the default review level for the project.
+- The `-standard` option is available only when
+  [experiment and beta features](../duo_agent_platform/turn_on_off.md#turn-on-beta-and-experimental-features)
+  are turned on and Standard reviews are allowed for the project.
+  Otherwise, the quick action fails.
 - For more information, see [request a review](merge_requests/reviews/_index.md#request-a-review).
 
 ### `run_pipeline`

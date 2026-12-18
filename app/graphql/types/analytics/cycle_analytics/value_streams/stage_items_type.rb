@@ -8,6 +8,8 @@ module Types
         class StageItemsType < BaseObject
           graphql_name 'ValueStreamStageItems'
 
+          authorize_granular_token parent_authorizes: :read_cycle_analytics
+
           include EntityDateHelper
 
           field :end_event_timestamp,

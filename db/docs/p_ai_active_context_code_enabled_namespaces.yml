@@ -3,7 +3,7 @@ table_name: p_ai_active_context_code_enabled_namespaces
 classes:
 - Ai::ActiveContext::Code::EnabledNamespace
 feature_categories:
-- global_search
+- semantic_code_search
 description: Namespaces where Code embeddings are enabled
 introduced_by_url: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/193015
 milestone: '18.2'

@@ -10,7 +10,7 @@ RSpec.describe Projects::Registry::TagsController do
     create(:container_repository, name: 'image', project: project)
   end
 
-  let(:service) { double('service') }
+  let(:service) { instance_double(Projects::ContainerRepository::DeleteTagsService) }
 
   before do
     sign_in(user)
@@ -83,7 +83,7 @@ RSpec.describe Projects::Registry::TagsController do
 
   describe 'POST destroy' do
     before do
-      allow(controller).to receive(:authorize_destroy_container_image_tag!).and_call_original
+      allow(controller).to receive(:authorize_delete_container_repository_tag!).and_call_original
     end
 
     context 'when user has access to registry' do
@@ -101,7 +101,7 @@ RSpec.describe Projects::Registry::TagsController do
 
           destroy_tag('rc1')
 
-          expect(controller).to have_received(:authorize_destroy_container_image_tag!)
+          expect(controller).to have_received(:authorize_delete_container_repository_tag!)
         end
 
         it 'makes it possible to delete a tag that ends with a dot' do
@@ -109,7 +109,7 @@ RSpec.describe Projects::Registry::TagsController do
 
           destroy_tag('test.')
 
-          expect(controller).to have_received(:authorize_destroy_container_image_tag!)
+          expect(controller).to have_received(:authorize_delete_container_repository_tag!)
         end
 
         it 'tracks the event', :snowplow do
@@ -126,13 +126,13 @@ RSpec.describe Projects::Registry::TagsController do
       before do
         project.add_developer(user)
         allow(Ability).to receive(:allowed?).and_call_original
-        allow(Ability).to receive(:allowed?).with(user, :destroy_container_image_tag, project).and_return(false)
+        allow(Ability).to receive(:allowed?).with(user, :delete_container_repository_tag, project).and_return(false)
       end
 
       it 'returns not_found' do
         destroy_tag('test.')
 
-        expect(controller).to have_received(:authorize_destroy_container_image_tag!)
+        expect(controller).to have_received(:authorize_delete_container_repository_tag!)
         expect(response).to have_gitlab_http_status(:not_found)
       end
     end

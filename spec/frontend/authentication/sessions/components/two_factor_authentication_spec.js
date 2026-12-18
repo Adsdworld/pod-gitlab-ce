@@ -61,10 +61,12 @@ describe('TwoFactorAuthentication', () => {
     createComponent();
   });
 
-  it('defaults to rendering TotpCode when webauthn is disabled', () => {
-    expect(findTotpCode().exists()).toBe(true);
-    expect(findRecoveryCode().exists()).toBe(false);
-    expect(findWebauthnAuthentication().exists()).toBe(false);
+  describe('when webauthn is disabled', () => {
+    it('defaults to rendering TotpCode', () => {
+      expect(findTotpCode().exists()).toBe(true);
+      expect(findRecoveryCode().exists()).toBe(false);
+      expect(findWebauthnAuthentication().exists()).toBe(false);
+    });
   });
 
   it('forwards props to the active child', () => {
@@ -76,11 +78,15 @@ describe('TwoFactorAuthentication', () => {
     });
   });
 
-  it('renders activeMethod instead of the default when provided', () => {
-    createComponent({ activeMethod: 'recovery' });
+  describe('when activeMethod is provided', () => {
+    beforeEach(() => {
+      createComponent({ activeMethod: 'recovery' });
+    });
 
-    expect(findRecoveryCode().exists()).toBe(true);
-    expect(findTotpCode().exists()).toBe(false);
+    it('renders activeMethod instead of the default', () => {
+      expect(findRecoveryCode().exists()).toBe(true);
+      expect(findTotpCode().exists()).toBe(false);
+    });
   });
 
   describe('when switch-method "recovery" is emitted', () => {
@@ -122,11 +128,15 @@ describe('TwoFactorAuthentication', () => {
       });
     });
 
-    it('switches to TotpCode when switch-method "totp" is emitted', async () => {
-      await findWebauthnAuthentication().vm.$emit('switch-method', 'totp');
+    describe('when switch-method "totp" is emitted', () => {
+      beforeEach(async () => {
+        await findWebauthnAuthentication().vm.$emit('switch-method', 'totp');
+      });
 
-      expect(findTotpCode().exists()).toBe(true);
-      expect(findWebauthnAuthentication().exists()).toBe(false);
+      it('switches to TotpCode', () => {
+        expect(findTotpCode().exists()).toBe(true);
+        expect(findWebauthnAuthentication().exists()).toBe(false);
+      });
     });
   });
 
@@ -142,45 +152,61 @@ describe('TwoFactorAuthentication', () => {
       expect(findTotpCode().props('path')).toBe(`${defaultProps.path}#L7`);
     });
 
-    it('leaves the path unchanged when there is no fragment', () => {
-      createComponent();
+    describe('when there is no fragment', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findTotpCode().props('path')).toBe(defaultProps.path);
+      it('leaves the path unchanged', () => {
+        expect(findTotpCode().props('path')).toBe(defaultProps.path);
+      });
     });
   });
 
   describe('webauthn-not-supported fallback', () => {
-    it('falls back to TotpCode when totp is enabled', async () => {
-      createComponent({ webauthnEnabled: true, totpEnabled: true });
+    describe('when totp is enabled', () => {
+      beforeEach(async () => {
+        createComponent({ webauthnEnabled: true, totpEnabled: true });
 
-      await findWebauthnAuthentication().vm.$emit('webauthn-not-supported');
-
-      expect(findTotpCode().exists()).toBe(true);
-      expect(findWebauthnAuthentication().exists()).toBe(false);
-    });
-
-    it('falls back to EmailCode when totp is disabled but email is enabled', async () => {
-      createComponent({
-        webauthnEnabled: true,
-        totpEnabled: false,
-        emailEnabled: true,
-        emailVerificationData,
-        sendEmailOtpPath: '/users/fallback_to_email_otp',
+        await findWebauthnAuthentication().vm.$emit('webauthn-not-supported');
       });
 
-      await findWebauthnAuthentication().vm.$emit('webauthn-not-supported');
-
-      expect(findEmailCode().exists()).toBe(true);
-      expect(findWebauthnAuthentication().exists()).toBe(false);
+      it('falls back to TotpCode', () => {
+        expect(findTotpCode().exists()).toBe(true);
+        expect(findWebauthnAuthentication().exists()).toBe(false);
+      });
     });
 
-    it('falls back to RecoveryCode when totp and email are disabled', async () => {
-      createComponent({ webauthnEnabled: true, totpEnabled: false, emailEnabled: false });
+    describe('when totp is disabled but email is enabled', () => {
+      beforeEach(async () => {
+        createComponent({
+          webauthnEnabled: true,
+          totpEnabled: false,
+          emailEnabled: true,
+          emailVerificationData,
+          sendEmailOtpPath: '/users/fallback_to_email_otp',
+        });
 
-      await findWebauthnAuthentication().vm.$emit('webauthn-not-supported');
+        await findWebauthnAuthentication().vm.$emit('webauthn-not-supported');
+      });
 
-      expect(findRecoveryCode().exists()).toBe(true);
-      expect(findWebauthnAuthentication().exists()).toBe(false);
+      it('falls back to EmailCode', () => {
+        expect(findEmailCode().exists()).toBe(true);
+        expect(findWebauthnAuthentication().exists()).toBe(false);
+      });
+    });
+
+    describe('when totp and email are disabled', () => {
+      beforeEach(async () => {
+        createComponent({ webauthnEnabled: true, totpEnabled: false, emailEnabled: false });
+
+        await findWebauthnAuthentication().vm.$emit('webauthn-not-supported');
+      });
+
+      it('falls back to RecoveryCode', () => {
+        expect(findRecoveryCode().exists()).toBe(true);
+        expect(findWebauthnAuthentication().exists()).toBe(false);
+      });
     });
   });
 

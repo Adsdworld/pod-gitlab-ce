@@ -180,18 +180,26 @@ describe('availableGraphQLGroupActions', () => {
 });
 
 describe('renderDeleteSuccessToast', () => {
-  it('when delayed deletion is enabled and group is not pending deletion, calls toast with pending deletion info', () => {
-    renderDeleteSuccessToast(MOCK_GROUP_WITH_DELAY_DELETION);
+  describe('when delayed deletion is enabled and group is not pending deletion', () => {
+    beforeEach(() => {
+      renderDeleteSuccessToast(MOCK_GROUP_WITH_DELAY_DELETION);
+    });
 
-    expect(toast).toHaveBeenCalledWith(
-      `${MOCK_GROUP_WITH_DELAY_DELETION.name} moved to pending deletion.`,
-    );
+    it('calls toast with pending deletion info', () => {
+      expect(toast).toHaveBeenCalledWith(
+        `${MOCK_GROUP_WITH_DELAY_DELETION.name} moved to pending deletion.`,
+      );
+    });
   });
 
-  it('when delayed deletion is enabled and group is already pending deletion, renders the delete permanently message', () => {
-    renderDeleteSuccessToast(MOCK_GROUP_PENDING_DELETION);
+  describe('when delayed deletion is enabled and group is already pending deletion', () => {
+    beforeEach(() => {
+      renderDeleteSuccessToast(MOCK_GROUP_PENDING_DELETION);
+    });
 
-    expect(toast).toHaveBeenCalledWith(`${MOCK_GROUP_PENDING_DELETION.name} is being deleted.`);
+    it('renders the delete permanently message', () => {
+      expect(toast).toHaveBeenCalledWith(`${MOCK_GROUP_PENDING_DELETION.name} is being deleted.`);
+    });
   });
 });
 
@@ -244,17 +252,29 @@ describe('renderTransferSuccessToast', () => {
 });
 
 describe('deleteParams', () => {
-  it('when delayed deletion is enabled and group is not pending deletion, returns an empty object', () => {
-    const res = deleteParams(MOCK_GROUP_WITH_DELAY_DELETION);
+  describe('when delayed deletion is enabled and group is not pending deletion', () => {
+    let res;
 
-    expect(res).toStrictEqual({});
+    beforeEach(() => {
+      res = deleteParams(MOCK_GROUP_WITH_DELAY_DELETION);
+    });
+
+    it('returns an empty object', () => {
+      expect(res).toStrictEqual({});
+    });
   });
 
-  it('when delayed deletion is enabled and group is already pending deletion, returns permanent deletion params', () => {
-    const res = deleteParams(MOCK_GROUP_PENDING_DELETION);
+  describe('when delayed deletion is enabled and group is already pending deletion', () => {
+    let res;
 
-    expect(res).toStrictEqual({
-      permanently_remove: true,
+    beforeEach(() => {
+      res = deleteParams(MOCK_GROUP_PENDING_DELETION);
+    });
+
+    it('returns permanent deletion params', () => {
+      expect(res).toStrictEqual({
+        permanently_remove: true,
+      });
     });
   });
 });

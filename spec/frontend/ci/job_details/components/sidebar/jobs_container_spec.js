@@ -97,41 +97,57 @@ describe('Jobs List block', () => {
     expect(findAllJobs()).toHaveLength(3);
   });
 
-  it('renders the arrow right icon when job id matches `jobId`', () => {
-    createComponent({
-      jobs: [active],
-      jobId: active.id,
+  describe('when job id matches `jobId`', () => {
+    beforeEach(() => {
+      createComponent({
+        jobs: [active],
+        jobId: active.id,
+      });
     });
 
-    expect(findArrowIcon().exists()).toBe(true);
+    it('renders the arrow right icon', () => {
+      expect(findArrowIcon().exists()).toBe(true);
+    });
   });
 
-  it('does not render the arrow right icon when the job is not active', () => {
-    createComponent({
-      jobs: [job],
-      jobId: active.id,
+  describe('when the job is not active', () => {
+    beforeEach(() => {
+      createComponent({
+        jobs: [job],
+        jobId: active.id,
+      });
     });
 
-    expect(findArrowIcon().exists()).toBe(false);
+    it('does not render the arrow right icon', () => {
+      expect(findArrowIcon().exists()).toBe(false);
+    });
   });
 
-  it('renders the job name when present', () => {
-    createComponent({
-      jobs: [job],
-      jobId: active.id,
+  describe('when the job has a name', () => {
+    beforeEach(() => {
+      createComponent({
+        jobs: [job],
+        jobId: active.id,
+      });
     });
 
-    expect(findJob().text()).toBe(job.name);
-    expect(findJob().text()).not.toContain(job.id.toString());
+    it('renders the job name', () => {
+      expect(findJob().text()).toBe(job.name);
+      expect(findJob().text()).not.toContain(job.id.toString());
+    });
   });
 
-  it('renders job id when job name is not available', () => {
-    createComponent({
-      jobs: [retried],
-      jobId: active.id,
+  describe('when job name is not available', () => {
+    beforeEach(() => {
+      createComponent({
+        jobs: [retried],
+        jobId: active.id,
+      });
     });
 
-    expect(findJob().text()).toBe(retried.id.toString());
+    it('renders job id', () => {
+      expect(findJob().text()).toBe(retried.id.toString());
+    });
   });
 
   it('links to the job page', () => {
@@ -143,22 +159,30 @@ describe('Jobs List block', () => {
     expect(findJob().attributes('href')).toBe(job.status.details_path);
   });
 
-  it('renders retry icon when job was retried', () => {
-    createComponent({
-      jobs: [retried],
-      jobId: active.id,
+  describe('when job was retried', () => {
+    beforeEach(() => {
+      createComponent({
+        jobs: [retried],
+        jobId: active.id,
+      });
     });
 
-    expect(findRetryIcon().exists()).toBe(true);
+    it('renders retry icon', () => {
+      expect(findRetryIcon().exists()).toBe(true);
+    });
   });
 
-  it('does not render retry icon when job was not retried', () => {
-    createComponent({
-      jobs: [job],
-      jobId: active.id,
+  describe('when job was not retried', () => {
+    beforeEach(() => {
+      createComponent({
+        jobs: [job],
+        jobId: active.id,
+      });
     });
 
-    expect(findRetryIcon().exists()).toBe(false);
+    it('does not render retry icon', () => {
+      expect(findRetryIcon().exists()).toBe(false);
+    });
   });
 
   describe('stage jobs subscription', () => {
@@ -241,46 +265,59 @@ describe('Jobs List block', () => {
           expect(wrapper.emitted('refetch-jobs')).toHaveLength(1);
         });
 
-        it('cancels a pending refetch when destroyed', async () => {
-          mockSubscription.next(stageJobUpdate(1));
-          await nextTick();
+        describe('when destroyed', () => {
+          beforeEach(async () => {
+            mockSubscription.next(stageJobUpdate(1));
+            await nextTick();
 
-          wrapper.destroy();
-          jest.runAllTimers();
+            wrapper.destroy();
+          });
 
-          expect(wrapper.emitted('refetch-jobs')).toBeUndefined();
+          it('cancels a pending refetch', () => {
+            jest.runAllTimers();
+
+            expect(wrapper.emitted('refetch-jobs')).toBeUndefined();
+          });
         });
       });
 
-      it('shows the remaining time when a job becomes scheduled', async () => {
-        const scheduledAt = '2026-11-10T12:00:00Z';
-        jest.spyOn(Date, 'now').mockReturnValue(new Date(scheduledAt).getTime() - 1337000);
+      describe('when a job becomes scheduled', () => {
+        beforeEach(async () => {
+          const scheduledAt = '2026-11-10T12:00:00Z';
+          jest.spyOn(Date, 'now').mockReturnValue(new Date(scheduledAt).getTime() - 1337000);
 
-        mockSubscription.next(
-          stageJobUpdate(job.id, {
-            detailedStatus: {
-              id: `scheduled-${job.id}-${job.id}`,
-              detailsPath: `/root/project/-/jobs/${job.id}`,
-              group: 'scheduled',
-              icon: 'status_scheduled',
-              label: 'delayed',
-              text: 'Delayed',
-              tooltip: 'delayed manual action (%{remainingTime})',
-            },
-            scheduled: true,
-            scheduledAt,
-          }),
-        );
-        await nextTick();
+          mockSubscription.next(
+            stageJobUpdate(job.id, {
+              detailedStatus: {
+                id: `scheduled-${job.id}-${job.id}`,
+                detailsPath: `/root/project/-/jobs/${job.id}`,
+                group: 'scheduled',
+                icon: 'status_scheduled',
+                label: 'delayed',
+                text: 'Delayed',
+                tooltip: 'delayed manual action (%{remainingTime})',
+              },
+              scheduled: true,
+              scheduledAt,
+            }),
+          );
+          await nextTick();
+        });
 
-        expect(findJob().attributes('title')).toBe('build - delayed manual action (00:22:17)');
+        it('shows the remaining time', () => {
+          expect(findJob().attributes('title')).toBe('build - delayed manual action (00:22:17)');
+        });
       });
 
-      it('re-subscribes when the stage changes', async () => {
-        await wrapper.setProps({ stageId: 410 });
+      describe('when the stage changes', () => {
+        beforeEach(async () => {
+          await wrapper.setProps({ stageId: 410 });
+        });
 
-        expect(subscriptionHandler).toHaveBeenLastCalledWith({
-          stageId: 'gid://gitlab/Ci::Stage/410',
+        it('re-subscribes', () => {
+          expect(subscriptionHandler).toHaveBeenLastCalledWith({
+            stageId: 'gid://gitlab/Ci::Stage/410',
+          });
         });
       });
     });

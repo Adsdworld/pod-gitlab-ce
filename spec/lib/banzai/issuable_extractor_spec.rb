@@ -52,6 +52,37 @@ RSpec.describe Banzai::IssuableExtractor, feature_category: :markdown do
     )
   end
 
+  context 'with issues in more than one organization' do
+    let_it_be_with_reload(:current_organization) { create(:organization) }
+    let_it_be(:organization_project) do
+      create(:project, group: create(:group, organization: current_organization), organization: current_organization)
+    end
+
+    let_it_be(:organization_issue) { create(:issue, project: organization_project) }
+    let_it_be(:other_issue) { create(:issue) }
+
+    let(:extractor) { described_class.new(Banzai::RenderContext.new(organization_project, user)) }
+    let(:links) { [organization_issue, other_issue].map { |issue| issue_link_node(issue) } }
+
+    def issue_link_node(issue)
+      Nokogiri::HTML5.fragment('').document.create_element(
+        'a', 'text', 'href' => '', 'data-issue' => issue.id.to_s, 'data-reference-type' => 'issue', 'class' => 'gfm'
+      )
+    end
+
+    it 'returns the issues of every organization' do
+      expect(extractor.extract(links).values).to contain_exactly(organization_issue, other_issue)
+    end
+
+    context 'when the current organization is isolated' do
+      include_context 'with an isolated current organization'
+
+      it 'returns only the issues of the organization' do
+        expect(extractor.extract(links).values).to contain_exactly(organization_issue)
+      end
+    end
+  end
+
   describe 'caching', :request_store do
     it 'saves records to cache' do
       extractor.extract([issue_link, work_item_link, group_work_item_link, merge_request_link])

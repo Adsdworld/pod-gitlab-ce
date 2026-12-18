@@ -1,10 +1,11 @@
 <script>
-import { GlBadge, GlIcon, GlTableLite } from '@gitlab/ui';
+import { GlBadge, GlTableLite } from '@gitlab/ui';
 import { s__ } from '~/locale';
+import DiagnosticsSection from './diagnostics_section.vue';
 
 export default {
   name: 'DbSchemasSection',
-  components: { GlBadge, GlIcon, GlTableLite },
+  components: { GlBadge, GlTableLite, DiagnosticsSection },
   props: {
     schemas: {
       type: Array,
@@ -15,20 +16,15 @@ export default {
     { key: 'name', label: s__('DatabaseDiagnostics|Schema') },
     { key: 'owner', label: s__('DatabaseDiagnostics|Owner') },
   ],
-  i18n: {
-    title: s__('DatabaseDiagnostics|Schemas'),
-    currentBadge: s__('DatabaseDiagnostics|Current'),
-  },
 };
 </script>
 
 <template>
-  <section>
-    <h4 class="gl-heading-5 gl-flex gl-items-center gl-gap-3">
-      <gl-icon name="information-o" variant="info" />
-      {{ $options.i18n.title }}
-    </h4>
-
+  <diagnostics-section
+    :title="s__('DatabaseDiagnostics|Schemas')"
+    :count="schemas.length"
+    testid-prefix="schemas"
+  >
     <gl-table-lite
       :items="schemas"
       :fields="$options.fields"
@@ -38,9 +34,9 @@ export default {
       <template #cell(name)="{ item }">
         {{ item.name }}
         <gl-badge v-if="item.current" variant="info" class="gl-ml-2">
-          {{ $options.i18n.currentBadge }}
+          {{ s__('DatabaseDiagnostics|Current') }}
         </gl-badge>
       </template>
     </gl-table-lite>
-  </section>
+  </diagnostics-section>
 </template>

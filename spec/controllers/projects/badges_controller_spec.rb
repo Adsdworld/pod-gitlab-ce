@@ -102,13 +102,11 @@ RSpec.describe Projects::BadgesController do
       end
     end
 
-    if badge_type == :release
-      context 'when value_width param is used' do
-        it 'sets custom value width' do
-          get_badge(badge_type, value_width: '123')
+    context 'when value_width param is used', if: badge_type == :release do
+      it 'sets custom value width' do
+        get_badge(badge_type, value_width: '123')
 
-          expect(response.body).to include('123')
-        end
+        expect(response.body).to include('123')
       end
     end
   end

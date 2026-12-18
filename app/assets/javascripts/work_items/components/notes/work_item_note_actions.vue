@@ -7,9 +7,10 @@ import {
   GlDisclosureDropdown,
   GlDisclosureDropdownItem,
   GlDisclosureDropdownGroup,
+  GlLoadingIcon,
 } from '@gitlab/ui';
 import * as Sentry from '~/sentry/sentry_browser_wrapper';
-import { __, s__, sprintf } from '~/locale';
+import { __, sprintf } from '~/locale';
 import UserAccessRoleBadge from '~/vue_shared/components/user_access_role_badge.vue';
 import ReplyButton from '~/notes/components/note_actions/reply_button.vue';
 import glFeatureFlagsMixin from '~/vue_shared/mixins/gl_feature_flags_mixin';
@@ -23,15 +24,6 @@ export default {
   i18n: {
     editButtonText: __('Edit comment'),
     moreActionsText: __('More actions'),
-    deleteNoteText: __('Delete comment'),
-    copyLinkText: __('Copy link'),
-    assignUserText: __('Assign to comment author'),
-    unassignUserText: __('Unassign comment author'),
-    reportAbuseText: __('Report abuse'),
-    resolveThreadTitle: __('Resolve thread'),
-    addCommentTodo: s__('Todos|Add a to-do'),
-    newBadgeText: __('New'),
-    markCommentTodoDone: s__('Todos|Mark as done'),
   },
   components: {
     EmojiPicker: defineAsyncComponent(() => import('~/emoji/components/picker.vue')),
@@ -40,6 +32,7 @@ export default {
     GlDisclosureDropdown,
     GlDisclosureDropdownItem,
     GlDisclosureDropdownGroup,
+    GlLoadingIcon,
     ReplyButton,
     UserAccessRoleBadge,
     ViewSessionButton: defineAsyncComponent(
@@ -172,21 +165,17 @@ export default {
   data() {
     return {
       moreActionsShown: false,
+      commentTodoRequested: false,
     };
   },
   computed: {
     showCommentTodoMenuItem() {
-      return (
-        this.glFeatures.todoForComment &&
-        isLoggedIn() &&
-        this.moreActionsShown &&
-        !this.isCommentTodoLoading
-      );
+      return this.glFeatures.todoForComment && isLoggedIn() && this.moreActionsShown;
     },
     assignUserActionText() {
       return this.isAuthorAnAssignee
-        ? this.$options.i18n.unassignUserText
-        : this.$options.i18n.assignUserText;
+        ? __('Unassign comment author')
+        : __('Assign to comment author');
     },
     displayAuthorBadgeText() {
       return sprintf(__('This user is the author of this %{workItemType}.'), {
@@ -212,8 +201,8 @@ export default {
     },
     resolveThreadTitle() {
       return this.isResolved
-        ? __('Resolved by ') + this.resolvedBy.name
-        : this.$options.i18n.resolveThreadTitle;
+        ? sprintf(__('Resolved by %{name}'), { name: this.resolvedBy.name }, false)
+        : __('Resolve thread');
     },
     customEmojiPath() {
       return getNewCustomEmojiPath({
@@ -255,9 +244,15 @@ export default {
       this.$emit(eventName);
       this.$refs.dropdown.close();
     },
+    requestCommentTodo() {
+      if (!this.glFeatures.todoForComment || this.commentTodoRequested) return;
+
+      this.commentTodoRequested = true;
+      this.$emit('more-actions-shown');
+    },
     onMoreActionsShown() {
       this.moreActionsShown = true;
-      this.$emit('more-actions-shown');
+      this.requestCommentTodo();
     },
   },
 };
@@ -333,104 +328,122 @@ export default {
       :aria-label="$options.i18n.editButtonText"
       @click="$emit('start-editing')"
     />
-    <gl-disclosure-dropdown
-      ref="dropdown"
-      v-gl-tooltip
-      icon="ellipsis_v"
-      text-sr-only
-      placement="bottom-end"
-      :toggle-text="$options.i18n.moreActionsText"
-      :title="$options.i18n.moreActionsText"
-      category="tertiary"
-      no-caret
-      @shown="onMoreActionsShown"
-    >
-      <!-- Below md, View session and Edit move here from the header to prevent crowding -->
-      <gl-disclosure-dropdown-group
-        v-if="duoSessionId || showEdit"
-        class="note-only-xs"
-        data-testid="compact-actions-group"
+    <div @mouseover.once="requestCommentTodo" @focusin.once="requestCommentTodo">
+      <gl-disclosure-dropdown
+        ref="dropdown"
+        v-gl-tooltip
+        icon="ellipsis_v"
+        text-sr-only
+        placement="bottom-end"
+        :toggle-text="$options.i18n.moreActionsText"
+        :title="$options.i18n.moreActionsText"
+        category="tertiary"
+        no-caret
+        @shown="onMoreActionsShown"
       >
-        <view-session-button
-          v-if="duoSessionId"
-          :session-id="duoSessionId"
-          as-dropdown-item
-          data-testid="view-session-action"
-        />
+        <!-- Below md, View session and Edit move here from the header to prevent crowding -->
+        <gl-disclosure-dropdown-group
+          v-if="duoSessionId || showEdit"
+          class="note-only-xs"
+          data-testid="compact-actions-group"
+        >
+          <view-session-button
+            v-if="duoSessionId"
+            :session-id="duoSessionId"
+            as-dropdown-item
+            data-testid="view-session-action"
+          />
+          <gl-disclosure-dropdown-item
+            v-if="showEdit"
+            data-testid="edit-note-action"
+            data-track-action="click_button"
+            data-track-label="edit_button"
+            @action="emitEvent('start-editing')"
+          >
+            <template #list-item>
+              {{ $options.i18n.editButtonText }}
+            </template>
+          </gl-disclosure-dropdown-item>
+        </gl-disclosure-dropdown-group>
         <gl-disclosure-dropdown-item
-          v-if="showEdit"
-          data-testid="edit-note-action"
-          data-track-action="click_button"
-          data-track-label="edit_button"
-          @action="emitEvent('start-editing')"
+          data-testid="copy-link-action"
+          :data-clipboard-text="noteUrl"
+          @action="emitEvent('notify-copy-done')"
         >
           <template #list-item>
-            {{ $options.i18n.editButtonText }}
-          </template>
-        </gl-disclosure-dropdown-item>
-      </gl-disclosure-dropdown-group>
-      <gl-disclosure-dropdown-item
-        data-testid="copy-link-action"
-        :data-clipboard-text="noteUrl"
-        @action="emitEvent('notify-copy-done')"
-      >
-        <template #list-item>
-          {{ $options.i18n.copyLinkText }}
-        </template>
-      </gl-disclosure-dropdown-item>
-      <gl-disclosure-dropdown-item
-        v-if="showAssignUnassign"
-        data-testid="assign-note-action"
-        @action="emitEvent('assign-user')"
-      >
-        <template #list-item>
-          {{ assignUserActionText }}
-        </template>
-      </gl-disclosure-dropdown-item>
-      <gl-disclosure-dropdown-item
-        v-if="showCommentTodoMenuItem && !hasCommentTodo"
-        data-testid="comment-todo-action"
-        @action="$emit('create-comment-todo')"
-      >
-        <template #list-item>
-          <span class="gl-flex gl-items-center gl-gap-3">
-            {{ $options.i18n.addCommentTodo }}
-            <gl-badge variant="info" data-testid="comment-todo-new-badge">
-              {{ $options.i18n.newBadgeText }}
-            </gl-badge>
-          </span>
-        </template>
-      </gl-disclosure-dropdown-item>
-      <gl-disclosure-dropdown-item
-        v-if="showCommentTodoMenuItem && hasCommentTodo"
-        data-testid="comment-todo-done-action"
-        @action="$emit('mark-comment-todo-done')"
-      >
-        <template #list-item>
-          {{ $options.i18n.markCommentTodoDone }}
-        </template>
-      </gl-disclosure-dropdown-item>
-      <gl-disclosure-dropdown-group v-if="canReportAbuse || showEdit" bordered>
-        <gl-disclosure-dropdown-item
-          v-if="canReportAbuse"
-          data-testid="abuse-note-action"
-          @action="emitEvent('report-abuse')"
-        >
-          <template #list-item>
-            {{ $options.i18n.reportAbuseText }}
+            {{ __('Copy link') }}
           </template>
         </gl-disclosure-dropdown-item>
         <gl-disclosure-dropdown-item
-          v-if="showEdit"
-          data-testid="delete-note-action"
-          variant="danger"
-          @action="emitEvent('delete-note')"
+          v-if="showAssignUnassign"
+          data-testid="assign-note-action"
+          @action="emitEvent('assign-user')"
         >
           <template #list-item>
-            {{ $options.i18n.deleteNoteText }}
+            {{ assignUserActionText }}
           </template>
         </gl-disclosure-dropdown-item>
-      </gl-disclosure-dropdown-group>
-    </gl-disclosure-dropdown>
+        <gl-disclosure-dropdown-item
+          v-if="showCommentTodoMenuItem && !hasCommentTodo"
+          data-testid="comment-todo-action"
+          :disabled="isCommentTodoLoading"
+          @action="$emit('create-comment-todo')"
+        >
+          <template #list-item>
+            <span class="gl-flex gl-items-center gl-gap-3">
+              {{ s__('Todos|Add a to-do') }}
+              <gl-badge variant="info" data-testid="comment-todo-new-badge">
+                {{ __('New') }}
+              </gl-badge>
+              <gl-loading-icon
+                v-if="isCommentTodoLoading"
+                size="sm"
+                inline
+                data-testid="comment-todo-action-loading"
+              />
+            </span>
+          </template>
+        </gl-disclosure-dropdown-item>
+        <gl-disclosure-dropdown-item
+          v-if="showCommentTodoMenuItem && hasCommentTodo"
+          data-testid="comment-todo-done-action"
+          :disabled="isCommentTodoLoading"
+          @action="$emit('mark-comment-todo-done')"
+        >
+          <template #list-item>
+            <span class="gl-flex gl-items-center gl-gap-3">
+              {{ s__('Todos|Mark as done') }}
+              <gl-loading-icon
+                v-if="isCommentTodoLoading"
+                size="sm"
+                inline
+                data-testid="comment-todo-done-action-loading"
+              />
+            </span>
+          </template>
+        </gl-disclosure-dropdown-item>
+        <gl-disclosure-dropdown-group v-if="canReportAbuse || showEdit" bordered>
+          <gl-disclosure-dropdown-item
+            v-if="canReportAbuse"
+            data-testid="abuse-note-action"
+            @action="emitEvent('report-abuse')"
+          >
+            <template #list-item>
+              {{ __('Report abuse') }}
+            </template>
+          </gl-disclosure-dropdown-item>
+          <gl-disclosure-dropdown-item
+            v-if="showEdit"
+            data-testid="delete-note-action"
+            variant="danger"
+            @action="emitEvent('delete-note')"
+          >
+            <template #list-item>
+              {{ __('Delete comment') }}
+            </template>
+          </gl-disclosure-dropdown-item>
+        </gl-disclosure-dropdown-group>
+      </gl-disclosure-dropdown>
+    </div>
   </div>
 </template>

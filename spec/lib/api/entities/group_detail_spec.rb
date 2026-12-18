@@ -43,6 +43,42 @@ RSpec.describe API::Entities::GroupDetail, feature_category: :groups_and_project
       end
     end
 
+    describe '#marked_for_deletion' do
+      using RSpec::Parameterized::TableSyntax
+
+      let_it_be(:scheduled_group) { create(:group_with_deletion_schedule, :deletion_scheduled) }
+      let_it_be(:subgroup_of_scheduled_group) { create(:group, parent: scheduled_group) }
+      let_it_be(:nested_subgroup_of_scheduled_group) { create(:group, parent: subgroup_of_scheduled_group) }
+      let_it_be(:scheduled_subgroup) do
+        create(:group_with_deletion_schedule, :deletion_scheduled, parent: create(:group))
+      end
+
+      let_it_be(:group_being_deleted) do
+        create(:group).tap { |group| group.start_deletion!(transition_user: create(:user)) }
+      end
+
+      where(:group, :marked_for_deletion, :scheduled_itself) do
+        ref(:root_group)                         | false | false
+        ref(:subgroup)                           | false | false
+        ref(:scheduled_group)                    | true  | true
+        ref(:subgroup_of_scheduled_group)        | true  | false
+        ref(:nested_subgroup_of_scheduled_group) | true  | false
+        ref(:scheduled_subgroup)                 | true  | true
+        ref(:group_being_deleted)                | true  | false
+      end
+
+      with_them do
+        let(:marked_for_deletion_on) { group.deletion_scheduled_at.to_date if scheduled_itself }
+
+        it 'returns whether the group or an ancestor is pending deletion, and the date of the group itself' do
+          is_expected.to include(
+            marked_for_deletion: marked_for_deletion,
+            marked_for_deletion_on: marked_for_deletion_on
+          )
+        end
+      end
+    end
+
     describe '#prevent_sharing_groups_outside_hierarchy' do
       context 'for a root group' do
         let(:group) { root_group }

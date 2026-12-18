@@ -24,8 +24,11 @@ export const i18n = {
   instanceOtherWorkspace: s__(
     "SlackIntegration|To connect a group or project to another Slack workspace, install the app from the group's or project's settings instead.",
   ),
-  groupNotListed: s__(
-    "SlackIntegration|Don't see your group? Install the app from the group's settings.",
+  targetNotListed: s__(
+    "SlackIntegration|Don't see your group or project? Install the app from its settings.",
+  ),
+  projectNotListed: s__(
+    "SlackIntegration|Don't see your project? Install the app from the project's settings.",
   ),
   projectHint: s__(
     "SlackIntegration|GitLab Duo isn't turned on by a project install. An Owner of the top-level group can turn it on later.",

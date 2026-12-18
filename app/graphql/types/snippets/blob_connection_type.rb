@@ -14,5 +14,6 @@ module Types
         !!context[:unretrievable_blobs?]
       end
     end
+    # rubocop: enable Graphql/AuthorizeTypes
   end
 end

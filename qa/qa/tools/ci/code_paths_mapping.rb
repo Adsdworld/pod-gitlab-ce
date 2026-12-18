@@ -35,6 +35,7 @@ module QA
           end
 
           logger.info("Number of mapping files found: #{mapping_files.size}")
+          verify_all_jobs_mapped(mapping_files) if file_name == DEFAULT_FILE_NAME
 
           mapping_data = mapping_files.flat_map { |file| JSON.parse(File.read(file)) }.reduce(:merge!)
           file = "#{ENV['CI_COMMIT_REF_SLUG']}/#{ENV['QA_RUN_TYPE']}/#{file_name}-#{\
@@ -65,6 +66,77 @@ module QA
 
         private
 
+        # A partial map makes covered code look untested
+        #
+        # @param [Array<String>] mapping_files
+        # @return [void]
+        def verify_all_jobs_mapped(mapping_files)
+          return unless ENV["CI_JOB_ID"].present?
+
+          file_names = mapping_files.map { |file| File.basename(file) }
+          missing = needed_job_names.reject do |name|
+            file_names.any? { |file| file.start_with?("test-code-paths-mapping-#{job_name_slug(name)}-") }
+          end
+          return logger.info("Mapping files found for all #{needed_job_names.size} jobs") if missing.empty?
+
+          raise "Missing mapping files from jobs: #{missing.join(', ')}, skipping coverage mapping upload"
+        end
+
+        # Names of the jobs this export job needs, read from GraphQL
+        #
+        # @return [Array<String>]
+        def needed_job_names
+          @needed_job_names ||= begin
+            response = graphql(<<~GRAPHQL)
+              { project(fullPath: "#{ENV['CI_PROJECT_PATH']}") {
+                job(id: "gid://gitlab/Ci::Build/#{ENV['CI_JOB_ID']}") { needs { nodes { name } } } } }
+            GRAPHQL
+            names = JSON.parse(response.body).dig("data", "project", "job", "needs", "nodes")&.pluck("name")
+            raise "Failed to fetch the jobs this export needs, code: #{response.code}" if names.blank?
+
+            jobs_in_pipeline(names)
+          end
+        end
+
+        # Optional needs keep their name even when rules never created the job
+        #
+        # @param [Array<String>] names
+        # @return [Array<String>]
+        def jobs_in_pipeline(names)
+          lookups = names.each_with_index.map { |name, i| "j#{i}: job(name: #{name.to_json}) { name }" }
+          response = graphql(<<~GRAPHQL)
+            { project(fullPath: "#{ENV['CI_PROJECT_PATH']}") {
+              pipeline(iid: "#{ENV['CI_PIPELINE_IID']}") { #{lookups.join(' ')} } } }
+          GRAPHQL
+          jobs = JSON.parse(response.body).dig("data", "project", "pipeline")
+          raise "Failed to fetch the jobs in this pipeline, code: #{response.code}" if jobs.nil?
+
+          existing = jobs.values.compact.pluck("name")
+          skipped = names - existing
+          logger.info("Not in this pipeline, not checked: #{skipped.join(', ')}") if skipped.any?
+          existing
+        end
+
+        # @param [String] query
+        # @return [RestClient::Response]
+        def graphql(query)
+          post(
+            ENV.fetch("CI_API_GRAPHQL_URL"),
+            { query: query }.to_json,
+            headers: {
+              "Authorization" => "Bearer #{ENV.fetch('GITLAB_API_TOKEN')}", "Content-Type" => "application/json"
+            }
+          )
+        end
+
+        # Same rules as CI_JOB_NAME_SLUG, which the mapping file names use
+        #
+        # @param [String] name
+        # @return [String]
+        def job_name_slug(name)
+          name.downcase.gsub(/[^a-z0-9]/, "-")[0, 63].gsub(/\A-+|-+\z/, "")
+        end
+
         def upload_to_gcs(file_name, mapping_data, bucket)
           client.put_object(bucket, file_name, JSON.pretty_generate(mapping_data))
           logger.info("Successfully uploaded to bucket: #{bucket}, file: #{file_name}")
@@ -84,7 +156,7 @@ module QA
         #
         # @return [Hash]
         def gcs_credentials
-          json_key =  ENV.fetch("QA_CODE_PATH_MAPPINGS_GCS_CREDENTIALS") do
+          json_key = ENV.fetch("QA_CODE_PATH_MAPPINGS_GCS_CREDENTIALS") do
             raise "QA_CODE_PATH_MAPPINGS_GCS_CREDENTIALS env variable is required!"
           end
 

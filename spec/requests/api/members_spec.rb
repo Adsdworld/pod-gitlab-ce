@@ -7,8 +7,13 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
   let_it_be(:maintainer2) { create(:user, username: 'user-with-maintainer-role') }
   let_it_be(:developer) { create(:user) }
   let_it_be(:access_requester) { create(:user) }
-  let_it_be(:stranger) { create(:user) }
+  let_it_be(:non_member) { create(:user) }
   let_it_be(:user_with_minimal_access) { create(:user) }
+  let_it_be(:shared_pats) do
+    [maintainer, maintainer2, developer, access_requester, non_member].index_with do |user|
+      create(:personal_access_token, user: user)
+    end
+  end
 
   let_it_be_with_refind(:project) do
     create(:project, :public, creator_id: maintainer.id, group: create(:group, :public)) do |project|
@@ -62,14 +67,23 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
   end
 
   let_it_be_with_refind(:nested_project) do
-    create(:project, :public, group: nested_group) do |project|
+    create(:project, :public, group: nested_group, creator: maintainer) do |project|
       project.add_developer(project_user, current_user: maintainer)
     end
   end
 
   let_it_be(:project_group_link) { create(:project_group_link, project: nested_project, group: linked_group) }
 
+  def api(path, user = nil, **options)
+    shared_pat = user && options.empty? && shared_pats[user]
+    return super(path, personal_access_token: shared_pat) if shared_pat
+
+    super
+  end
+
   describe 'GET /:source_type/:id/members(/all)' do
+    let_it_be(:member_with_2fa) { create(:user, :two_factor) }
+
     shared_examples 'GET /:source_type/:id/members/(all)' do |source_type, all|
       let(:members_url) do
         "/#{source_type.pluralize}/#{source.id}/members".tap do |url|
@@ -79,10 +93,10 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
 
       context "with :source_type == #{source_type.pluralize} and all == #{all}" do
         it_behaves_like 'a 404 response when source is private' do
-          let(:route) { get api(members_url, stranger) }
+          let(:route) { get api(members_url, non_member) }
         end
 
-        %i[maintainer developer access_requester stranger].each do |type|
+        %i[maintainer developer access_requester non_member].each do |type|
           context "when authenticated as a #{type}" do
             it 'returns 200' do
               user = public_send(type)
@@ -109,14 +123,15 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
           # Establish baseline
           get api(members_url, maintainer)
 
+          # `admin_mode: false` keeps the per-call PAT creation inside the measured blocks.
           control = ActiveRecord::QueryRecorder.new do
-            get api(members_url, maintainer)
+            get api(members_url, maintainer, admin_mode: false)
           end
 
           project.add_developer(new_user)
 
           expect do
-            get api(members_url, maintainer)
+            get api(members_url, maintainer, admin_mode: false)
           end.not_to exceed_query_limit(control)
         end
 
@@ -151,7 +166,7 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
         end
 
         it 'finds members with the given user_ids' do
-          get api(members_url, developer), params: { user_ids: [maintainer.id, developer.id, stranger.id] }
+          get api(members_url, developer), params: { user_ids: [maintainer.id, developer.id, non_member.id] }
 
           expect(response).to have_gitlab_http_status(:ok)
           expect(response).to include_pagination_headers
@@ -194,8 +209,6 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
     end
 
     it_behaves_like 'rate limited endpoint', rate_limit_key: :project_members_api do
-      let_it_be(:user2) { create(:user) }
-
       let(:current_user) { developer }
 
       def request
@@ -203,7 +216,46 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
       end
 
       def request_with_second_scope
-        get api("/projects/#{nested_project.id}/members/all", user2)
+        get api("/projects/#{nested_project.id}/members/all", non_member)
+      end
+    end
+
+    %w[project group].each do |source_type|
+      context "when listing #{source_type} members" do
+        let_it_be(:user2) { create(:user) }
+
+        let(:source) { source_type == 'project' ? project : group }
+        let(:current_user) { developer }
+
+        it_behaves_like 'rate limited endpoint', rate_limit_key: :member_list_api do
+          define_method(:request) do
+            get api("/#{source_type.pluralize}/#{source.id}/members", current_user)
+          end
+
+          define_method(:request_with_second_scope) do
+            get api("/#{source_type.pluralize}/#{source.id}/members", user2)
+          end
+        end
+
+        context 'when the member_read_rate_limit feature flag is disabled' do
+          before do
+            stub_feature_flags(member_read_rate_limit: false)
+          end
+
+          it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting, :aggregate_failures do
+            rate_limit_state = []
+            allow(Gitlab::Instrumentation::RateLimitState)
+              .to receive(:track).and_wrap_original do |original, *args|
+              original.call(*args)
+              rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+            end
+
+            get api("/#{source_type.pluralize}/#{source.id}/members", current_user)
+
+            expect(response).to have_gitlab_http_status(:ok)
+            expect(rate_limit_state).to include('applimiter_member_list_api:limit_member_list_api_by_user_or_ip_log:allow')
+          end
+        end
       end
     end
 
@@ -262,7 +314,7 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
 
         context 'when current user is a non-member of the shared source' do
           it 'does not return the members of the invited private group of the current source' do
-            get api(api_path, create(:user))
+            get api(api_path, non_member)
 
             expect(json_response.map { |u| u['id'] }).to match_array expected_user_ids_for_non_members
           end
@@ -328,7 +380,7 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
       let(:subgroup) { create(:group, :private, parent: group) }
 
       before do
-        create(:project, group: subgroup)
+        create(:project, group: subgroup, creator: non_member)
         subgroup.add_developer(developer)
       end
 
@@ -339,8 +391,6 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
     end
 
     context 'two_factor_enabled field' do
-      let_it_be(:member_with_2fa) { create(:user, :two_factor) }
-
       before_all do
         group.add_developer(member_with_2fa)
       end
@@ -403,11 +453,10 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
     end
 
     context 'with inherited members' do
-      let_it_be(:inherited_member_with_2fa) { create(:user, :two_factor) }
-      let_it_be(:child_group_owner) { create(:user) }
+      let_it_be(:child_group_owner) { non_member }
 
       before_all do
-        parent_group.add_developer(inherited_member_with_2fa)
+        parent_group.add_developer(member_with_2fa)
         nested_group.add_owner(child_group_owner)
       end
 
@@ -416,7 +465,7 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
         get api("/groups/#{nested_group.id}/members/all", child_group_owner)
 
         expect(response).to have_gitlab_http_status(:ok)
-        member_data = json_response.find { |m| m['id'] == inherited_member_with_2fa.id }
+        member_data = json_response.find { |m| m['id'] == member_with_2fa.id }
         expect(member_data).to include('two_factor_enabled' => true)
       end
     end
@@ -433,11 +482,11 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
 
       context "with :source_type == #{source_type.pluralize} and all == #{all}" do
         it_behaves_like 'a 404 response when source is private' do
-          let(:route) { get api(members_url, stranger) }
+          let(:route) { get api(members_url, non_member) }
         end
 
         context 'when authenticated as a non-member' do
-          %i[access_requester stranger].each do |type|
+          %i[access_requester non_member].each do |type|
             context "as a #{type}" do
               it 'returns 200' do
                 user = public_send(type)
@@ -556,7 +605,7 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
 
         context 'when current user is a non-member of the shared source' do
           it 'does not return the member of the invited private group of the current source' do
-            get api(api_path, create(:user))
+            get api(api_path, non_member)
 
             expect(response).to have_gitlab_http_status(:not_found)
           end
@@ -586,7 +635,7 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
       let(:subgroup) { create(:group, :private, parent: group) }
 
       before do
-        create(:project, group: subgroup)
+        create(:project, group: subgroup, creator: non_member)
         subgroup.add_developer(developer)
       end
 
@@ -613,15 +662,64 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
     end
   end
 
+  describe 'GET /:source_type/:id/members(/all)/:user_id rate limit' do
+    let_it_be(:user2) { create(:user) }
+
+    all_values = [false, true]
+
+    %w[project group].each do |source_type|
+      all_values.each do |all|
+        context "with :source_type == #{source_type.pluralize} and all == #{all}" do
+          let(:source) { source_type == 'project' ? project : group }
+          let(:current_user) { developer }
+          let(:lookup_path) do
+            "/#{source_type.pluralize}/#{source.id}/members/#{'all/' if all}#{developer.id}"
+          end
+
+          it_behaves_like 'rate limited endpoint', rate_limit_key: :member_lookup_api do
+            def request
+              get api(lookup_path, current_user)
+            end
+
+            def request_with_second_scope
+              get api(lookup_path, user2)
+            end
+          end
+
+          context 'when the member_read_rate_limit feature flag is disabled' do
+            before do
+              stub_feature_flags(member_read_rate_limit: false)
+            end
+
+            it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting, :aggregate_failures do
+              rate_limit_state = []
+              allow(Gitlab::Instrumentation::RateLimitState)
+                .to receive(:track).and_wrap_original do |original, *args|
+                original.call(*args)
+                rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+              end
+
+              get api(lookup_path, current_user)
+
+              expect(response).to have_gitlab_http_status(:ok)
+              expect(rate_limit_state)
+                .to include('applimiter_member_lookup_api:limit_member_lookup_api_by_user_or_ip_log:allow')
+            end
+          end
+        end
+      end
+    end
+  end
+
   describe 'DELETE /:source_type/:id/members/:user_id' do
     shared_examples 'DELETE /:source_type/:id/members/:user_id' do |source_type|
       context "with :source_type == #{source_type.pluralize}" do
         it_behaves_like 'a 404 response when source is private' do
-          let(:route) { delete api("/#{source_type.pluralize}/#{source.id}/members/#{developer.id}", stranger) }
+          let(:route) { delete api("/#{source_type.pluralize}/#{source.id}/members/#{developer.id}", non_member) }
         end
 
         context 'when authenticated as a non-member or member with insufficient rights' do
-          %i[access_requester stranger].each do |type|
+          %i[access_requester non_member].each do |type|
             context "as a #{type}" do
               it_behaves_like 'a 403 response when user does not have rights to manage members of a specific access level' do
                 let(:route) do
@@ -654,7 +752,7 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
           end
 
           context 'when attempting to delete a member with higher access level' do
-            let(:owner) { create(:user) }
+            let(:owner) { linked_group_user }
             # the other 'maintainer' is in fact an owner of the group!
             let(:maintainer) { maintainer2 }
 
@@ -679,9 +777,13 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
           end
 
           it_behaves_like 'rate limited endpoint', rate_limit_key: :members_delete, use_second_scope: false do
-            let(:current_user) { maintainer }
+            let_it_be(:another_member) { linked_group_user }
 
-            let(:another_member) { create(:user, developer_of: source) }
+            before_all do
+              (source_type == 'project' ? project : group).add_developer(another_member)
+            end
+
+            let(:current_user) { maintainer }
 
             # We rate limit scoped by the group / project
             let(:delete_paths) do
@@ -757,8 +859,48 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
       context "with :source_type == #{source_type.pluralize}" do
         it_behaves_like 'a 404 response when source is private' do
           let(:route) do
-            post api("/#{source_type.pluralize}/#{source.id}/members", stranger),
+            post api("/#{source_type.pluralize}/#{source.id}/members", non_member),
               params: { user_id: access_requester.id, access_level: Member::MAINTAINER }
+          end
+        end
+
+        it_behaves_like 'rate limited endpoint', rate_limit_key: :member_add_update, use_second_scope: false do
+          let(:current_user) { maintainer }
+
+          define_method(:request) do
+            post api("/#{source_type.pluralize}/#{source.id}/members", maintainer),
+              params: { user_id: non_member.id, access_level: Member::DEVELOPER }
+          end
+        end
+
+        it 'charges one unit per member in the request' do
+          allow(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?).and_call_original
+          expect(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?)
+            .with(anything, maintainer, :member_add_update, hash_including(cost: 2))
+            .and_return(false)
+
+          post api("/#{source_type.pluralize}/#{source.id}/members", maintainer),
+            params: { user_id: "#{non_member.id},#{access_requester.id}", access_level: Member::DEVELOPER }
+        end
+
+        context 'when the member_mutation_rate_limit feature flag is disabled' do
+          before do
+            stub_feature_flags(member_mutation_rate_limit: false)
+          end
+
+          it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting do
+            rate_limit_state = []
+            allow(Gitlab::Instrumentation::RateLimitState)
+              .to receive(:track).and_wrap_original do |original, *args|
+              original.call(*args)
+              rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+            end
+
+            post api("/#{source_type.pluralize}/#{source.id}/members", maintainer),
+              params: { user_id: non_member.id, access_level: Member::DEVELOPER }
+
+            expect(rate_limit_state)
+              .to include('applimiter_member_add_update:limit_member_adds_and_updates_by_source_user_log:allow')
           end
         end
 
@@ -767,13 +909,13 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
           let(:boundary_object) { source }
           let(:request) do
             post api("/#{source_type.pluralize}/#{source.id}/members", personal_access_token: pat),
-              params: { user_id: stranger.id, access_level: Member::DEVELOPER }
+              params: { user_id: non_member.id, access_level: Member::DEVELOPER }
           end
         end
 
         context 'when authenticated as a non-member or member with insufficient membership management rights' do
           context 'when the user does not have rights to manage members' do
-            %i[access_requester stranger developer].each do |type|
+            %i[access_requester non_member developer].each do |type|
               context "as a #{type}" do
                 it_behaves_like 'a 403 response when user does not have rights to manage members of a specific access level' do
                   let(:route) do
@@ -806,7 +948,7 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
               it_behaves_like 'a 403 response when user does not have rights to manage members of a specific access level' do
                 let(:route) do
                   post api("/#{source_type.pluralize}/#{source.id}/members", maintainer),
-                    params: { user_id: stranger.id, access_level: Member::OWNER }
+                    params: { user_id: non_member.id, access_level: Member::OWNER }
                 end
               end
             end
@@ -833,11 +975,11 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
           it 'creates a new member' do
             expect do
               post api("/#{source_type.pluralize}/#{source.id}/members", maintainer),
-                params: { user_id: stranger.id, access_level: Member::DEVELOPER }
+                params: { user_id: non_member.id, access_level: Member::DEVELOPER }
 
               expect(response).to have_gitlab_http_status(:created)
             end.to change { source.members.count }.by(1)
-            expect(json_response['id']).to eq(stranger.id)
+            expect(json_response['id']).to eq(non_member.id)
             expect(json_response['access_level']).to eq(Member::DEVELOPER)
           end
 
@@ -852,7 +994,7 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
 
             expect do
               post api("/#{source_type.pluralize}/#{source.id}/members", maintainer),
-                params: { user_id: stranger.id, access_level: Member::DEVELOPER }
+                params: { user_id: non_member.id, access_level: Member::DEVELOPER }
             end.not_to change { source.members.count }
             expect(response).to have_gitlab_http_status(:bad_request)
             expect(json_response['status']).to eq('error')
@@ -860,7 +1002,7 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
           end
 
           context 'with invite_source considerations', :snowplow do
-            let(:params) { { user_id: stranger.id, access_level: Member::DEVELOPER } }
+            let(:params) { { user_id: non_member.id, access_level: Member::DEVELOPER } }
 
             it 'tracks the invite source as api' do
               post api("/#{source_type.pluralize}/#{source.id}/members", maintainer),
@@ -890,7 +1032,7 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
           end
 
           context 'when executing the Members::CreateService for multiple user_ids' do
-            let(:user_ids) { [stranger.id, access_requester.id].join(',') }
+            let(:user_ids) { [non_member.id, access_requester.id].join(',') }
 
             it 'returns success when it successfully create all members' do
               expect do
@@ -918,7 +1060,7 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
           end
 
           context 'when executing the Members::CreateService for multiple usernames' do
-            let(:usernames) { [stranger.username, access_requester.username].join(',') }
+            let(:usernames) { [non_member.username, access_requester.username].join(',') }
 
             it 'returns success when it successfully create all members' do
               expect do
@@ -947,15 +1089,15 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
         end
 
         context 'access levels' do
-          it 'does not create the member if group level is higher' do
-            parent = create(:group)
+          let_it_be_with_reload(:parent) { create(:group) }
 
+          it 'does not create the member if group level is higher' do
             group.update!(parent: parent)
             project.update!(group: group)
-            parent.add_developer(stranger)
+            parent.add_developer(non_member)
 
             post api("/#{source_type.pluralize}/#{source.id}/members", maintainer),
-              params: { user_id: stranger.id, access_level: Member::REPORTER }
+              params: { user_id: non_member.id, access_level: Member::REPORTER }
 
             expect(response).to have_gitlab_http_status(:bad_request)
             expect(json_response['message']['access_level'])
@@ -963,17 +1105,15 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
           end
 
           it 'creates the member if group level is lower' do
-            parent = create(:group)
-
             group.update!(parent: parent)
             project.update!(group: group)
-            parent.add_developer(stranger)
+            parent.add_developer(non_member)
 
             post api("/#{source_type.pluralize}/#{source.id}/members", maintainer),
-              params: { user_id: stranger.id, access_level: Member::MAINTAINER }
+              params: { user_id: non_member.id, access_level: Member::MAINTAINER }
 
             expect(response).to have_gitlab_http_status(:created)
-            expect(json_response['id']).to eq(stranger.id)
+            expect(json_response['id']).to eq(non_member.id)
             expect(json_response['access_level']).to eq(Member::MAINTAINER)
           end
         end
@@ -981,7 +1121,7 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
         context 'access expiry date' do
           subject do
             post api("/#{source_type.pluralize}/#{source.id}/members", maintainer),
-              params: { user_id: stranger.id, access_level: Member::DEVELOPER, expires_at: expires_at }
+              params: { user_id: non_member.id, access_level: Member::DEVELOPER, expires_at: expires_at }
           end
 
           context 'when set to a date in the past' do
@@ -1006,14 +1146,14 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
               end.to change { source.members.count }.by(1)
 
               expect(response).to have_gitlab_http_status(:created)
-              expect(json_response['id']).to eq(stranger.id)
+              expect(json_response['id']).to eq(non_member.id)
               expect(json_response['expires_at']).to eq(expires_at.to_s)
             end
           end
         end
 
         it "returns 409 if member already exists" do
-          source.add_guest(stranger)
+          source.add_guest(non_member)
 
           post api("/#{source_type.pluralize}/#{source.id}/members", maintainer),
             params: { user_id: maintainer.id, access_level: Member::MAINTAINER }
@@ -1038,14 +1178,14 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
 
         it 'returns 400 when access_level is not given' do
           post api("/#{source_type.pluralize}/#{source.id}/members", maintainer),
-            params: { user_id: stranger.id }
+            params: { user_id: non_member.id }
 
           expect(response).to have_gitlab_http_status(:bad_request)
         end
 
         it 'returns 400 when access_level is not valid' do
           post api("/#{source_type.pluralize}/#{source.id}/members", maintainer),
-            params: { user_id: stranger.id, access_level: non_existing_record_access_level }
+            params: { user_id: non_member.id, access_level: non_existing_record_access_level }
 
           expect(response).to have_gitlab_http_status(:bad_request)
         end
@@ -1054,9 +1194,8 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
       context 'adding project bot' do
         let_it_be(:project_bot) { create(:user, :project_bot) }
 
-        before do
-          unrelated_project = create(:project)
-          unrelated_project.add_maintainer(project_bot)
+        before_all do
+          nested_project.add_maintainer(project_bot)
         end
 
         it 'returns 400' do
@@ -1093,10 +1232,12 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
   end
 
   describe 'POST /:source_type/:id/members when the source is scheduled for deletion' do
-    let_it_be(:group_owner) { create(:user) }
-    let_it_be(:invitee) { create(:user) }
+    let_it_be(:group_owner) { maintainer2 }
+    let_it_be(:invitee) { non_member }
     let_it_be_with_reload(:pending_deletion_group) { create(:group, owners: group_owner) }
-    let_it_be_with_reload(:pending_deletion_project) { create(:project, group: pending_deletion_group) }
+    let_it_be_with_reload(:pending_deletion_project) do
+      create(:project, group: pending_deletion_group, creator: group_owner)
+    end
 
     before do
       ::Groups::MarkForDeletionService.new(pending_deletion_group, group_owner).execute
@@ -1174,15 +1315,56 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
   describe 'PUT /:source_type/:id/members/:user_id' do
     shared_examples 'PUT /:source_type/:id/members/:user_id' do |source_type|
       context "with :source_type == #{source_type.pluralize}" do
+        it_behaves_like 'rate limited endpoint', rate_limit_key: :member_add_update, use_second_scope: false do
+          let(:current_user) { maintainer }
+
+          define_method(:request) do
+            put api("/#{source_type.pluralize}/#{source.id}/members/#{developer.id}", maintainer),
+              params: { access_level: Member::MAINTAINER }
+          end
+        end
+
+        it 'does not count a request from a user who cannot update members' do
+          allow(Gitlab::ApplicationRateLimiter).to receive(:throttled_request?).and_call_original
+
+          put api("/#{source_type.pluralize}/#{source.id}/members/#{maintainer.id}", developer),
+            params: { access_level: Member::DEVELOPER }
+
+          expect(response).to have_gitlab_http_status(:forbidden)
+          expect(Gitlab::ApplicationRateLimiter).not_to have_received(:throttled_request?)
+            .with(anything, anything, :member_add_update, anything)
+        end
+
+        context 'when the member_mutation_rate_limit feature flag is disabled' do
+          before do
+            stub_feature_flags(member_mutation_rate_limit: false)
+          end
+
+          it 'counts the request in log mode', :clean_gitlab_redis_rate_limiting do
+            rate_limit_state = []
+            allow(Gitlab::Instrumentation::RateLimitState)
+              .to receive(:track).and_wrap_original do |original, *args|
+              original.call(*args)
+              rate_limit_state = Gitlab::Instrumentation::RateLimitState.payload.fetch(:rate_limit_state, [])
+            end
+
+            put api("/#{source_type.pluralize}/#{source.id}/members/#{developer.id}", maintainer),
+              params: { access_level: Member::MAINTAINER }
+
+            expect(rate_limit_state)
+              .to include('applimiter_member_add_update:limit_member_adds_and_updates_by_source_user_log:allow')
+          end
+        end
+
         it_behaves_like 'a 404 response when source is private' do
           let(:route) do
-            put api("/#{source_type.pluralize}/#{source.id}/members/#{developer.id}", stranger),
+            put api("/#{source_type.pluralize}/#{source.id}/members/#{developer.id}", non_member),
               params: { access_level: Member::MAINTAINER }
           end
         end
 
         context 'when authenticated as a non-member or member with insufficient rights' do
-          %i[access_requester stranger developer].each do |type|
+          %i[access_requester non_member developer].each do |type|
             context "as a #{type}" do
               it_behaves_like 'a 403 response when user does not have rights to manage members of a specific access level' do
                 let(:route) do
@@ -1226,7 +1408,7 @@ RSpec.describe API::Members, feature_category: :groups_and_projects do
           end
 
           context 'when updating a member with higher access level' do
-            let(:owner) { create(:user) }
+            let(:owner) { linked_group_user }
             # the other 'maintainer' is in fact an owner of the group!
             let(:maintainer) { maintainer2 }
 

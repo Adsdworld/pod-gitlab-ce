@@ -116,7 +116,8 @@ cluster:
   driver: k3d
   network:
     hostname: gitlab.${BASE_DOMAIN}
-    # Local /etc/hosts only; CI uses nip.io and needs none of this
+    # For local /etc/hosts. CI uses nip.io, plus /etc/hosts entries from a hand-kept copy of
+    # these hostnames in .caproni-deploy-cmd: update both
     additional_hostnames:
       - registry.${BASE_DOMAIN}
       - kas.${BASE_DOMAIN}

@@ -31,7 +31,7 @@ export default {
 </script>
 
 <template>
-  <li role="presentation" class="gl-flex gl-grow gl-items-center gl-justify-end">
+  <div>
     <label id="database-selector-label" class="gl-sr-only">{{ __('Selected database') }}</label>
     <gl-collapsible-listbox
       v-model="selected"
@@ -41,5 +41,5 @@ export default {
       toggle-aria-labelled-by="database-selector-label"
       @select="selectDatabase"
     />
-  </li>
+  </div>
 </template>

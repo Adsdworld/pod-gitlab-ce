@@ -2,7 +2,7 @@ import { parseUserIds, stringifyUserIds } from '~/user_lists/store/utils';
 
 describe('User List Store Utils', () => {
   describe('parseUserIds', () => {
-    it('should split comma-seperated user IDs into an array', () => {
+    it('should split comma-separated user IDs into an array', () => {
       expect(parseUserIds('1,2,3')).toEqual(['1', '2', '3']);
     });
 

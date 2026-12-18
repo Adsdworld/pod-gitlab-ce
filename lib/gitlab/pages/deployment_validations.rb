@@ -59,6 +59,7 @@ module Gitlab
       def total_size
         build.artifacts_metadata_entry("#{publish_path.delete_suffix('/')}/", recursive: true).total_size
       end
+      strong_memoize_attr :total_size
 
       def max_size
         max_pages_size = max_size_from_settings

@@ -6,7 +6,7 @@ module Mutations
       class Update < BaseMutation
         graphql_name 'PipelineTriggerUpdate'
 
-        authorize :admin_trigger
+        authorize :update_trigger
         authorize_granular_token permissions: :update_trigger, boundary_argument: :id, boundary: :project,
           boundary_type: :project
 

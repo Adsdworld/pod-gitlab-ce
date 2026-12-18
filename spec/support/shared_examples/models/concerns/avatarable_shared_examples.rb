@@ -13,7 +13,7 @@ RSpec.shared_examples Avatarable do
       model.avatar_type
 
       msg = 'file format is not supported. Please try one of the following supported formats: ' \
-            'png, jpg, jpeg, gif, bmp, tiff, ico, webp'
+            'png, jpg, jpeg, gif, bmp, tiff, ico, webp, avif'
       expect(model.errors.added?(:avatar, msg)).to be true
     end
   end

@@ -23,7 +23,7 @@ module Sidebars
 
         override :active_routes
         def active_routes
-          { controller: [:accounts, :two_factor_auths] }
+          { controller: :accounts }
         end
 
         override :extra_container_html_options

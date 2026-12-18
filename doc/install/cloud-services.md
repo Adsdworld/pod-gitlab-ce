@@ -28,11 +28,11 @@ For setup instructions, see
 
 Only full PostgreSQL deployments are supported. Services that implement the PostgreSQL wire protocol
 but are not full PostgreSQL deployments, such as [Amazon Aurora](https://aws.amazon.com/rds/aurora/)
-and [Google AlloyDB](https://cloud.google.com/alloydb), are incompatible with GitLab.
+and [Google AlloyDB](https://cloud.google.com/products/alloydb), are incompatible with GitLab.
 
 Services known to work include:
 
-- [Google Cloud SQL](https://cloud.google.com/sql/docs/postgres/high-availability#normal)
+- [Google Cloud SQL](https://docs.cloud.google.com/sql/docs/postgres/high-availability#normal)
 - [Amazon RDS](https://aws.amazon.com/rds/)
 - [Azure Database for PostgreSQL Flexible Server](https://azure.microsoft.com/en-gb/products/postgresql/)
 
@@ -45,7 +45,7 @@ When using read replicas, ensure all replica nodes have `hot_standby_feedback = 
 replication lag buildup.
 
 For GCP Cloud SQL in larger environments, use the
-[Enterprise Plus edition](https://cloud.google.com/sql/docs/editions-intro) for optimal performance.
+[Enterprise Plus edition](https://docs.cloud.google.com/sql/docs/postgres/editions-intro) for optimal performance.
 
 > [!note]
 > GCP Cloud SQL does not support `statement_timeout` as a database flag. Set it per database or user
@@ -63,7 +63,7 @@ Known limitations:
   with a cross-region read replica instead.
 - GCP Cloud SQL: read replicas for Geo can only be created within the same VPC and the same GCP
   project. For secondary sites in a different project, Cloud SQL cannot create the replica directly.
-  Configure [PostgreSQL logical replication manually](https://cloud.google.com/sql/docs/postgres/replication/configure-external-replica)
+  Configure [PostgreSQL logical replication manually](https://docs.cloud.google.com/sql/docs/postgres/replication/configure-external-replica)
   and then follow the [GitLab Geo external PostgreSQL setup](../administration/geo/setup/external_database.md).
 
 ### Connection pooling

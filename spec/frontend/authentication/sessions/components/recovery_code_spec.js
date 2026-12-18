@@ -86,14 +86,20 @@ describe('RecoveryCode', () => {
     expect(findMethodInput().attributes('value')).toBe('recovery');
   });
 
-  it('renders the remember-me input when rememberMeEnabled is true', () => {
-    expect(findRememberMeInput().exists()).toBe(true);
+  describe('when rememberMeEnabled is true', () => {
+    it('renders the remember-me input', () => {
+      expect(findRememberMeInput().exists()).toBe(true);
+    });
   });
 
-  it('does not render the remember-me input when rememberMeEnabled is false', () => {
-    createComponent({ rememberMeEnabled: false });
+  describe('when rememberMeEnabled is false', () => {
+    beforeEach(() => {
+      createComponent({ rememberMeEnabled: false });
+    });
 
-    expect(findRememberMeInput().exists()).toBe(false);
+    it('does not render the remember-me input', () => {
+      expect(findRememberMeInput().exists()).toBe(false);
+    });
   });
 
   it('renders the form pointing at path with post method', () => {

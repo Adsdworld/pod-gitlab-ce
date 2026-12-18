@@ -94,19 +94,13 @@ export default {
       return tooltip;
     },
   },
-  i18n: {
-    viewingCommit: __('Viewing commit'),
-    showLatestVersion: __('Show latest version'),
-    previous: __('Previous'),
-    next: __('Next'),
-  },
 };
 </script>
 
 <template>
   <div class="gl-flex gl-items-center gl-gap-3">
     <div>
-      {{ $options.i18n.viewingCommit }}
+      {{ __('Viewing commit') }}
       <gl-link :href="commit.commit_url" class="gl-font-monospace">{{ commit.short_id }}</gl-link>
     </div>
     <gl-button-group v-if="hasNeighborCommits" data-testid="commit-nav-buttons">
@@ -120,7 +114,7 @@ export default {
         data-testid="prev-commit-button"
       >
         <gl-icon name="chevron-left" />
-        {{ $options.i18n.previous }}
+        {{ __('Previous') }}
       </gl-button>
       <gl-button
         v-gl-tooltip.html="nextCommitTooltip"
@@ -131,7 +125,7 @@ export default {
         size="small"
         data-testid="next-commit-button"
       >
-        {{ $options.i18n.next }}
+        {{ __('Next') }}
         <gl-icon name="chevron-right" />
       </gl-button>
     </gl-button-group>
@@ -141,7 +135,7 @@ export default {
       class="gl-shrink-0"
       data-testid="show-latest-version-button"
     >
-      {{ $options.i18n.showLatestVersion }}
+      {{ __('Show latest version') }}
     </gl-button>
   </div>
 </template>

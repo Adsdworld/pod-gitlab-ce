@@ -500,8 +500,7 @@ RSpec.describe API::ProjectSnippets, :with_current_organization, :aggregate_fail
       end
 
       it 'returns 403 without delete_snippet' do
-        allow(Ability).to receive(:allowed?).and_call_original
-        allow(Ability).to receive(:allowed?).with(snippet_maintainer, :delete_snippet, snippet).and_return(false)
+        stub_ability(snippet_maintainer, snippet, delete_snippet: false)
 
         delete api(path, snippet_maintainer)
 
@@ -531,6 +530,7 @@ RSpec.describe API::ProjectSnippets, :with_current_organization, :aggregate_fail
 
       let(:snippet) { snippet_with_empty_repo }
       let(:failed_status_code) { :not_found }
+
       subject { get api(path, current_user, admin_mode: admin_mode), headers: workhorse_headers }
     end
 
@@ -581,6 +581,7 @@ RSpec.describe API::ProjectSnippets, :with_current_organization, :aggregate_fail
 
     it_behaves_like 'GET request permissions for admin mode' do
       let(:failed_status_code) { :not_found }
+
       subject { get api(path, current_user, admin_mode: admin_mode), headers: workhorse_headers }
     end
 

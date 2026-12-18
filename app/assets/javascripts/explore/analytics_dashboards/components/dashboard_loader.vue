@@ -37,8 +37,6 @@ export default {
   emits: ['loaded'],
   i18n: {
     notFound: s__('Analytics|Dashboard not found'),
-    notFoundDescription: s__('Analytics|No dashboard matches the specified URL path.'),
-    notFoundActionBtn: s__('Analytics|View available dashboards'),
   },
   // Explore dashboards always use the compact grid; the `gridHeight` config value is ignored.
   cellHeight: GRID_HEIGHT_COMPACT_CELL_HEIGHT,
@@ -248,8 +246,8 @@ export default {
   <gl-empty-state
     v-else-if="isNotFound"
     :title="$options.i18n.notFound"
-    :description="$options.i18n.notFoundDescription"
-    :primary-button-text="$options.i18n.notFoundActionBtn"
+    :description="s__('Analytics|No dashboard matches the specified URL path.')"
+    :primary-button-text="s__('Analytics|View available dashboards')"
     :primary-button-link="exploreAnalyticsDashboardsPath"
     illustration-name="empty-dashboard-md"
     data-testid="dashboard-not-found"

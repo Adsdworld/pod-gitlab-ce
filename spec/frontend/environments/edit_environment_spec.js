@@ -85,9 +85,11 @@ describe('~/environments/components/edit.vue', () => {
       expect(getEnvironmentQuery).toHaveBeenCalled();
     });
 
-    it('renders loading icon when environment query is loading', () => {
-      createWrapperWithApollo();
-      expect(showsLoading()).toBe(true);
+    describe('when environment query is loading', () => {
+      it('renders loading icon', () => {
+        createWrapperWithApollo();
+        expect(showsLoading()).toBe(true);
+      });
     });
 
     it('sets the title to Edit environment', async () => {

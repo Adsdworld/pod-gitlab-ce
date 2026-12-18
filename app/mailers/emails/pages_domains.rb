@@ -46,10 +46,10 @@ module Emails
       @domain = domain
       @project = domain.project
 
-      subject_text = _(
+      subject_text = format(_(
         "ACTION REQUIRED: Something went wrong while obtaining the Let's Encrypt certificate for " \
           "GitLab Pages domain '%{domain}'"
-      ) % { domain: domain.domain }
+      ), domain: domain.domain)
       email_with_layout(
         to: recipient.notification_email_for(@project.group),
         subject: subject(subject_text)

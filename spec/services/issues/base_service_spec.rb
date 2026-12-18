@@ -60,4 +60,16 @@ RSpec.describe Issues::BaseService, feature_category: :team_planning do
       expect(error.message).to eq('Work item type Issue is disabled or archived for this project or group.')
     end
   end
+
+  describe '#rebalance_if_needed' do
+    let_it_be(:project) { create(:project) }
+
+    it 'does not schedule a rebalance for a position past the int4 range' do
+      issue = create(:issue, project: project, relative_position: Gitlab::Database::MAX_INT_VALUE + 1)
+
+      expect(Issues::RebalancingWorker).not_to receive(:perform_async)
+
+      described_class.new(container: nil).rebalance_if_needed(issue)
+    end
+  end
 end

@@ -20,7 +20,11 @@ module NotificationRecipients
 
         preload_notification_settings
         recipients.select!(&:notifiable?)
-        reset_notification_settings(users) if scoped_notification_settings_preload?
+
+        return unless scoped_notification_settings_preload?
+
+        recipients.each(&:notification_email)
+        reset_notification_settings(users)
       end
 
       def acting_user

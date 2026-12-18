@@ -112,6 +112,23 @@ RSpec.describe Members::ScheduleDeletionService, feature_category: :seat_cost_ma
       end
     end
 
+    context 'when the owner cannot delete group members' do
+      before_all do
+        namespace.add_owner(scheduled_by)
+      end
+
+      before do
+        stub_ability(scheduled_by, namespace, delete_group_member: false)
+      end
+
+      it 'returns an error' do
+        result = service.execute
+
+        expect(result[:message]).to eq('User not authorized')
+        expect(::Members::DeletionSchedule.count).to eq(0)
+      end
+    end
+
     context 'when the user is not authorized' do
       it 'returns an error' do
         result = service.execute

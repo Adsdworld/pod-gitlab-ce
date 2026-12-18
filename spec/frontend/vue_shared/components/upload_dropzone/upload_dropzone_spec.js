@@ -32,30 +32,40 @@ describe('Upload dropzone component', () => {
   }
 
   describe('when slot provided', () => {
-    it('renders dropzone with slot content', () => {
+    beforeEach(() => {
       createComponent({
         slots: {
           default: ['<div>dropzone slot</div>'],
         },
       });
+    });
 
+    it('renders dropzone with slot content', () => {
       expect(wrapper.element).toMatchSnapshot();
     });
   });
 
   describe('when no slot provided', () => {
-    it('renders default dropzone card', () => {
+    beforeEach(() => {
       createComponent();
+    });
 
+    it('renders default dropzone card', () => {
       expect(wrapper.element).toMatchSnapshot();
     });
 
-    it('triggers click event on file input element when clicked', () => {
-      createComponent();
-      const clickSpy = jest.spyOn(wrapper.find('input').element, 'click');
+    describe('when clicked', () => {
+      let clickSpy;
 
-      findDropzoneCard().trigger('click');
-      expect(clickSpy).toHaveBeenCalled();
+      beforeEach(() => {
+        clickSpy = jest.spyOn(wrapper.find('input').element, 'click');
+
+        findDropzoneCard().trigger('click');
+      });
+
+      it('triggers click event on file input element', () => {
+        expect(clickSpy).toHaveBeenCalled();
+      });
     });
   });
 
@@ -72,30 +82,40 @@ describe('Upload dropzone component', () => {
   });
 
   describe('when dragging', () => {
-    it.each`
+    beforeEach(() => {
+      createComponent();
+    });
+
+    describe.each`
       description                  | eventPayload
       ${'is empty'}                | ${{}}
       ${'contains text'}           | ${mockDragEvent({ types: ['text'] })}
       ${'contains files and text'} | ${mockDragEvent({ types: ['Files', 'text'] })}
       ${'contains files'}          | ${mockDragEvent({ types: ['Files'] })}
-    `('renders correct template when drag event $description', async ({ eventPayload }) => {
-      createComponent();
+    `('when the drag event $description', ({ eventPayload }) => {
+      beforeEach(async () => {
+        wrapper.trigger('dragenter', eventPayload);
+        await nextTick();
+      });
 
-      wrapper.trigger('dragenter', eventPayload);
-      await nextTick();
-      expect(wrapper.element).toMatchSnapshot();
+      it('renders correct template', () => {
+        expect(wrapper.element).toMatchSnapshot();
+      });
     });
 
-    it('renders correct template when dragging stops', async () => {
-      createComponent();
+    describe('when dragging stops', () => {
+      beforeEach(async () => {
+        wrapper.trigger('dragenter');
 
-      wrapper.trigger('dragenter');
+        await nextTick();
+        wrapper.trigger('dragleave');
 
-      await nextTick();
-      wrapper.trigger('dragleave');
+        await nextTick();
+      });
 
-      await nextTick();
-      expect(wrapper.element).toMatchSnapshot();
+      it('renders correct template', () => {
+        expect(wrapper.element).toMatchSnapshot();
+      });
     });
   });
 
@@ -120,15 +140,19 @@ describe('Upload dropzone component', () => {
       });
     });
 
-    it('renders component with requires classes when design upload overlay is true', async () => {
-      const dragEvent = mockDragEvent({
-        types: ['Files', 'image'],
-        items: [{ type: 'image/png' }],
+    describe('when design upload overlay is true', () => {
+      beforeEach(async () => {
+        const dragEvent = mockDragEvent({
+          types: ['Files', 'image'],
+          items: [{ type: 'image/png' }],
+        });
+
+        await triggerDragEvents(dragEvent);
       });
 
-      await triggerDragEvents(dragEvent);
-
-      expect(wrapper.element).toMatchSnapshot();
+      it('renders component with requires classes', () => {
+        expect(wrapper.element).toMatchSnapshot();
+      });
     });
 
     it('renders design upload overlay with text on drag of valid design', async () => {
@@ -160,9 +184,11 @@ describe('Upload dropzone component', () => {
   });
 
   describe('when dropping', () => {
-    it('emits upload event', async () => {
+    let mockFile;
+
+    beforeEach(async () => {
       createComponent();
-      const mockFile = { name: 'test', type: 'image/jpg' };
+      mockFile = { name: 'test', type: 'image/jpg' };
       const mockEvent = mockDragEvent({ files: [mockFile] });
 
       wrapper.trigger('dragenter', mockEvent);
@@ -171,12 +197,15 @@ describe('Upload dropzone component', () => {
       wrapper.trigger('drop', mockEvent);
 
       await nextTick();
+    });
+
+    it('emits upload event', () => {
       expect(wrapper.emitted('change')).toEqual([[[mockFile]]]);
     });
   });
 
   describe('ondrop', () => {
-    describe('when drag data is valid', () => {
+    describe('with valid drag data', () => {
       it('emits upload event for valid files', () => {
         createComponent();
 
@@ -187,12 +216,17 @@ describe('Upload dropzone component', () => {
         expect(wrapper.emitted('change')).toEqual([[[mockFile]]]);
       });
 
-      it('emits error event when files are invalid', () => {
-        createComponent();
-        const mockEvent = mockDragEvent({ files: [{ type: 'audio/midi' }] });
+      describe('when files are invalid', () => {
+        beforeEach(() => {
+          createComponent();
+          const mockEvent = mockDragEvent({ files: [{ type: 'audio/midi' }] });
 
-        wrapper.trigger('drop', mockEvent);
-        expect(wrapper.emitted()).toHaveProperty('error');
+          wrapper.trigger('drop', mockEvent);
+        });
+
+        it('emits error event', () => {
+          expect(wrapper.emitted()).toHaveProperty('error');
+        });
       });
 
       it('allows validation function to be overwritten', () => {
@@ -236,17 +270,27 @@ describe('Upload dropzone component', () => {
     });
   });
 
-  it('applies correct classes when displaying as a standalone item', () => {
-    createComponent({ props: { displayAsCard: false } });
-    expect(findDropzoneArea().classes()).not.toContain('gl-flex-col');
-    expect(findIcon().attributes('class')).toContain('gl-mr-3');
+  describe('when displaying as a standalone item', () => {
+    beforeEach(() => {
+      createComponent({ props: { displayAsCard: false } });
+    });
+
+    it('applies correct classes', () => {
+      expect(findDropzoneArea().classes()).not.toContain('gl-flex-col');
+      expect(findIcon().attributes('class')).toContain('gl-mr-3');
+    });
   });
 
-  it('applies correct classes when displaying in card mode', () => {
-    createComponent({ props: { displayAsCard: true } });
-    expect(findDropzoneArea().classes()).toContain('gl-flex-col');
+  describe('when displaying in card mode', () => {
+    beforeEach(() => {
+      createComponent({ props: { displayAsCard: true } });
+    });
 
-    expect(findIcon().attributes('class')).toContain('gl-mb-3');
+    it('applies correct classes', () => {
+      expect(findDropzoneArea().classes()).toContain('gl-flex-col');
+
+      expect(findIcon().attributes('class')).toContain('gl-mb-3');
+    });
   });
 
   it('animates icon on hover', async () => {
@@ -326,7 +370,7 @@ describe('Upload dropzone component', () => {
     const validFile = { type: 'image/jpg' };
     const invalidFile = { type: 'audio/midi' };
 
-    describe('when all uploaded files are valid', () => {
+    describe('with all uploaded files valid', () => {
       it('emits change event with valid files', () => {
         createComponent();
 
@@ -336,22 +380,28 @@ describe('Upload dropzone component', () => {
         expect(wrapper.emitted('change')).toEqual([[[validFile, validFile]]]);
       });
 
-      it('emits single file when singleFileSelection is true', () => {
-        createComponent({
-          props: { singleFileSelection: true },
+      describe('when singleFileSelection is true', () => {
+        beforeEach(() => {
+          createComponent({
+            props: { singleFileSelection: true },
+          });
+
+          stubFileInputOnWrapper([validFile]);
+          findFileInput().trigger('change');
         });
 
-        stubFileInputOnWrapper([validFile]);
-        findFileInput().trigger('change');
-
-        expect(wrapper.emitted('change')).toEqual([[validFile]]);
+        it('emits single file', () => {
+          expect(wrapper.emitted('change')).toEqual([[validFile]]);
+        });
       });
     });
 
     describe('when some uploaded files are invalid', () => {
-      it('emits error event when some uploaded files are invalid', () => {
+      beforeEach(() => {
         createComponent();
+      });
 
+      it('emits error event', () => {
         stubFileInputOnWrapper([validFile, invalidFile]);
         findFileInput().trigger('change');
 
@@ -359,7 +409,6 @@ describe('Upload dropzone component', () => {
       });
 
       it('clears the native file input so the rejected file is not submitted with a form', () => {
-        createComponent();
         const clearSpy = jest.spyOn(wrapper.vm, 'clearInputFiles');
 
         stubFileInputOnWrapper([invalidFile]);
@@ -427,37 +476,51 @@ describe('Upload dropzone component', () => {
       expect(wrapper.vm.$refs.fileUpload.files).toEqual([mockFile]);
     });
 
-    it('throws an error when multiple files are dropped on a single file input dropzone', async () => {
-      const mockFile = { name: 'test', type: 'image/jpg' };
-      const mockEvent = mockDragEvent({ files: [mockFile, mockFile] });
-      createComponent({ props: { shouldUpdateInputOnFileDrop: true, singleFileSelection: true } });
-      stubFileInputOnWrapper(wrapper);
+    describe('when multiple files are dropped on a single file input dropzone', () => {
+      beforeEach(async () => {
+        const mockFile = { name: 'test', type: 'image/jpg' };
+        const mockEvent = mockDragEvent({ files: [mockFile, mockFile] });
+        createComponent({
+          props: { shouldUpdateInputOnFileDrop: true, singleFileSelection: true },
+        });
+        stubFileInputOnWrapper(wrapper);
 
-      wrapper.trigger('dragenter', mockEvent);
-      await nextTick();
-      wrapper.trigger('drop', mockEvent);
-      await nextTick();
+        wrapper.trigger('dragenter', mockEvent);
+        await nextTick();
+        wrapper.trigger('drop', mockEvent);
+        await nextTick();
+      });
 
-      expect(wrapper.vm.$refs.fileUpload.files).toEqual([]);
-      expect(wrapper.emitted('error')).toHaveLength(1);
+      it('throws an error', () => {
+        expect(wrapper.vm.$refs.fileUpload.files).toEqual([]);
+        expect(wrapper.emitted('error')).toHaveLength(1);
+      });
     });
   });
 
   describe('directory upload error', () => {
-    it('shows error border when hasUploadError is true', () => {
-      createComponent({
-        props: {
-          hasUploadError: true,
-        },
+    describe('when hasUploadError is true', () => {
+      beforeEach(() => {
+        createComponent({
+          props: {
+            hasUploadError: true,
+          },
+        });
       });
 
-      expect(findDropzoneCard().classes('upload-dropzone-border-error')).toBe(true);
+      it('shows error border', () => {
+        expect(findDropzoneCard().classes('upload-dropzone-border-error')).toBe(true);
+      });
     });
 
-    it('shows normal border when hasUploadError is false', () => {
-      createComponent();
+    describe('when hasUploadError is false', () => {
+      beforeEach(() => {
+        createComponent();
+      });
 
-      expect(findDropzoneCard().classes('upload-dropzone-border')).toBe(true);
+      it('shows normal border', () => {
+        expect(findDropzoneCard().classes('upload-dropzone-border')).toBe(true);
+      });
     });
   });
 });

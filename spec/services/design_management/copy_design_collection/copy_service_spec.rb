@@ -42,7 +42,7 @@ RSpec.describe DesignManagement::CopyDesignCollection::CopyService, :clean_gitla
     include_examples 'service error', message: 'User cannot copy design collection to issue'
 
     context 'when the user also has permission to admin the target issue' do
-      let(:target_repository) { target_issue.project.design_repository }
+      let(:target_repository) { DesignManagement.repository_for(target_issue.project) }
 
       before do
         target_issue.project.add_reporter(user)
@@ -226,7 +226,7 @@ RSpec.describe DesignManagement::CopyDesignCollection::CopyService, :clean_gitla
           end
 
           it 'creates a default branch if none previously existed' do
-            expect { subject }.to change { target_repository.branch_names }.from([]).to([project.design_repository.root_ref])
+            expect { subject }.to change { target_repository.branch_names }.from([]).to([DesignManagement.repository_for(project).root_ref])
           end
 
           context 'when default branch exists and is different from source default branch' do

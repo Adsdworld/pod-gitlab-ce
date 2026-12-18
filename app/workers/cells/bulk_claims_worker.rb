@@ -63,7 +63,8 @@ module Cells
       return [] if ids.blank?
 
       # rubocop:disable CodeReuse/ActiveRecord -- Worker loads records by ID to build claim metadata
-      model.where(model.primary_key => ids)
+      # cells_claims_scope preloads the association a Proc organization_key reads.
+      model.cells_claims_scope.where(model.primary_key => ids)
         .filter_map { |record| record.cells_claims_metadata_for_attribute(attribute) }
       # rubocop:enable CodeReuse/ActiveRecord
     end
@@ -72,6 +73,7 @@ module Cells
       entries = payload['destroy_metadata']
       return [] if entries.blank?
 
+      # Destroys carry no organization_id. Jobs queued before that change may still include it; it is ignored.
       entries.map do |entry|
         {
           # 'bucket_type'/'bucket_value' are opaque payload keys kept for in-flight-job

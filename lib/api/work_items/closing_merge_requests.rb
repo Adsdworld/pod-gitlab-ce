@@ -51,7 +51,7 @@ module API
 
       resource :namespaces do
         params do
-          requires :id, types: [String, Integer], desc: 'The ID or URL-encoded full path of the namespace'
+          requires :id, types: [String, Integer], desc: 'ID or URL-encoded path of the namespace.'
         end
 
         namespace ':id/-/work_items', requirements: { id: FULL_PATH_ID_REQUIREMENT } do
@@ -59,7 +59,6 @@ module API
             detail 'This feature was introduced in GitLab 19.3. ' \
               'Get a paginated list of merge requests that close a work item in a namespace. ' \
               'Project and group namespaces are supported.'
-            hidden true
             success ::API::Entities::WorkItems::Features::ClosingMergeRequest
             failure FAILURE_RESPONSES
             is_array true
@@ -69,7 +68,7 @@ module API
             requires :work_item_iid, type: Integer, desc: 'The internal ID of the work item'
             use :work_items_cursor_pagination_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary: -> { namespace_path_boundary },
@@ -89,7 +88,6 @@ module API
           desc 'List closing merge requests of a work item in a project.' do
             detail 'This feature was introduced in GitLab 19.3. ' \
               'Get a paginated list of merge requests that close a work item in a project.'
-            hidden true
             success ::API::Entities::WorkItems::Features::ClosingMergeRequest
             failure FAILURE_RESPONSES
             is_array true
@@ -99,7 +97,7 @@ module API
             requires :work_item_iid, type: Integer, desc: 'The internal ID of the work item'
             use :work_items_cursor_pagination_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :project,
@@ -119,7 +117,6 @@ module API
           desc 'List closing merge requests of a work item in a group.' do
             detail 'This feature was introduced in GitLab 19.3. ' \
               'Get a paginated list of merge requests that close a work item in a group.'
-            hidden true
             success ::API::Entities::WorkItems::Features::ClosingMergeRequest
             failure FAILURE_RESPONSES
             is_array true
@@ -129,7 +126,7 @@ module API
             requires :work_item_iid, type: Integer, desc: 'The internal ID of the work item'
             use :work_items_cursor_pagination_params
           end
-          route_setting :lifecycle, :experiment
+          route_setting :lifecycle, :beta
           route_setting :authorization,
             permissions: :read_work_item,
             boundary_type: :group,

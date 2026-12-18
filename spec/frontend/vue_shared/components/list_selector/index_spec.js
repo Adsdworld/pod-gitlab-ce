@@ -1,13 +1,12 @@
 import Vue from 'vue';
 import VueApollo from 'vue-apollo';
 import { GlIcon, GlCollapsibleListbox, GlSearchBoxByType } from '@gitlab/ui';
-import MockAdapter from 'axios-mock-adapter';
 import CrudComponent from '~/vue_shared/components/crud_component.vue';
 import Api from '~/api';
 import { getProjects } from '~/rest_api';
-import axios from '~/lib/utils/axios_utils';
 import { createAlert } from '~/alert';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
+import { getGroups } from 'ee_else_ce/projects/settings/api/access_dropdown_api';
 import { mountExtended } from 'helpers/vue_test_utils_helper';
 import ListSelector from '~/vue_shared/components/list_selector/index.vue';
 import UserItem from '~/vue_shared/components/list_selector/user_item.vue';
@@ -19,11 +18,11 @@ import getAvailableDeployKeys from '~/vue_shared/components/list_selector/querie
 import createMockApollo from 'helpers/mock_apollo_helper';
 import waitForPromises from 'helpers/wait_for_promises';
 import { ACCESS_LEVEL_REPORTER_INTEGER } from '~/access_level/constants';
-import { HTTP_STATUS_OK } from '~/lib/utils/http_status';
 import { USERS_RESPONSE_MOCK, GROUPS_RESPONSE_MOCK, DEPLOY_KEYS_RESPONSE_MOCK } from './mock_data';
 
 jest.mock('~/alert');
 jest.mock('~/api');
+jest.mock('ee_else_ce/projects/settings/api/access_dropdown_api');
 jest.mock('~/rest_api', () => ({
   getProjects: jest.fn().mockResolvedValue({
     data: [
@@ -37,7 +36,6 @@ Vue.use(VueApollo);
 describe('List Selector spec', () => {
   let wrapper;
   let fakeApollo;
-  let axiosMock;
   const projectPath = 'some/project/path';
 
   const USERS_MOCK_PROPS = {
@@ -126,7 +124,7 @@ describe('List Selector spec', () => {
       expect(findSearchBox().exists()).toBe(true);
     });
 
-    it('does not call query when search box has not received an input', () => {
+    it('does not call query before the search box receives an input', () => {
       expect(Api.projectUsers).not.toHaveBeenCalled();
       expect(findAllUserComponents()).toHaveLength(0);
     });
@@ -157,11 +155,16 @@ describe('List Selector spec', () => {
         });
       });
 
-      it('emits a delete event when a delete event is emitted from the user component', () => {
+      describe('when a delete event is emitted from the user component', () => {
         const username = 'root';
-        findAllUserComponents().at(0).vm.$emit('delete', username);
 
-        expect(wrapper.emitted('delete')).toEqual([[username]]);
+        beforeEach(() => {
+          findAllUserComponents().at(0).vm.$emit('delete', username);
+        });
+
+        it('emits a delete event', () => {
+          expect(wrapper.emitted('delete')).toEqual([[username]]);
+        });
       });
     });
   });
@@ -178,7 +181,7 @@ describe('List Selector spec', () => {
       expect(findIcon().props('name')).toBe('group');
     });
 
-    it('does not call query when search box has not received an input', () => {
+    it('does not call query before the search box receives an input', () => {
       expect(groupsAutocompleteQuerySuccess).not.toHaveBeenCalled();
       expect(findAllGroupComponents()).toHaveLength(0);
     });
@@ -218,7 +221,7 @@ describe('List Selector spec', () => {
           await emitSearchInput();
         });
 
-        it('calls query with correct variables when Search box receives an input', () => {
+        it('calls query with correct variables', () => {
           expect(groupsAutocompleteQuerySuccess).toHaveBeenCalledWith({
             search,
           });
@@ -234,56 +237,52 @@ describe('List Selector spec', () => {
           expect(findAllGroupComponents()).toHaveLength(searchResponse.length);
         });
 
-        it('emits an event when a search result is selected', () => {
-          const firstSearchResult = searchResponse[0];
-          findSearchResultsDropdown().vm.$emit('select', firstSearchResult.id);
+        describe('when a search result is selected', () => {
+          beforeEach(() => {
+            const firstSearchResult = searchResponse[0];
+            findSearchResultsDropdown().vm.$emit('select', firstSearchResult.id);
+          });
 
-          expect(wrapper.emitted('select')).toEqual([
-            [
-              {
-                __typename: 'Group',
-                avatarUrl: null,
-                fullName: 'Flightjs',
-                fullPath: 'Flightjs',
-                id: 33,
-                name: 'Flightjs',
-                text: 'Flightjs',
-                value: 33,
-                type: 'group',
-              },
-            ],
-          ]);
+          it('emits an event', () => {
+            expect(wrapper.emitted('select')).toEqual([
+              [
+                {
+                  __typename: 'Group',
+                  avatarUrl: null,
+                  fullName: 'Flightjs',
+                  fullPath: 'Flightjs',
+                  id: 33,
+                  name: 'Flightjs',
+                  text: 'Flightjs',
+                  value: 33,
+                  type: 'group',
+                },
+              ],
+            ]);
+          });
         });
       });
 
       describe('for groups with project access', () => {
         const mockProjectId = 7;
-        const mockUrl = '/-/autocomplete/project_groups.json';
-        const mockAxiosResponse = [
-          { id: 1, avatar_url: null, name: 'group1' },
-          { id: 2, avatar_url: null, name: 'group2' },
-        ];
-        axiosMock = new MockAdapter(axios);
-
-        const emitSearchInput = async () => {
-          findSearchBox().vm.$emit('input', search);
-          await waitForPromises();
-        };
 
         beforeEach(async () => {
-          createComponent({
+          getGroups.mockResolvedValue({ data: [{ id: 1, avatar_url: null, name: 'group1' }] });
+
+          await createComponent({
             ...GROUPS_MOCK_PROPS,
             isGroupsWithProjectAccess: true,
             projectId: mockProjectId,
           });
-          axiosMock.onGet(mockUrl).replyOnce(HTTP_STATUS_OK, mockAxiosResponse);
-          await emitSearchInput();
+
+          findSearchBox().vm.$emit('input', search);
+          await waitForPromises();
         });
 
-        it('calls query with correct variables when Search box receives an input', () => {
-          expect(axiosMock.history.get[0].params).toStrictEqual({
-            project_id: mockProjectId,
-            with_project_access: true,
+        it('calls getGroups with correct parameters', () => {
+          expect(getGroups).toHaveBeenCalledWith({
+            withProjectAccess: true,
+            projectId: mockProjectId,
             search,
           });
         });
@@ -308,16 +307,20 @@ describe('List Selector spec', () => {
         await emitSearchInput();
       });
 
-      it('shows error alert when API fails', async () => {
-        jest.spyOn(Api, 'projectGroups').mockRejectedValueOnce();
-        await emitSearchInput();
+      describe('when the API fails', () => {
+        beforeEach(async () => {
+          jest.spyOn(Api, 'projectGroups').mockRejectedValueOnce();
+          await emitSearchInput();
+        });
 
-        expect(createAlert).toHaveBeenCalledWith({
-          message: 'An error occurred while fetching. Please try again.',
+        it('shows error alert', () => {
+          expect(createAlert).toHaveBeenCalledWith({
+            message: 'An error occurred while fetching. Please try again.',
+          });
         });
       });
 
-      it('calls query with correct variables when Search box receives an input', () => {
+      it('calls query with correct variables', () => {
         expect(Api.projectGroups).toHaveBeenCalledWith(USERS_MOCK_PROPS.projectPath, {
           search,
           shared_min_access_level: ACCESS_LEVEL_REPORTER_INTEGER,
@@ -333,13 +336,18 @@ describe('List Selector spec', () => {
         expect(findAllGroupComponents()).toHaveLength(searchResponse.length);
       });
 
-      it('emits an event when a search result is selected', () => {
+      describe('when a search result is selected', () => {
         const firstSearchResult = searchResponse[0];
-        findSearchResultsDropdown().vm.$emit('select', firstSearchResult.id);
 
-        expect(wrapper.emitted('select')).toMatchObject([
-          [{ ...firstSearchResult, value: firstSearchResult.id }],
-        ]);
+        beforeEach(() => {
+          findSearchResultsDropdown().vm.$emit('select', firstSearchResult.id);
+        });
+
+        it('emits an event', () => {
+          expect(wrapper.emitted('select')).toMatchObject([
+            [{ ...firstSearchResult, value: firstSearchResult.id }],
+          ]);
+        });
       });
     });
 
@@ -361,11 +369,16 @@ describe('List Selector spec', () => {
         });
       });
 
-      it('emits a delete event when a delete event is emitted from the group component', () => {
+      describe('when a delete event is emitted from the group component', () => {
         const name = 'Flightjs';
-        findAllGroupComponents().at(0).vm.$emit('delete', name);
 
-        expect(wrapper.emitted('delete')).toEqual([[name]]);
+        beforeEach(() => {
+          findAllGroupComponents().at(0).vm.$emit('delete', name);
+        });
+
+        it('emits a delete event', () => {
+          expect(wrapper.emitted('delete')).toEqual([[name]]);
+        });
       });
     });
   });
@@ -402,7 +415,7 @@ describe('List Selector spec', () => {
 
       beforeEach(() => emitSearchInput());
 
-      it('calls query with correct variables when search box receives an input', () => {
+      it('calls query with correct variables', () => {
         expect(deployKeysQuerySuccess).toHaveBeenCalledWith({
           projectPath,
           titleQuery: search,
@@ -419,22 +432,27 @@ describe('List Selector spec', () => {
         expect(findAllDeployKeyComponents()).toHaveLength(deployKeysItems.length);
       });
 
-      it('emits a select event when a search result is selected', () => {
+      describe('when a search result is selected', () => {
         const firstSearchResult = deployKeysItems[1];
-        findSearchResultsDropdown().vm.$emit('select', firstSearchResult.id);
 
-        expect(wrapper.emitted('select')).toMatchObject([
-          [
-            {
-              id: firstSearchResult.id,
-              title: firstSearchResult.title,
-              user: firstSearchResult.user,
-              type: 'deployKeys',
-              text: firstSearchResult.title,
-              value: firstSearchResult.id,
-            },
-          ],
-        ]);
+        beforeEach(() => {
+          findSearchResultsDropdown().vm.$emit('select', firstSearchResult.id);
+        });
+
+        it('emits a select event', () => {
+          expect(wrapper.emitted('select')).toMatchObject([
+            [
+              {
+                id: firstSearchResult.id,
+                title: firstSearchResult.title,
+                user: firstSearchResult.user,
+                type: 'deployKeys',
+                text: firstSearchResult.title,
+                value: firstSearchResult.id,
+              },
+            ],
+          ]);
+        });
       });
 
       it('renders a deploy key component for each search result', () => {
@@ -466,11 +484,16 @@ describe('List Selector spec', () => {
         });
       });
 
-      it('emits a delete event when a delete event is emitted from the deploy key component', () => {
+      describe('when a delete event is emitted from the deploy key component', () => {
         const id = '123';
-        findAllDeployKeyComponents().at(0).vm.$emit('delete', id);
 
-        expect(wrapper.emitted('delete')).toEqual([[id]]);
+        beforeEach(() => {
+          findAllDeployKeyComponents().at(0).vm.$emit('delete', id);
+        });
+
+        it('emits a delete event', () => {
+          expect(wrapper.emitted('delete')).toEqual([[id]]);
+        });
       });
     });
   });
@@ -500,7 +523,7 @@ describe('List Selector spec', () => {
 
       beforeEach(() => emitSearchInput());
 
-      it('calls query with correct variables when Search box receives an input', () => {
+      it('calls query with correct variables', () => {
         expect(getProjects).toHaveBeenCalledWith(search, { membership: false });
       });
 
@@ -533,11 +556,16 @@ describe('List Selector spec', () => {
         });
       });
 
-      it('emits a delete event when a delete event is emitted from the group component', () => {
+      describe('when a delete event is emitted from the group component', () => {
         const name = 'Flightjs';
-        findAllGroupComponents().at(0).vm.$emit('delete', name);
 
-        expect(wrapper.emitted('delete')).toEqual([[name]]);
+        beforeEach(() => {
+          findAllGroupComponents().at(0).vm.$emit('delete', name);
+        });
+
+        it('emits a delete event', () => {
+          expect(wrapper.emitted('delete')).toEqual([[name]]);
+        });
       });
     });
   });

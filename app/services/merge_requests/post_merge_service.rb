@@ -58,6 +58,7 @@ module MergeRequests
       cancel_review_app_jobs!(merge_request)
       cleanup_environments(merge_request)
       cleanup_refs(merge_request)
+      delete_merge_schedule(merge_request)
       deactivate_pages_deployments(merge_request)
       cancel_auto_merges_targeting_source_branch(merge_request)
       trigger_user_merge_request_updated(merge_request)
@@ -138,6 +139,12 @@ module MergeRequests
       DeleteNonLatestDiffsService.new(merge_request).execute
     end
 
+    # A merged merge request can't be reopened, so its schedule is never used again,
+    # but ProcessScheduledMergeWorker would keep scanning it every minute.
+    def delete_merge_schedule(merge_request)
+      merge_request.merge_schedule&.destroy
+    end
+
     def create_merge_event(merge_request, current_user)
       EventCreateService.new.merge_mr(merge_request, current_user)
     end
@@ -170,7 +177,8 @@ module MergeRequests
           reference = merge_request.to_reference(targetting_merge_request.target_project)
 
           abort_auto_merge_with_todo(targetting_merge_request,
-            "the target branch was merged in #{reference}.")
+            "the target branch was merged in #{reference}.",
+            note_action: 'auto_merge_aborted_target_branch_merged')
         end
     end
   end

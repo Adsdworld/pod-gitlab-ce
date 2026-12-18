@@ -15,7 +15,7 @@ module Clusters
       end
 
       def self.gitlab_creator(kubeclient, rbac:)
-        self.new(
+        new(
           kubeclient,
           service_account_name: Clusters::Kubernetes::GITLAB_SERVICE_ACCOUNT_NAME,
           service_account_namespace: Clusters::Kubernetes::GITLAB_SERVICE_ACCOUNT_NAMESPACE,
@@ -25,7 +25,7 @@ module Clusters
       end
 
       def self.namespace_creator(kubeclient, service_account_name:, service_account_namespace:, service_account_namespace_labels:, rbac:)
-        self.new(
+        new(
           kubeclient,
           service_account_name: service_account_name,
           service_account_namespace: service_account_namespace,

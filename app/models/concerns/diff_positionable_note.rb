@@ -142,7 +142,7 @@ module DiffPositionableNote
   end
 
   def supported?
-    for_commit? || self.noteable.has_complete_diff_refs?
+    for_commit? || noteable.has_complete_diff_refs?
   end
 
   def active?(diff_refs = nil)
@@ -152,13 +152,13 @@ module DiffPositionableNote
 
     diff_refs ||= noteable.diff_refs
 
-    self.position.diff_refs == diff_refs
+    position.diff_refs == diff_refs
   end
 
   def set_original_position
     return unless position
 
-    self.original_position = self.position.dup unless self.original_position&.complete?
+    self.original_position = position.dup unless original_position&.complete?
   end
 
   def update_position
@@ -169,13 +169,13 @@ module DiffPositionableNote
     return unless position
 
     tracer = Gitlab::Diff::PositionTracer.new(
-      project: self.project,
-      old_diff_refs: self.position.diff_refs,
-      new_diff_refs: self.noteable.diff_refs,
-      paths: self.position.paths
+      project: project,
+      old_diff_refs: position.diff_refs,
+      new_diff_refs: noteable.diff_refs,
+      paths: position.paths
     )
 
-    result = tracer.trace(self.position)
+    result = tracer.trace(position)
     return unless result
 
     if result[:outdated]

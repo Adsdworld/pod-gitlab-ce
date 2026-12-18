@@ -16,8 +16,13 @@ module Types
       GraphQL::Types::Int,
       null: true,
       experiment: { milestone: '19.6' },
-      description: 'Total count of the collection. Returns `null` when the count exceeds the time limit, ' \
-        'which applies on GitLab.com only.'
+      description: 'Total count of the collection, or `null` when the count exceeds the time limit.' do
+      argument :limit, GraphQL::Types::Int,
+        required: false,
+        validates: { numericality: { greater_than: 0 } },
+        description: 'Limit applied to the count query, returns limit + 1. ' \
+          'When not provided, returns the exact count.'
+    end
     field_class ::GraphQL::Schema::Field
     # rubocop:enable GraphQL/FieldDefinitions
 
@@ -25,17 +30,9 @@ module Types
       object.items.without_order.total_time_to_merge
     end
 
-    def time_limited_count
-      return count unless limit_count_time?
-
-      fast_timeout_count
-    end
-
-    private
-
-    def fast_timeout_count
-      ApplicationRecord.with_fast_read_statement_timeout { count } # rubocop:disable Performance/ActiveRecordSubtransactionMethods -- this is called outside a transaction
-    rescue ActiveRecord::QueryCanceled => e # rubocop:disable Database/RescueQueryCanceled -- used with fast_read_statement_timeout so a large count returns null instead of failing the request
+    def time_limited_count(limit: nil)
+      ApplicationRecord.with_fast_read_statement_timeout { count(limit: limit) } # rubocop:disable Performance/ActiveRecordSubtransactionMethods -- this is called outside a transaction
+    rescue ActiveRecord::QueryCanceled => e # rubocop:disable Database/RescueQueryCanceled -- used with fast_read_statement_timeout so a slow count returns null instead of failing the request
       Gitlab::ErrorTracking.log_exception(
         e,
         { Labkit::Fields::ADDITIONAL_DETAILS => 'merge_request_connection_time_limited_count' }
@@ -44,6 +41,8 @@ module Types
       nil
     end
 
+    private
+
     def count_parent_log_fields
       case object.parent
       when ::Group then { Labkit::Fields::GL_NAMESPACE_ID => object.parent.id }
@@ -51,11 +50,6 @@ module Types
       else {}
       end
     end
-
-    def limit_count_time?
-      false
-    end
   end
+  # rubocop: enable Graphql/AuthorizeTypes
 end
-
-Types::MergeRequestConnectionType.prepend_mod

@@ -8,10 +8,10 @@ import {
   GlPopover,
   GlSprintf,
   GlTooltipDirective,
+  hideGlTooltip,
 } from '@gitlab/ui';
 import { TYPENAME_CI_PIPELINE } from '~/graphql_shared/constants';
 import { convertToGraphQLId } from '~/graphql_shared/utils';
-import { hideGlTooltip } from '~/vue_shared/utils/tooltips';
 import { __ } from '~/locale';
 import CancelPipelineMutation from '~/ci/pipeline_details/graphql/mutations/cancel_pipeline.mutation.graphql';
 import RetryPipelineMutation from '~/ci/pipeline_details/graphql/mutations/retry_pipeline.mutation.graphql';
@@ -252,7 +252,7 @@ export default {
       }
     },
     hideTooltips() {
-      hideGlTooltip(this);
+      hideGlTooltip();
     },
     onClickLinkedPipeline() {
       this.hideTooltips();

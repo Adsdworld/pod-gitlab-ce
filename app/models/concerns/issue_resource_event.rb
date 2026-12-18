@@ -10,7 +10,7 @@ module IssueResourceEvent
 
     scope :by_created_at_earlier_or_equal_to, ->(time) { where('created_at <= ?', time) }
     scope :by_issue_ids, ->(issue_ids) do
-                           table = self.klass.arel_table
+                           table = klass.arel_table
                            where(table[:issue_id].in(issue_ids))
                          end
   end

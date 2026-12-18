@@ -229,8 +229,8 @@ Example output:
 
 To disable those features for profiling/benchmarking set the `RAILS_PROFILE` environment variable to `true` before starting GitLab. For example when using GDK:
 
-- create a file [`env.runit`](https://gitlab-org.gitlab.io/gitlab-development-kit/contributing/runit/#using-environment-variables) in the root GDK directory
-- add `export RAILS_PROFILE=true` to your `env.runit` file
+- add `RAILS_PROFILE: "true"` to the `env` section of your
+  [`gdk.yml`](https://gitlab-org.gitlab.io/gitlab-development-kit/configuration/#environment-variables) file
 - restart GDK with `gdk restart`
 
 *This environment variable is only applicable for the development mode.*

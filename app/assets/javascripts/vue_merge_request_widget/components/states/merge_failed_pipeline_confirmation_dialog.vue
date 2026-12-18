@@ -1,19 +1,9 @@
 <script>
 import { GlModal, GlButton } from '@gitlab/ui';
-import { __ } from '~/locale';
 import runPipelineMixin from '../../mixins/run_pipeline';
 
 export default {
   name: 'MergeFailedPipelineConfirmationDialog',
-  i18n: {
-    primary: __('Merge unverified changes'),
-    cancel: __('Cancel'),
-    info: __(
-      'The merge checks are incomplete because the latest pipeline failed, the pipeline status cannot be verified, or the merge request target branch was changed. You should run a new pipeline before merging.',
-    ),
-    confirmation: __('Are you sure you want to attempt to merge?'),
-    title: __('Merge unverified changes?'),
-  },
   components: {
     GlModal,
     GlButton,
@@ -49,17 +39,23 @@ export default {
     ref="modal"
     size="sm"
     modal-id="merge-train-failed-pipeline-confirmation-dialog"
-    :title="$options.i18n.title"
+    :title="__('Merge unverified changes?')"
     :visible="visible"
     data-testid="merge-failed-pipeline-confirmation-dialog"
     @shown="focusCancelButton"
     @hide="$emit('cancel')"
   >
-    <p>{{ $options.i18n.info }}</p>
-    <p>{{ $options.i18n.confirmation }}</p>
+    <p>
+      {{
+        __(
+          'The merge checks are incomplete because the latest pipeline failed, the pipeline status cannot be verified, or the merge request target branch was changed. You should run a new pipeline before merging.',
+        )
+      }}
+    </p>
+    <p>{{ __('Are you sure you want to attempt to merge?') }}</p>
     <template #modal-footer>
       <gl-button ref="cancelButton" data-testid="merge-cancel-btn" @click="cancel">{{
-        $options.i18n.cancel
+        __('Cancel')
       }}</gl-button>
       <gl-button
         variant="confirm"
@@ -67,7 +63,7 @@ export default {
         data-testid="merge-unverified-changes"
         @click="mergeChanges"
       >
-        {{ $options.i18n.primary }}
+        {{ __('Merge unverified changes') }}
       </gl-button>
       <gl-button
         variant="confirm"
