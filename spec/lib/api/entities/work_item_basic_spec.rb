@@ -330,7 +330,7 @@ RSpec.describe API::Entities::WorkItemBasic, feature_category: :team_planning do
 
     context 'when features are requested' do
       let(:fields) { [:features] }
-      let(:milestone) { build(:milestone) }
+      let(:milestone) { build(:milestone, project: project) }
       let(:widget) { instance_double(WorkItems::Widgets::Milestone, milestone: milestone) }
 
       before do

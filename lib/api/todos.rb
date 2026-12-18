@@ -137,7 +137,8 @@ module API
       end
       route_setting :authorization, permissions: :update_todo, boundary_type: :user
       post ':id/mark_as_done' do
-        todo = current_user.todos.find(params[:id])
+        todo = current_user.todos.find_by_id(params[:id])
+        not_found!('Todo') unless todo && can?(current_user, :update_todo, todo)
 
         TodoService.new.resolve_todo(todo, current_user, resolved_by_action: :api_done)
 

@@ -756,6 +756,19 @@ RSpec.describe Gitlab::Git::Repository, feature_category: :source_code_managemen
 
       repository.update_refs([])
     end
+
+    # The client splits the list into requests of 100, and only the first may
+    # carry the repository.
+    it 'updates refs spanning more than one request' do
+      prefix = "refs/tmp/#{SecureRandom.hex}/"
+      references = Array.new(101) { |i| "#{prefix}batch-#{i}" }
+
+      repository.update_refs(
+        references.map { |ref| { old_sha: Gitlab::Git::SHA1_BLANK_SHA, new_sha: sha, reference: ref } }
+      )
+
+      expect(repository.list_refs([prefix]).size).to eq(references.size)
+    end
   end
 
   describe '#delete_refs' do

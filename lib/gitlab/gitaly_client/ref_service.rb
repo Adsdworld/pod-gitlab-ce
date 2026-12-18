@@ -124,7 +124,7 @@ module Gitlab
 
       def update_refs(ref_list:)
         request = Enumerator.new do |y|
-          ref_list.each_slice(100) do |refs|
+          ref_list.each_slice(100).with_index do |refs, index|
             updates = refs.map do |ref_pair|
               Gitaly::UpdateReferencesRequest::Update.new(
                 old_object_id: ref_pair[:old_sha],
@@ -133,7 +133,11 @@ module Gitlab
               )
             end
 
-            y.yield Gitaly::UpdateReferencesRequest.new(repository: @gitaly_repo, updates: updates)
+            # Only the first request in the stream may carry the repository.
+            y.yield Gitaly::UpdateReferencesRequest.new(
+              repository: (@gitaly_repo if index == 0),
+              updates: updates
+            )
           end
         end
 

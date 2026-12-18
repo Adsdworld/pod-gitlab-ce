@@ -121,7 +121,7 @@ The automation now appears in **AI** > **Automations**.
 | Assign          | When the service account user is assigned to an issue or merge request.               | None | GitLab [18.5](https://gitlab.com/gitlab-org/gitlab/-/issues/567787) |
 | Assign reviewer | When the service account user is assigned as a reviewer to a merge request.           | None | GitLab [18.5](https://gitlab.com/gitlab-org/gitlab/-/issues/567787) |
 | Pipeline events | When a pipeline changes state.                                                        | From the **Run when** dropdown list, select one or more of the following:<br>- **Running**<br>- **Passed**<br>- **Failed**<br>- **Canceled** | GitLab [18.9](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/212797) as an [experiment](../../../policy/development_stages_support.md#experiment). [Generally available](https://gitlab.com/gitlab-org/gitlab/-/work_items/587272) in GitLab 19.1. |
-| Merge request   | When a selected merge request action occurs.                                          | From the **Run when** dropdown list, select one of the following:<br>- **Approved**: When a merge request has all required approvals. Introduced in GitLab 19.1.<br>- **Created**: When someone creates a merge request, draft or ready, and GitLab generates its diff. GitLab syncs code owner approval rules against that diff before the flow runs, unless the merge request joins a merge train or GitLab cannot reload the diff. Introduced in GitLab [19.4](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/242698).<br>- **Marked ready**: When a draft merge request is marked as ready for review. Introduced in GitLab [19.0](https://gitlab.com/gitlab-org/gitlab/-/work_items/592454).<br>- **Merge conflict**: When a merge request can no longer be merged due to a code conflict. Introduced in GitLab [19.1](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/234044).<br>- **Merged**: When a merge request merges. The flow runs only when a [Developer Flow](../../project/merge_requests/developer.md) session created the merge request or ran on it. An automation that runs the Developer Flow does not start a session on this action. For the user that the flow acts for, see [actions that don't initiate an automation](#actions-that-dont-initiate-an-automation). Introduced in GitLab [19.6](https://gitlab.com/gitlab-org/gitlab/-/work_items/608484). | GitLab [19.1](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/237081) |
+| Merge request   | When a selected merge request action occurs.                                          | From the **Run when** dropdown list, select one of the following:<br>- **Approved**: When a merge request has all required approvals. Introduced in GitLab 19.1.<br>- **Created**: When someone creates a merge request, draft or ready, and GitLab generates its diff. GitLab syncs code owner approval rules against that diff before the flow runs, unless the merge request joins a merge train or GitLab cannot reload the diff. Introduced in GitLab [19.4](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/242698).<br>- **Marked ready**: When a draft merge request is marked as ready for review. Introduced in GitLab [19.0](https://gitlab.com/gitlab-org/gitlab/-/work_items/592454).<br>- **Merge conflict**: When a merge request can no longer be merged due to a code conflict. Introduced in GitLab [19.1](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/234044).<br>- **Merged**: When a merge request merges, including when GitLab detects the merge from a push to the target branch. An automation that runs the [Developer Flow](../../project/merge_requests/developer.md) runs only when a Developer Flow session created the merge request or ran on it. GitLab starts a new session that reviews those sessions. The new session does not reopen or continue the earlier sessions. For the user that the flow acts for, see [actions that don't initiate an automation](#actions-that-dont-initiate-an-automation). Introduced in GitLab [19.6](https://gitlab.com/gitlab-org/gitlab/-/work_items/608484). Support for this action with the Developer Flow is controlled by a [feature flag](../../../administration/feature_flags/_index.md) named `merge_request_merged_memory_distillation`. Disabled by default. Developer Flow session requirement removed for other flows in GitLab [19.6.4](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280253) and [19.7](https://gitlab.com/gitlab-org/gitlab/-/issues/641900). | GitLab [19.1](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/237081) |
 | Work item       | When a selected work item action occurs.                                              | From the **Run when** dropdown list, select one of the following:<br>- **Created**: When a work item is created. Introduced in GitLab 19.1.<br>- **Status changed**: When a work item's status changes. When **Status changed** is the only selected action, you can select one or more statuses to run the flow only when the work item changes to one of them. Introduced in GitLab [19.2](https://gitlab.com/gitlab-org/gitlab/-/work_items/599983). Status selection introduced in GitLab [19.5](https://gitlab.com/gitlab-org/gitlab/-/work_items/607577).<br><br>For both actions, from the **Type** dropdown list, you can select work item types to run the flow only for those types. When you select types, the **Status** dropdown list shows only the statuses of those types. If the selected types do not use a selected status, the list shows that status in a separate group, so that you can clear it. When you select no type, the same applies to a status that no type uses. Type selection introduced in GitLab [19.6](https://gitlab.com/gitlab-org/gitlab/-/work_items/633870). | GitLab [19.1](https://gitlab.com/gitlab-org/gitlab/-/work_items/599985) |
 
 #### Work item type IDs
@@ -301,8 +301,9 @@ For example, a flow cannot trigger another flow by mentioning the service accoun
 The status change from the settings of an automation is an exception.
 For more information, see [chain automations](#chain-automations).
 
-The **Merged** action of the **Merge request** event type is also an exception.
-The automation checks the author of the merge request, not the user who merges.
+The **Merged** action of the **Merge request** event type is also an exception
+for an automation that runs the [Developer Flow](../../project/merge_requests/developer.md).
+That automation checks the author of the merge request, not the user who merges.
 For a merge request that a flow creates, the author is the human user of the
 [composite identity](../composite_identity.md).
 For example:
@@ -310,6 +311,17 @@ For example:
 - When a bot user or a service account user merges a merge request that a human user authored, the automation runs.
 - When a flow merges the merge request, the automation does not run, even when a human user authored it.
 - When a non-human user authored the merge request, the automation does not run.
+
+For other flows, the **Merged** action checks the user who merges, like the other actions.
+When GitLab detects a merge from a push to the target branch, the user who pushed is the user who merges.
+
+The **Merged** action cannot detect when a flow sets a merge request to [auto-merge](../../project/merge_requests/auto_merge.md).
+When the merge request merges later, the automation treats it as a merge by a human user.
+This behavior applies to all flows, including the Developer Flow.
+
+For flows other than the Developer Flow, a **Merge request** condition without an action does not start the
+automation on the **Merged** action. Only the API can create a condition without an action.
+Select **Merged** to start the automation on a merge.
 
 An automation with the **Work item** event type and the **Created** action also does not run when:
 
@@ -435,6 +447,12 @@ runs to distribute load.
 
 ### When a scheduled run fails
 
+{{< history >}}
+
+- Email when your group or instance runs out of GitLab Credits [introduced](https://gitlab.com/gitlab-org/gitlab/-/work_items/641250) in GitLab 19.6.
+
+{{< /history >}}
+
 When a scheduled run fails, GitLab emails the users with the Owner or Maintainer role for the project.
 If the project has no users with these roles, GitLab emails the users with the Owner or Maintainer role for the group.
 A run fails if, for example, the service account is missing from the project, is inactive,
@@ -450,8 +468,13 @@ GitLab skips a scheduled run, and does not count a failure, when:
 - Experiment and beta features are turned off for the group or instance.
 - Scheduled automations are turned off for the project, group, or instance.
 - Flow execution is turned off.
-- The namespace has no GitLab Credits left.
+- The group or instance has no GitLab Credits left.
 - The project is archived or scheduled for deletion.
+
+When your group or instance has no GitLab Credits left, GitLab skips scheduled runs and emails
+users with the Owner or Maintainer role for the project. Each user gets one email each time
+this happens, instead of one for each skipped run. The email names one of the affected projects.
+Scheduled runs start again when credits are available.
 
 To resume a deactivated schedule, fix the cause in the email, then set `active` to `true` with the
 [`aiFlowScheduleUpdate`](../../../api/graphql/reference/mutations.md#aiflowscheduleupdate)

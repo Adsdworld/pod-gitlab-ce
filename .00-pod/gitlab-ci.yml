@@ -18,7 +18,7 @@ stages:
 
 variables:
   GIT_DEPTH: "50"
-  GITLAB_VERSION: v19.6.2
+  GITLAB_VERSION: v19.6.4
   CNG: registry.gitlab.com/gitlab-org/build/cng
   IMAGE_PREFIX: pod-gitlab
 

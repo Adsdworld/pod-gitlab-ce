@@ -4,7 +4,7 @@ A place to host ideas: **Git, sign-in and CI from GitLab, deployment on Kubernet
 Docker Compose file. The goal is to buy a domain name, start the stack, write code, and have it
 deployed.
 
-GitLab CE 19.6.2 runs as separate containers, in place of the Omnibus image. This branch holds the
+GitLab CE 19.6.4 runs as separate containers, in place of the Omnibus image. This branch holds the
 GitLab sources (to change them) and the compose file at the root (to run them), with its scripts in
 `.00-pod/`.
 

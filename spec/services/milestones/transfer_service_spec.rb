@@ -114,16 +114,11 @@ RSpec.describe Milestones::TransferService, feature_category: :team_planning do
             end
           end
 
-          it 'removes issues group milestone' do
-            service.execute
-
-            expect(mr_with_group_milestone.reload.milestone).to be_nil
-          end
-
-          it 'removes merge requests group milestone' do
+          it 'clears the group milestone on issues and merge requests' do
             service.execute
 
             expect(issue_with_group_milestone.reload.milestone).to be_nil
+            expect(mr_with_group_milestone.reload.milestone).to be_nil
           end
         end
       end

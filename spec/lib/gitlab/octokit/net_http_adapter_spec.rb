@@ -8,10 +8,11 @@ RSpec.describe Gitlab::Octokit::NetHttpAdapter, feature_category: :importers do
   let(:adapter) { described_class.new(->(env) { env }) }
   let(:request_options) { {} }
   let(:candidates) { nil }
+  let(:url) { URI('https://github.example.com/api/v3') }
   let(:env) do
     Faraday::Env.from(
       method: :get,
-      url: URI('https://github.example.com/api/v3'),
+      url: url,
       request: Faraday::RequestOptions.from(request_options),
       ssl: Faraday::SSLOptions.new,
       request_headers: {}
@@ -20,6 +21,42 @@ RSpec.describe Gitlab::Octokit::NetHttpAdapter, feature_category: :importers do
 
   describe '#build_connection' do
     subject(:connection) { adapter.build_connection(env) }
+
+    it 'builds a Gitlab::HTTP_V2::NetHttpAdapter connection' do
+      expect(connection).to be_a(Gitlab::HTTP_V2::NetHttpAdapter)
+      expect(connection.address).to eq('github.example.com')
+      expect(connection.port).to eq(443)
+      expect(connection.proxy_address).to be_nil
+    end
+
+    context 'when the URL has no port' do
+      where(:scheme, :expected_port) do
+        'https' | 443
+        'http'  | 80
+      end
+
+      with_them do
+        let(:url) { URI("#{scheme}://github.example.com/api/v3").tap { |uri| uri.port = nil } }
+
+        it 'uses the default port of the scheme' do
+          expect(connection.port).to eq(expected_port)
+        end
+      end
+    end
+
+    context 'with a proxy' do
+      let(:request_options) do
+        { proxy: Faraday::ProxyOptions.from(uri: URI('http://proxy.example.com:3128'), user: 'user', password: 'pass') }
+      end
+
+      it 'keeps the proxy settings' do
+        expect(connection).to be_a(Gitlab::HTTP_V2::NetHttpAdapter)
+        expect(connection.proxy_address).to eq('proxy.example.com')
+        expect(connection.proxy_port).to eq(3128)
+        expect(connection.proxy_user).to eq('user')
+        expect(connection.proxy_pass).to eq('pass')
+      end
+    end
 
     context 'with pinned IPs' do
       let(:candidates) { ['93.184.216.34'] }

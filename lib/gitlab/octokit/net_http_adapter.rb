@@ -17,6 +17,21 @@ module Gitlab
           end
         end
       end
+
+      # @note Same as the upstream method, but reads the response through Gitlab::HTTP_V2::BufferedIo,
+      #   which limits the size of the response headers and the time spent reading them.
+      # @see https://github.com/lostisland/faraday-net_http/blob/v3.1.0/lib/faraday/adapter/net_http.rb#L51-L61
+      def net_http_connection(env)
+        proxy = env[:request][:proxy]
+        port = env[:url].port || (env[:url].scheme == 'https' ? 443 : 80)
+
+        if proxy
+          Gitlab::HTTP_V2::NetHttpAdapter.new(env[:url].hostname, port,
+            proxy[:uri].hostname, proxy[:uri].port, proxy[:user], proxy[:password])
+        else
+          Gitlab::HTTP_V2::NetHttpAdapter.new(env[:url].hostname, port, nil)
+        end
+      end
     end
   end
 end

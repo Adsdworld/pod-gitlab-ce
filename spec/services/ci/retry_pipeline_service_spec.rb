@@ -548,6 +548,40 @@ RSpec.describe Ci::RetryPipelineService, '#execute', feature_category: :continuo
     end
   end
 
+  context 'when the user acts through a composite identity token', :request_store do
+    let(:service_account) do
+      create(:user, :service_account, composite_identity_enforced: true, developer_of: project)
+    end
+
+    before_all do
+      project.add_developer(user)
+    end
+
+    before do
+      create(:protected_branch, :developers_can_merge, name: pipeline.ref, project: project)
+      create_build('rspec', :failed, build_stage, user: service_account)
+      create_build('deploy', :skipped, deploy_stage, user: service_account)
+
+      # Mirrors Gitlab::Auth::AuthFinders, which links the service account and hands the
+      # scoped human to the request as current_user.
+      ::Gitlab::Auth::Identity.new(service_account).link!(user)
+      user.composite_identity_enforced!
+    end
+
+    it 'returns an error and leaves the jobs with the service account', :aggregate_failures do
+      response = service.execute(pipeline)
+
+      expect(response.http_status).to eq(:forbidden)
+      expect(response.errors).to include('403 Forbidden')
+      expect(pipeline.reload.builds.pluck(:user_id)).to all(eq(service_account.id))
+      expect(pipeline.builds.count).to eq(2)
+    end
+
+    it 'refuses access to the pipeline' do
+      expect(service.check_access(pipeline)).to be_error
+    end
+  end
+
   context 'when user is not allowed to trigger manual action' do
     before_all do
       project.add_developer(user)

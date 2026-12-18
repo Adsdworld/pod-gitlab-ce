@@ -822,7 +822,7 @@ module API
           state: params[:state]
         ).execute.with_api_entity_associations
 
-        present paginate(commit_merge_requests), with: Entities::MergeRequestBasic
+        present paginate(commit_merge_requests), with: Entities::MergeRequestBasic, current_user: current_user
       end
 
       desc 'Retrieve a commit signature' do

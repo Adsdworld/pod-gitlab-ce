@@ -234,6 +234,26 @@ describe('diff_with_note', () => {
     });
   });
 
+  describe('text diff when discussion does not have a diff_file', () => {
+    beforeEach(() => {
+      const textDiscussion = cloneDeep(discussionFixture[0]);
+      textDiscussion.diff_file = null;
+      textDiscussion.truncated_diff_lines = [];
+
+      wrapper = shallowMount(DiffWithNote, {
+        propsData: { discussion: textDiscussion },
+        slots: { default: '<div data-testid="discussion-notes"></div>' },
+        pinia,
+      });
+    });
+
+    it('renders the notes without a diff', () => {
+      expect(wrapper.find('[data-testid="discussion-notes"]').exists()).toBe(true);
+      expect(findDiffViewer().exists()).toBe(false);
+      expect(findDiffFileHeader().exists()).toBe(false);
+    });
+  });
+
   describe('legacy diff note', () => {
     const mockCommitId = 'abc123';
 

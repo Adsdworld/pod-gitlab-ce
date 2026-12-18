@@ -211,6 +211,18 @@ RSpec.describe Users::MigrateRecordsToGhostUserService, feature_category: :user_
       include_examples 'migrating records to the ghost user', Ci::Build, [:user] do
         let(:created_record) { create(:ci_build, project: project, user: user) }
       end
+
+      it 'orders the batched update by user_id and created_at to use the user_id index' do
+        create(:ci_build, project: project, user: user)
+
+        recorder = ActiveRecord::QueryRecorder.new { service.execute }
+        build_updates = recorder.log.grep(/\AUPDATE "p_ci_builds" SET "user_id" = /)
+
+        expect(build_updates).not_to be_empty
+        expect(build_updates).to all(
+          match(/ORDER BY "p_ci_builds"\."user_id" ASC, "p_ci_builds"\."created_at" ASC LIMIT 50/)
+        )
+      end
     end
 
     context 'when user is a bot user and has associated access tokens' do

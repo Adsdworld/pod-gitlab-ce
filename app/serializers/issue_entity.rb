@@ -16,7 +16,9 @@ class IssueEntity < IssuableEntity
   expose :updated_by_id
   expose :created_at, format_with: :iso8601
   expose :updated_at, format_with: :iso8601
-  expose :milestone, using: API::Entities::Milestone
+  expose :milestone, using: API::Entities::Milestone do |issue|
+    issue.milestone if can?(request.current_user, :read_milestone, issue.milestone)
+  end
   expose :labels, using: LabelEntity
   expose :lock_version
   expose :author_id

@@ -53,4 +53,15 @@ RSpec.describe LinkedProjectIssueEntity do
       end
     end
   end
+
+  describe 'milestone' do
+    let(:represent) do
+      ->(issue, user) do
+        request = EntityRequest.new(current_user: user, issuable: issue)
+        described_class.new(issue, request: request, only: [:milestone]).as_json
+      end
+    end
+
+    it_behaves_like 'exposes the issuable milestone only when readable #security', :issue, :project
+  end
 end

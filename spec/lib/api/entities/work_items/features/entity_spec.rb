@@ -65,10 +65,20 @@ RSpec.describe API::Entities::WorkItems::Features::Entity, feature_category: :te
     it_behaves_like 'omits feature payload', :description
   end
 
+  describe 'milestone feature authorization' do
+    let(:represent) do
+      ->(work_item, user) do
+        described_class.new(work_item, requested_features: [:milestone], current_user: user).as_json
+      end
+    end
+
+    it_behaves_like 'exposes the issuable milestone only when readable #security', :work_item, :project
+  end
+
   describe 'milestone feature' do
     let(:requested_features) { [:milestone] }
     let(:widget_available) { true }
-    let(:exposed_milestone) { build(:milestone) }
+    let(:exposed_milestone) { build_stubbed(:milestone, project: build_stubbed(:project, :public)) }
     let(:widget_instance) { instance_double(WorkItems::Widgets::Milestone, milestone: exposed_milestone) }
 
     before do

@@ -2197,7 +2197,8 @@ RSpec.describe 'Git HTTP requests', feature_category: :source_code_management do
     context 'when the project does not exist yet (push-to-create)' do
       before do
         # Push-to-create runs Projects::CreateService; each synced cascading setting adds an ancestor lookup.
-        allow(Gitlab::QueryLimiting::Transaction).to receive(:threshold).and_return(131)
+        # +3 for the Duo settings that decide whether the project gets foundational flows (EE).
+        allow(Gitlab::QueryLimiting::Transaction).to receive(:threshold).and_return(Gitlab.ee? ? 137 : 131)
       end
 
       it 'resolves the organization from the namespace in the URL path' do

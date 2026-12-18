@@ -9,7 +9,10 @@ module Issues
       return unless can?(current_user, :create_note, canonical_issue)
 
       create_issue_duplicate_note(duplicate_issue, canonical_issue)
-      create_issue_canonical_note(canonical_issue, duplicate_issue)
+
+      if can?(current_user, :update_issue, canonical_issue)
+        create_issue_canonical_note(canonical_issue, duplicate_issue)
+      end
 
       duplicate_issue.update(duplicated_to: canonical_issue)
       close_service.new(container: container, current_user: current_user).execute(duplicate_issue)

@@ -6,6 +6,7 @@ module Gitlab
     RedirectionTooDeep = Gitlab::HTTP_V2::RedirectionTooDeep
     ReadTotalTimeout = Gitlab::HTTP_V2::ReadTotalTimeout
     HeaderReadTimeout = Gitlab::HTTP_V2::HeaderReadTimeout
+    ResponseHeadersTooLarge = Gitlab::HTTP_V2::ResponseHeadersTooLarge
     SilentModeBlockedError = Gitlab::HTTP_V2::SilentModeBlockedError
     ResponseSizeTooLarge = Gitlab::HTTP_V2::ResponseSizeTooLarge
     MaxDecompressionSizeError = Gitlab::HTTP_V2::MaxDecompressionSizeError

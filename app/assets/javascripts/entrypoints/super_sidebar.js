@@ -1,4 +1,3 @@
-import '~/webpack';
 import '~/commons';
 // Configure the JS path helpers with the relative URL root before any sidebar
 // component renders. Otherwise helpers like `destroyUserSessionPath()` emit

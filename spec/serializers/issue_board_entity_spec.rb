@@ -5,7 +5,7 @@ require 'spec_helper'
 RSpec.describe IssueBoardEntity do
   include Gitlab::Routing.url_helpers
 
-  let(:project) { build_stubbed(:project) }
+  let(:project) { build_stubbed(:project, :public) }
   let(:resource) { build_stubbed(:issue, project: project) }
   let(:user) { build_stubbed(:user) }
   let(:milestone) { build_stubbed(:milestone, project: project) }
@@ -56,5 +56,15 @@ RSpec.describe IssueBoardEntity do
     it 'has an issue path' do
       expect(subject[:real_path]).to eq(::Gitlab::UrlBuilder.instance.issue_path(resource))
     end
+  end
+
+  describe 'milestone' do
+    let(:represent) do
+      ->(issue, user) do
+        described_class.new(issue, request: EntityRequest.new(current_user: user)).as_json
+      end
+    end
+
+    it_behaves_like 'exposes the issuable milestone only when readable #security', :issue, :project
   end
 end

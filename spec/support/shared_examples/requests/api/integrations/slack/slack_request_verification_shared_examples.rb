@@ -31,6 +31,14 @@ RSpec.shared_examples 'Slack request verification' do
       it_behaves_like 'an unauthorized request'
     end
 
+    context 'when the slack_app_signing_secret setting is an empty string' do
+      before do
+        stub_application_setting(slack_app_signing_secret: '')
+      end
+
+      it_behaves_like 'an unauthorized request'
+    end
+
     context 'when the timestamp header has expired' do
       before do
         headers[::API::Integrations::Slack::Request::VERIFICATION_TIMESTAMP_HEADER] = 5.minutes.ago.to_i.to_s
