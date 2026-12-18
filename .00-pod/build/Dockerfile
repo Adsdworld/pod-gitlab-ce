@@ -6,7 +6,7 @@
 ARG GITLAB_VERSION=v19.7.0
 ARG CNG=registry.gitlab.com/gitlab-org/build/cng
 ARG NODE_VERSION=22.23.1
-ARG GO_VERSION=1.25.10
+ARG GO_VERSION=1.26.12
 # Off by default, each one makes the build much longer. 1 to turn on
 #   BUILD_STYLES  compile the stylesheets (SCSS, Tailwind) again, in webservice and workhorse
 #   BUILD_GEMS    install the gems of Gemfile.lock, in webservice, sidekiq and toolbox

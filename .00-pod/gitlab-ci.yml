@@ -48,7 +48,7 @@ compose:
 
 workhorse-vet:
   stage: test
-  image: golang:1.25.10-bookworm
+  image: golang:1.26.12-bookworm
   script:
     - cd workhorse && go vet ./...
 
