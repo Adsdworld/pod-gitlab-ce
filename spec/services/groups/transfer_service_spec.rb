@@ -151,6 +151,117 @@ RSpec.describe Groups::TransferService, :sidekiq_inline, feature_category: :grou
     end
   end
 
+  context 'when transferring milestones #security' do
+    let(:new_parent_group) { create(:group, :private, owners: user) }
+    let(:parent_group) { create(:group, :private, owners: user) }
+    let(:group) { create(:group, :private, parent: parent_group) }
+    let(:subgroup) { create(:group, :private, parent: group) }
+    let(:project) { create(:project, :private, group: subgroup) }
+    let(:parent_milestone) { create(:milestone, group: parent_group, title: 'Parent milestone') }
+    let(:group_milestone) { create(:milestone, group: group, title: 'Group milestone') }
+    let!(:issue) { create(:issue, project: project, milestone: parent_milestone) }
+    let!(:merge_request) { create(:merge_request, source_project: project, milestone: parent_milestone) }
+    let!(:issue_with_group_milestone) { create(:issue, project: project, milestone: group_milestone) }
+
+    shared_examples 'moves issues and merge requests off the old parent milestone' do
+      it 'replaces the old parent milestone with a project milestone' do
+        transfer_service.execute(target_group)
+
+        new_milestone = issue.reload.milestone
+
+        expect(new_milestone).to have_attributes(project: project, group: nil, title: parent_milestone.title)
+        expect(merge_request.reload.milestone).to eq(new_milestone)
+      end
+
+      it 'keeps milestones of the transferred group' do
+        transfer_service.execute(target_group)
+
+        expect(issue_with_group_milestone.reload.milestone).to eq(group_milestone)
+      end
+    end
+
+    context 'when transferring to another parent group' do
+      let(:target_group) { new_parent_group }
+
+      it_behaves_like 'moves issues and merge requests off the old parent milestone'
+    end
+
+    context 'when transferring to the top level' do
+      let(:target_group) { nil }
+
+      it_behaves_like 'moves issues and merge requests off the old parent milestone'
+    end
+
+    context 'when the old parent milestone is still in the new hierarchy' do
+      let(:parent_group) { create(:group, :private, parent: new_parent_group) }
+      let(:parent_milestone) { create(:milestone, group: new_parent_group) }
+
+      it 'keeps the milestone' do
+        transfer_service.execute(new_parent_group)
+
+        expect(issue.reload.milestone).to eq(parent_milestone)
+        expect(merge_request.reload.milestone).to eq(parent_milestone)
+      end
+    end
+
+    context 'when the project is archived' do
+      let(:project) { create(:project, :private, :archived, group: subgroup) }
+
+      it 'clears the old parent milestone' do
+        transfer_service.execute(new_parent_group)
+
+        expect(issue.reload.milestone).to be_nil
+        expect(merge_request.reload.milestone).to be_nil
+      end
+
+      it 'still lets the issue and merge request be updated after unarchiving' do
+        transfer_service.execute(new_parent_group)
+        project.update!(archived: false)
+
+        expect(issue.reload.update(title: 'New title')).to be(true)
+        expect(merge_request.reload.update(title: 'New title')).to be(true)
+      end
+    end
+
+    context 'when moving milestones fails for one project' do
+      let(:other_project) { create(:project, :private, group: subgroup) }
+      let!(:other_issue) { create(:issue, project: other_project, milestone: parent_milestone) }
+      let(:error) { StandardError.new('statement timeout') }
+      let(:failing_service) { instance_double(Milestones::TransferService) }
+
+      before do
+        allow(failing_service).to receive(:execute).and_raise(error)
+        allow(Milestones::TransferService).to receive(:new).and_call_original
+        allow(Milestones::TransferService).to receive(:new)
+          .with(user, parent_group, project).and_return(failing_service)
+      end
+
+      it 'tracks the error, moves the other projects and finishes the transfer' do
+        expect(Gitlab::ErrorTracking).to receive(:track_exception)
+          .with(error, project_id: project.id, group_id: group.id)
+        expect(transfer_service).to receive(:post_update_hooks).and_call_original
+
+        expect(transfer_service.execute(new_parent_group)).to be(true)
+
+        expect(group.reload.parent).to eq(new_parent_group)
+        expect(issue.reload.milestone).to eq(parent_milestone)
+        expect(other_issue.reload.milestone).to have_attributes(project: other_project, title: parent_milestone.title)
+      end
+    end
+
+    context 'when the group is a root group' do
+      let(:group) { create(:group, :private, owners: user) }
+      let!(:issue) { create(:issue, project: project, milestone: group_milestone) }
+      let!(:merge_request) { create(:merge_request, source_project: project, milestone: group_milestone) }
+
+      it 'does not call Milestones::TransferService' do
+        expect(Milestones::TransferService).not_to receive(:new)
+
+        transfer_service.execute(new_parent_group)
+      end
+    end
+  end
+
   context 'when disabling merge request collaboration on access reduction' do
     let(:group) { create(:group, :public, owners: user) }
     let!(:project) { create(:project, :public, group: group) }
@@ -1231,6 +1342,114 @@ RSpec.describe Groups::TransferService, :sidekiq_inline, feature_category: :grou
               transfer_service.execute(subgroup_in_new_parent_group)
 
               expect(transfer_service.error).to be_nil
+            end
+          end
+        end
+      end
+
+      context 'when the group inherits a contact source used by other groups' do
+        let_it_be(:shared_source) { create(:group) }
+        let_it_be(:shared_contact) { create(:contact, group: shared_source) }
+        let_it_be(:other_group) { create(:group) }
+        let_it_be(:parent_group) { create(:group, owners: user) }
+        let_it_be_with_reload(:group) { create(:group, parent: parent_group) }
+        let_it_be(:other_issue_contact) do
+          create(:crm_settings, group: other_group, source_group: shared_source)
+          create(:crm_settings, group: parent_group, source_group: shared_source)
+
+          create(:issue_customer_relations_contact,
+            contact: shared_contact, issue: create(:issue, project: create(:project, group: other_group)))
+        end
+
+        let_it_be(:issue_contact) do
+          create(:issue_customer_relations_contact,
+            contact: shared_contact, issue: create(:issue, project: create(:project, group: group)))
+        end
+
+        context 'when the user can read contacts in the source group' do
+          before_all do
+            shared_source.add_reporter(user)
+          end
+
+          it 'only moves the issue contacts of the transferred group' do
+            sibling_issue_contact = create(:issue_customer_relations_contact,
+              contact: shared_contact,
+              issue: create(:issue, project: create(:project, group: create(:group, parent: parent_group))))
+
+            transfer_service.execute(new_parent_group)
+
+            expect(transfer_service.error).to be_nil
+            expect(issue_contact.reload.contact.group).to eq(new_parent_group)
+            expect(other_issue_contact.reload.contact).to eq(shared_contact)
+            expect(sibling_issue_contact.reload.contact).to eq(shared_contact)
+          end
+        end
+
+        context 'when the user cannot read contacts in the source group' do
+          it 'raises error and does not copy the contacts' do
+            expect { transfer_service.execute(new_parent_group) }
+              .not_to change { new_parent_group.contacts.count }
+
+            expect(transfer_service.error).to eq(
+              "Group contains contacts/organizations and you don't have enough " \
+                "permissions to move them to the new root group."
+            )
+          end
+
+          context 'when the source group only has organizations' do
+            before do
+              CustomerRelations::IssueContact.delete_all
+              shared_source.contacts.delete_all
+              create(:crm_organization, group: shared_source)
+            end
+
+            it 'raises error and does not copy the organizations' do
+              expect { transfer_service.execute(new_parent_group) }
+                .not_to change { new_parent_group.crm_organizations.count }
+
+              expect(transfer_service.error).to eq(
+                "Group contains contacts/organizations and you don't have enough " \
+                  "permissions to move them to the new root group."
+              )
+            end
+          end
+        end
+
+        context 'when the new parent group uses a contact source the user cannot add contacts to' do
+          let_it_be(:other_source) { create(:group) }
+          let_it_be(:destination) { create(:group, owners: user) }
+
+          before_all do
+            shared_source.add_reporter(user)
+            other_source.add_reporter(user)
+            create(:crm_settings, group: destination, source_group: other_source)
+          end
+
+          it 'raises error and does not copy the contacts' do
+            expect { transfer_service.execute(destination) }
+              .not_to change { other_source.contacts.count }
+
+            expect(transfer_service.error).to eq(
+              "Group contains contacts/organizations and you don't have enough " \
+                "permissions to move them to the new root group."
+            )
+          end
+
+          context 'when the source group only has organizations' do
+            before do
+              CustomerRelations::IssueContact.delete_all
+              shared_source.contacts.delete_all
+              create(:crm_organization, group: shared_source)
+            end
+
+            it 'raises error and does not copy the organizations' do
+              expect { transfer_service.execute(destination) }
+                .not_to change { other_source.crm_organizations.count }
+
+              expect(transfer_service.error).to eq(
+                "Group contains contacts/organizations and you don't have enough " \
+                  "permissions to move them to the new root group."
+              )
             end
           end
         end

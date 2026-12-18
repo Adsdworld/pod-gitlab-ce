@@ -196,3 +196,63 @@ set the Customers Portal URL as a workaround:
 
 By adding these environment variables, you restore the Customers Portal key source
 that AI Gateway 19.5 and earlier use by default.
+
+## Error: `... feature is not turned on for the instance`
+
+You might get the following error when you use a GitLab Duo Agent Platform feature:
+
+```plaintext
+The "<feature>" feature is not turned on for the instance. To turn on this feature, contact your GitLab administrator.
+```
+
+This error might appear when you do one of the following:
+
+- Start a flow from the UI or the REST API with the `POST /api/v4/ai/duo_workflows/workflows` endpoint.
+- Request a workflow token with the `POST /api/v4/ai/duo_workflows/direct_access` endpoint.
+- Start an Agentic Chat session. The `GET /api/v4/ai/duo_workflows/ws` endpoint returns `403`.
+
+This issue occurs when the feature is turned off in the GitLab Duo model settings.
+This issue applies to any license, with or without an offline environment.
+
+To resolve this issue, select a model for the feature:
+
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="GitLab Duo" >}}.
+1. Select **Configure models for GitLab Duo**.
+1. Select the {{< ui text="AdminAIPoweredFeatures|AI-native features" >}} tab.
+1. From the dropdown list, select a model for the feature.
+
+For more information, see
+[configure GitLab Duo features to use self-hosted models](../administration/gitlab_duo_self_hosted/configure_duo_features.md#configure-gitlab-duo-features-to-use-self-hosted-models).
+
+## Error: `... feature is not set up for the instance`
+
+You might get the following error when you use a GitLab Duo Agent Platform feature
+on an instance with an offline cloud license:
+
+```plaintext
+The "<feature>" feature is not set up for the instance. To set up this feature, contact your GitLab administrator.
+```
+
+This error might appear when you do one of the following:
+
+- Start a flow from the AI Catalog or a flow that runs in CI/CD
+  with the `POST /api/v4/ai/duo_workflows/workflows` endpoint.
+- Request a workflow token with the `POST /api/v4/ai/duo_workflows/direct_access` endpoint.
+- Start an Agentic Chat session. The `GET /api/v4/ai/duo_workflows/ws` endpoint returns `403`.
+
+This issue occurs when the feature does not have an assigned self-hosted model.
+The feature might have no model setting or use a GitLab-managed model.
+This issue does not occur when `duo_workflow.service_url` is set.
+GitLab uses that workflow service instead.
+
+To resolve this issue, assign a self-hosted model to the feature:
+
+1. In the upper-right corner, select {{< ui text="Navigation|Admin" >}}.
+1. In the left sidebar, select {{< ui text="GitLab Duo" >}}.
+1. Select **Configure models for GitLab Duo**.
+1. Select the {{< ui text="AdminAIPoweredFeatures|AI-native features" >}} tab.
+1. From the dropdown list, select a self-hosted model for the feature.
+
+For more information, see
+[select a self-hosted model for a feature](../administration/gitlab_duo_self_hosted/configure_duo_features.md#select-a-self-hosted-model-for-a-feature).

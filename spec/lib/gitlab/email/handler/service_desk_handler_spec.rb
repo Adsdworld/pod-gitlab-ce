@@ -352,6 +352,23 @@ RSpec.describe Gitlab::Email::Handler::ServiceDeskHandler, feature_category: :se
               .to match_array(%w[alan@adventuretime.ooo jake@adventuretime.ooo])
           end
 
+          context 'when the ticket has the maximum number of participants' do
+            let(:work_item) { WorkItem.last }
+
+            before do
+              (IssueEmailParticipants::CreateService::MAX_NUMBER_OF_RECORDS - 1).times do |i|
+                work_item.issue_email_participants.create!(email: "participant#{i}@example.com")
+              end
+            end
+
+            it 'adds the reply but not the reply author', :aggregate_failures do
+              expect { subject }.to change { work_item.notes.count }.by(1)
+                .and not_change { work_item.issue_email_participants.count }
+                .from(IssueEmailParticipants::CreateService::MAX_NUMBER_OF_RECORDS)
+              expect(work_item.issue_email_participants.map(&:email)).not_to include('alan@adventuretime.ooo')
+            end
+          end
+
           context 'when the sender is over the note creation rate limit',
             :freeze_time, :clean_gitlab_redis_rate_limiting do
             let(:work_item) { WorkItem.last }

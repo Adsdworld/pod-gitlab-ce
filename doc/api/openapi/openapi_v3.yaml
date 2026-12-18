@@ -86644,11 +86644,13 @@ components:
           example: 40
         access_level_description:
           type: string
-          description: Human-readable description of the access level.
+          description: Human-readable description of the access level. The name of
+            a group or deploy key you cannot view is replaced by a generic label.
           example: Maintainers
         deploy_key_id:
           type: integer
-          description: ID of the deploy key with access.
+          description: ID of the deploy key with access, or null if you cannot view
+            the deploy key.
           format: int64
           example: 1
         user_id:
@@ -86658,7 +86660,8 @@ components:
           example: 1
         group_id:
           type: integer
-          description: ID of the group with access. Premium and Ultimate only.
+          description: ID of the group with access, or null if you cannot view the
+            group. Premium and Ultimate only.
           format: int64
           example: 1
         member_role_id:
@@ -86919,11 +86922,6 @@ components:
           type: string
           description: Human-readable description of the access level.
           example: Maintainers
-        deploy_key_id:
-          type: integer
-          description: ID of the deploy key with access.
-          format: int64
-          example: 1
         user_id:
           type: integer
           description: ID of the user with access. Premium and Ultimate only.
@@ -86934,14 +86932,6 @@ components:
           description: ID of the group with access. Premium and Ultimate only.
           format: int64
           example: 1
-        member_role_id:
-          type: integer
-          description: ID of the custom member role with access. Ultimate only.
-          format: int64
-          example: 42
-        member_role_name:
-          type: string
-          example: Lead Developer
         group_inheritance_type:
           type: integer
           example: 0

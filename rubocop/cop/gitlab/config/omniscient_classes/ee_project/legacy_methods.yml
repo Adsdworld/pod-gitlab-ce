@@ -127,7 +127,6 @@ EE::Project:
 - project_state
 - pull_mirror_available?
 - refresh_path_locks_changed_epoch
-- remove_foundational_flow_consumers
 - remove_import_data
 - repository_size_checker
 - repository_size_excess

@@ -447,7 +447,7 @@ ping-appsec-for-sast-findings:
     - semgrep-appsec-custom-rules
   script:
     - apk update
-    - apk add ruby
+    - apk add ruby ruby-logger
     - ruby scripts/semgrep_result_processor.rb
   artifacts:
     expire_in: 90 days

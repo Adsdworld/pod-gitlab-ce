@@ -207,6 +207,6 @@ class LabelsFinder < UnionFinder
   def user_can_access_all_subgroup_labels?
     ancestor_group = include_ancestor_groups? ? group.root_ancestor : group
 
-    Ability.allowed?(current_user, :read_all_resources) || ancestor_group.member?(current_user)
+    Ability.allowed?(current_user, :read_all_resources) || ancestor_group.member?(current_user, ::Gitlab::Access::GUEST)
   end
 end

@@ -4,6 +4,7 @@ require 'spec_helper'
 
 RSpec.describe Gitlab::SlashCommands::GlobalSlackHandler, feature_category: :integrations do
   include AfterNextHelpers
+  using RSpec::Parameterized::TableSyntax
 
   let_it_be(:project) { create(:project) }
   let_it_be(:user) { create(:user) }
@@ -31,6 +32,31 @@ RSpec.describe Gitlab::SlashCommands::GlobalSlackHandler, feature_category: :int
     result = handler(token: '123456', text: 'help').trigger
 
     expect(result).to be_falsey
+  end
+
+  it 'does not serve a request without a token' do
+    expect(handler(text: 'help').trigger).to be_falsey
+  end
+
+  it 'does not serve a request with a non-string token' do
+    expect(handler(token: [verification_token], text: 'help').trigger).to be_falsey
+  end
+
+  context 'when the verification token setting is blank' do
+    where(:configured_token, :given_token) do
+      ''  | ''
+      ''  | nil
+      nil | ''
+      nil | nil
+    end
+
+    with_them do
+      let(:verification_token) { configured_token }
+
+      it 'does not serve a request' do
+        expect(handler(token: given_token, text: 'help').trigger).to be_falsey
+      end
+    end
   end
 
   it 'does not count a request with an invalid token against the workspace' do

@@ -23625,7 +23625,7 @@
           "fields": [
             {
               "name": "error",
-              "description": "Error message from the most recent failed execution.",
+              "description": "Failure or skip reason from the most recent execution attempt.",
               "args": [],
               "type": {
                 "kind": "SCALAR",
@@ -24609,7 +24609,7 @@
           "fields": [
             {
               "name": "error",
-              "description": "Error message of a scheduled run that failed before a session started.",
+              "description": "Failure or skip reason of a scheduled run that ended before a session started.",
               "args": [],
               "type": {
                 "kind": "SCALAR",
@@ -24627,6 +24627,22 @@
                 "kind": "SCALAR",
                 "name": "Time",
                 "ofType": null
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "fromSchedule",
+              "description": "Indicates the run was recorded by a schedule and has no session behind it.",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
               },
               "isDeprecated": false,
               "deprecationReason": null
@@ -24710,6 +24726,12 @@
             {
               "name": "CANCELED",
               "description": "Run was stopped before it finished.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "SKIPPED",
+              "description": "Scheduled run was skipped before it started, and no session was created.",
               "isDeprecated": false,
               "deprecationReason": null
             },
@@ -24874,6 +24896,12 @@
             {
               "name": "CANCELED",
               "description": "Run was stopped before it finished.",
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "SKIPPED",
+              "description": "Scheduled run was skipped before it started, and no session was created.",
               "isDeprecated": false,
               "deprecationReason": null
             }

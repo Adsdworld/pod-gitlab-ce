@@ -246,6 +246,17 @@ RSpec.describe Banzai::Filter::IssuableReferenceExpansionFilter, feature_categor
         )
       end
 
+      it 'omits a milestone the user cannot read #security' do
+        private_milestone = create(:milestone, group: create(:group, :private))
+        issuable.class.where(id: issuable.id).update_all(milestone_id: private_milestone.id)
+
+        doc = filter(link, context)
+
+        expect(doc.css('a').last.text).to eq(
+          "#{issuable.title} (#{issuable.to_reference}) • #{assignees[0].name}, #{assignees[1].name}+"
+        )
+      end
+
       describe 'checking N+1' do
         let_it_be(:milestone2, freeze: false) { create(:milestone, project: project) }
         let_it_be(:assignees2, freeze: false) { create_list(:user, 3) }
@@ -434,6 +445,17 @@ RSpec.describe Banzai::Filter::IssuableReferenceExpansionFilter, feature_categor
         )
       end
 
+      it 'omits a milestone the user cannot read #security' do
+        private_milestone = create(:milestone, group: create(:group, :private))
+        MergeRequest.where(id: merge_request.id).update_all(milestone_id: private_milestone.id)
+
+        doc = filter(link, context)
+
+        expect(doc.css('a').last.text).to eq(
+          "#{merge_request.title} (#{merge_request.to_reference}) • #{assignees[0].name}, #{assignees[1].name}"
+        )
+      end
+
       describe 'checking N+1' do
         let_it_be(:milestone2, freeze: false) { create(:milestone, project: project) }
         let_it_be(:assignees2, freeze: false) { create_list(:user, 3) }
@@ -460,7 +482,9 @@ RSpec.describe Banzai::Filter::IssuableReferenceExpansionFilter, feature_categor
             filter(link, context)
           end
 
-          expect(control.count).to eq 10
+          # Includes the preloads for the read_milestone check on the milestone's project.
+          # EE runs one more query, a group lookup.
+          expect(control.count).to eq(Gitlab.ee? ? 14 : 13)
 
           # +1 from configurable work item types cache (custom_types lookup)
           expect do

@@ -971,8 +971,9 @@ replication metadata table, `siphon_internal_events`, instead of inspecting the 
   replicated that specific PostgreSQL table. The argument is the PostgreSQL table name, the same
   name used in `db/siphon/tables/<table>.yml`, not the `siphon_`-prefixed ClickHouse table name.
 
-The method returns `false` when ClickHouse is not configured, and `false` when the ClickHouse
-query fails. A failed query is written to the exception log.
+The method returns `false` when ClickHouse is not configured. When the ClickHouse query fails,
+the method raises `ClickHouse::Client::Error` or one of `Gitlab::HTTP::HTTP_ERRORS`, so each caller
+decides what an unknown Siphon state means for its feature.
 
 A `true` result is cached for the lifetime of the Ruby process. A `false` result is not cached,
 so a table that starts replicating later is picked up on the next call. A `true` result for any
@@ -987,10 +988,16 @@ The check has three limitations:
 - It does not handle partitioned tables. Siphon tracks each partition separately, so passing a
   routing table name like `p_ci_builds` never matches.
 
-Use it as a guard at the start of a feature that reads a Siphon-replicated table:
+Use it as a guard at the start of a feature that reads a Siphon-replicated table. Rescue the
+probe errors and choose a fallback, for example reading PostgreSQL instead:
 
 ```ruby
-return unless Gitlab::ClickHouse.siphon_enabled?('duo_workflows_workflows')
+def siphon_replicated?
+  Gitlab::ClickHouse.siphon_enabled?('duo_workflows_workflows')
+rescue ClickHouse::Client::Error, *Gitlab::HTTP::HTTP_ERRORS => e
+  Gitlab::ErrorTracking.log_exception(e)
+  false
+end
 ```
 
 ### Database migrations

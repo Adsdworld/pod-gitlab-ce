@@ -303,7 +303,7 @@ module Gitlab
           )
         end
 
-        def user_defined_variables(options:, environment:, protected_ref:, job_variables: nil) # rubocop:disable Lint/UnusedMethodArgument -- options will be used in EE
+        def user_defined_variables(options:, environment:, protected_ref:, job_variables: nil)
           only = if pipeline.only_workload_variables?
                    pipeline.workload&.included_ci_variable_names || []
                  end
@@ -315,10 +315,16 @@ module Gitlab
 
             next if pipeline.only_workload_variables?
 
-            variables.concat(pipeline.variables)
-            variables.concat(pipeline_schedule_variables)
-            variables.concat(job_variables)
+            variables.concat(run_variables(options: options, job_variables: job_variables))
           end
+        end
+
+        # Variables supplied when a pipeline or job is run, rather than stored in CI/CD settings.
+        def run_variables(options:, job_variables:) # rubocop:disable Lint/UnusedMethodArgument -- options will be used in EE
+          Gitlab::Ci::Variables::Collection.new
+            .concat(pipeline.variables)
+            .concat(pipeline_schedule_variables)
+            .concat(job_variables)
         end
 
         def job_name_slug(job_name)

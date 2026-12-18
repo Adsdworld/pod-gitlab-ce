@@ -3,7 +3,6 @@
 import jQuery from 'jquery';
 
 // bootstrap webpack, common libs, polyfills, and behaviors
-import './webpack';
 import './commons';
 import './behaviors';
 

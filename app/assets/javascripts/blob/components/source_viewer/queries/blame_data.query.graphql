@@ -22,7 +22,6 @@ query getBlameData(
               commit {
                 id
                 authorName
-                titleHtml
                 title
                 message
                 authoredDate

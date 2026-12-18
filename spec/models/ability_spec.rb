@@ -752,6 +752,37 @@ RSpec.describe Ability, feature_category: :system_access do
     end
   end
 
+  describe '.find_user_for_composite_identity_check', :request_store do
+    let_it_be(:service_account) { create(:user, :service_account, composite_identity_enforced: true) }
+    let_it_be(:human) { create(:user) }
+
+    subject(:counterpart) { described_class.find_user_for_composite_identity_check(user) }
+
+    before do
+      ::Gitlab::Auth::Identity.new(service_account).link!(human)
+    end
+
+    context 'with the scoped user' do
+      let(:user) { human }
+
+      it { is_expected.to eq(service_account) }
+    end
+
+    context 'with the service account' do
+      let(:user) { service_account }
+
+      it { is_expected.to eq(human) }
+
+      context 'when the identity cannot be fabricated' do
+        before do
+          allow(::Gitlab::Auth::Identity).to receive(:fabricate).with(service_account).and_return(nil)
+        end
+
+        it { is_expected.to be_nil }
+      end
+    end
+  end
+
   describe 'forgetting', :request_store do
     it 'allows us to discard specific values from the DeclarativePolicy cache' do
       user_a = build_stubbed(:user)

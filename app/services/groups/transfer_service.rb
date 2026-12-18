@@ -125,6 +125,7 @@ module Groups
       old_root_ancestor_id = @group.root_ancestor.id
       old_path = @group.full_path
       was_root_group = @group.root?
+      old_parent_group = @group.parent
 
       Gitlab::Database::WithLockRetries.new(
         connection: ApplicationRecord.connection,
@@ -155,6 +156,7 @@ module Groups
       transfer_status_data(old_root_ancestor_id)
       remove_paid_features_for_projects(old_root_ancestor_id)
       post_update_hooks(@updated_project_ids, old_root_ancestor_id)
+      transfer_milestones(old_parent_group)
       propagate_integrations
       update_pending_builds
       send_transfer_instructions(old_path)
@@ -167,6 +169,22 @@ module Groups
       @group.all_projects.each_batch(of: 10) do |projects|
         projects.each do |project|
           Labels::TransferService.new(current_user, @group, project).execute
+        end
+      end
+    end
+
+    # Milestones from the old parent's hierarchy that are not reachable from the new one
+    # are copied to each project, so issues and MRs never reference unrelated groups' milestones.
+    def transfer_milestones(old_parent_group)
+      return unless old_parent_group
+
+      @group.all_projects.each_batch(of: 10) do |projects|
+        projects.each do |project|
+          Milestones::TransferService.new(current_user, old_parent_group, project).execute
+        rescue StandardError => e
+          # The parent change is already committed, so a retry can't redo this. A project left with
+          # stale milestones is safe: read_milestone checks hide them.
+          Gitlab::ErrorTracking.track_exception(e, project_id: project.id, group_id: @group.id)
         end
       end
     end
@@ -247,8 +265,16 @@ module Groups
       return false if group.crm_settings&.source_group
       return false if group.crm_group == @new_parent_group.crm_group
 
-      return true if group.crm_group.contacts.exists? && !Ability.allowed?(current_user, :create_crm_contact, @new_parent_group.root_ancestor)
-      return true if group.crm_group.crm_organizations.exists? && !Ability.allowed?(current_user, :admin_crm_organization, @new_parent_group.root_ancestor)
+      source = group.crm_group
+      target = @new_parent_group.crm_group
+
+      return true if source.contacts.exists? &&
+        !(Ability.allowed?(current_user, :read_crm_contact, source) &&
+          Ability.allowed?(current_user, :create_crm_contact, target))
+
+      return true if source.crm_organizations.exists? &&
+        !(Ability.allowed?(current_user, :read_crm_organization, source) &&
+          Ability.allowed?(current_user, :admin_crm_organization, target))
 
       false
     end
@@ -480,7 +506,9 @@ module Groups
       return if group.crm_group == new_parent_group.crm_group
 
       was_crm_source = group.crm_group == group
-      CustomerRelations::GroupMigrationService.new(group.crm_group.id, new_parent_group.crm_group.id, was_crm_source).execute
+      CustomerRelations::GroupMigrationService
+        .new(group.crm_group.id, new_parent_group.crm_group.id, was_crm_source, group.id)
+        .execute
     end
 
     def publish_event(old_root_ancestor_id)

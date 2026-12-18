@@ -119,7 +119,7 @@ module API
       expose :user, documentation: { type: 'Hash', desc: 'Permissions of the current user for the merge request.' } do
         expose :can_merge,
           documentation: { type: 'Boolean', desc: 'If `true`, the current user can merge the merge request.' } do |merge_request, options|
-          merge_request.can_be_merged_by?(options[:current_user])
+          !options[:skip_can_merge] && merge_request.can_be_merged_by?(options[:current_user])
         end
       end
     end

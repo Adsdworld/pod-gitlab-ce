@@ -227,6 +227,22 @@ RSpec.describe API::IssueLinks, feature_category: :team_planning do
           end
         end
 
+        context 'when the linked issues have a milestone in a private project #security' do
+          let_it_be(:project) { private_project }
+          let_it_be(:milestone) { create(:milestone, project: private_project) }
+          let_it_be(:private_issue) { create(:issue, project: private_project, milestone: milestone) }
+          let_it_be(:private_target_issue) { create(:issue, project: private_project, milestone: milestone) }
+          let_it_be(:private_issue_link) { create(:issue_link, source: private_issue, target: private_target_issue) }
+
+          it 'exposes the milestone to a project member' do
+            get api("/projects/#{private_project.id}/issues/#{private_issue.iid}/links/#{private_issue_link.id}",
+              guest_user)
+
+            expect(json_response.dig('source_issue', 'milestone')).to include('id' => milestone.id)
+            expect(json_response.dig('target_issue', 'milestone')).to include('id' => milestone.id)
+          end
+        end
+
         it_behaves_like 'authorizing granular token permissions', :read_issue_link do
           let(:boundary_object) { project }
           let(:user) { guest_user }

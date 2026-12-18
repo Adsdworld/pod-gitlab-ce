@@ -134,7 +134,11 @@ module API
           type: 'Boolean', desc: 'If `true`, the merge request is a draft. Deprecated. Use `draft` instead.'
         }
       expose :milestone, using: ::API::Entities::Milestone,
-        documentation: { type: '::API::Entities::Milestone', desc: 'Milestone assigned to the merge request.' }
+        documentation: {
+          type: '::API::Entities::Milestone', desc: 'Milestone assigned to the merge request.'
+        } do |merge_request, options|
+        merge_request.milestone if Ability.allowed?(options[:current_user], :read_milestone, merge_request.milestone)
+      end
       expose :merge_when_pipeline_succeeds,
         documentation: { type: 'Boolean', desc: 'If `true`, the merge request is set to auto-merge.' }
 

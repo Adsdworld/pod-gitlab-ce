@@ -159,4 +159,27 @@ RSpec.describe WorkItems::ExportCsvService, :with_license, feature_category: :te
       end
     end
   end
+
+  describe 'milestone authorization #security' do
+    let_it_be(:private_group) { create(:group, :private) }
+    let_it_be(:private_milestone) { create(:milestone, group: private_group, title: 'Private milestone') }
+    let_it_be(:private_group_member) { create(:user, guest_of: private_group) }
+
+    before do
+      task.update_column(:milestone_id, private_milestone.id)
+    end
+
+    def exported_milestone(exporting_user)
+      csv = CSV.parse(described_class.new(WorkItem.id_in(task.id), project, [], exporting_user).csv_data, headers: true)
+      csv[0]['Milestone']
+    end
+
+    it 'omits a milestone the exporting user cannot read' do
+      expect(exported_milestone(user)).to be_nil
+    end
+
+    it 'includes the milestone for a member of its group' do
+      expect(exported_milestone(private_group_member)).to eq('Private milestone')
+    end
+  end
 end

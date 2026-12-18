@@ -12,7 +12,6 @@ module Gitlab
       gon.default_avatar_url            = default_avatar_url
       gon.max_file_size                 = Gitlab::CurrentSettings.max_attachment_size
       gon.asset_host                    = ActionController::Base.asset_host
-      gon.webpack_public_path           = webpack_public_path
       gon.relative_url_root             = Gitlab.config.gitlab.relative_url_root
       gon.user_color_mode               = Gitlab::ColorModes.for_user(current_user).css_class
       gon.user_color_scheme             = Gitlab::ColorSchemes.for_user(current_user).css_class

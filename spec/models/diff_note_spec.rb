@@ -450,6 +450,25 @@ RSpec.describe DiffNote, feature_category: :code_review_workflow do
         expect(subject.latest_diff_file).to be_nil
       end
     end
+
+    context 'when base_sha does not resolve to a commit' do
+      let(:diff_note) do
+        create(:diff_note_on_merge_request, noteable: merge_request, project: project).tap do |note|
+          broken_position = Gitlab::Diff::Position.new(note.position.to_h.merge(base_sha: 'origin/main'))
+          note.update_columns(original_position: broken_position, position: broken_position)
+        end
+      end
+
+      it 'returns nil and tracks the error', :aggregate_failures do
+        note = described_class.find(diff_note.id)
+
+        expect(Gitlab::ErrorTracking).to receive(:track_exception)
+          .with(instance_of(GRPC::FailedPrecondition), note_id: note.id).once
+
+        expect(note.latest_diff_file).to be_nil
+        expect(note.latest_diff_file_path).to be_nil
+      end
+    end
   end
 
   describe "#diff_line" do
@@ -623,6 +642,156 @@ RSpec.describe DiffNote, feature_category: :code_review_workflow do
       it 'adds the incomplete error rather than raising', :aggregate_failures do
         expect { subject.valid? }.not_to raise_error
         expect(subject.errors[:position]).to include('is incomplete')
+      end
+    end
+  end
+
+  describe '#position_shas_resolvable' do
+    using RSpec::Parameterized::TableSyntax
+
+    let(:shas) { {} }
+    let(:note) do
+      build(:diff_note_on_merge_request, project: project, noteable: merge_request,
+        position: Gitlab::Diff::Position.new(position.to_h.merge(shas)))
+    end
+
+    def unresolvable_error(attribute)
+      "#{attribute} must be a commit SHA that exists in the repository"
+    end
+
+    it 'is valid when every SHA is a commit in the repository' do
+      expect(note).to be_valid
+    end
+
+    it 'does not look up SHAs that match the noteable diff refs' do
+      expect(note.repository).not_to receive(:commit)
+
+      expect(note).to be_valid
+    end
+
+    it 'looks up SHAs shared by several notes in Gitaly once per request', :request_store do
+      allow(Gitlab::GitalyClient).to receive(:call).and_call_original
+      shas = project.commit(sample_commit.id).diff_refs.then do |refs|
+        { base_sha: refs.base_sha, start_sha: refs.start_sha, head_sha: refs.head_sha }
+      end
+
+      notes = Array.new(3) do
+        build(:diff_note_on_merge_request, project: Project.find(project.id),
+          noteable: MergeRequest.find(merge_request.id), position: Gitlab::Diff::Position.new(position.to_h.merge(shas)))
+      end
+      notes.each(&:valid?)
+
+      shas.values.uniq.each do |sha|
+        expect(Gitlab::GitalyClient).to have_received(:call)
+          .with(anything, :commit_service, :find_commit, having_attributes(revision: sha), anything).once
+      end
+    end
+
+    context 'when the note has no original position' do
+      before do
+        allow(note).to receive(:original_position).and_return(nil)
+      end
+
+      it 'does not look up or report any SHA' do
+        expect(note.repository).not_to receive(:commit)
+
+        note.valid?
+
+        expect(note.errors[:position]).not_to include(a_string_matching(/must be a commit SHA/))
+      end
+    end
+
+    context 'when a SHA is a truncated SHA of a commit in the repository' do
+      let(:shas) do
+        { base_sha: diff_refs.base_sha[0, 8], start_sha: diff_refs.start_sha[0, 8], head_sha: diff_refs.head_sha[0, 8] }
+      end
+
+      it 'is valid' do
+        expect(note).to be_valid
+      end
+    end
+
+    context 'when base_sha is blank' do
+      let(:shas) { { base_sha: nil } }
+
+      it 'skips the check for it' do
+        note.valid?
+
+        expect(note.errors[:position]).not_to include(unresolvable_error(:base_sha))
+      end
+    end
+
+    context 'when start_sha is the blank ref of an initial commit' do
+      let(:shas) { { start_sha: Gitlab::Git::SHA1_BLANK_SHA } }
+
+      it 'skips the check for it' do
+        note.valid?
+
+        expect(note.errors[:position]).not_to include(unresolvable_error(:start_sha))
+      end
+    end
+
+    context 'when the note is on an initial commit' do
+      let(:initial_commit) { project.commit('1a0b36b3cdad1d2ee32457c102a8c0b7056fa863') }
+      let(:note) do
+        build(:diff_note_on_commit, project: project, commit_id: initial_commit.id,
+          position: Gitlab::Diff::Position.new(
+            old_path: 'README.md', new_path: 'README.md', old_line: nil, new_line: 1,
+            diff_refs: initial_commit.diff_refs
+          ))
+      end
+
+      it 'is valid with the blank ref as base_sha and start_sha' do
+        expect(initial_commit.diff_refs.base_sha).to eq(project.repository.blank_ref)
+        expect(note).to be_valid
+      end
+    end
+
+    context 'when a SHA does not resolve to a commit' do
+      where(:attribute, :sha) do
+        :base_sha  | 'origin/main'
+        :base_sha  | 'master'
+        :base_sha  | "#{'0' * 39}1"
+        :start_sha | 'origin/main'
+        :start_sha | "#{'0' * 39}1"
+        :head_sha  | 'origin/main'
+        :head_sha  | "#{'0' * 39}2"
+      end
+
+      with_them do
+        let(:shas) { { attribute => sha } }
+
+        it 'is invalid with only the SHA error', :aggregate_failures do
+          expect(note).not_to be_valid
+          expect(note.errors.full_messages).to contain_exactly("Position #{unresolvable_error(attribute)}")
+        end
+
+        context 'when the note is a reply to a discussion with that SHA' do
+          let(:note) do
+            first_note = create(:diff_note_on_merge_request, project: project, noteable: merge_request)
+            first_note.update_column(:original_position, Gitlab::Diff::Position.new(first_note.original_position.to_h.merge(shas)))
+
+            Notes::BuildService.new(project, merge_request.author,
+              note: 'reply', in_reply_to_discussion_id: first_note.discussion_id).execute
+          end
+
+          it 'is valid' do
+            expect(note).to be_valid
+          end
+        end
+
+        context 'when importing' do
+          before do
+            note.importing = true
+            allow(note).to receive(:requires_diff_file_validation_during_import?).and_return(false)
+          end
+
+          it 'skips the check' do
+            note.valid?
+
+            expect(note.errors[:position]).not_to include(unresolvable_error(attribute))
+          end
+        end
       end
     end
   end

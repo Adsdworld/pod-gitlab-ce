@@ -3,7 +3,7 @@ import { GlLoadingIcon, GlTable, GlButton } from '@gitlab/ui';
 import Papa from 'papaparse';
 import { setUrlParams } from '~/lib/utils/url_utility';
 import PapaParseAlert from '../components/papa_parse_alert.vue';
-import { MAX_ROWS_TO_RENDER } from './constants';
+import { MAX_ROWS_TO_RENDER, MAX_CELLS_TO_RENDER } from './constants';
 
 export default {
   name: 'CsvViewer',
@@ -53,11 +53,15 @@ export default {
   },
   methods: {
     handleParsedData(parsed) {
-      if (parsed.data.length > MAX_ROWS_TO_RENDER) {
-        this.isTooLarge = true;
-      }
+      const rows = parsed.data.slice(0, MAX_ROWS_TO_RENDER);
+      let cellCount = 0;
+      const firstRowOverBudget = rows.findIndex((row) => {
+        cellCount += row.length;
+        return cellCount > MAX_CELLS_TO_RENDER;
+      });
 
-      this.items = parsed.data.slice(0, MAX_ROWS_TO_RENDER);
+      this.items = firstRowOverBudget === -1 ? rows : rows.slice(0, firstRowOverBudget);
+      this.isTooLarge = this.items.length < parsed.data.length;
 
       if (parsed.errors.length) {
         this.papaParseErrors = parsed.errors;
@@ -80,7 +84,7 @@ export default {
         :empty-text="s__('CsvViewer|No CSV data to display.')"
         :items="items"
         :fields="$options.fields"
-        show-empty
+        :show-empty="!isTooLarge"
         thead-class="gl-hidden"
       />
       <div v-if="isTooLarge" class="gl-flex gl-flex-col gl-items-center gl-p-5">

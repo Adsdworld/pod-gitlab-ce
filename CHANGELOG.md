@@ -2,6 +2,77 @@
 documentation](doc/development/changelog.md) for instructions on adding your own
 entry.
 
+## 19.6.4 (2026-12-14)
+
+### Fixed (2 changes)
+
+- [Allow internal visibility in Orbit on Self-Managed and Dedicated](https://gitlab.com/gitlab-org/gitlab/-/commit/b173c3f0d4a0aca28efc9cb5e4cb5153f8114f04) ([merge request](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280782)) **GitLab Enterprise Edition**
+- [Let the Merged automation fire for any flow, not only Duo Developer](https://gitlab.com/gitlab-org/gitlab/-/commit/150671a3da430b79886a8f7247502d88e433e57a) ([merge request](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280253)) **GitLab Enterprise Edition**
+
+### Performance (1 change)
+
+- [Parse one security report at a time when storing scans](https://gitlab.com/gitlab-org/gitlab/-/commit/ad54fce95f11b227659188ca982840a150fcafff) ([merge request](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280002)) **GitLab Enterprise Edition**
+
+### Other (1 change)
+
+- [Let Rspack work out its public path from the script URL](https://gitlab.com/gitlab-org/gitlab/-/commit/043afad462ec44d782798ab2ae95877a4e87bf83) ([merge request](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/276174))
+
+## 19.6.3 (2026-12-08)
+
+### Added (2 changes)
+
+- [Show skipped scheduled runs in the automations UI](https://gitlab.com/gitlab-org/security/gitlab/-/commit/2e709723612f33bc72ea0b3e3981beb1d5cc32fa) **GitLab Enterprise Edition**
+- [Record skipped scheduled runs and email owners when credits run out](https://gitlab.com/gitlab-org/security/gitlab/-/commit/5da924115abcea93b396cdb96f9a351d7c0333be) **GitLab Enterprise Edition**
+
+### Fixed (10 changes)
+
+- [Add Gitlab::Redis::Compat to keep Redis 6 working](https://gitlab.com/gitlab-org/security/gitlab/-/commit/47f2ce5514f006d705cfc7aca13ea6ac45db4888)
+- [Fail Geo container sync when a legacy tags list fails](https://gitlab.com/gitlab-org/security/gitlab/-/commit/e0133f750db440a57a3cfd1283a857cbb40879e5) **GitLab Enterprise Edition**
+- [Treat a redirected blob HEAD as present in Geo container sync](https://gitlab.com/gitlab-org/security/gitlab/-/commit/02650e2f58ab7385d50d162a94de3228910ec3a4) **GitLab Enterprise Edition**
+- [Send slash command when agentic Duo Chat is unavailable](https://gitlab.com/gitlab-org/security/gitlab/-/commit/20e31ef53df7895ab2e4c6a52806f5a1e915eaeb) **GitLab Enterprise Edition**
+- [Observe Duo settings in foundational flow sync](https://gitlab.com/gitlab-org/security/gitlab/-/commit/4e6135788484642be659f120805a147c1e136fef) **GitLab Enterprise Edition**
+- [Let Geo container repository sync retries back off](https://gitlab.com/gitlab-org/security/gitlab/-/commit/b3175fe1414bcee0f82e3ce946b9039646161d77) **GitLab Enterprise Edition**
+- [Fix approval policies ignoring the selected target pipeline](https://gitlab.com/gitlab-org/security/gitlab/-/commit/c8c7d3437d0a014c8a14eb235025fdaef7ede552) **GitLab Enterprise Edition**
+- [Stop gating Code Review Flow on self-hosted model family](https://gitlab.com/gitlab-org/security/gitlab/-/commit/d4964de1835ca85f54cbf037004129b63071f16c) **GitLab Enterprise Edition**
+- [Fix optional metrics flag in internal Service Ping settings API](https://gitlab.com/gitlab-org/security/gitlab/-/commit/f213a43bb9122b6f02ddac36861b1fbb27b5f3d0)
+- [Back off retries of failing merge request cleanup schedules](https://gitlab.com/gitlab-org/security/gitlab/-/commit/fcd7b0419acc95f38a93024af9bbd3f0c2e286bd)
+
+### Security (27 changes)
+
+- [Prevent clearing compliance pipeline path without permission](https://gitlab.com/gitlab-org/security/gitlab/-/commit/8f25ffb78c517bc8722e141abcdb4693725d02d1) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7400))
+- [Hide unreadable milestones after group transfer](https://gitlab.com/gitlab-org/security/gitlab/-/commit/23be342522b10cc3e9b669552b07bff78c261be7) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7297))
+- [Hide inaccessible groups and deploy keys in protected ref access levels](https://gitlab.com/gitlab-org/security/gitlab/-/commit/efd3fcd8ce1d20c95340f100ebc9a2affbda679b) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7449))
+- [Apply the email participant cap to Service Desk replies](https://gitlab.com/gitlab-org/security/gitlab/-/commit/1701f05e9b9f482076f25c947f31cd064f3168f1) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7457))
+- [Stage a mirror's upstream tags outside refs/tags/](https://gitlab.com/gitlab-org/security/gitlab/-/commit/e588b13bcbf5aef9c2c33412a21433c62d40bd1f) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7441))
+- [Check to-do permissions before marking it as done via the REST API](https://gitlab.com/gitlab-org/security/gitlab/-/commit/34099c5ecd56e6cd1a37ad1446026c020ed3f181) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7431))
+- [Create merge request to-dos only for users who can read it](https://gitlab.com/gitlab-org/security/gitlab/-/commit/26c1c10807c58c04c11d42c4fc17e91b8e8be4c5) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7437))
+- [Set Content-Disposition: attachment on all Markdown upload API downloads](https://gitlab.com/gitlab-org/security/gitlab/-/commit/c61d4664af9b989be75e22fa8bf13601fa608f35) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7421))
+- [Diagram proxy sends attachment, sets CSP, filters headers](https://gitlab.com/gitlab-org/security/gitlab/-/commit/183322d39e6f51ff87d1062605850b0f63415bfe) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7391))
+- [Deny build terminal and erase for policy-injected jobs](https://gitlab.com/gitlab-org/security/gitlab/-/commit/4878ef3816ad9a12b6697232f3f4be0c655125aa) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7414))
+- [Reject blank Slack app credentials in request checks](https://gitlab.com/gitlab-org/security/gitlab/-/commit/a052212de56aca44b96738a71834453f47294d23) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7404))
+- [Enforce instance admin settings when group changes Duo settings value](https://gitlab.com/gitlab-org/security/gitlab/-/commit/5233cf9b206da85729c6b9f9bdf7d091236ee0f2) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7345))
+- [Block standing tokens and ad hoc sessions for Duo automation service accounts](https://gitlab.com/gitlab-org/security/gitlab/-/commit/8fd7bfd51bf89052f18497a3b4147730a0df874e) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7358))
+- [Check both composite identities for protected refs and environments](https://gitlab.com/gitlab-org/security/gitlab/-/commit/309ba1fd94ae8a04667aad819c8acf518433f51a) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7317))
+- [Check contact source permissions and scope CRM migration](https://gitlab.com/gitlab-org/security/gitlab/-/commit/318fb32e8b86a354535b218eb3562180f7308b59) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7375))
+- [Bound JSON integer pre-scan memory on non-GMP Ruby](https://gitlab.com/gitlab-org/security/gitlab/-/commit/b970373bdeb305a0691b02fa16c56269a22661d8) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7384))
+- [Stop Minimal Access users seeing private subgroup content](https://gitlab.com/gitlab-org/security/gitlab/-/commit/4624d65656b78b6e6a36a250ba770bd4c66ea8f2) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7291))
+- [Limit REST deployment approval summaries to data the user can read](https://gitlab.com/gitlab-org/security/gitlab/-/commit/674bad6505a2c79882b0ee00c9dd03f3b9673dd9) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7337))
+- [Note the canonical issue only when the user can update it](https://gitlab.com/gitlab-org/security/gitlab/-/commit/7e2d8c1dcaed8457900af11ccfe9f1e79a26499e) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7365))
+- [Exclude pending members from Duo group access rules](https://gitlab.com/gitlab-org/security/gitlab/-/commit/4aacce5075df4adcd6ad87fc5a19bf2df5bb451a) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7368))
+- [Lock analyzer image and Git variables in scan execution policy jobs](https://gitlab.com/gitlab-org/security/gitlab/-/commit/20018b4a0acf045e6123d8266643ce19617e2b92) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7316))
+- [Handle invalid SHAs when loading and saving diff notes](https://gitlab.com/gitlab-org/security/gitlab/-/commit/9f92e306558d9f933699435539b33876afc9aba0) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7354))
+- [Enforce directory locks when checking mergeability](https://gitlab.com/gitlab-org/security/gitlab/-/commit/2bdce812e031db59e9a3388718db49a3f6c406ce) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7302))
+- [Limit total blob size in snippet blobs GraphQL resolver](https://gitlab.com/gitlab-org/security/gitlab/-/commit/6eb37fd3cd1645f77684da7f633ce62bb38bea9b) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7281))
+- [Evaluate MR pipeline protection against branch refs only](https://gitlab.com/gitlab-org/security/gitlab/-/commit/cda626f0c2710c0935bb3ef561b4d7b60773ffc4) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7326))
+- [Skip model metadata reuse for self-hosted Duo Workflow Service](https://gitlab.com/gitlab-org/security/gitlab/-/commit/3869f4702fe9f8b025ed86fcd4267d36b40c2a66) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7294))
+- [Limit the size of response headers read by Gitlab::HTTP](https://gitlab.com/gitlab-org/security/gitlab/-/commit/dceeb2207b2713ed447440c4390f725a2a51362c) ([merge request](https://gitlab.com/gitlab-org/security/gitlab/-/merge_requests/7341))
+
+### Performance (3 changes)
+
+- [Limit the CSV viewer to a fixed number of cells](https://gitlab.com/gitlab-org/security/gitlab/-/commit/0e09fa50c9c326c515ff05b9934dc2b54fdcd8a8)
+- [Stop line range highlights at the last rendered line](https://gitlab.com/gitlab-org/security/gitlab/-/commit/43321dfd7eeadd51ca8b2430a66f1865632004b8)
+- [Stop requesting commit title HTML for blame](https://gitlab.com/gitlab-org/security/gitlab/-/commit/4cda397d5b5936b9b3f921e719d85d12f15f3480)
+
 ## 19.6.2 (2026-11-24)
 
 ### Fixed (2 changes)
