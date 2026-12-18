@@ -1131,7 +1131,7 @@ configs:
               - {maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: {matchLabels: {app: headlamp}}}
             containers:
               - name: headlamp
-                image: ghcr.io/headlamp-k8s/headlamp:v0.36.0
+                image: ghcr.io/headlamp-k8s/headlamp:v0.46.0
                 args: [-in-cluster, -plugins-dir=/headlamp/plugins]
                 ports: [{containerPort: 4466}]
                 envFrom: [{secretRef: {name: headlamp-oidc}}]
