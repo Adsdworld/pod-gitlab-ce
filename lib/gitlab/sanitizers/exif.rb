@@ -107,7 +107,8 @@ module Gitlab
           )
           run_exiftool!(["exiftool", "-all=", path])
         else
-          run_exiftool!(["exiftool", "-all=", "-tagsFromFile", "@", *EXCLUDE_PARAMS, path])
+          # Restrict how ExifTool handles tag values when copying the allowlisted tags.
+          run_exiftool!(["exiftool", "-api", "struct=0", "-all=", "-tagsFromFile", "@", *EXCLUDE_PARAMS, path])
         end
 
         if File.size(path) == 0

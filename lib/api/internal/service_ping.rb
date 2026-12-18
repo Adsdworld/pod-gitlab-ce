@@ -23,12 +23,15 @@ module API
             verify_workhorse_api!
             authenticate_service_ping_request!
 
+            permitted_categories = ::ServicePing::PermitDataCategories.new.execute
+
             {
               identity: ::ServicePing::InstanceIdentity.to_h,
               settings: {
                 service_ping_enabled: ::ServicePing::ServicePingSettings.enabled_and_consented?,
                 service_ping_generation_enabled: ::Gitlab::CurrentSettings.usage_ping_generation_enabled?,
-                service_ping_optional_metrics_enabled: ::Gitlab::CurrentSettings.usage_ping_features_enabled?
+                service_ping_optional_metrics_enabled:
+                  permitted_categories.include?(::ServicePing::PermitDataCategories::OPTIONAL_CATEGORY)
               }
             }
           end

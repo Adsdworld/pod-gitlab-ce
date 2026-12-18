@@ -63,4 +63,10 @@ RSpec.describe ::API::Entities::Issue, feature_category: :team_planning do
       end
     end
   end
+
+  describe 'milestone' do
+    let(:represent) { ->(issue, user) { described_class.new(issue, current_user: user).as_json } }
+
+    it_behaves_like 'exposes the issuable milestone only when readable #security', :issue, :project
+  end
 end

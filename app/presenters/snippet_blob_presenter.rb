@@ -2,13 +2,23 @@
 
 class SnippetBlobPresenter < BlobPresenter
   include GitlabRoutingHelper
+  extend Gitlab::Cache::RequestCache
 
   delegator_override_with Gitlab::Utils::StrongMemoize # This module inclusion is expected. See https://gitlab.com/gitlab-org/gitlab/-/issues/352884.
 
   presents ::SnippetBlob
 
+  request_cache_key { [snippet.id, blob.id, blob.path] }
+
+  request_cache :plain_data
+  request_cache :raw_plain_data
+  request_cache(:rich_data) { current_user&.id if respond_to?(:current_user) }
+
   def rich_data
     return unless blob.rich_viewer
+    # Server-side viewers read the whole blob, which for a database-backed snippet is the
+    # full `content` rather than the capped `display_data`.
+    return if blob.rich_viewer.too_large?
 
     render_rich_partial
   end
@@ -26,10 +36,37 @@ class SnippetBlobPresenter < BlobPresenter
   end
 
   def raw_plain_data
-    blob.data unless blob.binary?
+    return if blob.binary?
+
+    display_data
   end
 
   private
+
+  # Cap the data used for snippets that are backed by the database rather than gitaly.
+  # This limit is already applied when loading blobs from gitaly.
+  def display_data
+    @display_data ||= begin
+      data = blob.data
+      limit = Gitlab::Git::Blob::MAX_DATA_DISPLAY_SIZE
+
+      if data && data.bytesize > limit
+        data.byteslice(0, limit).scrub('')
+      else
+        data
+      end
+    end
+  end
+
+  def limited_blob_data(to: nil)
+    return super if to.present?
+
+    display_data
+  end
+
+  def all_lines
+    @all_lines ||= display_data.lines
+  end
 
   def snippet
     blob.container

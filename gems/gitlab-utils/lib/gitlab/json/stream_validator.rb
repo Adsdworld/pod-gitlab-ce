@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'strscan'
+
 module Gitlab
   module Json
     # See https://www.rubydoc.info/gems/oj/Oj/ScHandler for required methods
@@ -25,7 +27,18 @@ module Gitlab
       # TODO - remove once Oj gem releases improvements to raise ParseError prior to
       # parsing oversized integers
       GMP_LINKED = RbConfig::CONFIG['MAINLIBS'].to_s.include?('gmp').freeze
-      INTEGER_DIGIT_SCAN_REGEX = /"(?:[^"\\]|\\.)*"|-?(\d+)(?:\.\d+)?(?:[eE][+-]?\d+)?/
+
+      # Every pre-scan regex is a single-character search or a bounded repetition. A regex that
+      # matches a whole JSON string in one go grows Onigmo's backtrack stack by ~100 bytes per byte.
+      PRESCAN_TOKEN = %r{["\d]|/(?=[/*])}
+      PRESCAN_STRING_CHUNK = /(?:[^"\\]|\\.){1,4096}/m
+      PRESCAN_DIGIT_CHUNK = /\d{1,4096}/
+      PRESCAN_FRACTION_OR_EXPONENT = /\.|[eE][+-]?/
+      PRESCAN_QUOTE = /"/
+      PRESCAN_BLOCK_COMMENT_START = /\*/
+      PRESCAN_BLOCK_COMMENT_END = %r{\*/}
+      PRESCAN_LINE_COMMENT_START = %r{/}
+      PRESCAN_LINE_END = /[\n\r\f\0]/ # same terminators as Oj's skip_comment
 
       attr_reader :result, :options
 
@@ -223,13 +236,46 @@ module Gitlab
       private
 
       def check_integer_digits_before_parse!(body, limit)
-        return if limit.to_i <= 0
+        limit = limit.to_i
+        return if limit <= 0
 
-        body.b.scan(INTEGER_DIGIT_SCAN_REGEX) do |(digits)|
-          next unless digits
-          next unless digits.length > limit
+        too_long = /\d{#{limit + 1}}/
+        # The lookbehind tries only the first digit of each run; unanchored, runs just under the
+        # limit cost ~limit steps per byte.
+        return unless body.match?(/(?<!\d)\d{#{limit + 1}}/)
 
-          raise NumericValueTooLargeError, "Numeric value too large"
+        within_limit = /\d{1,#{limit}}/
+        scanner = StringScanner.new(body)
+
+        while scanner.skip_until(PRESCAN_TOKEN)
+          case scanner.matched
+          when '"'
+            skip_all(scanner, PRESCAN_STRING_CHUNK)
+            raise InvalidJsonError, "Unterminated string" unless scanner.skip(PRESCAN_QUOTE)
+          when '/'
+            skip_comment(scanner)
+          else
+            scanner.pos -= 1
+            raise NumericValueTooLargeError, "Numeric value too large" if scanner.match?(too_long)
+
+            scanner.skip(within_limit)
+            # Fraction and exponent digits do not count toward the limit.
+            skip_all(scanner, PRESCAN_DIGIT_CHUNK) while scanner.skip(PRESCAN_FRACTION_OR_EXPONENT)
+          end
+        end
+      end
+
+      def skip_all(scanner, pattern)
+        nil while scanner.skip(pattern)
+      end
+
+      # Oj accepts comments; a quote inside one must not hide the integers that follow.
+      # An unterminated comment runs to the end of the body, as in Oj.
+      def skip_comment(scanner)
+        if scanner.skip(PRESCAN_BLOCK_COMMENT_START)
+          scanner.skip_until(PRESCAN_BLOCK_COMMENT_END) || scanner.terminate
+        elsif scanner.skip(PRESCAN_LINE_COMMENT_START)
+          scanner.skip_until(PRESCAN_LINE_END) || scanner.terminate
         end
       end
 

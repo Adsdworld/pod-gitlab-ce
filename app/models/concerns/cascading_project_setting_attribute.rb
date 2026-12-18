@@ -13,6 +13,10 @@ module CascadingProjectSettingAttribute
         .where(namespace_id: namespace_ids, lock_column => true)
     end
 
+    def pick_locked_ancestor(_attribute, locked_settings, _ancestor_ids)
+      locked_settings.min_by(&:namespace_id)
+    end
+
     private
 
     # logic based on the cascading setting logic

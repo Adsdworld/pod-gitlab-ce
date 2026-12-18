@@ -20,7 +20,9 @@ module Preloaders # rubocop:disable Gitlab/BoundedContexts -- matches the existi
           .index_by(&:namespace_id)
 
         ancestor_ids_by_project.each do |project, ancestor_ids|
-          locked_ancestor = locked_by_namespace_id.values_at(*ancestor_ids).compact.min_by(&:namespace_id)
+          locked_ancestor = ::ProjectSetting.pick_locked_ancestor(
+            attribute, locked_by_namespace_id.values_at(*ancestor_ids).compact, ancestor_ids
+          )
           project.project_setting.preload_locked_ancestor(attribute, locked_ancestor)
         end
       end

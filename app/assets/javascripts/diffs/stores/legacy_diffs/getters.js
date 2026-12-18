@@ -130,7 +130,7 @@ export function getDiffFileDiscussions() {
   return (diff) =>
     useNotes().discussions.filter(
       (discussion) =>
-        discussion.diff_discussion && discussion.diff_file.file_hash === diff.file_hash,
+        discussion.diff_discussion && discussion.diff_file?.file_hash === diff.file_hash,
     ) || [];
 }
 

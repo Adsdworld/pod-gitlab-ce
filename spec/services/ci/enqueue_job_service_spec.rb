@@ -73,6 +73,39 @@ RSpec.describe Ci::EnqueueJobService, '#execute', feature_category: :continuous_
     it { expect { execute }.to raise_error(Gitlab::Access::AccessDeniedError) }
   end
 
+  context 'when the current user acts through a composite identity token', :request_store do
+    let(:human) { create(:user, maintainer_of: project) }
+    let(:service_account) do
+      create(:user, :service_account, composite_identity_enforced: true, maintainer_of: project)
+    end
+
+    let(:service) do
+      described_class.new(build, current_user: human)
+    end
+
+    before do
+      # Mirrors Gitlab::Auth::AuthFinders, which links the service account and hands the
+      # scoped human to the request as current_user.
+      ::Gitlab::Auth::Identity.new(service_account).link!(human)
+      human.composite_identity_enforced!
+    end
+
+    it 'does not play the job', :aggregate_failures do
+      expect { execute }.to raise_error(Gitlab::Access::AccessDeniedError)
+      expect(build.reload).to be_manual
+    end
+
+    context 'when the human is loaded without the request override, as in a background job' do
+      let(:service) do
+        described_class.new(build, current_user: User.find(human.id))
+      end
+
+      it 'plays the job' do
+        expect { execute }.not_to raise_error
+      end
+    end
+  end
+
   context 'when the job is manually triggered another user' do
     let(:job_variables) do
       [{ key: 'third', value: 'third' },

@@ -107,7 +107,7 @@ module API
 
         deployment = user_project.deployments.find(params[:deployment_id])
 
-        present deployment, with: Entities::DeploymentExtended
+        present deployment, with: Entities::DeploymentExtended, current_user: current_user
       end
 
       desc 'Create a deployment' do

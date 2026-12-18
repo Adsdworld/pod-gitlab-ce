@@ -260,13 +260,13 @@ class Snippet < ApplicationRecord
     @blob ||= Blob.decorate(SnippetBlob.new(self), self)
   end
 
-  def blobs(paths = [])
+  def blobs(paths = [], blob_size_limit: Gitlab::Git::Blob::MAX_DATA_DISPLAY_SIZE)
     return [] unless repository_exists?
 
     paths = all_files if paths.empty?
     items = paths.map { |path| [default_branch, path] }
 
-    repository.blobs_at(items).compact
+    repository.blobs_at(items, blob_size_limit: blob_size_limit).compact
   end
 
   def hook_attrs

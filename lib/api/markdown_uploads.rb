@@ -134,7 +134,7 @@ module API
 
         upload = find_upload(user_project, upload_id: params[:upload_id])
 
-        present_carrierwave_file!(upload.retrieve_uploader)
+        present_carrierwave_file!(upload.retrieve_uploader, content_disposition: :attachment)
       end
 
       desc 'Download an uploaded file by secret and filename' do
@@ -165,7 +165,7 @@ module API
 
         upload = find_upload(user_project, secret: params[:secret], filename: params[:filename])
 
-        present_carrierwave_file!(upload&.retrieve_uploader)
+        present_carrierwave_file!(upload&.retrieve_uploader, content_disposition: :attachment)
       end
 
       desc 'Delete an uploaded file by ID' do
@@ -329,7 +329,7 @@ module API
 
         upload = find_upload(user_group, upload_id: params[:upload_id])
 
-        present_carrierwave_file!(upload.retrieve_uploader)
+        present_carrierwave_file!(upload.retrieve_uploader, content_disposition: :attachment)
       end
 
       desc 'Download an uploaded file by secret and filename' do
@@ -361,7 +361,7 @@ module API
 
         upload = find_upload(user_group, secret: params[:secret], filename: params[:filename])
 
-        present_carrierwave_file!(upload&.retrieve_uploader)
+        present_carrierwave_file!(upload&.retrieve_uploader, content_disposition: :attachment)
       end
 
       desc 'Delete an uploaded file by ID' do

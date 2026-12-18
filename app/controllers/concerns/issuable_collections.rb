@@ -140,7 +140,8 @@ module IssuableCollections
                                   common_attributes + [
                                     :target_project, :latest_merge_request_diff, :approvals,
                                     :approved_by_users, :reviewers,
-                                    { source_project: :route, head_pipeline: :project, target_project: :namespace }
+                                    { source_project: :route, head_pipeline: :project, target_project: :namespace,
+                                      milestone: [:project, :group] }
                                   ]
                                 end
   end

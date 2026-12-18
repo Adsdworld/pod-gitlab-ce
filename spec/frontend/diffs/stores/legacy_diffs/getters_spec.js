@@ -316,6 +316,13 @@ describe('Diffs Module Getters', () => {
       useDiscussions().discussions = [];
       expect(store.getDiffFileDiscussions(diffFileMock)).toHaveLength(0);
     });
+
+    it('skips diff discussions without a diff_file', () => {
+      const fileDiscussion = { ...discussionMock, diff_file: { file_hash: 'abc' } };
+      useDiscussions().discussions = [fileDiscussion, { ...discussionMock, diff_file: null }];
+
+      expect(store.getDiffFileDiscussions({ file_hash: 'abc' })).toEqual([fileDiscussion]);
+    });
   });
 
   describe('getDiffFileByHash', () => {

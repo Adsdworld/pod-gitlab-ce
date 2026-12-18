@@ -8,6 +8,7 @@ module Issues
     def initialize(relation, resource_parent, user = nil)
       super(relation, resource_parent)
 
+      @user = user
       @labels = objects.labels_hash.transform_values { |labels| labels.sort.join(',').presence }
     end
 
@@ -45,7 +46,9 @@ module Issues
         'Created At (UTC)' => ->(issue) { issue.created_at&.to_fs(:csv) },
         'Updated At (UTC)' => ->(issue) { issue.updated_at&.to_fs(:csv) },
         'Closed At (UTC)' => ->(issue) { issue.closed_at&.to_fs(:csv) },
-        'Milestone' => ->(issue) { issue.milestone&.title },
+        'Milestone' => ->(issue) {
+          issue.milestone.title if Ability.allowed?(@user, :read_milestone, issue.milestone)
+        },
         'Weight' => ->(issue) { issue.weight },
         'Labels' => ->(issue) { issue_labels(issue) },
         'Time Estimate' => ->(issue) { issue.time_estimate.to_fs(:csv) },

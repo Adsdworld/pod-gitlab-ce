@@ -39,6 +39,51 @@ RSpec.describe Ci::BuildPolicy, feature_category: :continuous_integration do
     let_it_be(:build) { create(:ci_build, pipeline: pipeline) }
   end
 
+  shared_context 'with the build in a child pipeline' do
+    let(:pipeline) { create(:ci_pipeline, project: project, source: :parent_pipeline) }
+    let(:trigger_pipeline) { create(:ci_pipeline, project: project) }
+    let(:trigger_source) { :push }
+
+    before do
+      trigger_job = create(:ci_bridge, pipeline: trigger_pipeline, user: user)
+      create(:ci_build_source, job: trigger_job, source: trigger_source)
+      create(:ci_sources_pipeline, source_job: trigger_job, pipeline: pipeline)
+    end
+  end
+
+  # Security: a policy trigger job can start a child pipeline from a policy project file,
+  # but the child jobs get the `parent_pipeline` source.
+  shared_examples 'denied for child pipelines of policy trigger jobs' do |ability|
+    include_context 'with the build in a child pipeline'
+
+    it { expect_allowed(ability) }
+
+    context 'when the trigger job was injected by a pipeline execution policy' do
+      let(:trigger_source) { :pipeline_execution_policy }
+
+      it { expect_disallowed(ability) }
+    end
+
+    context 'when the trigger job was created by a scheduled pipeline execution policy' do
+      let(:trigger_source) { :pipeline_execution_policy_schedule }
+
+      it { expect_disallowed(ability) }
+    end
+
+    context 'when the trigger job runs in a child pipeline of a policy trigger job' do
+      let(:trigger_source) { :parent_pipeline }
+      let(:trigger_pipeline) do
+        create(:ci_pipeline, project: project, source: :parent_pipeline).tap do |child_pipeline|
+          policy_trigger_job = create(:ci_bridge, pipeline: create(:ci_pipeline, project: project), user: user)
+          create(:ci_build_source, job: policy_trigger_job, source: :pipeline_execution_policy)
+          create(:ci_sources_pipeline, source_job: policy_trigger_job, pipeline: child_pipeline)
+        end
+      end
+
+      it { expect_disallowed(ability) }
+    end
+  end
+
   describe 'delegation' do
     it { expect(described_class).to delegate_to(ProjectPolicy) }
     it { expect(described_class).to override_delegates_for(*overrides) }
@@ -501,6 +546,26 @@ RSpec.describe Ci::BuildPolicy, feature_category: :continuous_integration do
 
             context 'when the build was created for an unprotected ref' do
               it { expect_allowed(:erase_build) }
+
+              # Security: policy jobs are injected with the triggering user as their `user`,
+              # but the job's script is controlled by a security policy project the user may not read.
+              context 'when the build was injected by a pipeline execution policy' do
+                before do
+                  create(:ci_build_source, job: build, source: :pipeline_execution_policy)
+                end
+
+                it { expect_disallowed(:erase_build) }
+              end
+
+              context 'when the build was created by a scheduled pipeline execution policy' do
+                before do
+                  create(:ci_build_source, job: build, source: :pipeline_execution_policy_schedule)
+                end
+
+                it { expect_disallowed(:erase_build) }
+              end
+
+              it_behaves_like 'denied for child pipelines of policy trigger jobs', :erase_build
             end
           end
 
@@ -726,6 +791,26 @@ RSpec.describe Ci::BuildPolicy, feature_category: :continuous_integration do
           end
 
           it { expect_allowed(:create_build_terminal) }
+
+          # Security: policy jobs are injected with the triggering user as their `user`,
+          # but the job's script is controlled by a security policy project the user may not read.
+          context 'when the job was injected by a pipeline execution policy' do
+            before do
+              create(:ci_build_source, job: build, source: :pipeline_execution_policy)
+            end
+
+            it { expect_disallowed(:create_build_terminal) }
+          end
+
+          context 'when the job was created by a scheduled pipeline execution policy' do
+            before do
+              create(:ci_build_source, job: build, source: :pipeline_execution_policy_schedule)
+            end
+
+            it { expect_disallowed(:create_build_terminal) }
+          end
+
+          it_behaves_like 'denied for child pipelines of policy trigger jobs', :create_build_terminal
         end
 
         context 'when current user is not the job owner' do

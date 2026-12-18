@@ -5,6 +5,8 @@ module Ci
     include Ci::ProcessablePolicy
     include Ci::DeployablePolicy
 
+    POLICY_JOB_SOURCES = %w[pipeline_execution_policy pipeline_execution_policy_schedule].freeze
+
     delegate(:project) { @subject.project }
 
     # Overrides added when prevent_all except logic was introduced in the project policy
@@ -46,7 +48,7 @@ module Ci
     end
 
     condition(:owner_of_job) do
-      @subject.triggered_by?(@user)
+      @subject.triggered_by?(@user) && !policy_job?(@subject)
     end
 
     condition(:branch_allows_collaboration) do
@@ -158,6 +160,18 @@ module Ci
     rule { can_read_project_build & ~artifacts_none }.enable :read_job_artifacts
     rule { ~artifacts_public & ~can_read_developer_artifacts }.prevent :read_job_artifacts
     rule { artifacts_maintainer_only & ~can_read_maintainer_artifacts }.prevent :read_job_artifacts
+
+    private
+
+    # @note Policy job scripts live in a policy project the user may not read, but retry/play makes
+    #   the user the job owner. Child pipelines of a policy trigger job can also run config from it.
+    def policy_job?(job)
+      return true if POLICY_JOB_SOURCES.include?(job.source)
+      return false unless job.source == 'parent_pipeline'
+
+      trigger_job = job.pipeline.source_bridge
+      trigger_job.present? && policy_job?(trigger_job)
+    end
   end
 end
 

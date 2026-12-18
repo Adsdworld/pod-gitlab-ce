@@ -4364,6 +4364,15 @@ RSpec.describe API::Commits, feature_category: :source_code_management do
       expect(json_response[0]['id']).to eq(merged_mr.id)
     end
 
+    it 'exposes a milestone the user can read #security' do
+      milestone = create(:milestone, project: project)
+      merged_mr.update!(milestone: milestone)
+
+      perform_request(user)
+
+      expect(json_response[0]['milestone']).to include('id' => milestone.id)
+    end
+
     it 'returns 403 for an unauthorized user' do
       project.add_guest(user)
 

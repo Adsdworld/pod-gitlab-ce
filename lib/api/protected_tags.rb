@@ -33,7 +33,8 @@ module API
         authorize!(:read_protected_tags, user_project)
         protected_tags = user_project.protected_tags.preload(:create_access_levels)
 
-        present paginate(protected_tags), with: Entities::ProtectedTag, project: user_project
+        present paginate(protected_tags), with: Entities::ProtectedTag, project: user_project,
+          current_user: current_user
       end
       # rubocop: enable CodeReuse/ActiveRecord
 
@@ -55,7 +56,8 @@ module API
         authorize!(:read_protected_tags, user_project)
         protected_tag = user_project.protected_tags.find_by!(name: params[:name])
 
-        present protected_tag, with: Entities::ProtectedTag, project: user_project
+        present protected_tag, with: Entities::ProtectedTag, project: user_project,
+          current_user: current_user
       end
       # rubocop: enable CodeReuse/ActiveRecord
 
@@ -94,7 +96,8 @@ module API
           protected_tags_params).execute
 
         if protected_tag.persisted?
-          present protected_tag, with: Entities::ProtectedTag, project: user_project
+          present protected_tag, with: Entities::ProtectedTag, project: user_project,
+            current_user: current_user
         else
           render_api_error!(protected_tag.errors.full_messages, 422)
         end

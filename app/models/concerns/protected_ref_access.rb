@@ -60,13 +60,26 @@ module ProtectedRefAccess
     type == :role
   end
 
-  def humanize
+  def humanize(current_user = nil)
     # humanize_role
     # humanize_member_role
     # humanize_user
     # humanize_group
     # humanize_deploy_key
-    send(:"humanize_#{type}") # rubocop:disable GitlabSecurity/PublicSend -- Intentional meta programming to direct to correct type
+    send(:"humanize_#{type}", current_user) # rubocop:disable GitlabSecurity/PublicSend -- Intentional meta programming to direct to correct type
+  end
+
+  # @note Audit events are stored once and read later by other people, so they must keep
+  #   the real group and deploy key names. Never use this for data returned to a caller.
+  # @return [String]
+  def humanize_for_audit
+    audit_method = :"humanize_#{type}_for_audit"
+
+    # humanize_group_for_audit
+    # humanize_deploy_key_for_audit
+    return humanize unless respond_to?(audit_method, true)
+
+    send(audit_method) # rubocop:disable GitlabSecurity/PublicSend -- Intentional meta programming to direct to correct type
   end
 
   # Normally this check runs when pushing to a project so current_project is
@@ -86,7 +99,7 @@ module ProtectedRefAccess
 
   private
 
-  def humanize_role
+  def humanize_role(_current_user)
     self.class.humanize(access_level)
   end
 

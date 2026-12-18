@@ -155,6 +155,11 @@ release-environments-qa:
   stage: qa
   extends:
     - .qa-base
+  # Run only on the docker+machine runner. The gVisor runner is about 2x
+  # slower and the job times out. See gitlab-com/gl-infra/delivery#22605.
+  tags:
+    - docker
+    - docker-machine-legacy
   timeout: 30m
   parallel: 3
   variables:

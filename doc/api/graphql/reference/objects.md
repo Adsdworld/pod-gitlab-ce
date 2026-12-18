@@ -1125,7 +1125,7 @@ Details of the most recent execution attempt of a flow schedule.
 
 | Name | Type | Description |
 | ---- | ---- | ----------- |
-| `error` | [`String`](scalars.md#string) | Error message from the most recent failed execution. |
+| `error` | [`String`](scalars.md#string) | Failure or skip reason from the most recent execution attempt. |
 | `ranAt` | [`Time`](scalars.md#time) | Timestamp of the most recent execution attempt. |
 | `status` | [`String`](scalars.md#string) | Status of the most recent execution attempt. |
 
@@ -1173,8 +1173,9 @@ Details of the most recent run of a flow trigger.
 
 | Name | Type | Description |
 | ---- | ---- | ----------- |
-| `error` | [`String`](scalars.md#string) | Error message of a scheduled run that failed before a session started. |
+| `error` | [`String`](scalars.md#string) | Failure or skip reason of a scheduled run that ended before a session started. |
 | `finishedAt` | [`Time`](scalars.md#time) | Timestamp of when the run finished, or null if the run is not finished. |
+| `fromSchedule` | [`Boolean!`](scalars.md#boolean) | Indicates the run was recorded by a schedule and has no session behind it. |
 | `startedAt` | [`Time!`](scalars.md#time) | Timestamp of when the run started. |
 | `status` | [`AiFlowTriggerRunStatus!`](enums.md#aiflowtriggerrunstatus) | Status of the run. |
 

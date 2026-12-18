@@ -50,10 +50,14 @@ RSpec.describe API::Internal::ServicePing, feature_category: :service_ping do
         before do
           allow(::ServicePing::ServicePingSettings)
             .to receive(:enabled_and_consented?).and_return(enabled_and_consented)
-          allow(::Gitlab::CurrentSettings).to receive_messages(
-            usage_ping_generation_enabled?: generation_enabled,
-            usage_ping_features_enabled?: optional_metrics_enabled
-          )
+          allow(::Gitlab::CurrentSettings).to receive(:usage_ping_generation_enabled?).and_return(generation_enabled)
+
+          categories = Set[::ServicePing::PermitDataCategories::STANDARD_CATEGORY]
+          categories << ::ServicePing::PermitDataCategories::OPTIONAL_CATEGORY if optional_metrics_enabled
+
+          allow_next_instance_of(::ServicePing::PermitDataCategories) do |instance|
+            allow(instance).to receive(:execute).and_return(categories)
+          end
         end
 
         it 'reports each Service Ping helper under its own key' do
@@ -64,6 +68,18 @@ RSpec.describe API::Internal::ServicePing, feature_category: :service_ping do
             'service_ping_generation_enabled' => generation_enabled,
             'service_ping_optional_metrics_enabled' => optional_metrics_enabled
           )
+        end
+      end
+
+      context 'when Registration Features are disabled', unless: Gitlab.ee? do
+        before do
+          stub_application_setting(usage_ping_features_enabled: false)
+        end
+
+        it 'reports optional metrics as enabled' do
+          send_request
+
+          expect(json_response.dig('settings', 'service_ping_optional_metrics_enabled')).to be(true)
         end
       end
     end

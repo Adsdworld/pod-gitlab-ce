@@ -58,12 +58,13 @@ RSpec.describe IssuableExportCsvWorker, feature_category: :team_planning do
 
   shared_examples 'export with selected fields' do
     let(:selected_fields) { %w[Title Description'] }
+    let(:extra_args) { [] }
 
     it 'calls the export service with selected fields' do
       params[:selected_fields] = selected_fields
 
       expect(export_service)
-        .to receive(:new).with(anything, project, selected_fields).once.and_call_original
+        .to receive(:new).with(anything, project, selected_fields, *extra_args).once.and_call_original
 
       subject
     end
@@ -101,7 +102,7 @@ RSpec.describe IssuableExportCsvWorker, feature_category: :team_planning do
     end
 
     it 'calls the work item export service' do
-      expect(WorkItems::ExportCsvService).to receive(:new).with(anything, project, []).once.and_call_original
+      expect(WorkItems::ExportCsvService).to receive(:new).with(anything, project, [], user).once.and_call_original
 
       subject
     end
@@ -114,6 +115,7 @@ RSpec.describe IssuableExportCsvWorker, feature_category: :team_planning do
 
     it_behaves_like 'export with selected fields' do
       let(:export_service) { WorkItems::ExportCsvService }
+      let(:extra_args) { [user] }
     end
   end
 

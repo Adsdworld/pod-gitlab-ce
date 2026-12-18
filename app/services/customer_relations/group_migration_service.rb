@@ -2,10 +2,11 @@
 
 module CustomerRelations
   class GroupMigrationService
-    def initialize(old_group_id, new_group_id, was_crm_source)
+    def initialize(old_group_id, new_group_id, was_crm_source, transferred_group_id)
       @old_group_id = old_group_id
       @new_group_id = new_group_id
       @was_crm_source = was_crm_source
+      @transferred_group_id = transferred_group_id
     end
 
     def execute
@@ -16,6 +17,8 @@ module CustomerRelations
       return unless @was_crm_source
 
       old_group = Group.find_by_id(@old_group_id)
+      return if old_group.crm_targets.exists?
+
       old_group.delete_contacts
       old_group.delete_organizations
     end
@@ -104,8 +107,21 @@ module CustomerRelations
         FROM #{CustomerRelations::Contact.table_name} AS source_contacts
         JOIN #{CustomerRelations::Contact.table_name} AS target_contacts ON target_contacts.group_id = :new_group_id AND LOWER(target_contacts.email) = LOWER(source_contacts.email)
         WHERE source_contacts.group_id = :old_group_id AND contact_id = source_contacts.id
+        AND EXISTS (
+          SELECT 1
+          FROM #{Issue.table_name}
+          JOIN #{Namespace.table_name} ON #{Namespace.table_name}.id = #{Issue.table_name}.namespace_id
+          WHERE #{Issue.table_name}.id = #{CustomerRelations::IssueContact.table_name}.issue_id
+          -- Untyped literal, so it takes the column type (integer[] on GitLab.com, bigint[] in db/structure.sql).
+          -- sanitize_sql still fills the bind inside the quotes.
+          AND #{Namespace.table_name}.traversal_ids @> '{:transferred_group_id}'
+        )
       SQL
-      execute_sql(sql, { old_group_id: @old_group_id, new_group_id: @new_group_id })
+      execute_sql(sql, {
+        old_group_id: @old_group_id,
+        new_group_id: @new_group_id,
+        transferred_group_id: @transferred_group_id
+      })
     end
   end
 end

@@ -41,6 +41,18 @@ RSpec.describe 'Net::HTTPResponse patch header read timeout', feature_category: 
           end
         end
       end
+
+      context 'when the headers pass the total size limit' do
+        let(:server_response) { "#{"Header: #{'a' * 100}\n" * 20}\nHello World\n" }
+
+        before do
+          stub_const('Gitlab::HTTP_V2::BufferedIo::MAX_HEADERS_BYTES', 1024)
+        end
+
+        it 'does not raise an error' do
+          expect { each_response_header }.not_to raise_error
+        end
+      end
     end
 
     context 'with Gitlab:HTTP_V2:::BufferedIo' do
@@ -70,6 +82,65 @@ RSpec.describe 'Net::HTTPResponse patch header read timeout', feature_category: 
         it 'raises a timeout error' do
           expect { each_response_header }.to raise_error(Gitlab::HTTP_V2::HeaderReadTimeout,
             /Request timed out after reading headers for 0\.[0-9]+ seconds/)
+        end
+      end
+
+      context 'when the headers pass the total size limit' do
+        let(:server_response) { "#{"Header: #{'a' * 100}\n" * 20}\nHello World\n" }
+
+        before do
+          stub_const('Gitlab::HTTP_V2::BufferedIo::MAX_HEADERS_BYTES', 1024)
+        end
+
+        it 'raises an error' do
+          expect { each_response_header }.to raise_error(Gitlab::HTTP_V2::ResponseHeadersTooLarge,
+            'Response headers are larger than 1024 bytes')
+        end
+      end
+
+      context 'when several header blocks are read from the same socket' do
+        let(:header_block) { "#{"Header: #{'a' * 100}\n" * 5}\n" }
+        let(:server_response) { header_block * 3 }
+
+        before do
+          stub_const('Gitlab::HTTP_V2::BufferedIo::MAX_HEADERS_BYTES', 1024)
+        end
+
+        it 'applies the total size limit across the blocks' do
+          expect { |b| Net::HTTPResponse.each_response_header(socket, &b) }.to yield_control.exactly(5).times
+
+          expect { each_response_header }.to raise_error(Gitlab::HTTP_V2::ResponseHeadersTooLarge,
+            'Response headers are larger than 1024 bytes')
+        end
+      end
+
+      context 'when the response has too many header lines' do
+        let(:server_response) { "#{"a:\n" * 20}\nHello World\n" }
+
+        before do
+          stub_const('Gitlab::HTTP_V2::BufferedIo::MAX_HEADERS_COUNT', 10)
+        end
+
+        it 'raises an error' do
+          expect { each_response_header }.to raise_error(Gitlab::HTTP_V2::ResponseHeadersTooLarge,
+            'Response has more than 10 header lines')
+        end
+
+        context 'when the response has exactly the allowed number of header lines' do
+          let(:server_response) { "#{"a:\n" * 10}\nHello World\n" }
+
+          it 'does not raise an error' do
+            expect { each_response_header }.not_to raise_error
+          end
+        end
+
+        context 'when the response has one header line more than allowed' do
+          let(:server_response) { "#{"a:\n" * 11}\nHello World\n" }
+
+          it 'raises an error' do
+            expect { each_response_header }.to raise_error(Gitlab::HTTP_V2::ResponseHeadersTooLarge,
+              'Response has more than 10 header lines')
+          end
         end
       end
     end

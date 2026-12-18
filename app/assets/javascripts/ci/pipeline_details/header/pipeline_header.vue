@@ -3,7 +3,7 @@ import { defineAsyncComponent } from 'vue';
 import { GlAlert, GlIcon, GlLink, GlLoadingIcon, GlSprintf, GlTooltipDirective } from '@gitlab/ui';
 import DuoWorkflowAction from 'ee_component/ai/shared/widgets/duo_workflow_action.vue';
 import { timeIntervalInWords } from '~/lib/utils/datetime_utility';
-import { setUrlFragment, visitUrl } from '~/lib/utils/url_utility';
+import { relativePathToAbsolute, setUrlFragment, visitUrl } from '~/lib/utils/url_utility';
 import { __, s__, n__, sprintf, formatNumber } from '~/locale';
 import { getIdFromGraphQLId } from '~/graphql_shared/utils';
 import PageHeading from '~/vue_shared/components/page_heading.vue';
@@ -326,7 +326,7 @@ export default {
     },
     pipelinePath() {
       return this.pipeline?.detailedStatus?.detailsPath
-        ? `${gon.gitlab_url}${this.pipeline.detailedStatus.detailsPath}`
+        ? relativePathToAbsolute(this.pipeline.detailedStatus.detailsPath, gon.gitlab_url)
         : null;
     },
     sourceBranch() {

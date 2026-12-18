@@ -180,8 +180,11 @@ LineHighlighter.prototype.highlightRange = function (range) {
   if (range[1]) {
     const results = [];
     const ref = range[0] <= range[1] ? range : range.reverse();
+    // The hash can name any range, so stop at the last line on the page.
+    const renderedLines = document.querySelectorAll('[id^="LC"]');
+    const lastLine = Math.min(ref[1], Number(renderedLines[renderedLines.length - 1]?.id.slice(2)));
 
-    for (let lineNumber = ref[0]; lineNumber <= ref[1]; lineNumber += 1) {
+    for (let lineNumber = ref[0]; lineNumber <= lastLine; lineNumber += 1) {
       this.lineElements(lineNumber).forEach((element) => {
         element.classList.add(this.highlightLineClass);
         if (lineNumber === ref[0]) element.classList.add(HIGHLIGHT_TOP_CLASS_NAME);
