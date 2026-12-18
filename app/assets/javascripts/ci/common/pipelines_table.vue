@@ -2,7 +2,7 @@
 import { GlTableLite } from '@gitlab/ui';
 import DuoWorkflowAction from 'ee_component/ai/shared/widgets/duo_workflow_action.vue';
 import { buildFixPipelineContext } from '~/ci/utils';
-import { cleanLeadingSeparator } from '~/lib/utils/url_utility';
+import { cleanLeadingSeparator, relativePathToAbsolute } from '~/lib/utils/url_utility';
 import { s__, __ } from '~/locale';
 import Tracking from '~/tracking';
 import { PIPELINE_ID_KEY, PIPELINE_IID_KEY, TRACKING_CATEGORIES } from '~/ci/constants';
@@ -181,7 +181,7 @@ export default {
     },
     getPipelinePath(item) {
       if (item.path) {
-        return `${gon.gitlab_url}${item.path}`;
+        return relativePathToAbsolute(item.path, gon.gitlab_url);
       }
       return null;
     },

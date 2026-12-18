@@ -74,4 +74,10 @@ Example response:
 `service_ping_enabled` reports whether the instance is allowed to send Service Ping,
 including when the license requires Service Ping.
 Rails sends Service Ping only when `service_ping_generation_enabled` is also `true`.
+`service_ping_optional_metrics_enabled` reports whether to include metrics in the `optional` data category.
+It matches the Service Ping that Rails generates.
+On GitLab Enterprise Edition, it follows the **Include optional data in Service Ping** setting.
+On GitLab Community Edition, it is always `true`.
+It does not depend on Registration Features or on whether Service Ping is enabled.
+Clients must also check `service_ping_enabled`.
 Fields are only added, never renamed or removed, so older clients keep working.

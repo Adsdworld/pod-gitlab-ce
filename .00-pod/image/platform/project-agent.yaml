@@ -102,7 +102,7 @@ spec:
       hostAliases: [{ip: __SUBNET__.5, hostnames: [gitlab.__DOMAIN__]}]
       containers:
         - name: agentk
-          image: registry.gitlab.com/gitlab-org/cluster-integration/gitlab-agent/agentk:v19.6.2
+          image: registry.gitlab.com/gitlab-org/cluster-integration/gitlab-agent/agentk:v19.6.4
           args: [--token-file=/etc/agentk/token, "--kas-address=wss://gitlab.__DOMAIN__/-/kubernetes-agent/"]
           env:
             - {name: POD_NAMESPACE, valueFrom: {fieldRef: {fieldPath: metadata.namespace}}}

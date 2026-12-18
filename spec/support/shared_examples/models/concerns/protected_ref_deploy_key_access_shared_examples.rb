@@ -225,13 +225,21 @@ RSpec.shared_examples 'protected ref deploy_key access' do
   end
 
   describe '#humanize' do
-    subject { access_level.humanize }
+    subject { access_level.humanize(user) }
+
+    let(:user) { create(:user) }
 
     context 'when deploy_key is present' do
-      let(:deploy_key) { build(:deploy_key) }
+      let(:deploy_key) { build(:deploy_key, :public) }
       let(:access_level) { build(described_factory, deploy_key: deploy_key) }
 
       it { is_expected.to eq(deploy_key.title) }
+
+      context 'when the user is anonymous #security' do
+        let(:user) { nil }
+
+        it { is_expected.to eq('Deploy key') }
+      end
     end
 
     context 'when deploy_key_id is present and deploy_key is nil' do

@@ -1,5 +1,3 @@
-import '~/webpack';
-
 import setConfigs from '@gitlab/ui/src/config';
 import Vue from 'vue';
 import { initVueApp } from '~/lib/utils/vue3compat/init_vue_app';

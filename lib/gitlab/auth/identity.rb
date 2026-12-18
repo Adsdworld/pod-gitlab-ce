@@ -116,6 +116,12 @@ module Gitlab
         end
       end
 
+      # @note AuthFinders marks the scoped human of a composite identity token request with an in-memory
+      #   override. Users loaded elsewhere, such as in background jobs, don't carry it.
+      def self.scoped_by_composite_token?(user)
+        user.is_a?(::User) && user.composite_identity_enforced? && !user[:composite_identity_enforced]
+      end
+
       def self.preferred_primary_user(users, store: ::Gitlab::SafeRequestStore)
         authenticated_primary_user(users, store: store) ||
           last_linked_primary_user(users, store: store) ||
@@ -179,7 +185,9 @@ module Gitlab
 
         return false unless linked?
 
-        !scoped_user.composite_identity_enforced?
+        # Read the stored flag: AuthFinders sets a request override on the scoped human, which must not
+        # make every service account check in that request fail.
+        !scoped_user[:composite_identity_enforced]
       end
 
       def scoped_user

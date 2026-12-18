@@ -108,7 +108,7 @@ services:
       retries: 20
 
   gitaly:
-    image: registry.gitlab.com/gitlab-org/build/cng/gitaly:${GITLAB_VERSION:-v19.6.2}
+    image: registry.gitlab.com/gitlab-org/build/cng/gitaly:${GITLAB_VERSION:-v19.6.4}
     restart: always
     environment:
       GITALY_CONFIG_FILE: /pod/config/gitaly.toml
@@ -137,7 +137,7 @@ services:
       workhorse: {condition: service_healthy}
 
   kas:
-    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-kas:${GITLAB_VERSION:-v19.6.2}
+    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-kas:${GITLAB_VERSION:-v19.6.4}
     restart: always
     command: [--configuration-file=/pod/config/kas.yaml]
     environment:
@@ -226,7 +226,7 @@ services:
     depends_on: [webservice]
 
   registry:
-    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:${GITLAB_VERSION:-v19.6.2}
+    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:${GITLAB_VERSION:-v19.6.4}
     restart: always
     environment:
       CONFIG_TEMPLATE_DIRECTORY: /pod/config
@@ -239,7 +239,7 @@ services:
       registry-migrations: {condition: service_completed_successfully}
 
   registry-migrations:
-    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:${GITLAB_VERSION:-v19.6.2}
+    image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:${GITLAB_VERSION:-v19.6.4}
     entrypoint: [/bin/registry, database, migrate, up, /pod/config/registry.yml]
     volumes: [config:/pod/config:ro]
     depends_on:
@@ -247,7 +247,7 @@ services:
 
   # Kubernetes: three servers with embedded etcd, to update one at a time
   k3s-token:
-    image: rancher/k3s:${K3S_VERSION:-v1.34.1-k3s1}
+    image: rancher/k3s:${K3S_VERSION:-v1.34.13-k3s1}
     # privileged to raise a limit of the host kernel, too low for three servers
     privileged: true
     entrypoint: [/bin/sh, -c, "[ $$(cat /proc/sys/fs/inotify/max_user_instances) -ge 512 ] || sysctl -w fs.inotify.max_user_instances=512; [ -s /token/token ] || head -c 32 /dev/urandom | sha256sum | cut -d' ' -f1 > /token/token"]
@@ -277,7 +277,7 @@ services:
 
   k3s-1:
     <<: *k3s
-    image: rancher/k3s:${K3S_1_VERSION:-${K3S_VERSION:-v1.34.1-k3s1}}
+    image: rancher/k3s:${K3S_1_VERSION:-${K3S_VERSION:-v1.34.13-k3s1}}
     hostname: k3s-1
     command: [server, --cluster-init, --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-1, --disable=local-storage]
     ports: ["${K8S_API_BIND:-127.0.0.1}:${K8S_API_1_PORT:-6443}:6443"]
@@ -298,7 +298,7 @@ services:
 
   k3s-2:
     <<: *k3s
-    image: rancher/k3s:${K3S_2_VERSION:-${K3S_VERSION:-v1.34.1-k3s1}}
+    image: rancher/k3s:${K3S_2_VERSION:-${K3S_VERSION:-v1.34.13-k3s1}}
     hostname: k3s-2
     command: [server, "--server=https://k3s-1:6443", --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-2, --disable=local-storage]
     ports: ["${K8S_API_BIND:-127.0.0.1}:${K8S_API_2_PORT:-6444}:6443"]
@@ -318,7 +318,7 @@ services:
 
   k3s-3:
     <<: *k3s
-    image: rancher/k3s:${K3S_3_VERSION:-${K3S_VERSION:-v1.34.1-k3s1}}
+    image: rancher/k3s:${K3S_3_VERSION:-${K3S_VERSION:-v1.34.13-k3s1}}
     hostname: k3s-3
     command: [server, "--server=https://k3s-1:6443", --token-file=/token/token, "--tls-san=gitlab.${DOMAIN}", --tls-san=k3s-3, --disable=local-storage]
     ports: ["${K8S_API_BIND:-127.0.0.1}:${K8S_API_3_PORT:-6445}:6443"]
@@ -682,7 +682,7 @@ configs:
             hostAliases: [{ip: "$$K8S_SUBNET_PREFIX.5", hostnames: ["gitlab.$$DOMAIN"]}]
             containers:
               - name: agentk
-                image: registry.gitlab.com/gitlab-org/cluster-integration/gitlab-agent/agentk:v19.6.2
+                image: registry.gitlab.com/gitlab-org/cluster-integration/gitlab-agent/agentk:v19.6.4
                 args: [--token-file=/etc/agentk/token, "--kas-address=wss://gitlab.$$DOMAIN/-/kubernetes-agent/"]
                 env:
                   - {name: POD_NAMESPACE, valueFrom: {fieldRef: {fieldPath: metadata.namespace}}}
@@ -1131,7 +1131,7 @@ configs:
               - {maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: {matchLabels: {app: headlamp}}}
             containers:
               - name: headlamp
-                image: ghcr.io/headlamp-k8s/headlamp:v0.36.0
+                image: ghcr.io/headlamp-k8s/headlamp:v0.46.0
                 args: [-in-cluster, -plugins-dir=/headlamp/plugins]
                 ports: [{containerPort: 4466}]
                 envFrom: [{secretRef: {name: headlamp-oidc}}]

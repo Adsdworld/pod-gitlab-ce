@@ -135,6 +135,11 @@ module Ci
         raise Gitlab::Access::AccessDeniedError, '403 Forbidden'
       end
 
+      # On a composite token request, the retried job would run as the scoped human alone, without the service account.
+      if ::Gitlab::Auth::Identity.scoped_by_composite_token?(current_user)
+        raise Gitlab::Access::AccessDeniedError, '403 Forbidden'
+      end
+
       if variables.present? && !can?(current_user, :set_pipeline_variables, project)
         raise Gitlab::Access::AccessDeniedError, '403 Forbidden'
       end

@@ -22,6 +22,51 @@ RSpec.describe API::MarkdownUploads, feature_category: :team_planning do
     archived_group.add_guest(user)
   end
 
+  shared_examples 'serving an object-stored upload as an attachment' do |uploader_class, upload_trait|
+    include WorkhorseHelpers
+
+    let(:upload) do
+      uploader = create(:upload, upload_trait, :with_file, model: upload_model, filename: 'image.svg').retrieve_uploader
+      uploader.migrate!(ObjectStorage::Store::REMOTE)
+      uploader.upload
+    end
+
+    let(:expected_disposition) { %(attachment; filename="image.svg"; filename*=UTF-8''image.svg) }
+
+    context 'with proxy download' do
+      before do
+        stub_uploads_object_storage(uploader_class, proxy_download: true)
+      end
+
+      it 'tells Workhorse to send the upload as an attachment' do
+        get api(path, downloader)
+
+        expect(response).to have_gitlab_http_status(:ok)
+
+        type, params = workhorse_send_data
+
+        expect(type).to eq('send-url')
+        expect(params['ResponseHeaders']).to include('Content-Disposition' => [expected_disposition])
+      end
+    end
+
+    context 'with direct download' do
+      before do
+        stub_uploads_object_storage(uploader_class, proxy_download: false)
+      end
+
+      it 'redirects to the upload with an attachment disposition' do
+        get api(path, downloader)
+
+        expect(response).to have_gitlab_http_status(:found)
+
+        query = Rack::Utils.parse_query(URI.parse(response.location).query)
+
+        expect(query).to include('response-content-disposition' => expected_disposition)
+      end
+    end
+  end
+
   shared_examples 'peeking at the markdown upload byte budget' do
     context 'with a 1 MB markdown upload byte budget', :clean_gitlab_redis_rate_limiting do
       include_context 'with a 1 MB markdown upload byte budget'
@@ -319,6 +364,11 @@ RSpec.describe API::MarkdownUploads, feature_category: :team_planning do
       end
     end
 
+    it_behaves_like 'serving an object-stored upload as an attachment', FileUploader, :issuable_upload do
+      let(:upload_model) { project }
+      let(:downloader) { project_maintainer }
+    end
+
     context 'when authenticated with a token that has the ai_workflows scope' do
       let_it_be(:oauth_token) { create(:oauth_access_token, user: project_maintainer, scopes: [:ai_workflows]) }
 
@@ -355,6 +405,11 @@ RSpec.describe API::MarkdownUploads, feature_category: :team_planning do
       expect(response).to have_gitlab_http_status(:ok)
       expect(response.headers['Content-Disposition'])
         .to eq(%(attachment; filename="test.jpg"; filename*=UTF-8''test.jpg))
+    end
+
+    it_behaves_like 'serving an object-stored upload as an attachment', FileUploader, :issuable_upload do
+      let(:upload_model) { project }
+      let(:downloader) { project_maintainer }
     end
 
     context 'when the secret does not match' do
@@ -642,6 +697,11 @@ RSpec.describe API::MarkdownUploads, feature_category: :team_planning do
         .to eq(%(attachment; filename="test.jpg"; filename*=UTF-8''test.jpg))
     end
 
+    it_behaves_like 'serving an object-stored upload as an attachment', NamespaceFileUploader, :namespace_upload do
+      let(:upload_model) { group }
+      let(:downloader) { group_maintainer }
+    end
+
     context 'when authenticated with a token that has the ai_workflows scope' do
       let_it_be(:oauth_token) { create(:oauth_access_token, user: group_maintainer, scopes: [:ai_workflows]) }
 
@@ -687,6 +747,11 @@ RSpec.describe API::MarkdownUploads, feature_category: :team_planning do
       expect(response).to have_gitlab_http_status(:ok)
       expect(response.headers['Content-Disposition'])
         .to eq(%(attachment; filename="test.jpg"; filename*=UTF-8''test.jpg))
+    end
+
+    it_behaves_like 'serving an object-stored upload as an attachment', NamespaceFileUploader, :namespace_upload do
+      let(:upload_model) { group }
+      let(:downloader) { group_maintainer }
     end
 
     context 'when the secret does not match' do

@@ -277,6 +277,10 @@ RSpec.describe MergeRequests::AfterCreateService, feature_category: :code_review
         let_it_be_with_reload(:reviewer) { create(:user) }
         let_it_be_with_reload(:merge_request) { create(:merge_request, reviewers: [reviewer]) }
 
+        before_all do
+          merge_request.project.add_developer(reviewer)
+        end
+
         it 'creates a todo for new reviewer' do
           attributes = {
             project: merge_request.target_project,

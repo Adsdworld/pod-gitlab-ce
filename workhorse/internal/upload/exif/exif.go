@@ -173,7 +173,8 @@ func (c *cleaner) startProcessing() error {
 	preStrip.Stdin = c.stdin
 	c.preStrip = preStrip
 
-	args := append([]string{"-all=", "-tagsFromFile", "@"}, allowlistedTags...)
+	// Restrict how ExifTool handles tag values when copying the allowlisted tags.
+	args := append([]string{"-api", "struct=0", "-all=", "-tagsFromFile", "@"}, allowlistedTags...)
 	args = append(args, "-")
 	//nolint:gosec // G204: Command is hardcoded "exiftool"; args are from the allowlistedTags constant slice
 	c.cmd = exec.CommandContext(c.ctx, "exiftool", args...)

@@ -186,6 +186,72 @@ RSpec.describe Groups::UpdateService, feature_category: :groups_and_projects do
     context 'crm params' do
       let(:params) { {} }
 
+      before do
+        internal_group.add_reporter(user)
+      end
+
+      context 'when the user cannot read contacts in the crm_source_group_id group' do
+        let(:params) { { crm_source_group_id: private_group.id } }
+
+        it 'returns an error and does not update crm_group' do
+          expect(described_class.new(public_group, user, params).execute).to be(false)
+
+          expect(public_group.errors).to contain_exactly(
+            "You don't have permission to use this group as the contact source, or customer relations is turned off in that group."
+          )
+          expect(public_group.reload.crm_group).to eq(public_group)
+        end
+      end
+
+      context 'when the current contact source is a group the user cannot read' do
+        before do
+          create(:crm_settings, group: public_group, source_group: private_group)
+        end
+
+        it 'clears the contact source' do
+          described_class.new(public_group, user, crm_source_group_id: '').execute
+
+          expect(public_group.errors).to be_empty
+          expect(public_group.reload.crm_settings.source_group).to be_nil
+        end
+
+        it 'disables crm without checking the contact source' do
+          described_class.new(public_group, user, crm_enabled: false, crm_source_group_id: private_group.id).execute
+
+          expect(public_group.errors).to be_empty
+          expect(public_group.reload.crm_enabled?).to be(false)
+        end
+      end
+
+      context 'when the crm_source_group_id group does not exist' do
+        let(:params) { { crm_source_group_id: non_existing_record_id } }
+
+        it 'returns the same error as for a group the user cannot read' do
+          expect(described_class.new(public_group, user, params).execute).to be(false)
+
+          expect(public_group.errors).to contain_exactly(
+            "You don't have permission to use this group as the contact source, or customer relations is turned off in that group."
+          )
+        end
+      end
+
+      context 'when the crm_source_group_id group has customer relations turned off' do
+        let(:crm_disabled_group) { create(:group, :crm_disabled) }
+        let(:params) { { crm_source_group_id: crm_disabled_group.id } }
+
+        before do
+          crm_disabled_group.add_owner(user)
+        end
+
+        it 'returns an error that names customer relations' do
+          expect(described_class.new(public_group, user, params).execute).to be(false)
+
+          expect(public_group.errors).to contain_exactly(
+            "You don't have permission to use this group as the contact source, or customer relations is turned off in that group."
+          )
+        end
+      end
+
       context 'when no existing crm_settings' do
         it 'when params not present, leave crm enabled' do
           described_class.new(public_group, user, params).execute

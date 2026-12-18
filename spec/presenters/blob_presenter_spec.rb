@@ -527,6 +527,18 @@ RSpec.describe BlobPresenter, feature_category: :source_code_management do
       it 'returns plain text highlighted content' do
         expect(presenter.plain_data).to include('<span id="LC1" class="line" data-lang="plaintext">The MIT License (MIT)</span>')
       end
+
+      context 'when highlighting times out' do
+        before do
+          allow(Gitlab::RenderTimeout).to receive(:timeout).and_raise(Timeout::Error)
+          allow(Gitlab::ErrorTracking).to receive(:log_exception)
+        end
+
+        it 'refuses to render rather than returning the blob' do
+          expect(presenter.plain_data)
+            .to eq(%(<span id="LC1" class="line" data-lang="plaintext">#{_('This file could not be displayed because it took too long to render.')}</span>))
+        end
+      end
     end
   end
 end

@@ -2338,5 +2338,45 @@ RSpec.describe Ci::CreatePipelineService, :clean_gitlab_redis_cache, feature_cat
         service.execute_async('web', { save_on_errors: false })
       end
     end
+
+    context 'when a composite identity creates a pipeline on a protected branch', :request_store do
+      let(:human) { create(:user, maintainer_of: project) }
+      let(:service_account) do
+        create(:user, :service_account, composite_identity_enforced: true, developer_of: project)
+      end
+
+      before do
+        project.update!(allow_composite_identities_to_run_pipelines: true)
+        create(:protected_branch, project: project, name: project.default_branch)
+
+        # Mirrors Gitlab::Auth::AuthFinders, which links the service account and hands the
+        # scoped human to the request as current_user.
+        ::Gitlab::Auth::Identity.new(service_account).link!(human)
+        human.composite_identity_enforced!
+      end
+
+      # The worker reloads the human without the request override, and the Sidekiq
+      # identity middleware restores the link to the service account.
+      def create_pipeline_in_sidekiq
+        described_class.new(project, human, ref: project.default_branch).execute_async('api', {})
+
+        CreatePipelineWorker.drain
+      end
+
+      it 'does not create a pipeline when the service account is not allowed on the branch' do
+        expect { create_pipeline_in_sidekiq }.not_to change { Ci::Pipeline.count }
+      end
+
+      context 'when the service account is allowed on the branch' do
+        let(:service_account) do
+          create(:user, :service_account, composite_identity_enforced: true, maintainer_of: project)
+        end
+
+        it 'creates the pipeline as the service account', :aggregate_failures do
+          expect { create_pipeline_in_sidekiq }.to change { Ci::Pipeline.count }.by(1)
+          expect(Ci::Pipeline.last.user).to eq(service_account)
+        end
+      end
+    end
   end
 end

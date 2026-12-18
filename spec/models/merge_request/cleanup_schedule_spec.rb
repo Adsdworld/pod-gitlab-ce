@@ -56,6 +56,40 @@ RSpec.describe MergeRequest::CleanupSchedule, feature_category: :code_review_wor
       end
     end
 
+    describe '#retry_later' do
+      let(:cleanup_schedule) do
+        create(:merge_request_cleanup_schedule, :running, failed_count: 3)
+      end
+
+      it 'sets the status to unstarted' do
+        cleanup_schedule.retry_later
+
+        expect(cleanup_schedule.reload).to be_unstarted
+      end
+
+      it 'increments failed_count' do
+        expect { cleanup_schedule.retry_later }.to change { cleanup_schedule.failed_count }.by(1)
+      end
+
+      it 'schedules the cleanup in the future based on failed_count' do
+        freeze_time do
+          cleanup_schedule.retry_later
+
+          expect(cleanup_schedule.reload.scheduled_at).to eq(3.hours.from_now)
+        end
+      end
+
+      context 'when previous status is not running' do
+        let(:cleanup_schedule) { build_stubbed(:merge_request_cleanup_schedule) }
+
+        it 'does not change status or scheduled_at' do
+          expect { cleanup_schedule.retry_later }
+            .to not_change { cleanup_schedule.status }
+            .and not_change { cleanup_schedule.scheduled_at }
+        end
+      end
+    end
+
     describe '#complete' do
       let(:cleanup_schedule) { create(:merge_request_cleanup_schedule, :running) }
 

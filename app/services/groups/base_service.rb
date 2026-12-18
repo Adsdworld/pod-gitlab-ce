@@ -32,6 +32,13 @@ module Groups
       crm_source_group_id = params.delete(:crm_source_group_id).presence&.to_i
       return if group.crm_enabled? == crm_enabled && group.crm_settings&.source_group_id == crm_source_group_id
 
+      unless allowed_crm_source_group?(crm_source_group_id)
+        message = s_("GroupSettings|You don't have permission to use this group as the contact source, " \
+          'or customer relations is turned off in that group.')
+        group.errors.add(:base, message)
+        return
+      end
+
       if group.crm_settings&.source_group_id != crm_source_group_id && group.has_issues_with_contacts?
         message = s_('GroupSettings|Contact source cannot be changed when issues already ' \
           'have contacts assigned from a different source.')
@@ -43,6 +50,12 @@ module Groups
       crm_settings.enabled = crm_enabled
       crm_settings.source_group_id = crm_source_group_id
       crm_settings.save
+    end
+
+    def allowed_crm_source_group?(crm_source_group_id)
+      return true if crm_source_group_id.nil? || group.crm_settings&.source_group_id == crm_source_group_id
+
+      can?(current_user, :read_crm_contact, Group.find_by_id(crm_source_group_id))
     end
 
     def remove_unallowed_params

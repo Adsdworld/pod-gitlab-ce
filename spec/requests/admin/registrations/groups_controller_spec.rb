@@ -82,7 +82,8 @@ RSpec.describe Admin::Registrations::GroupsController, feature_category: :onboar
         before do
           # Group + project creation exceeds the default 100-query limit.
           # See https://gitlab.com/gitlab-org/gitlab/-/issues/583774
-          allow(Gitlab::QueryLimiting::Transaction).to receive(:threshold).and_return(135)
+          # +3 for the Duo settings that decide whether the project gets foundational flows (EE).
+          allow(Gitlab::QueryLimiting::Transaction).to receive(:threshold).and_return(Gitlab.ee? ? 139 : 135)
         end
 
         it 'creates a group and project' do

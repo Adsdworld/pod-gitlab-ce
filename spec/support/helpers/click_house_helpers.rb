@@ -13,9 +13,9 @@ module ClickHouseHelpers
     ::ClickHouse::Client.database_configured?(admin) ? admin : :main
   end
 
-  def insert_events_into_click_house(events = Event.all)
+  def insert_events_into_click_house(events = Event.all, tables: %i[events siphon_events])
     # Insert into both events table until legacy table is removed
-    %i[events siphon_events].each do |clickhouse_table_name|
+    tables.each do |clickhouse_table_name|
       clickhouse_fixture(clickhouse_table_name, events.map do |event|
         project_namespace = event.project.reload.project_namespace
         include_organization_on_path = clickhouse_table_name == :siphon_events

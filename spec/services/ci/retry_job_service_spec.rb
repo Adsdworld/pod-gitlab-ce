@@ -149,6 +149,43 @@ RSpec.describe Ci::RetryJobService, :clean_gitlab_redis_shared_state, :clean_git
           .to raise_error Gitlab::Access::AccessDeniedError
       end
     end
+
+    context 'when the user acts through a composite identity token', :request_store do
+      let(:user) { create(:user, developer_of: project) }
+      let(:service_account) do
+        create(:user, :service_account, composite_identity_enforced: true, developer_of: project)
+      end
+
+      before do
+        stub_not_protect_default_branch
+
+        # Mirrors Gitlab::Auth::AuthFinders, which links the service account and hands the
+        # scoped human to the request as current_user.
+        ::Gitlab::Auth::Identity.new(service_account).link!(user)
+        user.composite_identity_enforced!
+      end
+
+      it 'raises an error' do
+        expect { service.execute(job) }
+          .to raise_error Gitlab::Access::AccessDeniedError
+      end
+
+      context 'when the service account retries the job itself' do
+        let(:service) { described_class.new(project, service_account) }
+
+        it 'does not raise an error' do
+          expect { service.execute(job) }.not_to raise_error
+        end
+      end
+
+      context 'when the user is loaded without the request override, as in a background job' do
+        let(:service) { described_class.new(project, User.find(user.id)) }
+
+        it 'does not raise an error' do
+          expect { service.execute(job) }.not_to raise_error
+        end
+      end
+    end
   end
 
   shared_examples_for 'does not retry the job' do

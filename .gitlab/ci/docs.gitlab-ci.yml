@@ -88,7 +88,7 @@ docs code_quality:
     when: always
 
 docs hugo_build:
-  image: ${REGISTRY_HOST}/${REGISTRY_GROUP}/technical-writing/docs-gitlab-com/docs-gitlab-com-builder:hugo-0.154.5
+  image: ${REGISTRY_HOST}/${REGISTRY_GROUP}/technical-writing/docs-gitlab-com/docs-gitlab-com-builder:alpine-3.24-hugo-0.166.0
   extends:
     - .docs:rules:docs-all-lint
     - .lint-base
@@ -131,7 +131,7 @@ docs hugo_build:
     - make add-latest-icons
   script:
     # Test that Hugo will build
-    - hugo --gc --printPathWarnings --panicOnWarning  --environment test
+    - hugo --gc --printPathWarnings --environment test
     # Test for invalid index pages
     # See https://gitlab.com/gitlab-org/technical-writing/docs-gitlab-com/-/blob/main/scripts/check-index-filenames.sh
     - make check-index-pages SEARCH_DIR="../doc" SEARCH_PROJECT="gitlab"

@@ -850,6 +850,20 @@ RSpec.describe Snippet, feature_category: :source_code_management do
         expect(snippet.blobs).to all(be_a(Blob))
       end
 
+      it 'loads the blob data up to the display limit by default' do
+        expect(snippet.repository).to receive(:blobs_at)
+          .with(anything, blob_size_limit: Gitlab::Git::Blob::MAX_DATA_DISPLAY_SIZE).and_call_original
+
+        snippet.blobs
+      end
+
+      it 'passes a custom blob size limit to the repository' do
+        expect(snippet.repository).to receive(:blobs_at)
+          .with(anything, blob_size_limit: 100).and_call_original
+
+        snippet.blobs(blob_size_limit: 100)
+      end
+
       context 'when file does not exist' do
         it 'removes nil values from the blobs array' do
           allow(snippet).to receive(:list_files).and_return(%w[LICENSE non_existent_snippet_file])

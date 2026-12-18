@@ -15,8 +15,11 @@ module Types
       field :access_level_description,
         type: GraphQL::Types::String,
         null: false,
-        description: 'Human readable representation for the access level.',
-        method: 'humanize'
+        description: 'Human readable representation for the access level.'
+
+      def access_level_description
+        object.humanize(context[:current_user])
+      end
     end
   end
 end

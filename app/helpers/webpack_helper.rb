@@ -125,10 +125,4 @@ module WebpackHelper
   def bundler_manifest_filename
     rspack_enabled? ? Gitlab::Webpack::Manifest::RSPACK_MANIFEST_FILENAME : Gitlab.config.webpack.manifest_filename
   end
-
-  def webpack_public_path
-    relative_path = Gitlab.config.gitlab.relative_url_root
-    webpack_path = Gitlab.config.webpack.public_path
-    File.join(webpack_public_host.to_s, relative_path.to_s, webpack_path.to_s, '')
-  end
 end

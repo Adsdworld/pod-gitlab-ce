@@ -16,7 +16,7 @@ RSpec.describe 'User views comment on a diff file', :js, feature_category: :code
     sign_in(user)
   end
 
-  context 'with invalid start_sha position' do
+  context 'with an old note with an invalid start_sha position' do
     before do
       diff_refs = Gitlab::Diff::DiffRefs.new(
         base_sha: merge_request.diff_refs.base_sha,
@@ -24,7 +24,12 @@ RSpec.describe 'User views comment on a diff file', :js, feature_category: :code
         head_sha: merge_request.diff_refs.head_sha
       )
       position = build(:file_diff_position, file: 'files/ruby/popen.rb', diff_refs: diff_refs)
-      create(:diff_note_on_merge_request, noteable: merge_request, project: project, position: position)
+      valid_position = build(:file_diff_position, file: 'files/ruby/popen.rb', diff_refs: merge_request.diff_refs)
+
+      # DiffNote validation rejects an invalid SHA on create,
+      # so write it directly like a note created before that to model old note.
+      create(:diff_note_on_merge_request, noteable: merge_request, project: project, position: valid_position)
+        .update_columns(position: position, original_position: position)
     end
 
     it 'renders diffs' do

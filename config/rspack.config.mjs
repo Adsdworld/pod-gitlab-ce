@@ -47,6 +47,7 @@ import {
   DEV_SERVER_PORT,
   DEV_SERVER_ALLOWED_HOSTS,
   DEV_SERVER_LIVERELOAD,
+  WEBPACK_PUBLIC_PATH,
 } from './webpack.constants.js';
 
 const configPath = fileURLToPath(import.meta.url);
@@ -122,6 +123,9 @@ const output = (() => {
   const hashed = IS_PRODUCTION && HASHED_CHUNKS !== false;
   const base = {
     ...buildOutput({ hashChunks: HASHED_CHUNKS }),
+    // Take the prefix from the runtime script's own URL, which Rails renders with the
+    // instance's asset host and relative URL root. The build can't know either.
+    publicPath: 'auto',
     cssFilename: hashed ? '[name].[contenthash:8].css' : '[name].css',
     cssChunkFilename: hashed ? '[name].[contenthash:8].chunk.css' : '[name].chunk.css',
   };
@@ -204,6 +208,8 @@ export default {
   lazyCompilation: false,
   devServer: {
     devMiddleware: {
+      // With output.publicPath 'auto', the dev server would serve from / instead.
+      publicPath: WEBPACK_PUBLIC_PATH,
       stats: 'errors-only',
     },
     host: DEV_SERVER_HOST || 'localhost',

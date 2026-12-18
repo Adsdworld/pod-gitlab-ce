@@ -2449,8 +2449,8 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
           create(:protected_branch, name: 'feature', project: project)
           create(:protected_branch, name: 'master', project: project)
 
-          expect(project).to receive(:protected_for?).with(merge_request.target_branch).and_call_original
-          expect(project).to receive(:protected_for?).with(merge_request.source_branch).and_call_original
+          expect(project).to receive(:protected_for?).with("refs/heads/#{merge_request.target_branch}").and_call_original
+          expect(project).to receive(:protected_for?).with("refs/heads/#{merge_request.source_branch}").and_call_original
 
           is_expected.to be_truthy
         end
@@ -2523,8 +2523,60 @@ RSpec.describe Ci::Pipeline, :mailer, factory_default: :keep, feature_category: 
             repository.add_tag(user, 'ambiguous', 'master')
           end
 
-          it 'returns false if source or target branch ref is ambiguous' do
+          after do
+            project.repository.rm_branch(user, 'ambiguous')
+            project.repository.rm_tag(user, 'ambiguous')
+          end
+
+          it 'returns false if the source branch is not protected, even if the same-named tag is' do
+            create(:protected_tag, name: 'ambiguous', project: project)
+            create(:protected_branch, name: 'master', project: project)
+
             is_expected.to be_falsey
+          end
+
+          it 'returns true if the source and target branches are protected' do
+            create(:protected_branch, name: 'ambiguous', project: project)
+            create(:protected_branch, name: 'master', project: project)
+
+            is_expected.to be_truthy
+          end
+        end
+
+        context 'when the branches no longer exist and their names match protected tags' do
+          let_it_be(:developer) { create(:user, developer_of: project) }
+          let_it_be(:merge_request) do
+            create(:merge_request, :closed, source_project: project, source_branch: 'v1.0', target_project: project, target_branch: 'v1.1')
+          end
+
+          let(:pipeline) { build_stubbed(:ci_pipeline, source: :merge_request_event, merge_request: merge_request, project: project, user: developer, ref: merge_request.ref_path) }
+
+          before do
+            create(:protected_tag, name: 'v*', project: project)
+            project.repository.add_tag(user, 'v1.0', 'master')
+            project.repository.add_tag(user, 'v1.1', 'master')
+          end
+
+          after do
+            project.repository.rm_tag(user, 'v1.0')
+            project.repository.rm_tag(user, 'v1.1')
+          end
+
+          it 'returns false #security' do
+            is_expected.to be_falsey
+          end
+        end
+
+        context 'when the source branch no longer exists but matches a protected branch' do
+          let_it_be(:merge_request) do
+            create(:merge_request, :closed, source_project: project, source_branch: 'deleted-protected', target_project: project, target_branch: 'master')
+          end
+
+          it 'returns true if the user can update the protected source and target branches' do
+            create(:protected_branch, name: 'deleted-protected', project: project)
+            create(:protected_branch, name: 'master', project: project)
+
+            is_expected.to be_truthy
           end
         end
       end

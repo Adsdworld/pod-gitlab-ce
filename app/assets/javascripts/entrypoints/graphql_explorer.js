@@ -1,6 +1,5 @@
 /* eslint-disable no-console */
 
-import '~/webpack';
 import gitlabLogo from '@gitlab/svgs/dist/illustrations/gitlab_logo.svg?raw';
 import { gql } from '@apollo/client';
 import { GraphiQL } from 'graphiql';

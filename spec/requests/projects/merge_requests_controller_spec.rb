@@ -162,6 +162,28 @@ RSpec.describe Projects::MergeRequestsController, feature_category: :source_code
           headers: { 'REMOTE_ADDR' => '1.2.3.5' }
       end
     end
+
+    it 'does not run a query per milestone in the atom feed', :use_sql_query_cache do
+      create_mr_with_milestone = ->(branch) do
+        create(:merge_request, source_project: public_project, source_branch: branch,
+          milestone: create(:milestone, project: public_project))
+      end
+
+      create_mr_with_milestone.call('branch-1')
+      get project_merge_requests_path(public_project, format: :atom)
+
+      control = ActiveRecord::QueryRecorder.new(skip_cached: false) do
+        get project_merge_requests_path(public_project, format: :atom)
+      end
+
+      create_mr_with_milestone.call('branch-2')
+      create_mr_with_milestone.call('branch-3')
+
+      expect do
+        get project_merge_requests_path(public_project, format: :atom)
+      end.not_to exceed_all_query_limit(control)
+      expect(response.body.scan('<milestone>').size).to eq(3)
+    end
   end
 
   describe 'GET #discussions' do

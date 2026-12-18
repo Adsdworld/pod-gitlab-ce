@@ -223,10 +223,8 @@ module Ci
         end
 
         # A key can hold requests of several jobs, some kept alive for longer, so a write never shortens it.
-        # GT alone would not set a TTL on a new key, as Redis treats no TTL as an infinite one.
         def extend_expiry(transaction, key, ttl)
-          transaction.expire(key, ttl, nx: true)
-          transaction.expire(key, ttl, gt: true)
+          Gitlab::Redis::Compat.nx_or_gt(transaction, key, ttl)
         end
 
         # A key holds the requests of several jobs, and a write never shortens it, so an entry left behind by a

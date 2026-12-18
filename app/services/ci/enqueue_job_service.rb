@@ -13,6 +13,8 @@ module Ci
 
     def execute
       raise Gitlab::Access::AccessDeniedError unless Ability.allowed?(current_user, :play_job, job)
+      # On a composite token request, the played job would run as the scoped human alone, without the service account.
+      raise Gitlab::Access::AccessDeniedError if ::Gitlab::Auth::Identity.scoped_by_composite_token?(current_user)
 
       Gitlab::OptimisticLocking.retry_lock(job, name: 'ci_enqueue_job') do |job|
         job.user = current_user

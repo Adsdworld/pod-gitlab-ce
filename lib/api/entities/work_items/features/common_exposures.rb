@@ -39,8 +39,9 @@ module API
                 type: 'Entities::Milestone',
                 desc: 'Milestone the work item belongs to. Null if no milestone is set.'
               },
-              expose_nil: true,
-              &:milestone
+              expose_nil: true do |widget, options|
+              widget.milestone if Ability.allowed?(options[:current_user], :read_milestone, widget.milestone)
+            end
 
             expose_feature :start_and_due_date,
               using: ::API::Entities::WorkItems::Features::StartAndDueDate,
